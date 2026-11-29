@@ -2,6 +2,7 @@
 
 #include <sys/param.h>
 #include <sys/atomic.h>
+#include <sys/buf.h>
 #include <sys/malloc.h>
 #include <sys/pool.h>
 #include <sys/proc.h>
@@ -653,6 +654,8 @@ kasan_shadow_descr(uint8_t code)
 		return "pool use-after-free (or unallocated item)";
 	case KASAN_KMEM_REDZONE:
 		return "kmem page redzone (unallocated)";
+	case KASAN_BUF_REDZONE:
+		return "buffer redzone (past b_bcount)";
 	case KASAN_GLOBAL_REDZONE:
 		return "global redzone (out-of-bounds)";
 	case KASAN_STACK_LEFT:
@@ -703,6 +706,9 @@ kasan_describe_heap(vaddr_t bad, int (*pr)(const char *, ...))
 		    "slot [0x%lx..0x%lx)\n", bad, bad - base, size, base,
 		    base + size);
 		kasan_print_provenance(base, pr);
+	} else if (buf_kasan_lookup(bad, &base)) {
+		pr("KASAN: 0x%lx is %lu bytes into the buffer mapped at "
+		    "0x%lx\n", bad, bad - base, base);
 	}
 }
 

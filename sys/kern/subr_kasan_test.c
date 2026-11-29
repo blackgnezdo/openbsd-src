@@ -28,6 +28,7 @@
 #include <sys/systm.h>
 #include <sys/malloc.h>
 #include <sys/pool.h>
+#include <sys/buf.h>
 
 #include <uvm/uvm_extern.h>
 #include <machine/vmparam.h>
@@ -695,6 +696,95 @@ kt_quar_uaf_churn(void)
 		free(keep[i], KT_MTYPE, 64);
 	free(keep, KT_MTYPE, KT_QUAR_CHURN * sizeof(*keep));
 }
+/*
+ * Buffer cache: b_data maps whole pages, but only the first b_bcount bytes
+ * belong to the block (buf_kasan_mark()).  geteblk() hands out an invalid,
+ * vnode-less buffer, so brelse() frees it and leaves no cache state behind.
+ * 1024 is ext2fs's smallest block, the case the redzone exists for.
+ */
+#define KT_BUFSZ	1024
+
+/* Positive: every byte the block owns, before and after buf_adjcnt() grows
+ * and shrinks it within its pages; a second buffer two pages long. */
+static void
+kt_buf_clean(void)
+{
+	struct buf *bp;
+	volatile char *p;
+	long i;
+
+	bp = geteblk(KT_BUFSZ);
+	p = bp->b_data;
+	for (i = 0; i < KT_BUFSZ; i++)
+		p[i] = p[i] + 1;
+	buf_adjcnt(bp, PAGE_SIZE);
+	for (i = 0; i < PAGE_SIZE; i++)
+		p[i] = 0;
+	buf_adjcnt(bp, 13);
+	for (i = 0; i < 13; i++)
+		p[i] = 1;
+	brelse(bp);
+
+	bp = geteblk(2 * PAGE_SIZE);
+	memset(bp->b_data, 0, 2 * PAGE_SIZE);
+	brelse(bp);
+}
+
+/* Read the first byte past a 1024-byte block: same page, 0xF9. */
+static void
+kt_buf_oob_read(void)
+{
+	struct buf *bp = geteblk(KT_BUFSZ);
+	volatile char *p = bp->b_data;
+	volatile int idx = KT_BUFSZ;
+	volatile char sink;
+
+	sink = p[idx];				/* __asan_load1 -> 0xF9 read */
+	(void)sink;
+	brelse(bp);
+}
+
+/* Write past the block; the byte is in the buffer's own page. */
+static void
+kt_buf_oob_write(void)
+{
+	struct buf *bp = geteblk(KT_BUFSZ);
+	volatile char *p = bp->b_data;
+	volatile int idx = KT_BUFSZ;
+
+	p[idx] = 0x41;				/* __asan_store1 -> 0xF9 write */
+	brelse(bp);
+}
+
+/* buf_adjcnt() shrinking a mapped buffer moves the redzone down with it. */
+static void
+kt_buf_adjcnt(void)
+{
+	struct buf *bp = geteblk(PAGE_SIZE);
+	volatile char *p = bp->b_data;
+	volatile int idx = 512;
+	volatile char sink;
+
+	buf_adjcnt(bp, 512);
+	sink = p[idx];				/* 0xF9 read at the new end */
+	(void)sink;
+	brelse(bp);
+}
+
+/* A block size that is not a granule multiple ends in a partial granule. */
+static void
+kt_buf_partial(void)
+{
+	struct buf *bp = geteblk(KT_BUFSZ - 3);
+	volatile char *p = bp->b_data;
+	volatile int idx = KT_BUFSZ - 3;
+	volatile char sink;
+
+	sink = p[idx];				/* shadow 0x05 -> partial granule */
+	(void)sink;
+	brelse(bp);
+}
+
 #define KT_CLEAN	0	/* expect no report (positive test) */
 #define KT_REPORT	1	/* expect a report (negative test) */
 
@@ -726,6 +816,7 @@ static const struct kasan_test kasan_tests[] = {
 	    kasan_poolcache_test },
 	{ "freelist_link",  KT_CLEAN,  0, 0x00, "", "", "", "",
 	    kt_freelist_link },
+	{ "buf_clean",      KT_CLEAN,  0, 0x00, "", "", "", "", kt_buf_clean },
 	/* Negative: one deliberate bad access each, expect the listed report. */
 	{ "heap_oob_read",  KT_REPORT, 0, 0xFB, "malloc redzone",
 	    "64 bytes inside the 128-byte malloc slot",
@@ -769,6 +860,14 @@ static const struct kasan_test kasan_tests[] = {
 	{ "global_oob",     KT_REPORT, 1, 0xFA, "global redzone",
 	    "right of the 64-byte global 'kt_global_buf'", "", "",
 	    kt_global_oob      },
+	{ "buf_oob_read",   KT_REPORT, 0, 0xF9, "buffer redzone",
+	    "1024 bytes into the buffer mapped at", "", "", kt_buf_oob_read  },
+	{ "buf_oob_write",  KT_REPORT, 1, 0xF9, "buffer redzone",
+	    "1024 bytes into the buffer mapped at", "", "", kt_buf_oob_write },
+	{ "buf_adjcnt",     KT_REPORT, 0, 0xF9, "buffer redzone",
+	    "512 bytes into the buffer mapped at", "", "", kt_buf_adjcnt     },
+	{ "buf_partial",    KT_REPORT, 0, 0x05, "partial granule",
+	    "1021 bytes into the buffer mapped at", "", "", kt_buf_partial   },
 };
 
 /*

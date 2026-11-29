@@ -27,7 +27,15 @@
 
 #include <uvm/uvm_extern.h>
 
+#ifdef KASAN
+#include <machine/kasan.h>
+#include <sys/kasan.h>
+#endif
+
 vaddr_t buf_kva_start, buf_kva_end;
+#ifdef KASAN
+static vaddr_t buf_kva_base;	/* buf_kva_start before any slot was taken */
+#endif
 int buf_needva;
 TAILQ_HEAD(,buf) buf_valist = TAILQ_HEAD_INITIALIZER(buf_valist);
 
@@ -44,6 +52,9 @@ buf_mem_init(vsize_t size)
 	    PROT_NONE, MAP_INHERIT_NONE, MADV_NORMAL, 0)))
 		panic("%s: can't reserve VM for buffers", __func__);
 	buf_kva_end = buf_kva_start + size;
+#ifdef KASAN
+	buf_kva_base = buf_kva_start;
+#endif
 
 	/* Contiguous mapping */
 	bcstats.kvaslots = bcstats.kvaslots_avail = size / MAXPHYS;
@@ -96,6 +107,15 @@ buf_map(struct buf *bp)
 			va = buf_kva_start;
 			buf_kva_start += MAXPHYS;
 			bcstats.kvaslots_avail--;
+#ifdef KASAN
+			/*
+			 * Give the fresh slot private shadow now, while we
+			 * may still sleep: buf_kasan_mark() rewrites it later
+			 * from interrupt context (bread_cluster_callback()).
+			 * A stolen slot went through here once already.
+			 */
+			kasan_enter_shad_multi(va, MAXPHYS);
+#endif
 		} else {
 			struct buf *vbp;
 
@@ -130,6 +150,7 @@ buf_map(struct buf *bp)
 		TAILQ_REMOVE(&buf_valist, bp, b_valist);
 		bcstats.kvaslots_avail--;
 	}
+	buf_kasan_mark(bp);
 
 	bcstats.busymapped++;
 }
@@ -208,6 +229,44 @@ buf_dealloc_mem(struct buf *bp)
 /*
  * Only used by bread_cluster.
  */
+#ifdef KASAN
+/*
+ * Shadow a buffer's mapping: its first b_bcount bytes are valid, the rest
+ * of its b_bufsize pages are redzone.  The pages past b_bcount are mapped
+ * and hold stale data from whatever block used them last, so a parser that
+ * runs off the end of its block reads garbage without faulting; this makes
+ * it a report.  Call it whenever b_data is mapped or b_bcount changes.
+ * Only buffer cache mappings are shadowed; a b_data that a driver or file
+ * system pointed elsewhere is left alone.
+ */
+void
+buf_kasan_mark(struct buf *bp)
+{
+	vaddr_t va = (vaddr_t)bp->b_data;
+	size_t valid;
+
+	if (va < buf_kva_base || va >= buf_kva_end || va & PAGE_MASK)
+		return;
+	if (bp->b_bufsize <= 0 || bp->b_bufsize > MAXPHYS)
+		return;
+	valid = bp->b_bcount < 0 ? 0 : MIN(bp->b_bcount, bp->b_bufsize);
+	kasan_alloc(va, valid, bp->b_bufsize, KASAN_BUF_REDZONE);
+}
+
+/*
+ * Report-time lookup: if va lies in the buffer cache KVA, return the start
+ * of its MAXPHYS slot.  Unlocked; only reads the immutable range bounds.
+ */
+int
+buf_kasan_lookup(vaddr_t va, vaddr_t *base)
+{
+	if (buf_kva_base == 0 || va < buf_kva_base || va >= buf_kva_end)
+		return 0;
+	*base = va - (va - buf_kva_base) % MAXPHYS;
+	return 1;
+}
+#endif
+
 void
 buf_fix_mapping(struct buf *bp, vsize_t newsize)
 {

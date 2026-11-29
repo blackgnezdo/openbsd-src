@@ -17,6 +17,7 @@
 #define KASAN_MALLOC_FREE	0xFC	/* malloc(9) freed object */
 #define KASAN_POOL_FREE		0xFD	/* pool(9) freed/never-allocated item */
 #define KASAN_KMEM_REDZONE	0xFE	/* km_alloc backing not yet carved */
+#define KASAN_BUF_REDZONE	0xF9	/* buffer cache: mapped past b_bcount */
 
 /* Stack redzone shadow values. Part of the compiler ABI. */
 #define KASAN_STACK_LEFT	0xF1

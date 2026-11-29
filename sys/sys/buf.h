@@ -278,6 +278,12 @@ void	buf_release(struct buf *);
 int	buf_dealloc_mem(struct buf *);
 void	buf_fix_mapping(struct buf *, vsize_t);
 void	buf_alloc_pages(struct buf *, vsize_t);
+#ifdef KASAN
+void	buf_kasan_mark(struct buf *);
+int	buf_kasan_lookup(vaddr_t, vaddr_t *);
+#else
+#define buf_kasan_mark(bp)	do { } while (0)
+#endif
 void	buf_free_pages(struct buf *);
 
 void	minphys(struct buf *bp);

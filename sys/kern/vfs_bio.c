@@ -390,6 +390,7 @@ bread_cluster_callback(struct buf *bp)
 		 */
 		buf_fix_mapping(bp, newsize);
 		bp->b_bcount = newsize;
+		buf_kasan_mark(bp);
 	}
 
 	/* Invalidate read-ahead buffers if read short */
@@ -1204,6 +1205,7 @@ buf_adjcnt(struct buf *bp, long ncount)
 {
 	KASSERT(ncount <= bp->b_bufsize);
 	bp->b_bcount = ncount;
+	buf_kasan_mark(bp);
 }
 
 /* bufcache freelist code below */
