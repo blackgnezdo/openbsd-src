@@ -130,7 +130,7 @@ int	ext2fs_readlink(void *);
 int	ext2fs_pathconf(void *);
 int	ext2fs_advlock(void *);
 int	ext2fs_makeinode(int, struct vnode *, struct vnode **,
-	    struct componentname *cnp);
+	    struct componentname *cnp, const char *);
 int	ext2fs_fsync(void *);
 int	ext2fs_reclaim(void *);
 int	ext2fsfifo_reclaim(void *);

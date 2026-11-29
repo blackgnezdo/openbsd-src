@@ -82,7 +82,7 @@ ext2fs_create(void *v)
 	struct vop_create_args *ap = v;
 
 	return (ext2fs_makeinode(MAKEIMODE(ap->a_vap->va_type,
-	    ap->a_vap->va_mode), ap->a_dvp, ap->a_vpp, ap->a_cnp));
+	    ap->a_vap->va_mode), ap->a_dvp, ap->a_vpp, ap->a_cnp, NULL));
 }
 
 /*
@@ -98,7 +98,7 @@ ext2fs_mknod(void *v)
 	int error;
 
 	error = ext2fs_makeinode(MAKEIMODE(vap->va_type, vap->va_mode),
-	    ap->a_dvp, vpp, ap->a_cnp);
+	    ap->a_dvp, vpp, ap->a_cnp, NULL);
 	if (error != 0)
 		return (error);
 	ip = VTOI(*vpp);
@@ -1042,9 +1042,8 @@ int
 ext2fs_symlink(void *v)
 {
 	struct vop_symlink_args *ap = v;
-	struct vnode *vp, **vpp = ap->a_vpp;
-	struct inode *ip;
-	int len, error;
+	struct vnode **vpp = ap->a_vpp;
+	int error;
 
 	/* ext2 has no empty symlink: Linux refuses one with ENOENT. */
 	if (ap->a_target[0] == '\0') {
@@ -1054,26 +1053,12 @@ ext2fs_symlink(void *v)
 	}
 
 	error = ext2fs_makeinode(IFLNK | ap->a_vap->va_mode, ap->a_dvp,
-			      vpp, ap->a_cnp);
+			      vpp, ap->a_cnp, ap->a_target);
 	vput(ap->a_dvp);
 	if (error)
 		return (error);
-	vp = *vpp;
-	len = strlen(ap->a_target);
-	if (len < EXT2_MAXSYMLINKLEN) {
-		ip = VTOI(vp);
-		memcpy(ip->i_e2din->e2di_shortlink, ap->a_target, len);
-		error = ext2fs_setsize(ip, len);
-		if (error)
-			goto bad;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
-	} else
-		error = vn_rdwr(UIO_WRITE, vp, ap->a_target, len, (off_t)0,
-		    UIO_SYSSPACE, IO_NODELOCKED, ap->a_cnp->cn_cred, NULL,
-		    curproc);
-bad:
-	vput(vp);
-	return (error);
+	vput(*vpp);
+	return (0);
 }
 
 /*
@@ -1133,11 +1118,11 @@ ext2fs_advlock(void *v)
  */
 int
 ext2fs_makeinode(int mode, struct vnode *dvp, struct vnode **vpp,
-    struct componentname *cnp)
+    struct componentname *cnp, const char *target)
 {
 	struct inode *ip, *pdir;
 	struct vnode *tvp;
-	int error;
+	int error, len;
 
 	pdir = VTOI(dvp);
 #ifdef DIAGNOSTIC
@@ -1166,6 +1151,25 @@ ext2fs_makeinode(int mode, struct vnode *dvp, struct vnode **vpp,
 		ip->i_e2fs_mode &= ~ISGID;
 
 	/*
+	 * A symlink's target goes in before the directory entry, as on
+	 * Linux: if writing it, or anything after it, fails (ENOSPC), the
+	 * bad: path frees the inode and its block instead of leaving a name
+	 * for an empty symlink, which e2fsck clears as invalid.
+	 */
+	if (target != NULL) {
+		len = strlen(target);
+		if (len < EXT2_MAXSYMLINKLEN) {
+			memcpy(ip->i_e2din->e2di_shortlink, target, len);
+			error = ext2fs_setsize(ip, len);
+		} else
+			error = vn_rdwr(UIO_WRITE, tvp, (caddr_t)target, len,
+			    (off_t)0, UIO_SYSSPACE, IO_NODELOCKED,
+			    cnp->cn_cred, NULL, curproc);
+		if (error != 0)
+			goto bad;
+	}
+
+	/*
 	 * Make sure inode goes to disk before directory entry.
 	 */
 	if ((error = ext2fs_update(ip, 1)) != 0)
@@ -1186,6 +1190,12 @@ bad:
 	pool_put(&namei_pool, cnp->cn_pnbuf);
 	ip->i_e2fs_nlink = 0;
 	ip->i_flag |= IN_CHANGE;
+	/*
+	 * A long symlink target that was written has a block: free it now,
+	 * since ext2fs_truncate() does nothing once the vnode is VNON.
+	 */
+	if (target != NULL && ext2fs_size(ip) != 0)
+		(void)ext2fs_truncate(ip, (off_t)0, 0, NOCRED);
 	tvp->v_type = VNON;
 	vput(tvp);
 	return (error);
