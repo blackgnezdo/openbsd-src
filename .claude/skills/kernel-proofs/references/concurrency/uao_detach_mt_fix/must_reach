@@ -1,0 +1,4 @@
+uvm_aobj.c:LIST_REMOVE(aobj, u_list);
+uvm_aobj.c:uao_free(aobj);
+uvm_aobj.c:atomic_inc_int(&uobj->uo_refs);
+uvm_aobj.c:return aobj;

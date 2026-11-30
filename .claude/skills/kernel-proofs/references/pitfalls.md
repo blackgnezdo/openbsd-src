@@ -92,6 +92,26 @@ postcondition (net/rtm_output_cached asserts the result code).
 An anchor on the continuation line of a multi-line condition is never
 reached either: coverage counts the condition's first line.
 
+**VACUOUS on a target for a patch that is not in the tree.** The
+anchors are on lines only the patched file has. Run with
+`CBMC_OVERRIDE_DIR` pointing at the patched copy, and say in the
+target's README entry which directory it needs until the patch is
+committed.
+
+**A fix's mutant UNQUALIFIED although the fix matters.** The mutant
+removed a test but left the change unobserved: without its
+`refs == 0` test, `uao_list_ref` still bumped the dead object's count
+and then returned NULL, so nothing used it. Make the mutant restore
+the pre-fix behaviour (an unconditional `uao_reference`); it then
+fails with the double free.
+
+**A harness that probes one function to pick its model of another.**
+`udv_detach_mt` modelled `udv_attach`'s increment as locked or not
+according to whether `udv_reference` takes the lock. A fix to
+`udv_attach` alone left the probe, and the result, unchanged. When a
+fix changes code that a harness copies or probes, write a target that
+calls the real fixed function.
+
 ## 2. Results that look bad and are not
 
 **Native FINDING on signed overflow in a nondet time or counter.**
@@ -123,6 +143,29 @@ kernel failures.
 **"pointer outside object bounds" on a `union` member.** CBMC treats
 access through a pointer to a union as access to the whole union.
 See README "Known limits of the checker" (slack bytes).
+
+**Arbitrary values read through `ip->i_e2fs` or `ip->i_e2din`.** This
+is a CBMC 6.8 bug: a non-first member of a union of pointers, read
+through a pointer to the struct, comes back arbitrary (inode_u in
+ufs/inode.h), and writes can go to `invalid_object`. The root cause
+is in `field_sensitivityt::apply_byte_extract`; the fix in the open
+diffblue/cbmc#9447 is equivalent, and a patched build was tested.
+Workarounds, in order of preference:
+- `#define union struct` before including the kernel file, if nothing
+  relies on the members aliasing (ext2fs/symlink_makeinode,
+  getattr_times).
+- `--no-simplify` in `opts`. It crashes CBMC with
+  `__CPROVER_havoc_slice`, and on dinode writes, in
+  `lower_byte_update`.
+
+Confirm the bug with a minimal repro before blaming the kernel.
+
+**UNQUALIFIED with `--stop-on-fail`.** `cbmc.sh` misparses CBMC's
+stop-on-fail output. Read the FAILURE lines, not the RESULT word.
+
+**`CBMC_TRACE` summary shows a trace that is not the violation.** It
+can print a no-body marker trace. The trace of the violated assertion
+is in `trace.out`.
 
 **Leak reported for a static or model object.** Models must use
 static objects or free what they allocate; the leak check sees
@@ -197,6 +240,16 @@ MC_MAXLEN needs mc_copy.0 unwound to at least MC_MAXLEN + 1.
 A table the harness defines after including the kernel file that
 declares it as an incomplete extern array (inetsw, ip_protox): define
 it before the include.  The error text is only in cover.out.
+
+**cbmc aborts (boolbv width invariant) on a table read at a symbolic
+index.** `iftovt_tab[]` through IFTOVT. Replace IFTOVT and VTTOIF by
+harness macros with the same mapping.
+
+**Two kernel files that both include ufs/inode.h.** It has no include
+guard, so one target can include only one of them. Keep one file per
+target, or include verbatim copies of the other file's functions and
+add a `check_copies.sh` that diffs them against the tree
+(ext2fs/symlink_makeinode).
 
 **__CPROVER_assert with a non-literal message** (a helper's parameter)
 aborts goto-cc; use a literal, or a macro.
@@ -377,7 +430,26 @@ slower from a loaded run.
 is dirty. Subagents' in-progress directories and embargoed fixes stay
 uncommitted; answer in one line.
 
-**README growth.** Every round adds rules. When a section stops being
+**README growth.** Every round adds rules.**Code that is not in the tree** (KASAN from another branch). Prove
+the arithmetic in a standalone C file run with `cbmc file.c
+--function check_*`, and analyse the rest against the tree's code
+that it hooks into (vfs_biomem.c, vfs_bio.c). Say which parts were
+checked by the model and which by reading.
+
+**Patches arriving as text from another session.** Save the messages
+to scratch files before delegating; the subagent cannot see your
+context. Diff each patch against any commit already on the branch
+(patches 1-5 of the ext2 series were this branch's commits, reordered).
+Messages to a session on the user's computer may be refused
+(`elevated_session_untrusted_device`); write the reply to a file and
+give it to the user.
+
+**A background command stops at the limit it was given.** A
+`timeout` of 600000 on a background run stops it at 10 minutes, not
+the default 30. Give a sweep of several targets an explicit
+long limit.
+
+ When a section stops being
 a recipe a small model can follow top to bottom, restructure it
 rather than append; the brief names sections, so keep section titles
 stable.
@@ -409,7 +481,15 @@ sibling functions for the pattern (the IPCP and IPv6CP option
 handlers after the LCP one) and report candidates without building
 targets.
 
-**Commit order for a public fix:** kernel fix alone; then the target
+**Commit order for a public fix:****Cleanup that changes state before it releases.** ext2fs_makeinode's
+`bad:` path sets `v_type = VNON` and then `vput`s; `ext2fs_truncate`
+returns 0 for VNON, so data written before the failure (a long
+symlink target) is never freed. A patch that moves work ahead of a
+later failure point makes such paths reachable with state the old
+cleanup never saw. Check what the cleanup's callees do with the state
+set just before them.
+
+ kernel fix alone; then the target
 with `expect` VERIFIED and `mutant_prefix/`. For an embargoed one see
 SKILL.md.
 
@@ -427,7 +507,10 @@ So that a VERIFIED is not read as more than it is:
   only for copies to user space.
 - Interrupts, other threads, locks, sleeping: not modelled, except
   where a target models a sleep point explicitly (`sysv/shm`,
-  `sysv/semop`).
+  `sysv/semop`) or uses explicit interleaving (`concurrency.md`).
+- Atomic operations: on amd64 they are inline asm that CBMC ignores
+  without a warning. A target whose code uses `atomic_*` needs models
+  in `replace`.
 - Sizes beyond the bounds in the harness comment.
 - Paths cut by a model.
 - The models themselves: `common/mbufcontract.h` states what the mbuf

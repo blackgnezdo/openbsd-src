@@ -55,6 +55,7 @@ From the delegations in this tree so far:
 | A read-only sweep for the same pattern in sibling code | Haiku (Explore) | Cheap and broad, but about half of its claims were wrong in detail (a family check it said was missing was in `nd6_lookup`); treat it as a candidate list |
 | History of a check, other BSDs, userland callers | Sonnet with the git mirror | Found the commit that explained a check we had misread (see "Before changing a check") |
 | The first model of a new kernel facility (the route table in `netinet/arp_proxy`) | You | Then hand later targets the worked example |
+| Reviewing a whole patch or series under proof: property list, method choice, harnesses, mutants, verdict (UVM refcounts under concurrency; a nine-patch ext2fs series plus a KASAN patch) | Your own model, as a general-purpose subagent | Each took 1-1.5 hours and 100-200 tool calls; both found a defect, and both reported framework gaps |
 
 A stalled cheap subagent is not a reason to relaunch it with a longer
 budget. Read its notes, find which rung of the cost ladder it is on
@@ -73,10 +74,17 @@ Good targets, in the order they have paid off here:
 - Error paths that hand ownership back and forth (`m = NULL; goto
   done`). The leak check finds these cheaply.
 - Attach/detach and ioctl dispatch with a small callee surface.
+- On-disk structure readers in file systems (udf, ext2/ext4): every
+  length, count and offset from the image. Mounting needs root, and
+  the user has chosen to fix these in public.
+- A patch that moves work ahead of a later failure point: the error
+  path now runs with state it never saw before (ext2fs_makeinode's
+  `bad:` and a written symlink block).
 
 Poor targets: large state machines, code dominated by function
-pointers, code whose interesting behaviour is concurrency or sleeping
-(not modelled).
+pointers. Concurrency is possible but costly: reference counts and
+lock protocols over one object, by explicit interleaving
+(`references/concurrency.md`).
 
 - An invariant over a shared object that one function establishes
   and others rely on (the route gateway behind an ARP or ND entry).
@@ -155,6 +163,25 @@ they take a few minutes and each has caught a wrong report.
    equivalent under the properties. Accept dropping it only with the
    reason in the README entry ("SEQ_GT -> SEQ_GEQ not detected:
    changes only which of two equal entries survives").
+
+## Reviewing a patch someone else wrote
+
+The user and peer sessions send patches to prove, often as text.
+1. Save the text to scratch files, apply it to copies, and run the
+   targets with `CBMC_OVERRIDE_DIR`. Diff it against any commits
+   already on the branch first.
+2. Write the properties down before any harness: the author's claims,
+   plus what the change could break (callers' assumptions, error paths,
+   lock order, new KASSERTs that callers must now satisfy).
+3. Run every target on both the tree and the patched files. Report a
+   defect the patch introduces separately from one already in the
+   tree.
+4. For a defect, write the fix and show the same harness VIOLATED on
+   the patch as sent and VERIFIED on the fix, with a mutant of the fix
+   that is VIOLATED. Rerun that pair yourself before passing it on.
+5. Separate what was proved from what was read in the reply, and
+   state the bounds. Replies to other sessions may have to go through
+   the user as a file.
 
 ## Deciding what is a finding
 
@@ -319,6 +346,9 @@ write the result into the README before delegating again.
 
 - `references/brief-template.md` — the brief to copy for each
   subagent, with the clauses that prevent known failure modes.
+- `references/concurrency.md` — properties, method and pitfalls for
+  concurrent code; `references/concurrency/` holds the interleaving
+  scheduler `uvmsched.h` and two worked targets.
 - `references/pitfalls.md` — symptom, cause and resolution for the
   problems met so far, grouped by where they show up. Read it when a
   hand-back looks wrong or a subagent stalls, before designing a new
