@@ -1,4 +1,4 @@
-/* $OpenBSD: tmux.h,v 1.1506 2026/11/26 15:59:01 nicm Exp $ */
+/* $OpenBSD: tmux.h,v 1.1510 2026/11/28 17:37:24 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -1159,7 +1159,8 @@ struct screen {
 	bitstr_t			*tabs;
 	struct screen_sel		*sel;
 
-	struct screen_write_cline	*write_list;
+	struct screen_write_cline	*write_lines;
+	struct screen_write_cline      **write_list;
 	u_int				 write_start;
 	u_int				 write_end;
 
@@ -1941,12 +1942,12 @@ struct tty {
 #define TTY_GRACE 0x100000
 #define TTY_NOBACKOFF 0x200000
 #define TTY_HAVEPROGRAMSTATUS 0x400000
-#define TTY_ALL_REQUEST_FLAGS	\
-	(TTY_HAVEDA|		\
-	 TTY_HAVEDA2|		\
-	 TTY_HAVEXDA|		\
-	 TTY_HAVESYNC|		\
-	 TTY_HAVEKITTYGRAPHICS|	\
+#define TTY_ALL_REQUEST_FLAGS \
+	(TTY_HAVEDA| \
+	 TTY_HAVEDA2| \
+	 TTY_HAVEXDA| \
+	 TTY_HAVESYNC| \
+	 TTY_HAVEKITTYGRAPHICS| \
 	 TTY_HAVEPROGRAMSTATUS)
 	int		 flags;
 
@@ -2199,6 +2200,7 @@ struct cmd_entry {
 #define CMD_CLIENT_CFLAG 0x8
 #define CMD_CLIENT_TFLAG 0x10
 #define CMD_CLIENT_CANFAIL 0x20
+#define CMD_DEFERGUARD 0x40
 	int		 flags;
 
 	enum cmd_retval	 (*exec)(struct cmd *, struct cmdq_item *);
