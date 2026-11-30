@@ -785,6 +785,42 @@ kt_buf_partial(void)
 	brelse(bp);
 }
 
+/* Positive: shrinking a block and growing it back within its pages
+ * makes the whole of it valid again. */
+static void
+kt_buf_regrow(void)
+{
+	struct buf *bp = geteblk(2 * PAGE_SIZE);
+	volatile char *p = bp->b_data;
+	long i;
+
+	buf_adjcnt(bp, 100);
+	buf_adjcnt(bp, 2 * PAGE_SIZE);
+	for (i = 0; i < 2 * PAGE_SIZE; i++)
+		p[i] = 1;
+	brelse(bp);
+}
+
+/* buf_kasan_mark() on a b_data outside the buffer cache KVA (here a malloc
+ * object) must leave its shadow alone: the malloc redzone still reports. */
+static void
+kt_buf_guard(void)
+{
+	struct buf b;
+	volatile char *p = malloc(64, KT_MTYPE, M_WAITOK);
+	volatile int idx = 64;
+	volatile char sink;
+
+	memset(&b, 0, sizeof(b));
+	b.b_data = (caddr_t)p;
+	b.b_bufsize = PAGE_SIZE;
+	b.b_bcount = PAGE_SIZE;
+	buf_kasan_mark(&b);
+	sink = p[idx];				/* still 0xFB, malloc redzone */
+	(void)sink;
+	free((void *)p, KT_MTYPE, 64);
+}
+
 #define KT_CLEAN	0	/* expect no report (positive test) */
 #define KT_REPORT	1	/* expect a report (negative test) */
 
@@ -817,6 +853,7 @@ static const struct kasan_test kasan_tests[] = {
 	{ "freelist_link",  KT_CLEAN,  0, 0x00, "", "", "", "",
 	    kt_freelist_link },
 	{ "buf_clean",      KT_CLEAN,  0, 0x00, "", "", "", "", kt_buf_clean },
+	{ "buf_regrow",     KT_CLEAN,  0, 0x00, "", "", "", "", kt_buf_regrow },
 	/* Negative: one deliberate bad access each, expect the listed report. */
 	{ "heap_oob_read",  KT_REPORT, 0, 0xFB, "malloc redzone",
 	    "64 bytes inside the 128-byte malloc slot",
@@ -868,6 +905,9 @@ static const struct kasan_test kasan_tests[] = {
 	    "512 bytes into the buffer mapped at", "", "", kt_buf_adjcnt     },
 	{ "buf_partial",    KT_REPORT, 0, 0x05, "partial granule",
 	    "1021 bytes into the buffer mapped at", "", "", kt_buf_partial   },
+	{ "buf_guard",      KT_REPORT, 0, 0xFB, "malloc redzone",
+	    "64 bytes inside the 128-byte malloc slot",
+	    "kt_buf_guard", "",                          kt_buf_guard       },
 };
 
 /*

@@ -226,9 +226,6 @@ buf_dealloc_mem(struct buf *bp)
 	return (1);
 }
 
-/*
- * Only used by bread_cluster.
- */
 #ifdef KASAN
 /*
  * Shadow a buffer's mapping: its first b_bcount bytes are valid, the rest
@@ -245,7 +242,12 @@ buf_kasan_mark(struct buf *bp)
 	vaddr_t va = (vaddr_t)bp->b_data;
 	size_t valid;
 
-	if (va < buf_kva_base || va >= buf_kva_end || va & PAGE_MASK)
+	/*
+	 * Only a slot start, whose shadow buf_map() entered.  buf_kva_start
+	 * only grows, so an unlocked read from interrupt context is safe.
+	 */
+	if (va < buf_kva_base || va >= buf_kva_start ||
+	    (va - buf_kva_base) % MAXPHYS != 0)
 		return;
 	if (bp->b_bufsize <= 0 || bp->b_bufsize > MAXPHYS)
 		return;
@@ -267,6 +269,9 @@ buf_kasan_lookup(vaddr_t va, vaddr_t *base)
 }
 #endif
 
+/*
+ * Only used by bread_cluster.
+ */
 void
 buf_fix_mapping(struct buf *bp, vsize_t newsize)
 {
