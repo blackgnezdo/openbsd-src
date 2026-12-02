@@ -3,10 +3,10 @@
  * and a packet of arbitrary content.
  *
  * cbmc.sh defines _KERNEL, so net/bpf_filter.c contributes bpf_validate()
- * and _bpf_lfilter().  bpf_filter(), _bpf_filter() and the bpf_mem_*
- * accessors exist only in the userland copy of the file and are not
- * compiled here.  _bpf_filter() is _bpf_lfilter() with pc_len 0, so the
- * interpreter is called that way.
+ * and _bpf_filter().  bpf_filter() and the bpf_mem_* accessors exist only
+ * in the userland copy of the file and are not compiled here.  The kernel
+ * caller, bpf_mfilter(), passes pc_len = bf_len; the harness passes either
+ * that or 0 (no end pointer), so both paths of the interpreter are run.
  *
  * The kernel's packet accessors (bpf_mbuf_ldw and friends, net/bpf.c) are
  * outside the target and are replaced by the model below.  The model has
@@ -25,7 +25,7 @@
  * memory, and a division by X.  PKTMAX 8 allows packet loads of 1, 2 and
  * 4 bytes at offsets up to 4 that succeed, and loads that fail.
  *
- * Termination: the loops of bpf_validate() and _bpf_lfilter() are bounded
+ * Termination: the loops of bpf_validate() and _bpf_filter() are bounded
  * by unwindset NINSNS+1 (a validated program runs at most len <= NINSNS
  * instructions, see opts); the unwinding assertion in the check run
  * proves the bound holds.
@@ -134,7 +134,8 @@ main(void)
 	if (bpf_validate(prog, len)) {
 		hp.pkt = pkt;
 		hp.len = buflen;
-		(void)_bpf_lfilter(prog, 0, &harness_ops, &hp, wirelen);
+		(void)_bpf_filter(prog, nondet_bool() ? len : 0, &harness_ops,
+		    &hp, wirelen);
 	}
 
 	free(pkt, M_TEMP, buflen);
