@@ -123,6 +123,27 @@ eaunref(daddr32_t blkno)
 	return (0);
 }
 
+/*
+ * The inode being cleared no longer uses attribute block blkno: lower
+ * h_refcount, as e2fsck does.  Whether the block is freed is decided
+ * by eaunref().
+ */
+static void
+eadecref(daddr32_t blkno)
+{
+	struct ext2fs_xattr_header *h;
+	struct bufarea *bp;
+
+	bp = getdatablk(blkno, sblock.e2fs_bsize);
+	h = (struct ext2fs_xattr_header *)bp->b_un.b_buf;
+	if (bp->b_errs == 0 && letoh32(h->h_magic) == EXT2_XATTR_MAGIC &&
+	    h->h_refcount != 0) {
+		h->h_refcount = htole32(letoh32(h->h_refcount) - 1);
+		dirty(bp);
+	}
+	bp->b_flags &= ~B_INUSE;
+}
+
 int
 pass4check(struct inodesc *idesc)
 {
@@ -134,6 +155,8 @@ pass4check(struct inodesc *idesc)
 		if (chkrange(blkno, 1)) {
 			res = SKIP;
 		} else if (testbmap(blkno)) {
+			if (idesc->id_dup)
+				eadecref(blkno);
 			if (eaunref(blkno))
 				continue;
 			for (dlp = duplist; dlp; dlp = dlp->next) {

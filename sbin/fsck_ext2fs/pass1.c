@@ -52,6 +52,22 @@ static daddr32_t badblk;
 static daddr32_t dupblk;
 static void checkinode(ino_t, struct inodesc *);
 static struct ext2fs_dinode *checkfacl(ino_t, struct ext2fs_dinode *);
+static void eacount(daddr32_t);
+static void eacheck(void);
+
+/*
+ * Inodes that use each extended attribute block, counted in pass 1 and
+ * compared with the blocks' h_refcount at its end.
+ */
+struct earef {
+	struct earef	*next;
+	daddr32_t	blk;
+	u_int32_t	refs;
+};
+#ifndef EAHASH
+#define	EAHASH	1024
+#endif
+static struct earef *earefs[EAHASH];
 
 void
 pass1(void)
@@ -117,6 +133,64 @@ pass1(void)
 		}
 	}
 	freeinodebuf();
+	eacheck();
+}
+
+static void
+eacount(daddr32_t blk)
+{
+	struct earef *ep, **epp = &earefs[(u_int32_t)blk % EAHASH];
+
+	for (ep = *epp; ep != NULL; ep = ep->next)
+		if (ep->blk == blk) {
+			ep->refs++;
+			return;
+		}
+	if ((ep = malloc(sizeof(*ep))) == NULL) {
+		pfatal("EXTENDED ATTRIBUTE TABLE OVERFLOW");
+		if (reply("CONTINUE") == 0)
+			errexit("%s\n", "");
+		return;
+	}
+	ep->blk = blk;
+	ep->refs = 1;
+	ep->next = *epp;
+	*epp = ep;
+}
+
+/*
+ * Set each attribute block's h_refcount to the number of inodes that
+ * use it, as e2fsck does at the end of its pass 1.
+ */
+static void
+eacheck(void)
+{
+	struct ext2fs_xattr_header *h;
+	struct earef *ep, *next;
+	struct bufarea *bp;
+	int i;
+
+	for (i = 0; i < EAHASH; i++) {
+		for (ep = earefs[i]; ep != NULL; ep = next) {
+			next = ep->next;
+			bp = getdatablk(ep->blk, sblock.e2fs_bsize);
+			h = (struct ext2fs_xattr_header *)bp->b_un.b_buf;
+			if (bp->b_errs == 0 &&
+			    letoh32(h->h_magic) == EXT2_XATTR_MAGIC &&
+			    letoh32(h->h_refcount) != ep->refs) {
+				pfatal("EXTENDED ATTRIBUTE BLOCK %d HAS "
+				    "REFERENCE COUNT %u, SHOULD BE %u", ep->blk,
+				    letoh32(h->h_refcount), ep->refs);
+				if (reply("FIX") == 1) {
+					h->h_refcount = htole32(ep->refs);
+					dirty(bp);
+				}
+			}
+			bp->b_flags &= ~B_INUSE;
+			free(ep);
+		}
+		earefs[i] = NULL;
+	}
 }
 
 static void
@@ -342,7 +416,7 @@ int
 pass1check(struct inodesc *idesc)
 {
 	int res = KEEPON;
-	int anyout, nfrags;
+	int anyout, out, nfrags;
 	daddr32_t blkno = idesc->id_blkno;
 	struct dups *dlp;
 	struct dups *new;
@@ -360,7 +434,10 @@ pass1check(struct inodesc *idesc)
 		}
 	}
 	for (nfrags = idesc->id_numfrags; nfrags > 0; blkno++, nfrags--) {
-		if (anyout && chkrange(blkno, 1)) {
+		out = anyout && chkrange(blkno, 1);
+		if (!out && idesc->id_dup)
+			eacount(blkno);
+		if (out) {
 			res = SKIP;
 		} else if (!testbmap(blkno)) {
 			n_blks++;
