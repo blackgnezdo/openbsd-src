@@ -51,6 +51,7 @@
 static daddr32_t badblk;
 static daddr32_t dupblk;
 static void checkinode(ino_t, struct inodesc *);
+static struct ext2fs_dinode *checkfacl(ino_t, struct ext2fs_dinode *);
 
 void
 pass1(void)
@@ -265,6 +266,7 @@ checkinode(ino_t inumber, struct inodesc *idesc)
 	typemap[inumber] = E2IFTODT(mode);
 	badblk = dupblk = 0;
 	idesc->id_number = inumber;
+	dp = checkfacl(inumber, dp);
 	(void)ckinode(dp, idesc);
 	idesc->id_entryno *= btodb(sblock.e2fs_bsize);
 	if (letoh32(dp->e2di_nblock) != idesc->id_entryno) {
@@ -289,6 +291,44 @@ unknown:
 		clearinode(dp);
 		inodirty();
 	}
+}
+
+/*
+ * Check the extended attribute block as e2fsck does before counting it:
+ * in range, readable, h_magic, h_blocks.  The entries are not checked.
+ * A bad one is cleared, so that ckinode() neither counts nor claims it.
+ */
+static struct ext2fs_dinode *
+checkfacl(ino_t inumber, struct ext2fs_dinode *dp)
+{
+	struct ext2fs_xattr_header *h;
+	struct bufarea *bp;
+	daddr32_t blk = letoh32(dp->e2di_facl);
+	int bad;
+
+	if (blk == 0 ||
+	    (sblock.e2fs.e2fs_features_compat & EXT2F_COMPAT_EXT_ATTR) == 0)
+		return (dp);
+	if (chkrange(blk, 1))
+		bad = 1;
+	else {
+		bp = getdatablk(blk, sblock.e2fs_bsize);
+		h = (struct ext2fs_xattr_header *)bp->b_un.b_buf;
+		bad = bp->b_errs != 0 ||
+		    letoh32(h->h_magic) != EXT2_XATTR_MAGIC ||
+		    letoh32(h->h_blocks) != 1;
+		bp->b_flags &= ~B_INUSE;
+	}
+	if (!bad)
+		return (dp);
+	pfatal("BAD EXTENDED ATTRIBUTE BLOCK %d I=%llu", blk,
+	    (unsigned long long)inumber);
+	if (reply("CLEAR") == 1) {
+		dp = ginode(inumber);
+		dp->e2di_facl = 0;
+		inodirty();
+	}
+	return (dp);
 }
 
 int

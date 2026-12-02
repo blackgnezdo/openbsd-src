@@ -186,6 +186,19 @@ extern int	lfmode;			/* lost & found directory creation mode */
 extern daddr32_t	n_blks;			/* number of blocks in use */
 extern daddr32_t	n_files;		/* number of files in use */
 
+/*
+ * Header of an extended attribute block (Linux fs/ext2/xattr.h).
+ */
+struct ext2fs_xattr_header {
+	u_int32_t	h_magic;	/* EXT2_XATTR_MAGIC */
+	u_int32_t	h_refcount;	/* inodes that use the block */
+	u_int32_t	h_blocks;	/* blocks used, 1 */
+	u_int32_t	h_hash;
+	u_int32_t	h_checksum;
+	u_int32_t	h_reserved[3];
+};
+#define	EXT2_XATTR_MAGIC	0xEA020000
+
 #define	clearinode(dp)	(memcpy((dp), &zino, \
 			    MIN(sizeof(zino), EXT2_DINODE_SIZE(&sblock))))
 extern struct	ext2fs_dinode zino;
