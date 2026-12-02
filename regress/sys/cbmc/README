@@ -1885,3 +1885,21 @@ fsck_ext2fs/facl_nofeature
 	cleared and e2di_nblock becomes 0, as e2fsck 1.47.4 does
 	(PR_2_FILE_ACL_ZERO).  mutant_prefix/ is pass1.c before that
 	(VIOLATED: e2di_facl left set).
+
+fsck_ext2fs/facl_shared
+	pass1check() through ckinode() on two regular files of one group
+	of 64 blocks, each with up to two direct blocks and an attribute
+	block at arbitrary block numbers, then clri() with pass4check() on
+	one of them.  VERIFIED: every block pass 1 accepted for the file
+	that stays is still allocated after the other is cleared.
+	mutant_prefix/ is pass4.c before eadups (VIOLATED: when one file's
+	attribute block is the other's attribute block or data block,
+	clearing one freed it in blockmap although the other still used
+	it, since id_dup keeps the second reference off the dup list;
+	trace: data block 63 of the file kept is the attribute block of
+	the file cleared).  iblock() is a model that asserts it is not
+	called (the files have no indirect blocks).  With --unwind 14
+	alone on the one-fragment and dup-list loops of pass1check() and
+	pass4check() the cover run timed out at 300 s in symex; opts
+	bounds them.  The check takes about 240 s with --sat-solver
+	cadical (the default solver timed out at 300 s).
