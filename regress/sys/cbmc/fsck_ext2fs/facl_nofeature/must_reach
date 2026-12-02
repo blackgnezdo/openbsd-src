@@ -1,0 +1,2 @@
+pass1.c:dp->e2di_facl = 0;
+pass1.c:dp->e2di_nblock = htole32(idesc->id_entryno);

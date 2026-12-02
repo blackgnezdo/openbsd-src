@@ -23,6 +23,11 @@
  * 1, what e2fsck 1.47.4 checks before the entries) gives the result
  * above; an invalid one, answered yes, is cleared from the inode,
  * not marked in use, and e2di_nblock becomes 0, as e2fsck does.
+ *
+ * -DNOFEATURE (fsck_ext2fs/facl_nofeature): the file system lacks
+ * EXT2F_COMPAT_EXT_ATTR.  Properties, as e2fsck 1.47.4 does: the
+ * block is never counted or marked in use, and answered yes,
+ * e2di_facl is cleared and e2di_nblock becomes 0.
  */
 #include "cbmc_harness.h"
 #include "pass1.c"
@@ -139,7 +144,11 @@ main(void)
 	sblock.e2fs.e2fs_rev = E2FS_REV1;
 	sblock.e2fs.e2fs_inode_size = 256;
 	sblock.e2fs_bsize = 1024;
+#ifdef NOFEATURE
+	sblock.e2fs.e2fs_features_compat = 0;
+#else
 	sblock.e2fs.e2fs_features_compat = EXT2F_COMPAT_EXT_ATTR;
+#endif
 	sblock.e2fs.e2fs_features_rocompat = EXT2F_ROCOMPAT_LARGE_FILE;
 	sblock.e2fs.e2fs_bpg = NBLK;
 	sblock.e2fs.e2fs_first_dblock = 1;
@@ -183,6 +192,17 @@ main(void)
 	idesc.id_func = pass1check;
 	checkinode(g_ino, &idesc);
 
+#ifdef NOFEATURE
+	__CPROVER_assert(!isset(blockmap, facl),
+	    "checkinode: without the feature the block is not in use");
+	if (g_yes && !preen) {
+		__CPROVER_assert(cache.e2di_facl == 0,
+		    "checkinode: without the feature e2di_facl is cleared");
+		__CPROVER_assert(cache.e2di_nblock == 0,
+		    "checkinode: without the feature the block is not counted");
+	}
+	return (0);
+#endif
 	if (g_valid) {
 		__CPROVER_assert(ndirty == 0,
 		    "checkinode: a consistent inode is left alone");

@@ -1877,3 +1877,11 @@ fsck_ext2fs/facl_header
 	e2di_nblock becomes 0.  mutant_prefix/ is pass1.c before
 	checkfacl() (VIOLATED: the bad block is counted).  The entries
 	are not checked, by fsck_ext2fs or the target.
+
+fsck_ext2fs/facl_nofeature
+	fsck_ext2fs/blockcount with -DNOFEATURE: the file system lacks
+	EXT2F_COMPAT_EXT_ATTR.  VERIFIED: the block is never counted or
+	marked in use, and answered yes (not preening), e2di_facl is
+	cleared and e2di_nblock becomes 0, as e2fsck 1.47.4 does
+	(PR_2_FILE_ACL_ZERO).  mutant_prefix/ is pass1.c before that
+	(VIOLATED: e2di_facl left set).
