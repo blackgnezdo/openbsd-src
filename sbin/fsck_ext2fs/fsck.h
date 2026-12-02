@@ -133,6 +133,7 @@ struct dups {
 };
 extern struct dups *duplist;		/* head of dup list */
 extern struct dups *muldup;		/* end of unique duplicate dup block numbers */
+extern struct dups *eadups;		/* further references to attribute blocks */
 
 /*
  * Linked list of inodes with zero link counts.

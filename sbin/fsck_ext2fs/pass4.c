@@ -103,6 +103,26 @@ pass4(void)
 	}
 }
 
+/*
+ * Drop one recorded further reference to attribute block blkno, the
+ * reference of the inode being cleared or of another one: the block
+ * stays in use as long as one remains.
+ * Return 1 if there was one.
+ */
+static int
+eaunref(daddr32_t blkno)
+{
+	struct dups **dpp, *dlp;
+
+	for (dpp = &eadups; (dlp = *dpp) != NULL; dpp = &dlp->next)
+		if (dlp->dup == blkno) {
+			*dpp = dlp->next;
+			free(dlp);
+			return (1);
+		}
+	return (0);
+}
+
 int
 pass4check(struct inodesc *idesc)
 {
@@ -114,6 +134,8 @@ pass4check(struct inodesc *idesc)
 		if (chkrange(blkno, 1)) {
 			res = SKIP;
 		} else if (testbmap(blkno)) {
+			if (eaunref(blkno))
+				continue;
 			for (dlp = duplist; dlp; dlp = dlp->next) {
 				if (dlp->dup != blkno)
 					continue;

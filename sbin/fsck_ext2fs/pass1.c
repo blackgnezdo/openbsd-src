@@ -396,6 +396,23 @@ pass1check(struct inodesc *idesc)
 					break;
 			if (dlp == muldup && dlp->dup != blkno)
 				muldup = new;
+		} else {
+			/*
+			 * An attribute block that another inode also uses (as
+			 * its attribute block or as data): remember the
+			 * reference, so that clearing one of them does not
+			 * free the block (pass4check).
+			 */
+			new = malloc(sizeof(struct dups));
+			if (new == NULL) {
+				pfatal("DUP TABLE OVERFLOW.");
+				if (reply("CONTINUE") == 0)
+					errexit("%s\n", "");
+				return (STOP);
+			}
+			new->dup = blkno;
+			new->next = eadups;
+			eadups = new;
 		}
 		/*
 		 * count the number of blocks found in id_entryno

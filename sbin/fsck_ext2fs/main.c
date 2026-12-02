@@ -68,6 +68,7 @@ struct m_ext2fs sblock;
 
 struct dups *duplist;		/* head of dup list */
 struct dups *muldup;		/* end of unique duplicate dup block numbers */
+struct dups *eadups;		/* further references to attribute blocks */
 
 struct zlncnt *zlnhead;		/* head of zero link count list */
 
@@ -295,6 +296,7 @@ checkfilesys(char *filesys, char *mntpt, long auxdata, int child)
 	zlnhead = NULL;
 	duplist = NULL;
 	muldup = NULL;
+	eadups = NULL;
 	inocleanup();
 	if (fsmodified) {
 		time_t t;
