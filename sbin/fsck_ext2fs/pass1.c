@@ -297,6 +297,8 @@ unknown:
  * Check the extended attribute block as e2fsck does before counting it:
  * in range, readable, h_magic, h_blocks.  The entries are not checked.
  * A bad one is cleared, so that ckinode() neither counts nor claims it.
+ * Without EXT2F_COMPAT_EXT_ATTR, ckinode() ignores the block; clear
+ * the inode's pointer to it, as e2fsck does.
  */
 static struct ext2fs_dinode *
 checkfacl(ino_t inumber, struct ext2fs_dinode *dp)
@@ -304,12 +306,13 @@ checkfacl(ino_t inumber, struct ext2fs_dinode *dp)
 	struct ext2fs_xattr_header *h;
 	struct bufarea *bp;
 	daddr32_t blk = letoh32(dp->e2di_facl);
-	int bad;
+	int bad, nofeature = 0;
 
-	if (blk == 0 ||
-	    (sblock.e2fs.e2fs_features_compat & EXT2F_COMPAT_EXT_ATTR) == 0)
+	if (blk == 0)
 		return (dp);
-	if (chkrange(blk, 1))
+	if ((sblock.e2fs.e2fs_features_compat & EXT2F_COMPAT_EXT_ATTR) == 0)
+		bad = nofeature = 1;
+	else if (chkrange(blk, 1))
 		bad = 1;
 	else {
 		bp = getdatablk(blk, sblock.e2fs_bsize);
@@ -321,8 +324,12 @@ checkfacl(ino_t inumber, struct ext2fs_dinode *dp)
 	}
 	if (!bad)
 		return (dp);
-	pfatal("BAD EXTENDED ATTRIBUTE BLOCK %d I=%llu", blk,
-	    (unsigned long long)inumber);
+	if (nofeature)
+		pfatal("EXTENDED ATTRIBUTE BLOCK %d I=%llu WITHOUT THE "
+		    "EXT_ATTR FEATURE", blk, (unsigned long long)inumber);
+	else
+		pfatal("BAD EXTENDED ATTRIBUTE BLOCK %d I=%llu", blk,
+		    (unsigned long long)inumber);
 	if (reply("CLEAR") == 1) {
 		dp = ginode(inumber);
 		dp->e2di_facl = 0;
