@@ -1770,3 +1770,69 @@ ext2fs/readdir, ext2fs/readdir_size
 	reports bad entries through ufs_dirbad (VIOLATED: a read-write
 	mount panics on a user-chosen offset).  Without --no-simplify:
 	with it CBMC 6.8 fails an invariant on __CPROVER_havoc_slice.
+
+fsck_ext2fs/*
+	Userland targets (see "Userland targets") for sbin/fsck_ext2fs:
+	martijn's commits of 2026-12-01 (386770fc4 attribute blocks in
+	the block count, 4151d4238 ginode() and EXT2_DINODE_SIZE, 09bb54d1b
+	NULL DTIME, c5db9ec72 readsb() block number, 8c143822f
+	clearinode()), then the attribute-block fixes on this branch.
+	1024-byte blocks unless stated.
+
+fsck_ext2fs/readsb
+	readsb() of sbin/fsck_ext2fs/setup.c on a disk of arbitrary
+	content, without -b or with an arbitrary alternate, then flush()
+	of utilities.c on the superblock buffer.  VERIFIED: sblk.b_bno is
+	the block the superblock was read from, flush() writes it back
+	there, and without -b ckfini() does not take it for an alternate.
+	mutant_prefix/ is setup.c before c5db9ec72 (VIOLATED: b_bno is
+	super / DEV_BSIZE, 0 for the standard superblock, which flush()
+	then writes over the boot block).  e2fs_ngdb is set to 0 before
+	flush(): the descriptor writes are not checked.
+
+fsck_ext2fs/ginode, ginode_256, ginode_512
+	ginode() of inode.c on any valid geometry: revision 0 or 1 with
+	128-byte inodes (ginode), revision 1 with 256 or 512-byte inodes
+	(ginode_256, ginode_512); one or two inode table blocks per group,
+	two groups; two calls (read and cached path); then clearinode() on
+	the result as pass1.c and inode.c do.  One target per inode size:
+	clearinode() is a memcpy() of MIN(sizeof, EXT2_DINODE_SIZE) bytes,
+	and with the size symbolic CBMC's memcpy() ran out of memory (13
+	GB) before the solver.  The block sits at the end of a
+	constant-size allocation (4096 bytes ran out of memory;
+	-DLOG_BSIZE=1 or 2 for larger blocks).  VERIFIED: ginode() reads
+	the inode's table block and returns its slot, with the 128 bytes
+	fsck uses in the buffer; clearinode() writes only inside the slot.
+	mutant_prefix/ is inode.c before 4151d4238 (VIOLATED: slot and
+	bounds).  mutant_clear/ is fsck.h before 8c143822f (VIOLATED: a
+	struct assignment of 156 bytes clears 28 bytes of the next
+	128-byte inode, or writes past the buffer for the last one of a
+	block; trace: rev 1, inode 24 at offset 896 of 1024).
+
+fsck_ext2fs/checkinode, fsck_ext2fs/checkinode_root
+	checkinode() of pass1.c on one inode of arbitrary content, preen
+	or not, arbitrary answers; getnextinode() and ginode() return
+	separate copies of the same on-disk inode, ckinode() records its
+	call, time() is after the epoch.  checkinode (inodes from
+	EXT2_FIRSTINO): VERIFIED: mode 0 or link count 0 is USTATE and
+	claims no blocks; a NULL DTIME correction reaches the copy that is
+	written back; every change to it is followed by inodirty().
+	mutant_prefix/ is pass1.c before 09bb54d1b, mutant_order/ writes
+	the dtime before ginode() as the #ifdef notyet code did (both
+	VIOLATED).  checkinode_root (the root, -DROOT): VERIFIED: a root
+	with link count 0 is unallocated whatever its dtime, as e2fsck
+	1.47.4 treats it (it leaves the root out of inode_used_map and
+	pass 3 allocates a new one; pass2 does that here).
+	mutant_exempt/ exempts the root from the rule (VIOLATED).
+	Without the time() model, CBMC's time() returned 0 and the
+	correction wrote a dtime of 0; without ftypeok()'s body, a
+	directory could be taken for an unknown type.
+
+fsck_ext2fs/ckinode_facl
+	ckinode() of inode.c on an inode of arbitrary content, with or
+	without EXT2F_COMPAT_EXT_ATTR; iblock(), ginode(), inodirty() and
+	id_func are models.  ADDR walks, inodes whose blocks ckinode()
+	walks.  VERIFIED: id_func sees the e2di_facl block once with id_dup
+	set (unless an earlier block returned STOP), all other blocks with
+	id_dup clear, id_dup clear on return.  mutant_prefix/ is inode.c
+	before 386770fc4 (VIOLATED).

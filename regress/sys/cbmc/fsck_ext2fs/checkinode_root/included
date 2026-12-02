@@ -1,0 +1,2 @@
+sbin/fsck_ext2fs/pass1.c
+sbin/fsck_ext2fs/fsck.h

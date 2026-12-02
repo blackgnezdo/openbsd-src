@@ -1,0 +1,3 @@
+setup.c:sblk.b_bno = super;
+setup.c:havesb = 1;
+utilities.c:bwrite(fd, bp->b_un.b_buf, bp->b_bno, (long)bp->b_size);

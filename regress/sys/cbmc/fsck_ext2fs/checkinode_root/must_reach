@@ -1,0 +1,2 @@
+pass1.c:statemap[inumber] = USTATE;
+pass1.c:(void)ckinode(dp, idesc);

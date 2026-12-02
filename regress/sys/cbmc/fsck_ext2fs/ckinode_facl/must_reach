@@ -1,0 +1,3 @@
+inode.c:idesc->id_dup = 1;
+inode.c:ret = iblock(idesc, n, remsize);
+inode.c:ret = (*idesc->id_func)(idesc);

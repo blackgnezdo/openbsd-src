@@ -1,0 +1,3 @@
+pass1.c:pwarn("DELETED INODE I=%llu HAS A NULL DTIME",
+pass1.c:dp->e2di_dtime = htole32(t);
+pass1.c:(void)ckinode(dp, idesc);

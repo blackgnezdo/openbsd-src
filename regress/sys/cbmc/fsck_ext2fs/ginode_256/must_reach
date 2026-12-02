@@ -1,0 +1,2 @@
+inode.c:return (struct ext2fs_dinode *)
+inode.c:pbp = getdatablk(iblk, sblock.e2fs_bsize);
