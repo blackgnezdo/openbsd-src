@@ -205,22 +205,21 @@ ckinode(struct ext2fs_dinode *dp, struct inodesc *idesc)
 /*
  * The extended attribute block, which any inode may have and which
  * Linux charges to it in e2di_nblock.  Several inodes may share it.
+ * It holds no directory entries: only ADDR walks see it.
  */
 static int
 ckfacl(struct ext2fs_dinode *dp, struct inodesc *idesc)
 {
 	int ret;
 
-	if ((sblock.e2fs.e2fs_features_compat & EXT2F_COMPAT_EXT_ATTR) == 0 ||
+	if (idesc->id_type != ADDR ||
+	    (sblock.e2fs.e2fs_features_compat & EXT2F_COMPAT_EXT_ATTR) == 0 ||
 	    dp->e2di_facl == 0)
 		return (KEEPON);
 	idesc->id_numfrags = 1;
 	idesc->id_blkno = letoh32(dp->e2di_facl);
 	idesc->id_dup = 1;
-	if (idesc->id_type == ADDR)
-		ret = (*idesc->id_func)(idesc);
-	else
-		ret = dirscan(idesc);
+	ret = (*idesc->id_func)(idesc);
 	idesc->id_dup = 0;
 	return (ret);
 }
