@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.98 2026/11/13 06:35:47 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.102 2026/12/01 14:34:15 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -59,7 +59,7 @@ ASN1_SEQUENCE(ROAIPAddress) = {
 	ASN1_OPT(ROAIPAddress, maxLength, ASN1_INTEGER),
 } ASN1_SEQUENCE_END(ROAIPAddress);
 
-/* XXX - This is very similar to vrpcmp() below. Can we dedup? */
+/* XXX - very similar to vrpcmp() below apart from prefixlen. Can we dedup? */
 static int
 roa_ip_cmp(const struct roa_ip *a, const struct roa_ip *b)
 {
@@ -68,24 +68,20 @@ roa_ip_cmp(const struct roa_ip *a, const struct roa_ip *b)
 	if (a->afi < b->afi)
 		return -1;
 	if (a->afi > b->afi)
-		return -1;
+		return 1;
 
 	length = a->afi == AFI_IPV4 ? 4 : 16;
-
-	if ((cmp = memcmp(a->min, b->min, length)) != 0) {
+	if ((cmp = memcmp(a->addr.addr, b->addr.addr, length)) != 0) {
 		if (cmp < 0)
 			return -1;
 		else
 			return 1;
 	}
 
-	/* Inverted comparison: larger prefixes come first. */
-	if ((cmp = memcmp(a->max, b->max, length)) != 0) {
-		if (cmp > 0)
-			return -1;
-		else
-			return 1;
-	}
+	if (a->addr.prefixlen < b->addr.prefixlen)
+		return -1;
+	if (a->addr.prefixlen > b->addr.prefixlen)
+		return 1;
 
 	if (a->maxlength < b->maxlength)
 		return -1;
@@ -247,7 +243,6 @@ roa_parse_econtent(const char *fn, void *obj, const unsigned char *d,
 			res->afi = afi;
 			res->maxlength = maxlen;
 			res->superfluous = superfluous;
-			ip_roa_compose_ranges(res);
 
 			if (last != NULL) {
 				if (roa_ip_cmp(last, res) >= 0)
@@ -291,9 +286,31 @@ static int
 roa_validate(const char *fn, void *obj, struct cert *cert)
 {
 	struct roa *roa = obj;
+	size_t i;
 
-	roa->valid = valid_roa(fn, cert, roa);
+	for (i = 0; i < roa->num_ips; i++) {
+		char buf[64];
+		uint8_t max[16];
+		struct ip_addr *addr = &roa->ips[i].addr;
+		size_t sz = (addr->prefixlen + 7) / 8;
 
+		memset(max, 0xff, sizeof(max));
+		memcpy(max, addr->addr, sz);
+		if (sz > 0 && addr->prefixlen % 8 != 0)
+			max[sz - 1] |= (1 << (8 - addr->prefixlen % 8)) - 1;
+
+		if (ip_addr_check_covered(roa->ips[i].afi, addr->addr, max,
+		    cert->ips, cert->num_ips) > 0)
+			continue;
+
+		ip_addr_print(addr, roa->ips[i].afi, buf, sizeof(buf));
+		warnx("%s: RFC 9582: uncovered IP: %s", fn, buf);
+		goto out;
+	}
+
+	roa->valid = 1;
+
+ out:
 	/* return success for filemode and accounting in the main process */
 	return 1;
 }
@@ -449,6 +466,7 @@ roa_insert_vrps(struct vrp_tree *tree, struct roa *roa, struct repo *rp)
 	}
 }
 
+/* XXX - can we dedup with ccr_vrp_cmp()? asid priority and prefixlen differ. */
 static inline int
 vrpcmp(struct vrp *a, struct vrp *b)
 {
@@ -458,6 +476,7 @@ vrpcmp(struct vrp *a, struct vrp *b)
 		return 1;
 	if (a->afi < b->afi)
 		return -1;
+
 	switch (a->afi) {
 	case AFI_IPV4:
 		rv = memcmp(&a->addr.addr, &b->addr.addr, 4);
@@ -477,6 +496,7 @@ vrpcmp(struct vrp *a, struct vrp *b)
 		return 1;
 	if (a->addr.prefixlen > b->addr.prefixlen)
 		return -1;
+
 	if (a->maxlength < b->maxlength)
 		return 1;
 	if (a->maxlength > b->maxlength)

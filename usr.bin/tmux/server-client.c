@@ -1,4 +1,4 @@
-/* $OpenBSD: server-client.c,v 1.542 2026/11/26 15:59:01 nicm Exp $ */
+/* $OpenBSD: server-client.c,v 1.547 2026/12/01 09:45:30 nicm Exp $ */
 
 /*
  * Copyright (c) 2009 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -658,6 +658,7 @@ server_client_check_mouse_in_pane(struct window_pane *wp, int px, int py,
 {
 	struct window		*w = wp->window;
 	struct window_pane	*fwp;
+	struct style_range	*sr;
 	int			 pane_status, sb_w, sb_pad, separate;
 	int			 pane_status_line, sl_top, sl_bottom;
 	int			 bdr_bottom, bdr_top, bdr_left, bdr_right;
@@ -747,7 +748,7 @@ server_client_check_mouse_in_pane(struct window_pane *wp, int px, int py,
 		    py == wp->yoff - 1 ||
 		    py == wp->yoff + (int)wp->sy)) {
 			/* Floating or separate left, bottom or top border. */
-			return (KEYC_MOUSE_LOCATION_BORDER);
+			goto border;
 		} else {
 			/* Must be inside the pane. */
 			return (KEYC_MOUSE_LOCATION_PANE);
@@ -796,9 +797,16 @@ server_client_check_mouse_in_pane(struct window_pane *wp, int px, int py,
 			}
 		}
 		if (fwp != NULL)
-			return (KEYC_MOUSE_LOCATION_BORDER);
+			goto border;
 	}
 	return (KEYC_MOUSE_LOCATION_NOWHERE);
+
+border:
+	log_debug("mouse on pane %%%u border", wp->id);
+	sr = window_pane_status_get_range(wp, px, py);
+	if (sr != NULL)
+		return (KEYC_MOUSE_LOCATION_CONTROL0 + sr->argument);
+	return (KEYC_MOUSE_LOCATION_BORDER);
 }
 
 /* Check for mouse events on the status lines. */
@@ -932,6 +940,47 @@ not_on_status:
 	return (0);
 }
 
+/* Convert terminal position to window position. */
+static int
+server_client_mouse_window_pos(struct client *c, struct mouse_event *m, u_int x,
+    u_int y, u_int *px, u_int *py)
+{
+	u_int	sx, sy;
+
+	if (m->sideat == 0 && x >= m->sidewidth)
+		x -= m->sidewidth;
+	else if (m->sideat > 0 && x >= (u_int)m->sideat)
+		x = m->sideat - 1;
+	if (m->statusat == 0 && y >= m->statuslines)
+		y -= m->statuslines;
+	else if (m->statusat > 0 && y >= (u_int)m->statusat)
+		y = m->statusat - 1;
+
+	tty_window_offset(&c->tty, &m->ox, &m->oy, &sx, &sy);
+	log_debug("mouse window @%u at %u,%u (%ux%u)",
+	    c->session->curw->window->id, m->ox, m->oy, sx, sy);
+	if (x > sx || y > sy)
+		return (-1);
+	*px = x + m->ox;
+	*py = y + m->oy;
+	return (0);
+}
+
+/* Is this a mouse move event? */
+static int
+server_client_is_mouse_move(struct mouse_event *m)
+{
+	if (m->sgr_type != ' ') {
+		if (!MOUSE_DRAG(m->sgr_b) || !MOUSE_RELEASE(m->sgr_b))
+			return (0);
+		return (1);
+	}
+
+	if (!MOUSE_DRAG(m->b) || !MOUSE_RELEASE(m->b) || !MOUSE_RELEASE(m->lb))
+		return (0);
+	return (1);
+}
+
 /* Check for mouse keys. */
 static key_code
 server_client_check_mouse(struct client *c, struct key_event *event)
@@ -940,13 +989,12 @@ server_client_check_mouse(struct client *c, struct key_event *event)
 	struct session			*s = c->session;
 	struct window			*w = s->curw->window;
 	struct window_pane		*wp, *lwp = NULL;
-	u_int				 x, y, sx, sy, px, py, n, sl_mpos = 0;
+	u_int				 x, y, px, py, sl_mpos = 0;
 	u_int				 b, bn;
-	int				 ignore = 0;
-	int				 modal_drag = 0;
+	int				 ignore = 0, modal_drag = 0;
+	int				 have_pane_position = 0;
 	key_code			 key;
 	struct timeval			 tv;
-	struct style_range		*sr;
 	enum key_code_type		 type = KEYC_TYPE_NOTYPE;
 	enum key_code_mouse_location	 loc = KEYC_MOUSE_LOCATION_NOWHERE;
 
@@ -966,13 +1014,7 @@ server_client_check_mouse(struct client *c, struct key_event *event)
 		x = m->x, y = m->y, b = m->b;
 		ignore = 1;
 		log_debug("double-click at %u,%u", x, y);
-	} else if ((m->sgr_type != ' ' &&
-	    MOUSE_DRAG(m->sgr_b) &&
-	    MOUSE_RELEASE(m->sgr_b)) ||
-	    (m->sgr_type == ' ' &&
-	    MOUSE_DRAG(m->b) &&
-	    MOUSE_RELEASE(m->b) &&
-	    MOUSE_RELEASE(m->lb))) {
+	} else if (server_client_is_mouse_move(m)) {
 		type = KEYC_TYPE_MOUSEMOVE;
 		x = m->x, y = m->y, b = 0;
 		log_debug("move at %u,%u", x, y);
@@ -1053,28 +1095,11 @@ have_event:
 			m->w = lwp->window->id;
 		}
 	} else if (loc == KEYC_MOUSE_LOCATION_NOWHERE) {
-		if (m->sideat == 0 && x >= m->sidewidth)
-			px = x - m->sidewidth;
-		else if (m->sideat > 0 && x >= (u_int)m->sideat)
-			px = m->sideat - 1;
-		else
-			px = x;
-		if (m->statusat == 0 && y >= m->statuslines)
-			py = y - m->statuslines;
-		else if (m->statusat > 0 && y >= (u_int)m->statusat)
-			py = m->statusat - 1;
-		else
-			py = y;
-
-		tty_window_offset(&c->tty, &m->ox, &m->oy, &sx, &sy);
-		log_debug("mouse window @%u at %u,%u (%ux%u)", w->id, m->ox,
-		    m->oy, sx, sy);
-		if (px > sx || py > sy) {
+		if (server_client_mouse_window_pos(c, m, x, y, &px, &py) != 0) {
 			server_client_update_scrollbar_hover(c, type, -1, -1);
 			return (KEYC_UNKNOWN);
 		}
-		px = px + m->ox;
-		py = py + m->oy;
+		have_pane_position = 1;
 		if (w->modal != NULL &&
 		    !window_pane_contains(w->modal, px, py)) {
 			if (lwp == w->modal &&
@@ -1126,13 +1151,6 @@ have_event:
 			if (loc == KEYC_MOUSE_LOCATION_PANE) {
 				log_debug("mouse %u,%u on pane %%%u", x, y,
 				    wp->id);
-			} else if (loc == KEYC_MOUSE_LOCATION_BORDER) {
-				sr = window_pane_status_get_range(wp, px, py);
-				if (sr != NULL) {
-					n = sr->argument;
-					loc = KEYC_MOUSE_LOCATION_CONTROL0 + n;
-				}
-				log_debug("mouse on pane %%%u border", wp->id);
 			} else if (loc == KEYC_MOUSE_LOCATION_SCROLLBAR_UP ||
 			    loc == KEYC_MOUSE_LOCATION_SCROLLBAR_SLIDER ||
 			    loc == KEYC_MOUSE_LOCATION_SCROLLBAR_DOWN) {
@@ -1225,7 +1243,7 @@ have_event:
 			if (c->tty.mouse_drag_status) {
 				c->tty.mouse_drag_x = x;
 				c->tty.mouse_drag_y = y;
-			} else {
+			} else if (have_pane_position) {
 				c->tty.mouse_drag_x = px;
 				c->tty.mouse_drag_y = py;
 			}
@@ -1233,8 +1251,10 @@ have_event:
 		c->tty.mouse_drag_flag = MOUSE_BUTTONS(b) + 1;
 
 		/* Change the pane if the drag did not start on status line. */
-		if (!c->tty.mouse_drag_status && lwp == NULL) {
-			lwp = wp = window_get_active_at(w, px, py);
+		if (!c->tty.mouse_drag_status &&
+		    have_pane_position &&
+		    lwp == NULL) {
+			wp = window_get_active_at(w, px, py);
 			if (wp != NULL)
 				c->tty.mouse_last_pane = wp->id;
 		}
@@ -1379,7 +1399,7 @@ server_client_is_assume_paste(struct client *c)
 {
 	struct session	*s = c->session;
 	struct timeval	 tv;
-	int		 t;
+	long long	 t;
 
 	if (c->flags & CLIENT_BRACKETPASTING)
 		return (0);
@@ -1681,20 +1701,13 @@ try_again:
 		goto out;
 	}
 
-	/*
-	 * No match, try the ANY key.
-	 */
+	/* No match, try the ANY key, unless this is a mouse move. */
+	if (KEYC_IS_TYPE(key, KEYC_TYPE_MOUSEMOVE))
+		goto forward_key;
 	if (key0 != KEYC_ANY) {
 		key0 = KEYC_ANY;
 		goto try_again;
 	}
-
-	/*
-	 * Binding movement keys is useless since we only turn them on when the
-	 * application requests, so don't let them exit the prefix table.
-	 */
-	if (KEYC_IS_TYPE(key, KEYC_TYPE_MOUSEMOVE))
-		goto forward_key;
 
 	/*
 	 * No match in this table. If not in the root table or if repeating
@@ -1832,7 +1845,9 @@ server_client_handle_key0(struct client *c, struct key_event *event,
 	 * blocked so they need to be processed immediately rather than queued.
 	 */
 	if (~c->flags & CLIENT_READONLY) {
-		if (c->message_string != NULL) {
+		if (c->message_string != NULL &&
+		    (event->key != KEYC_MOUSE ||
+		    !server_client_is_mouse_move(&event->m))) {
 			if (c->message_ignore_keys)
 				return (0);
 			status_message_clear(c);

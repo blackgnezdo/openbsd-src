@@ -1,4 +1,4 @@
-#	$OpenBSD: files.hppa,v 1.100 2026/10/26 18:13:00 miod Exp $
+#	$OpenBSD: files.hppa,v 1.102 2026/12/01 18:35:20 miod Exp $
 #
 # hppa-specific configuration info
 
@@ -11,7 +11,6 @@ maxusers 2 8 128
 # "workstation console" routines
 #
 include "dev/wscons/files.wscons"
-file	arch/hppa/hppa/wscons_machdep.c	wsdisplay
 
 include "dev/rasops/files.rasops"
 include "dev/wsfont/files.wsfont"
@@ -186,6 +185,10 @@ file	arch/hppa/dev/apic.c		elroy
 attach	sti at gedoens with sti_gedoens
 file	arch/hppa/dev/sti_sgc.c			sti_gedoens
 file	arch/hppa/dev/sti_pci_machdep.c		sti_pci
+
+device	summitfb: wsemuldisplaydev, rasops8
+attach	summitfb at sti
+file	arch/hppa/dev/summitfb.c		summitfb
 
 attach	siop at gedoens with siop_gedoens
 file	arch/hppa/dev/siop_sgc.c		siop_gedoens

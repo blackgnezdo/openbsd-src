@@ -1,4 +1,4 @@
-/* $OpenBSD: sftp-server.c,v 1.157 2026/11/25 07:07:26 djm Exp $ */
+/* $OpenBSD: sftp-server.c,v 1.161 2026/12/01 10:55:17 djm Exp $ */
 /*
  * Copyright (c) 2000-2004 Markus Friedl.  All rights reserved.
  *
@@ -51,6 +51,9 @@ char *sftp_realpath(const char *, char *); /* sftp-realpath.c */
 
 /* Maximum data read that we are willing to accept */
 #define SFTP_MAX_READ_LENGTH (SFTP_MAX_MSG_LENGTH - 1024)
+
+/* Maximum amount of request or reply data we are willing to queue */
+#define SFTP_MAX_QUEUE_LENGTH (8 * SFTP_MAX_MSG_LENGTH)
 
 /* Our verbosity */
 static LogLevel log_level = SYSLOG_LEVEL_ERROR;
@@ -315,7 +318,35 @@ enum {
 
 static Handle *handles = NULL;
 static u_int num_handles = 0;
+static u_int num_open_handles = 0;
 static int first_unused_handle = -1;
+
+/*
+ * Maximum number of handles that may be open at once, as advertised by the
+ * limits@openssh.com extension, or zero if there is no specific limit.
+ * A few descriptors are held back so that syslog (which needs one for each
+ * message) keeps working when the client holds every handle it can get.
+ */
+static uint64_t
+handle_max(void)
+{
+#if defined(HAVE_GETRLIMIT) && defined(RLIMIT_NOFILE)
+	struct rlimit rlim;
+
+	if (getrlimit(RLIMIT_NOFILE, &rlim) != -1 && rlim.rlim_cur > 5)
+		return rlim.rlim_cur - 5; /* stdio(3) + syslog + spare */
+#endif
+	return 0;
+}
+
+/* Returns non-zero if the client may not open any more handles */
+static int
+handle_limit_reached(void)
+{
+	uint64_t max = handle_max();
+
+	return max != 0 && num_open_handles >= max;
+}
 
 static void handle_unused(int i)
 {
@@ -346,6 +377,7 @@ handle_new(int use, const char *name, int fd, int flags, DIR *dirp)
 	handles[i].flags = flags;
 	handles[i].name = xstrdup(name);
 	handles[i].bytes_read = handles[i].bytes_write = 0;
+	num_open_handles++;
 
 	return i;
 }
@@ -453,10 +485,12 @@ handle_close(int handle)
 		ret = close(handles[handle].fd);
 		free(handles[handle].name);
 		handle_unused(handle);
+		num_open_handles--;
 	} else if (handle_is_ok(handle, HANDLE_DIR)) {
 		ret = closedir(handles[handle].dirp);
 		free(handles[handle].name);
 		handle_unused(handle);
+		num_open_handles--;
 	} else {
 		errno = ENOENT;
 	}
@@ -751,6 +785,9 @@ process_open(uint32_t id)
 	    (flags & (O_CREAT|O_TRUNC)) != 0)) {
 		verbose("Refusing open request in read-only mode");
 		status = SSH2_FX_PERMISSION_DENIED;
+	} else if (handle_limit_reached()) {
+		verbose("Refusing open request: too many open handles");
+		status = SSH2_FX_FAILURE;
 	} else {
 		fd = open(name, flags, mode);
 		if (fd == -1) {
@@ -1085,8 +1122,10 @@ process_opendir(uint32_t id)
 
 	debug3("request %u: opendir", id);
 	logit("opendir \"%s\"", path);
-	dirp = opendir(path);
-	if (dirp == NULL) {
+	if (handle_limit_reached()) {
+		verbose("Refusing opendir request: too many open handles");
+		status = SSH2_FX_FAILURE;
+	} else if ((dirp = opendir(path)) == NULL) {
 		status = errno_to_portable(errno);
 	} else {
 		handle = handle_new(HANDLE_DIR, path, 0, 0, dirp);
@@ -1490,13 +1529,8 @@ process_extended_limits(uint32_t id)
 {
 	struct sshbuf *msg;
 	int r;
-	uint64_t nfiles = 0;
-	struct rlimit rlim;
 
 	debug("request %u: limits", id);
-
-	if (getrlimit(RLIMIT_NOFILE, &rlim) != -1 && rlim.rlim_cur > 5)
-		nfiles = rlim.rlim_cur - 5; /* stdio(3) + syslog + spare */
 
 	if ((msg = sshbuf_new()) == NULL)
 		fatal_f("sshbuf_new failed");
@@ -1509,7 +1543,7 @@ process_extended_limits(uint32_t id)
 	    /* max-write-length */
 	    (r = sshbuf_put_u64(msg, SFTP_MAX_MSG_LENGTH - 1024)) != 0 ||
 	    /* max-open-handles */
-	    (r = sshbuf_put_u64(msg, nfiles)) != 0)
+	    (r = sshbuf_put_u64(msg, handle_max())) != 0)
 		fatal_fr(r, "compose");
 	send_msg(msg);
 	sshbuf_free(msg);
@@ -1652,6 +1686,7 @@ process_extended_copy_data(uint32_t id)
 	}
 
 	/* Process the request in chunks. */
+	status = SSH2_FX_OK;
 	while (read_len > 0 || copy_until_eof) {
 		len = MINIMUM(sizeof(buf), read_len);
 		read_len -= len;
@@ -1678,9 +1713,6 @@ process_extended_copy_data(uint32_t id)
 		}
 		handle_update_write(write_handle, len);
 	}
-
-	if (read_len == 0)
-		status = SSH2_FX_OK;
 
  out:
 	send_status(id, status);
@@ -2004,6 +2036,15 @@ sftp_server_main(int argc, char **argv, struct passwd *user_pw)
 		fatal_f("sshbuf_new failed");
 	if ((oqueue = sshbuf_new()) == NULL)
 		fatal_f("sshbuf_new failed");
+	/*
+	 * Limit the queues so that the backpressure applied by the loop
+	 * below kicks in after a few messages rather than at the sshbuf
+	 * maximum; a client that stops reading its replies must not be
+	 * able to make us buffer an unbounded amount of data.
+	 */
+	if ((r = sshbuf_set_max_size(iqueue, SFTP_MAX_QUEUE_LENGTH)) != 0 ||
+	    (r = sshbuf_set_max_size(oqueue, SFTP_MAX_QUEUE_LENGTH)) != 0)
+		fatal_fr(r, "sshbuf_set_max_size");
 
 	if (homedir != NULL) {
 		if (chdir(homedir) != 0) {
@@ -2060,7 +2101,7 @@ sftp_server_main(int argc, char **argv, struct passwd *user_pw)
 				fatal_fr(r, "sshbuf_put");
 		}
 		/* send oqueue to stdout */
-		if (pfd[1].revents & (POLLOUT|POLLHUP)) {
+		if (pfd[1].revents & (POLLOUT|POLLHUP|POLLERR)) {
 			len = write(out, sshbuf_ptr(oqueue), olen);
 			if (len == 0 || (len == -1 && errno == EPIPE)) {
 				debug("write eof");

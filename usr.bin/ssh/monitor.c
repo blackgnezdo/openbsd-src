@@ -1,4 +1,4 @@
-/* $OpenBSD: monitor.c,v 1.265 2026/11/26 22:16:57 djm Exp $ */
+/* $OpenBSD: monitor.c,v 1.271 2026/12/01 10:28:04 djm Exp $ */
 /*
  * Copyright 2002 Niels Provos <provos@citi.umich.edu>
  * Copyright 2002 Markus Friedl <markus@openbsd.org>
@@ -310,6 +310,10 @@ monitor_child_preauth(struct ssh *ssh, struct monitor *pmonitor)
 	debug_f("user %s authenticated by privileged process", authctxt->user);
 	auth_attempted = 0;
 	ssh->authctxt = NULL;
+#ifdef GSSAPI
+	/* Clear GSSAPI state from process memory; it's no longer needed */
+	ssh_gssapi_delete_ctx(&gsscontext);
+#endif
 	ssh_packet_set_log_preamble(ssh, "user %s", authctxt->user);
 
 	mm_get_keystate(ssh, pmonitor);
@@ -322,6 +326,8 @@ monitor_child_preauth(struct ssh *ssh, struct monitor *pmonitor)
 	while (waitpid(pmonitor->m_pid, &status, 0) == -1) {
 		if (errno == EINTR)
 			continue;
+		pmonitor->m_child_reaped = 1;
+		pmonitor->m_pid = -1;
 		fatal_f("waitpid: %s", strerror(errno));
 	}
 	pmonitor->m_child_reaped = 1;
@@ -375,7 +381,7 @@ monitor_child_postauth(struct ssh *ssh, struct monitor *pmonitor)
 	monitor_permit(mon_dispatch, MONITOR_REQ_SIGN, 1);
 	monitor_permit(mon_dispatch, MONITOR_REQ_TERM, 1);
 
-	if (auth_opts->permit_pty_flag) {
+	if (auth_opts->permit_pty_flag && options.permit_tty) {
 		monitor_permit(mon_dispatch, MONITOR_REQ_PTY, 1);
 		monitor_permit(mon_dispatch, MONITOR_REQ_PTYCLEANUP, 1);
 	}
@@ -908,6 +914,18 @@ mm_answer_authserv(struct ssh *ssh, int sock, struct sshbuf *m)
 		authctxt->style = NULL;
 	}
 
+	/*
+	 * The unprivileged child treats a request for any service other
+	 * than ssh-connection as coming from an invalid user (see
+	 * input_userauth_request()). Make the same decision here, so that
+	 * no authentication method can succeed for it.
+	 */
+	if (strcmp(authctxt->service, "ssh-connection") != 0) {
+		invalid_user = 1;
+		authctxt->valid = 0;
+		authctxt->pw = fakepw();
+	}
+
 	return (0);
 }
 
@@ -1047,23 +1065,12 @@ static int
 key_base_type_match(const char *method, const struct sshkey *key,
     const char *list)
 {
-	char *s, *l, *ol = xstrdup(list);
-	int found = 0;
-
-	l = ol;
-	for ((s = strsep(&l, ",")); s && *s != '\0'; (s = strsep(&l, ","))) {
-		if (sshkey_type_from_name(s) == key->type) {
-			found = 1;
-			break;
-		}
-	}
-	if (!found) {
+	if (!sshkey_match_keyname_to_sigalgs(sshkey_ssh_name(key), list)) {
 		error("%s key type %s is not in permitted list %s", method,
 		    sshkey_ssh_name(key), list);
+		return 0;
 	}
-
-	free(ol);
-	return found;
+	return 1;
 }
 
 int
@@ -1341,6 +1348,9 @@ mm_answer_keyverify(struct ssh *ssh, int sock, struct sshbuf *m)
 		valid_data = monitor_valid_hostbasedblob(data, datalen,
 		    hostbased_cuser, hostbased_chost);
 		auth_method = "hostbased";
+		auth2_record_info(authctxt,
+		    "client user \"%.100s\", client host \"%.100s\"",
+		    hostbased_cuser, hostbased_chost);
 		break;
 	default:
 		valid_data = 0;
@@ -1363,6 +1373,8 @@ mm_answer_keyverify(struct ssh *ssh, int sock, struct sshbuf *m)
 	    (ret != 0) ? ": " : "", (ret != 0) ? ssh_err(ret) : "");
 
 	if (ret == 0 && key_blobtype == MM_USERKEY && sig_details != NULL) {
+		auth2_record_info(authctxt, "signature count = %u",
+		    sig_details->sk_counter);
 		req_presence = (options.pubkey_auth_options &
 		    PUBKEYAUTH_TOUCH_REQUIRED) ||
 		    !key_opts->no_require_user_presence;
