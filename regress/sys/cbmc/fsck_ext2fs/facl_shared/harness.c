@@ -13,9 +13,16 @@
  * model that asserts it is not called (the files have no indirect
  * blocks).
  *
- * Property: every block that pass 1 accepted for the file that stays
+ * getdatablk() is a model for the cleared file's attribute block: an
+ * arbitrary header, a read that may fail.
+ *
+ * Properties: every block that pass 1 accepted for the file that stays
  * (marked in blockmap for it, in range) is still marked in blockmap
- * after the other is cleared, so pass 5 does not free it.
+ * after the other is cleared, so pass 5 does not free it.  When the
+ * cleared file's attribute block was accepted and has a valid header
+ * (read, h_magic) with h_refcount above 0, its h_refcount is one less
+ * afterwards (e2fsck 1.47.4, deallocate_inode()); otherwise it is
+ * unchanged.
  */
 #include <sys/param.h>
 #include <sys/time.h>
@@ -51,6 +58,19 @@ static struct ext2fs_dinode ino[2];
 static daddr32_t kept[3];
 static int nkept;
 static ino_t keep;
+static u_int32_t g_ea;			/* the cleared file's attribute block */
+static struct bufarea eabuf;
+static char eadata[1024];
+
+struct bufarea *
+getdatablk(daddr32_t blkno, long size)
+{
+	__CPROVER_assert(blkno == g_ea && size == sizeof(eadata),
+	    "getdatablk: the cleared file's attribute block");
+	eabuf.b_un.b_buf = eadata;
+	eabuf.b_flags |= B_INUSE;
+	return (&eabuf);
+}
 
 int
 cgoverhead(int c)
@@ -109,7 +129,9 @@ int
 main(void)
 {
 	static struct inodesc idesc;
-	int k;
+	struct ext2fs_xattr_header *h;
+	u_int32_t refs;
+	int k, valid, accepted;
 
 	sblock.e2fs.e2fs_rev = E2FS_REV1;
 	sblock.e2fs.e2fs_inode_size = 256;
@@ -137,6 +159,15 @@ main(void)
 	idesc.id_number = B;
 	(void)ckinode(&ino[1], &idesc);
 
+	/* the cleared file's attribute block, as it is on disk */
+	g_ea = letoh32(ino[keep == A ? 1 : 0].e2di_facl);
+	__CPROVER_havoc_object(eadata);
+	eabuf.b_errs = nondet_bool();
+	h = (struct ext2fs_xattr_header *)eadata;
+	valid = eabuf.b_errs == 0 && letoh32(h->h_magic) == EXT2_XATTR_MAGIC;
+	refs = letoh32(h->h_refcount);
+	accepted = g_ea != 0 && !chkrange(g_ea, 1);
+
 	/* pass 4 clears the other one */
 	memset(&idesc, 0, sizeof(idesc));
 	idesc.id_type = ADDR;
@@ -147,5 +178,11 @@ main(void)
 	for (k = 0; k < nkept; k++)
 		__CPROVER_assert(testbmap(kept[k]),
 		    "clri: a block the other file uses stays allocated");
+	if (accepted && valid && refs > 0)
+		__CPROVER_assert(letoh32(h->h_refcount) == refs - 1,
+		    "clri: h_refcount drops by one");
+	else
+		__CPROVER_assert(letoh32(h->h_refcount) == refs,
+		    "clri: h_refcount unchanged");
 	return (0);
 }

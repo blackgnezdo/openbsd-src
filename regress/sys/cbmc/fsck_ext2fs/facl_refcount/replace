@@ -1,0 +1,10 @@
+getnextinode:model_getnextinode
+ginode:model_ginode
+inodirty:model_inodirty
+time:model_time
+iblock:model_iblock
+getdatablk:model_getdatablk
+reply:model_reply
+pfatal:model_pfatal
+resetinodebuf:model_resetinodebuf
+freeinodebuf:model_freeinodebuf

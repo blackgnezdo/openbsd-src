@@ -59,6 +59,22 @@ acpi/amlprims (cbmc)
 
 Unfixed, no target
 
+sbin/fsck_ext2fs/pass1.c, pass1check (read)
+	A block that is one inode's data and, met later, another's
+	attribute block with a valid header is not reported as DUP:
+	id_dup suppresses the report.  e2fsck 1.47.4 reports it in either
+	order and clones it.  eadups keeps it allocated while either uses
+	it; checkfacl() clears it when the header is not valid, as e2fsck
+	does.  The entries of an attribute block are not checked
+	(e2fsck checks names, values and hashes).
+
+sbin/fsck_ext2fs/setup.c, readsb (read)
+	e2fs_inode_size is not checked.  0 divides by zero; a size above
+	the block makes e2fs_ipb 0 (division by zero in readsb() and
+	ginode()); a size below 128 makes field accesses run into the
+	next inode or past the block.  A check would reject images fsck
+	accepts today: undecided.
+
 sys/isofs/udf/udf_vfsops.c, udf_find_partmaps and handlers (read)
 	The n_pm walk over lvd->maps is bounded neither by mt_l nor by
 	the block; udf_get_spartmap trusts st_size (malloc, bread size,
