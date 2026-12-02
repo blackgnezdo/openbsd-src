@@ -1,0 +1,7 @@
+_atomic_add_int_nv:model_atomic_add_int_nv
+_atomic_sub_int_nv:model_atomic_sub_int_nv
+_atomic_inc_int:model_atomic_inc_int
+_atomic_dec_int:model_atomic_dec_int
+uao_free:model_uao_free
+_rb_root:model_rb_root
+_atomic_cas_uint:model_atomic_cas_uint

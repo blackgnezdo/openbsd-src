@@ -1,0 +1,520 @@
+# Pitfalls met so far, and how to resolve them without escalating
+
+Each entry: what you see, what is behind it, what to do. Grouped by
+where the symptom shows up. All of these were resolved by the
+orchestrator; none needs the user.
+
+Contents
+1. Results that look good and are not
+2. Results that look bad and are not
+3. Cost: time and memory
+4. Loop contracts
+5. Subagent behaviour
+6. Shared framework and environment
+7. Fixes and mutants
+8. What the checker does not look at
+
+## 1. Results that look good and are not
+
+**VERIFIED, few or shallow anchors.** The proof may cover only the
+early exits. A loop bound that is too small cuts paths silently unless
+`--unwinding-assertions` fires; `cbmc.sh` always passes it, but anchors
+are the only check that the interesting code ran. Require anchors in
+distinct deep cases and reject entry-level ones.
+
+**VERIFIED, with a function on the NOBODY line that should have had
+an effect.** A bodiless function returns an arbitrary value and
+touches nothing. If it should fill an out-parameter, the caller reads
+whatever was there; if it should free or consume an object, the leak
+check and use-after-free checks are blind to it. Go through the line
+name by name: hardware access, logging and counters are fine;
+anything with an out-pointer or ownership needs a model in the
+harness.
+
+**VERIFIED after the subagent shrank the problem.** Look for a
+smaller size macro, a lower segment count, a lookup model that returns
+NULL, a dropped `--memory-leak-check`, an emptied `loops` file. Each
+can be legitimate. Each must be in the harness comment and the README
+entry, and you must check that the defect classes the target is for
+still fit (a 6-byte request was enough for the LCP defect; a bound of
+4 would not have been).
+
+**VERIFIED because an assumption is too strong.** The harness comment
+lists what callers guarantee. Open the callers. If a caller can pass
+something the harness excludes, either widen the harness or add the
+caller as its own target that proves the guarantee.
+
+**VERIFIED with a model that discards the property.** `MEMCPY_TRACK`
+checks both regions and stores nothing; a `model_bcopy` that asserts
+ranges copies nothing; the pool model zeroes mbufs. Content-dependent
+bugs (validate a byte, re-read it through a copy) and uninitialised
+reads are then invisible to CBMC. The native engine covers some of
+this only if the model does real work natively.
+
+**Native FINDING on the harness postcondition, not on the memory
+error.** The fuzzer reaches the cheapest failing assertion first. To
+show the sanitizer report on a pre-fix source, add a seed in
+`native/seeds/<target>/`. The seed is the byte stream of nondet draws
+in call order, including the return values of bodiless functions
+(timeout_add_sec in arpinit drew the first 4 bytes of
+netinet/arp_rtrequest's seed); a harness change can shift it.
+
+**Native CLEAN after 20 seconds.** The fuzzer may not have reached the
+case. Check the native anchors; rerun with a longer time and
+`NATIVE_SEED=2`, `3`. Tags that need specific multi-byte values are
+rarely reached without a seed input in `native/seeds`.
+
+**Mutant VIOLATED, for the wrong reason.** A mutant can fail on an
+unwinding assertion or on an old unrelated failure. `suite.sh -m`
+prints the first failed properties of each mutant under its line
+(and keeps the full log with `SUITE_LOGDIR`); one of them must be the
+access the removed check protected.
+
+**Concrete inputs in a report that the code rejects.** `cbmc.sh`
+prints no trace, so subagents derive inputs by reading, and get them
+wrong: the arp_rtrequest report gave sa_len 20 for a gateway that
+both versions reject below sizeof(struct sockaddr_dl) = 32, and the
+nd6_rtrequest report repeated the same error (it is 32: sdl_data is
+24 bytes). Put struct sizes the inputs depend on in the brief. The
+result stood; the inputs did not. Check every reported input against
+each guard on the path, or reproduce it natively. Run with CBMC_TRACE=1 for a counterexample.
+
+**VACUOUS where VIOLATED was expected, on a scratch or pinned copy.**
+The cover run stops at an out-of-bounds write, so anchors after it are
+unreached. suite.sh runs mutants with CBMC_NO_COVER=1 and sees
+VIOLATED; a direct cbmc.sh run on the same copy can say VACUOUS. Read
+the failed properties, not only the RESULT word.
+
+**A must_reach anchor on the line a mutant removes.** cbmc.sh tests
+VACUOUS before VIOLATED, so the mutant comes back VACUOUS. Anchor only
+text every mutant keeps, and cover the removed line with an exact
+postcondition (net/rtm_output_cached asserts the result code).
+An anchor on the continuation line of a multi-line condition is never
+reached either: coverage counts the condition's first line.
+
+**VACUOUS on a target for a patch that is not in the tree.** The
+anchors are on lines only the patched file has. Run with
+`CBMC_OVERRIDE_DIR` pointing at the patched copy, and say in the
+target's README entry which directory it needs until the patch is
+committed.
+
+**A fix's mutant UNQUALIFIED although the fix matters.** The mutant
+removed a test but left the change unobserved: without its
+`refs == 0` test, `uao_list_ref` still bumped the dead object's count
+and then returned NULL, so nothing used it. Make the mutant restore
+the pre-fix behaviour (an unconditional `uao_reference`); it then
+fails with the double free.
+
+**A harness that probes one function to pick its model of another.**
+`udv_detach_mt` modelled `udv_attach`'s increment as locked or not
+according to whether `udv_reference` takes the lock. A fix to
+`udv_attach` alone left the probe, and the result, unchanged. When a
+fix changes code that a harness copies or probes, write a target that
+calls the real fixed function.
+
+## 2. Results that look bad and are not
+
+**Native FINDING on signed overflow in a nondet time or counter.**
+cbmc.sh runs CBMC with --no-standard-checks; the native engine's UBSan
+still checks overflow, so an arbitrary time_t plus a constant fails
+there only. Bound such draws (arp_consumers: times below 2^40) and say
+so.
+
+**The m_freem model of netinet/arp_rtrequest in a target with a hold
+queue.** It asserts m_nextpkt is NULL and returns NULL; ml_purge calls
+m_freem on queued packets. Return m_nextpkt as the kernel does
+(netinet/arp_consumers).
+
+**`rw_status` and `splassert_fail` on the NOBODY line.** They come
+from NET_ASSERT_LOCKED under DIAGNOSTIC: no out-parameter, and
+splassert_fail does not end the path. Harmless.
+
+**A NULL dereference in a statistics or counter helper.**
+`ip6stat_inc`, `tcpstat_inc` and friends are header inlines over a
+per-CPU array the harness never allocates. Put `counters_inc`
+(and `counters_add`) in `nobody`.
+
+**Hundreds of failures after adding a loop contract.** The code after
+the loop runs from an arbitrary state that satisfies only the
+invariant. A pointer the invariant does not pin (a softc, the mbuf's
+fields) is arbitrary there. Strengthen the invariant; these are not
+kernel failures.
+
+**"pointer outside object bounds" on a `union` member.** CBMC treats
+access through a pointer to a union as access to the whole union.
+See README "Known limits of the checker" (slack bytes).
+
+**Arbitrary values read through `ip->i_e2fs` or `ip->i_e2din`.** This
+is a CBMC 6.8 bug: a non-first member of a union of pointers, read
+through a pointer to the struct, comes back arbitrary (inode_u in
+ufs/inode.h), and writes can go to `invalid_object`. The root cause
+is in `field_sensitivityt::apply_byte_extract`; the fix in the open
+diffblue/cbmc#9447 is equivalent, and a patched build was tested.
+Workarounds, in order of preference:
+- `#define union struct` before including the kernel file, if nothing
+  relies on the members aliasing (ext2fs/symlink_makeinode,
+  getattr_times).
+- `--no-simplify` in `opts`. It crashes CBMC with
+  `__CPROVER_havoc_slice`, and on dinode writes, in
+  `lower_byte_update`.
+
+Confirm the bug with a minimal repro before blaming the kernel.
+
+**UNQUALIFIED with `--stop-on-fail`.** `cbmc.sh` misparses CBMC's
+stop-on-fail output. Read the FAILURE lines, not the RESULT word.
+
+**`CBMC_TRACE` summary shows a trace that is not the violation.** It
+can print a no-body marker trace. The trace of the violated assertion
+is in `trace.out`.
+
+**Leak reported for a static or model object.** Models must use
+static objects or free what they allocate; the leak check sees
+`CBMC_NEW` objects since the fix in `cbmc_harness.h`. The same holds
+for harness scaffolding the code never frees (socket, inpcb, tcpcb in
+netinet/tcp_pulloutofband): only "memory never freed" fails. Make it
+static.
+
+**Native FINDING from a counting model of pool_get or pool_put.**
+`replace` does not apply natively to functions `common/` defines; the
+common pool runs and the model's counter never moves. Guard the count
+assertions with `#ifndef NATIVE_SHIM_H`, or define `pool_get` as a
+macro for the model after `<sys/pool.h>`. Hit twice in one round.
+
+**Native FINDING on a field CBMC saw as zero.** `CBMC_NEW` memory is
+0xbe natively. Set every field the code reads (`m_next`,
+`m_nextpkt`).
+
+**VIOLATED in `counters_inc` although it is in `nobody`.** The file is
+in `sources`, so its copy of the header inline is `counters_inc$link1`,
+which `nobody` cannot name. `#include` the file instead (tcp_subr.c in
+netinet/tcp_reass).
+
+**CBMC_TRACE stops on the harness's own assertion.** The first failed
+property can be the check of the constructed entry state. Fix the
+construction and trace again; only a trace ending in kernel code or a
+postcondition is evidence.
+
+**A mutant UNQUALIFIED under `suite.sh -m`.** Nothing failed: the
+change is equivalent under the properties (tcp_reass SEQ_GEQ,
+tcp_sack_holes "lastack = th_ack"). Add a distinguishing property or
+drop the mutant and say so; it is not a framework fault.
+
+**`conflicting function declarations 'log'`.** The kernel's `log()`
+collides with CBMC's builtin `log(double)`. `#define log
+kern_log_model` before the includes, or put `log` in `nobody`.
+
+**VACUOUS on a target nobody touched.** A shared model gained a body
+(a `strlcpy` loop now needs unwinding). Add the `--unwindset` the HINT
+names, or replace the function in that target.
+
+**A failure only on pointer arithmetic, nothing dereferenced.** This
+is the UB class (see SKILL.md, "Deciding what is a finding"; steps in
+the README, "When the only failures are pointer arithmetic"). With
+the data at the end of its object every pointer formed past the data
+is visible, including constant-offset tests: `frm + 4 > efrm` fails
+once `frm == efrm`. A prediction of three failing tests from reading
+came back as nine. In the kernel the pointer leaves its object only
+when the data ends its buffer, so the class stays "no memory effect";
+do not count the extra failures as extra findings.
+
+**"panic reached" on a MUTEX_ASSERT_LOCKED.** mtx_enter without a
+body leaves the mutex looking unheld. Model mtx_enter/mtx_leave to set
+and clear mtx_owner (netinet/igmp_input).
+
+**A leak of the harness's own object.** Every CBMC_NEW object is
+leak-checked: free it on every exit path of main, early returns
+included.
+
+**A mutant that stays VERIFIED.** The removed check may be redundant
+with a later one (igmp's IGMP_MINLEN test and its m_pullup). Mutate the
+check that actually guards the access, preferably by one (minlen - 1),
+rather than deleting a block.
+
+**A pool model that the native build ignores.** native.sh links
+common/stubs_pool.c's pool_get, not a harness model named in replace
+(netinet/arp_input); name the model model_pool_get with a replace line
+for CBMC, and set pr_size so the native stub allocates enough. Raising
+MC_MAXLEN needs mc_copy.0 unwound to at least MC_MAXLEN + 1.
+
+**cbmc crashes (exit 134, boolbv_map.cpp) with a loop-bounds HINT.**
+A table the harness defines after including the kernel file that
+declares it as an incomplete extern array (inetsw, ip_protox): define
+it before the include.  The error text is only in cover.out.
+
+**cbmc aborts (boolbv width invariant) on a table read at a symbolic
+index.** `iftovt_tab[]` through IFTOVT. Replace IFTOVT and VTTOIF by
+harness macros with the same mapping.
+
+**Two kernel files that both include ufs/inode.h.** It has no include
+guard, so one target can include only one of them. Keep one file per
+target, or include verbatim copies of the other file's functions and
+add a `check_copies.sh` that diffs them against the tree
+(ext2fs/symlink_makeinode).
+
+**__CPROVER_assert with a non-literal message** (a helper's parameter)
+aborts goto-cc; use a literal, or a macro.
+
+**The contract models are stricter than the kernel in places:**
+mbufcontract.h's m_free asserts non-NULL, the kernel's accepts NULL.
+
+**A model renamed around an include loses its prototype.** With
+#define m_pullup mc_m_pullup around #include "mbufcontract.h", the
+kernel's own prototype in sys/mbuf.h is read under the rename too, and
+the include guard keeps it from coming back: a kernel file included
+later calls m_pullup undeclared, as returning int, and the pointer is
+truncated to 0 (net/pfsync_input: a leak that was the harness's).
+Define the model before including the kernel file, or declare the
+real name again after the #undef.
+
+**A length check ahead of m_pullup is redundant with it** (igmp,
+carp): mutate the length passed to both, not the check alone.
+
+## 3. Cost: time and memory
+
+Start from the `PHASE` line, not from the HINT text alone.
+
+**OOM, `vars=0`, symex a few seconds.** An object of symbolic size
+read through a struct pointer. Constant size, data at the end.
+
+**Symex minutes, loops listed are library loops.** Real mbuf code or
+byte-copy loops below the parser. Use `common/mbufcontract.h`; under
+CBMC it has no loops.
+
+**Symex or vars scale with a loop bound of the function under test.**
+Loop contract (section 4). Case-splitting on the input length did not
+help: the largest single case was as expensive as the whole.
+
+**Solver-bound at 1–4M variables with everything above done.** Options
+that worked: split at an interface; shrink the packet to what the
+anchors need (count the bytes each anchor needs and add them up);
+`MC_COPY_LOOP` when no loop contract is involved. An external
+CaDiCaL gave 1.3–1.6 times on one target and cannot be used for the
+coverage run. Raising the timeout past about 15 minutes has not once
+turned a timeout into a result.
+
+**Symex explodes after a contracted loop.** An unpinned pointer
+(`sc`) after the loop makes every later dereference a case split over
+all objects. Pin it in the invariant (`sc == 0`).
+
+**bcmp/bcopy of up to 255 bytes at a symbolic offset.** The byte
+loops took 2.8 million variables and timed out. A region-check model
+(replace __builtin_bcmp / __builtin_bcopy; assert r_ok/w_ok of all n
+bytes, guard n == 0, real loops natively) keeps the bounds property
+and drops contents (netinet6/nd6_consumers).
+
+**Two segments is the limit for the real mbuf code.** Three took
+`m_pullup` past 150 s. Do not ask for more; the contract models are
+also two-segment.
+
+**Sequence-number lists time out with a symbolic base or order.**
+tcp_update_sack_list: symbolic rcv_nxt 250 s timeout, constant 11 s;
+every symbolic list order tried timed out. tcp_sack_holes: 3 holes
+and 2 blocks timed out (default solver at 600 s, cadical at 1500 s);
+1 block took 700 s with cadical. Use a constant base that puts the wrap inside the data, a fixed
+order, one loop step from any invariant state, and state the gaps.
+
+## 4. Loop contracts
+
+README section "When a run exhausts time or memory", item 3, has the
+recipe. Additional judgement:
+
+**When not to use one.** The loop body allocates (the `m_pulldown`
+model inside the PPPoE tag loop: `assigns` cannot name objects that do
+not exist before the loop). The invariant would need to describe data
+not yet visited (pass 2 of a validate-then-act pair relying on pass 1
+having checked the whole chain). In both cases use `--unwindset` on a
+small packet and write the bound down. Do not let a subagent spend a
+budget discovering this again.
+
+**goto-instrument dies with no message.** A typedef name in a clause
+(`u_char`). Use builtin type names.
+
+**A clause seems to have no effect.** `__CPROVER_pointer_object`,
+`__CPROVER_pointer_offset`, `__CPROVER_dynamic_object` in a clause
+become bodiless calls; they show on the NOBODY line.
+
+**`sizeof(struct T)` is "incomplete type" in a clause.** Use the
+number.
+
+**"Inner loop ... unwind it first".** A callee of the contracted loop
+contains a loop; a `do { } while (0)` macro counts. Replace the callee
+by a loop-free model. A loop contract on the callee's loop inside
+another contracted loop has crashed goto-instrument.
+
+**The contracted loop's body appears twice.** The transformation
+copies the body (base and step). A nested uncontracted loop is then
+unwound in both copies, and `CBMC_DRY=1` lists one id where the run
+shows two. Give both ids an `--unwindset`, or bound the nested loop's
+data.
+
+**Invariant on a pointer the loop writes.** `<` and `>` on a havocked
+pointer fail as cross-object comparisons. Equalities against a ghost
+end pointer work (`netinet6/nd6_options` generates 63 of them); the
+clause is long and slow to check. Keep the ghost in the harness.
+
+**"invariant before entry" fails.** Code before the loop changed what
+the invariant ties to (an `m_adj` that trims `m_pkthdr.len`). Derive
+the constant from the code before the loop, or tie the invariant to a
+ghost the harness sets after that code would have run.
+
+**"invariant preserved" fails with no trace.** Remove conjuncts one at
+a time on `CBMC_NO_COVER=1` runs.
+
+## 5. Subagent behaviour
+
+**"Waiting on its own background work" for a long time.** Normal when
+a run exceeds the tool's foreground limit. It becomes a stall when
+the subagent started a second run, killed the first, or waits on a
+job that a container restart removed. Check `uptime` and its NOTES;
+relaunch from the notes if the container restarted.
+
+**Budget used up on configuration errors.** Brief did not require
+`CBMC_DRY=1`, or the error is one a dry run cannot see (link
+conflicts, NOBODY effects). Add the pattern here and to the README.
+
+**The subagent reports your own activity as suspicious.** It sees
+other cbmc processes and commits to shared files. Expected; ignore.
+
+**The subagent "fixed" the kernel in its scratch copy to get
+VERIFIED.** Useful as evidence. The fix that goes in the tree is
+yours to write and review.
+
+**The report's table and the tree disagree.** The tree wins. Rerun.
+
+**Background runs started with `&`, or a cbmc.sh wrapped in
+`timeout`.** Both happened in one round despite the rules; the
+wrapped run was killed and counted. The brief now says how to wait.
+
+**Harness comments that cite "the brief" or "the report".** Rewrite
+before committing; the comment must stand alone.
+
+**The brief stated a caller guarantee wrongly** (call order of
+tcp_del_sackholes and tcp_sack_option; rcv_laststart < rcv_lastend,
+which a FIN without data breaks). The subagents followed the tree and
+said so, which is what the "tree is right" clause is for. Grep call
+order and degenerate values before writing a guarantee into a brief.
+
+**A cheaper model keeps failing on one target.** Count attempts: after
+two, the obstacle is the framework or the brief, not effort. Take the
+target yourself far enough to find which, fix that, then delegate
+again. PPPoE took three delegations because the first two obstacles
+(loops in the models, loop ids) were framework problems.
+
+## 6. Shared framework and environment
+
+**After any edit to `common/`, `cbmc.sh`, `native.sh`, `suite.sh`,
+`loopmap.py`:** `sh selftest/run.sh` (about 3 minutes) and
+`sh suite.sh -m` (the plain suite takes over half an hour and the
+mutants add to it; run it in the background with `SUITE_LOGDIR` on
+the scratchpad so a restart loses only the unfinished part).
+
+**Editing a script that a running suite executes.** sh reads a
+script as it runs it: an edit to `suite.sh` or `cbmc.sh` under a
+running suite makes the old process continue at its old byte offset
+in the new text. Keep the new version aside until the run ends, or
+stop the run first.
+
+**Container restart.** Background jobs and subagents die; the working
+tree and the scratchpad have survived every time so far, installed
+packages too. Check `git status`, the scratch NOTES files, and
+`which cbmc cadical`.
+
+**The scratchpad is not durable.** Anything the user must keep goes
+in the repository or in the reply.
+
+**Contention.** With four or five subagents each running cbmc, quiet
+timings double. Do not conclude that a framework change made targets
+slower from a loaded run.
+
+**Stop-hook pressure.** The hook asks for a commit whenever the tree
+is dirty. Subagents' in-progress directories and embargoed fixes stay
+uncommitted; answer in one line.
+
+**README growth.** Every round adds rules.**Code that is not in the tree** (KASAN from another branch). Prove
+the arithmetic in a standalone C file run with `cbmc file.c
+--function check_*`, and analyse the rest against the tree's code
+that it hooks into (vfs_biomem.c, vfs_bio.c). Say which parts were
+checked by the model and which by reading.
+
+**Patches arriving as text from another session.** Save the messages
+to scratch files before delegating; the subagent cannot see your
+context. Diff each patch against any commit already on the branch
+(patches 1-5 of the ext2 series were this branch's commits, reordered).
+Messages to a session on the user's computer may be refused
+(`elevated_session_untrusted_device`); write the reply to a file and
+give it to the user.
+
+**A background command stops at the limit it was given.** A
+`timeout` of 600000 on a background run stops it at 10 minutes, not
+the default 30. Give a sweep of several targets an explicit
+long limit.
+
+ When a section stops being
+a recipe a small model can follow top to bottom, restructure it
+rather than append; the brief names sections, so keep section titles
+stable.
+
+## 7. Fixes and mutants
+
+**Conventions.** `mutant/`: current source with one check removed.
+`mutant_prefix/`: the source before a fix. Both must be VIOLATED
+under `suite.sh -m`.
+
+**After a kernel fix,** rebuild `mutant/` from the fixed source,
+otherwise it carries the old defect and fails for that reason.
+
+**Fix shape.** Prefer the form the neighbouring code uses
+(`kcs_recvmsg` for `smic_recvmsg`). If the proof framework makes one
+form easier to test, that is not a reason to choose it.
+
+**"This check can never fire."** Look for every way into the code,
+`goto` labels included, before believing it: the rtm_output family
+check is dead for RTM_CHANGE and live for RTM_ADD's `goto change`.
+Read the commit that added it (SKILL.md, "Before changing a check").
+
+**A sweep report's claims.** The sibling sweep after e3dbf88825a
+listed a missing family check in nd6_na_input; nd6_lookup has it.
+Its other claims held. Verify each before building on it.
+
+**Same pattern elsewhere.** After a finding, have a subagent read
+sibling functions for the pattern (the IPCP and IPv6CP option
+handlers after the LCP one) and report candidates without building
+targets.
+
+**Commit order for a public fix:****Cleanup that changes state before it releases.** ext2fs_makeinode's
+`bad:` path sets `v_type = VNON` and then `vput`s; `ext2fs_truncate`
+returns 0 for VNON, so data written before the failure (a long
+symlink target) is never freed. A patch that moves work ahead of a
+later failure point makes such paths reachable with state the old
+cleanup never saw. Check what the cleanup's callees do with the state
+set just before them.
+
+ kernel fix alone; then the target
+with `expect` VERIFIED and `mutant_prefix/`. For an embargoed one see
+SKILL.md.
+
+## 8. What the checker does not look at
+
+So that a VERIFIED is not read as more than it is:
+
+- Arithmetic: `cbmc.sh` runs `--pointer-check` (which brings the
+  bounds checks), unwinding assertions and what `opts` adds
+  (`--memory-leak-check`, `--div-by-zero-check`). Signed overflow,
+  narrowing conversions and shifts are not checked. A truncation is
+  found only when it leads to an out-of-bounds access
+  (`msg_copyout`).
+- Uninitialised reads: only natively, with `NATIVE_SAN=msan`, and
+  only for copies to user space.
+- Interrupts, other threads, locks, sleeping: not modelled, except
+  where a target models a sleep point explicitly (`sysv/shm`,
+  `sysv/semop`) or uses explicit interleaving (`concurrency.md`).
+- Atomic operations: on amd64 they are inline asm that CBMC ignores
+  without a warning. A target whose code uses `atomic_*` needs models
+  in `replace`.
+- Sizes beyond the bounds in the harness comment.
+- Paths cut by a model.
+- The models themselves: `common/mbufcontract.h` states what the mbuf
+  functions promise, and nothing mechanically ties those statements
+  to the `net/mbuf_*` proofs of the real functions.
+- Counterexample inputs: only with `CBMC_TRACE=1` (one extra run);
+  otherwise `cbmc.sh` prints failed properties, not traces.

@@ -1,0 +1,174 @@
+Open findings and observations from the proof targets.
+
+One entry per item: where, what, how it was established, what is
+undecided.  Remove an entry when the fix is committed and its target
+has a mutant_prefix/.  "read" = established by reading the source
+only; "cbmc" / "native" = reproduced by that engine.
+
+Fixed on this branch and not upstream
+	As of the merge of origin/master (0805a0844, upstream tip
+	8845c060b), these kernel commits of this branch are not in
+	upstream (checked by applying each in reverse to upstream).
+	e3dbf8882, 96dde7faa, 569b20305	arp_rtrequest gateway checks
+	12a68fffb	arplookup proxy entries need RTF_LLINFO, AF_LINK
+	ad7fd44ef	nd6_rtrequest gateway check
+	089ef3708	nd6_ns_input proxy entries need rt_llinfo
+	6ca40947c	nd6_options length before the pointer
+	c96dfb7c1	ip6_process_hopopts pointer outside the option area
+	bc9869d9a	route6_input Parameter Problem pointer
+	919b4452a	bpe_add_addr endpoint inside the request
+	d415e63fa	pfsync_input header length below the header's size
+	584889ed7	rtm_setmetrics/rtm_getmetrics expiry overflow
+	284374d1b	rtm_xaddrs pointers past the message
+	f3ca3aa5c	ieee80211_parse_rsn_body pointer formation
+	bb2c37b4a	m_dup1 packet header mbuf
+	76f5dd290, 916018f12	ipmi SMIC loop bound, BMC reply length
+	1eb9b557e	acpimadt_validate entry header
+	3eb637104	udf_getfid fragment lengths
+	9a103f788, c05d2c931, f61f24bf6	udf_vget entry lengths,
+			udf_mountfs block size, metadata and root
+			entries, um_stbl on failure
+	a8b853ca1, 6eb817310	ext4 extent headers, callers' path and buffers
+	ea2c5c7ef	ext4 holes and unwritten extents read as zeros
+	72de2a7d3	ufs_dirbad read-only from mnt_flag
+	c4c826265	ext2fs directory entries in lookup and readdir,
+			readdir buffer at MAXBSIZE
+	Upstream has, in the same form: 0c58720fc (pfsync peer reads,
+	targets net/pfsync_in_clr, _ins, _tdb), 01fea79e8 and 0615bc1fb
+	(pf tags, /0 mask; 34d59093f, 5260cd972 here), 2f6d8ba00
+	(icmp6_redirect_input, 5d53f1e73 here); in another form:
+	981d5bb7b (msg_copyout, ulmin; c36507b4f here), 77a3fab0d
+	(usbd_open_pipe_intr; 065cab7e9 here).
+	Upstream fixed, found by targets here: a422af587 (pppoe
+	MAX_PAYLOAD tag length, net/pppoe_disc), 113459e8e (sppp option
+	length below 4, net/sppp_lcp_rcr); both targets VERIFIED now,
+	mutant_prefix/ VIOLATED.
+
+Unfixed, with a failing target
+
+ffs/mountfs (cbmc)
+	ffs_mountfs() trusts superblock geometry: fs_sbsize smaller than
+	struct fs; fs_fsize 0; fs_cssize reaching a panic; fs_bsize
+	against fs_frag * fs_fsize overflow; fs_ncg overflow.
+	Undecided: whether to draft validation (an ffs_validate), and
+	whether a reachable panic() on a corrupt image is a finding.
+
+acpi/amlprims (cbmc)
+	The AML primitive readers read past the end of the scope; the
+	interface carries no bound.  A fix changes the interface.
+
+Unfixed, no target
+
+sys/isofs/udf/udf_vfsops.c, udf_find_partmaps and handlers (read)
+	The n_pm walk over lvd->maps is bounded neither by mt_l nor by
+	the block; udf_get_spartmap trusts st_size (malloc, bread size,
+	bcopy) and rt_l (entries[] walk).  udf/mountfs models this part.
+	um_vat is not freed on udf_mountfs's failure path either.
+
+sys/dev/acpi/acpimadt.c, acpimadt_attach (read)
+	ioapic_find_bybase() result dereferenced without a NULL test.
+
+sys/net/rtsock.c, rtm_xaddrs (read)
+	A break ends the validation loop early, leaving later sockaddrs
+	unchecked.  Undecided: removing it may reject messages routing
+	daemons send today.
+
+sys/dev/ipmi.c (read)
+	kcs_wait() loops with no bound while the device holds IBF.
+	smic_recvmsg() counts a byte in c_rxlen when the read failed.
+	SMIC start/end status checks only print in debug builds.
+	kcs_recvmsg() and smic_recvmsg() accept an over-long reply as a
+	truncated success if the device then reports ready.
+
+sys/netinet/tcp_input.c, tcp_sack_option (cbmc, from netinet/tcp_sack_holes)
+	The first-hole path makes the hole [th_ack, sack.start), empty for
+	a block that starts at th_ack (ACK A with SACK [A, B), after
+	tcp_del_sackholes emptied the list).  Only the head hole can be
+	empty; tcp_sack_output skips it.  The target allows it
+	(EMPTY_HEAD_OK 1; 0 is VIOLATED with that input).  snd_numholes is
+	stale only for an empty list (tcp_timer_freesack does not reset
+	it), and is not read there.  rcv_lastsack keeps last end <
+	rcv_lastsack <= snd_max (VERIFIED); by reading it is not always the
+	highest sacked number.  cur->dups can exceed tcprexmtthresh (read).
+
+sys/netinet/tcp_input.c, tcp_flush_queue (read, from netinet/tcp_reass)
+	The t_state == TCPS_SYN_RECEIVED test follows the return for
+	!TCPS_HAVEESTABLISHED, so it is never true.  A FIN on a queued
+	entry is dropped when a new segment covers that entry or is
+	dropped as its duplicate; the peer retransmits it.
+
+sys/netinet/tcp_input.c, tcp_update_sack_list (native, from
+netinet/tcp_update_sack_list with SEGMIN 0)
+	An out-of-order FIN without data (tlen 0, th_seq > rcv_nxt) is
+	passed as laststart == lastend and stored as an empty block 0,
+	which is then reported in the SACK option.  The sender's
+	tcp_sack_option drops it (SEQ_LEQ(end, start)), so it only takes an
+	option slot.  Not confirmed by CBMC.
+
+sys/netinet6/ip6_input.c, ip6_process_hopopts (read)
+	Returns -1 after icmp6_error() without clearing *mp, contrary to
+	its comment; the one caller does not read *mp after -1.
+
+sys/net80211/ieee80211_input.c, ieee80211_parse_rsn_body (read, from
+net80211/rsn_parse)
+	rsn_npmkids is a u_int8_t (ieee80211_priv.h) and receives the
+	16-bit PMKID count: a count of 256 or more is truncated, and the
+	group management cipher is then read from inside the PMKID list.
+	Bounds hold (the target's postcondition); a parsing mismatch
+	only.
+
+sys/netinet6/nd6_nbr.c, nd6_ns_input (read, from netinet6/nd6_proxy)
+	proxydl = satosdl(rt->rt_gateway) is used by nd6_na_output after
+	rtfree(rt).  The table's reference keeps the gateway alive unless
+	the route is deleted in between; deletion needs the exclusive net
+	lock and nothing on the path sleeps, and nd6_cache_lladdr (no body
+	in the target) deletes only routes that fail the proxy tests.  No
+	path found; the target cannot exclude one.
+
+sys/netinet/ip_icmp.c, icmp_reflect (read, from netinet/icmp_reflect)
+	m_resethdr(m) deletes the packet's tags before ip_srcroute(m)
+	looks for PACKET_TAG_SRCROUTE, so a reflected echo, timestamp,
+	mask or information request never carries the reversed source
+	route.  Functional only; source-routed packets are refused unless
+	net.inet.ip.sourceroute is set.  Undecided: intended or not.
+
+sys/netinet6/icmp6.c, icmp6_redirect_input (read)
+	icmp6len comes from ip6_plen, 0 for a jumbogram; ip6_exthdr_get(
+	&m, off, 0) then guarantees no bytes and the redirect's fields are
+	read beyond that.  Needs a packet of 65536 bytes or more; not
+	covered.
+
+sys/net/pf_ioctl.c, pf_statelim_add (read)
+	The sibling of pf_sourcelim_add without the masks; no target.
+
+sys/net/pf_table.c, pfr_attach_table/pfr_detach_table (read)
+	Table reference counting on the rule and DIOCADDTABLE paths is
+	modelled in pf/pf_sourcelim_add, not proven.
+
+Gaps in the targets themselves
+
+netinet/tcp_dooptions
+	The native engine never reaches tcpstat_inc(tcps_rcvgoodsig);
+	CBMC does.  Cause not diagnosed.
+netinet/ip_dooptions
+	Native run VACUOUS in the default time: the source-route forward
+	anchor is not reached.
+net/pppoe_disc
+	Native run VACUOUS (5 anchors unreached, also at 300 s and on
+	mutant_prefix/); the expect.native FINDING recorded when the
+	target was added did not reproduce at that commit either.
+net/mbuf_split
+	The cluster/reference path and its recursion are covered
+	natively only.
+net/pppoe_disc, net/sppp_lcp_rcr
+	Bounded to 26 and 24 bytes; no loop contract fits (README "When
+	a run exhausts time or memory").
+netinet6/ip6_hopopts_input
+	Packets of up to 56 bytes; 72 timed out.
+common/mbufcontract.h
+	The contract models are hand-written; nothing ties them
+	mechanically to the net/mbuf_* proofs of the real functions.
+pf/pf_walk_header
+	The embedded ICMP caller of pf_walk_header is not covered.
+no expect.native for most targets
+	The native suite pass (suite.sh -n) has not been recorded.
