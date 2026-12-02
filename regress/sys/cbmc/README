@@ -1854,3 +1854,13 @@ fsck_ext2fs/blockcount
 	the block is not marked).  iblock() is a model that asserts it is
 	not called; opts bounds pass1check()'s loops (the cover run timed
 	out in symex without).
+
+fsck_ext2fs/ckinode_facl_dir
+	fsck_ext2fs/ckinode_facl with -DFACL_DATA: DATA walks on a
+	directory; dirscan() is a model that charges each block to
+	id_filesize as dir.c does.  VERIFIED: dirscan() is only given the
+	directory's own blocks.  mutant_prefix/ is inode.c before the
+	attribute block was kept from DATA walks (VIOLATED: dirscan() was
+	given it; trace: a directory larger than its blocks, holes, "no"
+	to ADJUST LENGTH, after which fsck_readdir() may rewrite it as a
+	directory block).

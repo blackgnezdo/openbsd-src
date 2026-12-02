@@ -1,0 +1,2 @@
+inode.c:pfatal("DIRECTORY %s: CONTAINS EMPTY BLOCKS",
+inode.c:ret = dirscan(idesc);
