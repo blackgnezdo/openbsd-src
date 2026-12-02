@@ -63,6 +63,7 @@
 static ino_t startinum;
 
 static int iblock(struct inodesc *, long, u_int64_t);
+static int ckfacl(struct ext2fs_dinode *, struct inodesc *);
 static int setlarge(void);
 
 static int
@@ -127,8 +128,10 @@ ckinode(struct ext2fs_dinode *dp, struct inodesc *idesc)
 	idesc->id_filesize = inosize(dp);
 	mode = letoh16(dp->e2di_mode) & IFMT;
 	if (mode == IFBLK || mode == IFCHR || mode == IFIFO ||
-	    (mode == IFLNK && (inosize(dp) < EXT2_MAXSYMLINKLEN)))
-		return (KEEPON);
+	    (mode == IFLNK && (inosize(dp) < EXT2_MAXSYMLINKLEN))) {
+		ret = ckfacl(dp, idesc);
+		return ((ret & STOP) ? ret : KEEPON);
+	}
 	memcpy(&dino, dp, MIN(EXT2_DINODE_SIZE(&sblock), sizeof(dino)));
 	ndb = howmany(inosize(&dino), sblock.e2fs_bsize);
 	for (ap = &dino.e2di_blocks[0]; ap < &dino.e2di_blocks[NDADDR];
@@ -193,21 +196,33 @@ ckinode(struct ext2fs_dinode *dp, struct inodesc *idesc)
 		sizepb *= NINDIR(&sblock);
 		remsize -= sizepb;
 	}
-	idesc->id_numfrags = 1;
-	if (sblock.e2fs.e2fs_features_compat & EXT2F_COMPAT_EXT_ATTR &&
-	    dino.e2di_facl != 0) {
-		idesc->id_blkno = letoh32(dino.e2di_facl);
-		idesc->id_dup = 1;
-		if (idesc->id_type == ADDR)
-			ret = (*idesc->id_func)(idesc);
-		else
-			ret = dirscan(idesc);
-		idesc->id_dup = 0;
-		if (ret & STOP)
-			return (ret);
-	}
-	
+	ret = ckfacl(&dino, idesc);
+	if (ret & STOP)
+		return (ret);
 	return (KEEPON);
+}
+
+/*
+ * The extended attribute block, which any inode may have and which
+ * Linux charges to it in e2di_nblock.  Several inodes may share it.
+ */
+static int
+ckfacl(struct ext2fs_dinode *dp, struct inodesc *idesc)
+{
+	int ret;
+
+	if ((sblock.e2fs.e2fs_features_compat & EXT2F_COMPAT_EXT_ATTR) == 0 ||
+	    dp->e2di_facl == 0)
+		return (KEEPON);
+	idesc->id_numfrags = 1;
+	idesc->id_blkno = letoh32(dp->e2di_facl);
+	idesc->id_dup = 1;
+	if (idesc->id_type == ADDR)
+		ret = (*idesc->id_func)(idesc);
+	else
+		ret = dirscan(idesc);
+	idesc->id_dup = 0;
+	return (ret);
 }
 
 static int
