@@ -1,0 +1,5 @@
+inode.c:idesc->id_dup = 1;
+pass1.c:setbmap(blkno);
+pass1.c:ndb = howmany(inosize(dp), sizeof(u_int32_t));
+pass1.c:ndb++;
+inode.c:ret = ckfacl(dp, idesc);

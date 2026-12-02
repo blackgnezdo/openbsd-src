@@ -1836,3 +1836,21 @@ fsck_ext2fs/ckinode_facl
 	set (unless an earlier block returned STOP), all other blocks with
 	id_dup clear, id_dup clear on return.  mutant_prefix/ is inode.c
 	before 386770fc4 (VIOLATED).
+
+fsck_ext2fs/ckinode_facl_any
+	fsck_ext2fs/ckinode_facl with -DANYMODE: an inode of any mode and
+	size.  VERIFIED: devices, FIFOs and fast symlinks also pass their
+	attribute block to id_func.  mutant_prefix/ is inode.c before
+	ckfacl() (VIOLATED: they return before it).
+
+fsck_ext2fs/blockcount
+	checkinode() of pass1.c with the real ckinode() and pass1check()
+	on a consistent device, FIFO, socket or fast symlink (1 to 59
+	bytes) with an attribute block and e2di_nblock 2, as Linux and
+	e2fsck 1.47.4 count it (check_blocks() adds the EA block for every
+	type; a symlink is fast by its size alone).  VERIFIED: nothing is
+	changed and the attribute block is marked in use.  mutant_prefix/
+	is inode.c before ckfacl() (VIOLATED: INCORRECT BLOCK COUNT, and
+	the block is not marked).  iblock() is a model that asserts it is
+	not called; opts bounds pass1check()'s loops (the cover run timed
+	out in symex without).
