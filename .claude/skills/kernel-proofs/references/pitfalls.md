@@ -454,6 +454,27 @@ a recipe a small model can follow top to bottom, restructure it
 rather than append; the brief names sections, so keep section titles
 stable.
 
+**A model named like a function in a `sources` file is silently
+dropped.** The link keeps the program's body (fsck_ext2fs/readsb: the
+real `bread()` ran, so the recorded block stayed -1; checkinode: the
+real `getnextinode()` returned an arbitrary pointer). Symptoms: a
+trace through the kernel or program file where a model was meant, or
+pointer failures on the model's result. Name it `model_<f>` and use
+`replace`.
+
+**Userland code.** A `userland` file in the target switches
+`cbmc.sh` to the tree's own libc headers and paths from the top of
+the tree (README "Userland targets"); `native.sh` refuses such
+targets. Libc functions have CBMC's models, which may return values
+the program never sees (`time()` returned 0 and a "correction" wrote
+a dtime of 0): model what a property depends on. Give functions on
+the decisive path their bodies (`ftypeok()` without one cleared a
+valid root directory as an unknown type).
+
+**A fix adds a function: put it in keep.** facl_shared ran VACUOUS on
+the fix because the new `ckfacl()` lost its body; the anchor in it
+was what showed it.
+
 ## 7. Fixes and mutants
 
 **Conventions.** `mutant/`: current source with one check removed.

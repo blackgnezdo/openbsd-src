@@ -36,6 +36,10 @@ mkdir -p "$W/inc"
 
 fail() { echo "$*" >&2; echo "output in $W"; echo "RESULT: ERROR"; exit 2; }
 
+# A program built against the tree's own libc headers does not link with
+# the host's C library; such targets are checked by cbmc.sh only.
+[ ! -f "$T/userland" ] || fail "userland target: native engine not supported"
+
 # What config(8) would provide in a kernel compile directory (as cbmc.sh).
 ln -sfn "$SYS/arch/amd64/include" "$W/inc/machine"
 ln -sfn "$SYS/arch/amd64/include" "$W/inc/amd64"

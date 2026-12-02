@@ -423,6 +423,37 @@ Adding a target
 	target has empty sources and keep).  Run cbmc.sh and suite.sh from
 	this directory, with target paths relative to it.
 
+Userland targets
+	A target with a file named userland checks a program, not kernel
+	code (fsck_ext2fs/*).  Then
+	- sources and included name files relative to the top of the
+	  tree (sbin/fsck_ext2fs/inode.c), not to sys/;
+	- harness.c and the sources are preprocessed without _KERNEL,
+	  against the tree's own headers: include/, sys/, and the headers
+	  include/Makefile links from sys/sys (fcntl.h, endian.h, ...);
+	  each line of the userland file adds an include directory
+	  relative to the top (sbin/fsck for fsutil.h, lib/libutil for
+	  util.h);
+	- malloc and free are the C library's, that is CBMC's models; the
+	  common models are still linked and stay kernel code;
+	- native.sh refuses the target: the tree's libc headers do not
+	  build against the host's C library.
+	Put every header a mutant or a fix changes in included as well
+	(fsck.h): the staged copies come first on the include path, so
+	CBMC_OVERRIDE_DIR reaches a header that a #included source file
+	pulls in with #include "...".
+	A harness function with the name of a function defined in a file
+	in sources is not a model: the link keeps one of the two bodies
+	without a message, and in fsck_ext2fs/readsb and checkinode it
+	kept the program's (bread ran, and checkinode's getnextinode()
+	returned an arbitrary pointer).  Name the model model_<f> and
+	redirect with replace, as for kernel targets.  A function defined
+	only in a file the target does not compile (getdatablk with
+	utilities.c left out) can be defined under its own name.
+	Program headers may lack include guards (ext2fs_dinode.h): a
+	harness can #include one source file; further ones go in sources
+	(fsck_ext2fs/facl_shared).
+
 Techniques used by the targets
 	- validator, then consumer (acpi/madt_validate, ffs/mountfs)
 	- assume/guarantee split: one target asserts a contract at an

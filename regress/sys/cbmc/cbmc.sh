@@ -139,6 +139,30 @@ done < "$T/config"
 CPPFLAGS="-nostdinc -D_KERNEL -D__OpenBSD__ -DDIAGNOSTIC -Dmalloc=kmalloc \
     -Dfree=kfree -I$W/inc -I$SYS -I$SYS/arch -I$SYS/dev/usb \
     -I$HERE/common"
+# The common models are kernel code whatever the target is.
+KCPPFLAGS=$CPPFLAGS
+# <target>/userland: the target is a program, not kernel code.  sources and
+# included are relative to the top of the tree (sbin/fsck_ext2fs/inode.c),
+# the harness and sources see the tree's own userland headers (include/,
+# sys/, and the headers include/Makefile links from sys/sys), malloc and
+# free are the C library's (CBMC's models), and each line of the file names
+# a further include directory relative to the top of the tree.
+SRC=$(cd "$HERE/../../.." && pwd)
+BASE=$SYS
+if [ -f "$T/userland" ]; then
+	BASE=$SRC
+	for h in endian.h fcntl.h syslog.h termios.h stdarg.h stdint.h \
+	    varargs.h; do
+		echo "#include <sys/$h>" > "$W/inc/$h"
+	done
+	echo '#include <machine/frame.h>' > "$W/inc/frame.h"
+	# included/ first: the staged copies, not the tree's, must win
+	CPPFLAGS="-nostdinc -D__OpenBSD__ -I$W/included -I$W/inc \
+	    -I$SRC/include -I$SYS -I$HERE/common"
+	for d in $(cat "$T/userland"); do
+		CPPFLAGS="$CPPFLAGS -I$SRC/$d"
+	done
+fi
 
 objs=""
 # CBMC_OVERRIDE_DIR may hold replacement copies of kernel files (matched by
@@ -148,7 +172,7 @@ resolve() {
 	    [ -f "$CBMC_OVERRIDE_DIR/$(basename "$1")" ]; then
 		echo "$CBMC_OVERRIDE_DIR/$(basename "$1")"
 	else
-		echo "$SYS/$1"
+		echo "$BASE/$1"
 	fi
 }
 # Files the harness includes are staged so that overrides apply to them.
@@ -170,12 +194,12 @@ done
 goto-cc -c $(cat "$T/stubflags" 2>/dev/null) "$HERE/common/stubs_alloc.c" \
     -o "$W/stubs_alloc.gb"
 goto-cc -c "$HERE/common/stubs_user.c" -o "$W/stubs_user.gb"
-gcc -E $CPPFLAGS "$HERE/common/stubs_pool.c" -o "$W/stubs_pool.i"
+gcc -E $KCPPFLAGS "$HERE/common/stubs_pool.c" -o "$W/stubs_pool.i"
 goto-cc -c "$W/stubs_pool.i" -o "$W/stubs_pool.gb"
 # <target>/models: further common models, one name per line (e.g. "mbuf").
 extra=""
 [ -f "$T/models" ] && for m in $(cat "$T/models"); do
-	gcc -E $CPPFLAGS "$HERE/common/stubs_$m.c" -o "$W/stubs_$m.i"
+	gcc -E $KCPPFLAGS "$HERE/common/stubs_$m.c" -o "$W/stubs_$m.i"
 	goto-cc -c "$W/stubs_$m.i" -o "$W/stubs_$m.gb"
 	extra="$extra $W/stubs_$m.gb"
 done
