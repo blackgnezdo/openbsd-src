@@ -10,10 +10,19 @@
  * types), a device number or symlink text in e2di_blocks.
  * getnextinode() and ginode() return copies of the inode, inodirty()
  * and time() are models; iblock() is a model that asserts it is not
- * called.
+ * called.  getdatablk() returns the attribute block: a valid header
+ * (h_magic, h_blocks 1); reply() gives one arbitrary answer to every
+ * question, pfatal() exits when preening, as fsutil.c's does.
  *
  * Properties: checkinode() changes nothing (no INCORRECT BLOCK COUNT,
  * no other correction) and marks the attribute block in use.
+ *
+ * -DHEADER (fsck_ext2fs/facl_header): the attribute block number is
+ * arbitrary (also out of range), its header arbitrary, its read may
+ * fail.  Properties: a valid block (in range, read, h_magic, h_blocks
+ * 1, what e2fsck 1.47.4 checks before the entries) gives the result
+ * above; an invalid one, answered yes, is cleared from the inode,
+ * not marked in use, and e2di_nblock becomes 0, as e2fsck does.
  */
 #include "cbmc_harness.h"
 #include "pass1.c"
@@ -33,7 +42,47 @@ int preen, debug, rerun;
 
 static ino_t g_ino;
 static struct ext2fs_dinode disk, readcopy, cache;
-static int ndirty;
+static int ndirty, g_yes, g_valid;
+static struct bufarea eabuf;
+static char eadata[1024];
+
+int
+model_reply(char *question)
+{
+	return (g_yes);
+}
+
+void
+model_pfatal(const char *fmt, ...)
+{
+	if (preen)
+		exit(8);
+}
+
+struct bufarea *
+model_getdatablk(daddr32_t blkno, long size)
+{
+	struct ext2fs_xattr_header *h = (struct ext2fs_xattr_header *)eadata;
+
+	__CPROVER_assert(blkno == letoh32(disk.e2di_facl) && size == 1024,
+	    "getdatablk: the attribute block");
+	eabuf.b_un.b_buf = eadata;
+	eabuf.b_flags |= B_INUSE;
+#ifdef HEADER
+	h->h_magic = nondet_uint();
+	h->h_blocks = nondet_uint();
+	eabuf.b_errs = nondet_bool();
+	g_valid = g_valid && eabuf.b_errs == 0 &&
+	    letoh32(h->h_magic) == EXT2_XATTR_MAGIC &&
+	    letoh32(h->h_blocks) == 1;
+#else
+	h->h_magic = htole32(EXT2_XATTR_MAGIC);
+	h->h_blocks = htole32(1);
+	h->h_refcount = htole32(1);
+	eabuf.b_errs = 0;
+#endif
+	return (&eabuf);
+}
 
 int
 cgoverhead(int c)
@@ -102,6 +151,7 @@ main(void)
 	typemap = calloc(maxino + 1, 1);
 	lncntp = calloc(maxino + 1, sizeof(int16_t));
 	preen = nondet_bool();
+	g_yes = nondet_bool();
 
 	memset(&disk, 0, sizeof(disk));
 	disk.e2di_mode = htole16(mode | 0644);
@@ -115,7 +165,14 @@ main(void)
 			disk.e2di_blocks[j] = nondet_uint();
 	}
 	disk.e2di_size = htole32(size);
+#ifdef HEADER
+	facl = 1 + nondet_uint() % (NBLK + 4);
+	/* e2fsck's range: s_first_data_block <= blk < blocks_count */
+	g_valid = facl < NBLK;
+#else
 	facl = 5 + nondet_uint() % (NBLK - 5);	/* past the overhead */
+	g_valid = 1;
+#endif
 	disk.e2di_facl = htole32(facl);
 	disk.e2di_nblock = htole32(2);
 	readcopy = disk;
@@ -126,10 +183,20 @@ main(void)
 	idesc.id_func = pass1check;
 	checkinode(g_ino, &idesc);
 
-	__CPROVER_assert(ndirty == 0, "checkinode: a consistent inode is left alone");
-	__CPROVER_assert(letoh32(cache.e2di_nblock) == 2,
-	    "checkinode: e2di_nblock counts the attribute block");
-	__CPROVER_assert(isset(blockmap, facl),
-	    "checkinode: the attribute block is in use");
+	if (g_valid) {
+		__CPROVER_assert(ndirty == 0,
+		    "checkinode: a consistent inode is left alone");
+		__CPROVER_assert(letoh32(cache.e2di_nblock) == 2,
+		    "checkinode: e2di_nblock counts the attribute block");
+		__CPROVER_assert(isset(blockmap, facl),
+		    "checkinode: the attribute block is in use");
+	} else if (g_yes) {
+		__CPROVER_assert(cache.e2di_facl == 0,
+		    "checkinode: a bad attribute block is cleared");
+		__CPROVER_assert(facl >= NBLK || !isset(blockmap, facl),
+		    "checkinode: a bad attribute block is not in use");
+		__CPROVER_assert(cache.e2di_nblock == 0,
+		    "checkinode: a bad attribute block is not counted");
+	}
 	return (0);
 }

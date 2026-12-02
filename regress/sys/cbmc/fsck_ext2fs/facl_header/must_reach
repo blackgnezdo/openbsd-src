@@ -1,0 +1,3 @@
+pass1.c:bad = bp->b_errs != 0 ||
+pass1.c:dp->e2di_facl = 0;
+pass1.c:setbmap(blkno);
