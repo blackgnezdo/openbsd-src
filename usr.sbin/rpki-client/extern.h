@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.336 2026/11/29 18:58:24 job Exp $ */
+/*	$OpenBSD: extern.h,v 1.338 2026/12/02 09:51:25 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -294,13 +294,10 @@ struct mft {
 /*
  * An IP address prefix for a given ROA.
  * This encodes the maximum length, AFI (v6/v4), and address.
- * FIXME: are the min/max necessary or just used in one place?
  */
 struct roa_ip {
 	enum afi	 afi; /* AFI value */
 	struct ip_addr	 addr; /* the address prefix itself */
-	unsigned char	 min[16]; /* full range minimum */
-	unsigned char	 max[16]; /* full range maximum */
 	unsigned char	 maxlength; /* maxLength if present or prefix length */
 	unsigned char    superfluous; /* maxLength SHOULD NOT be encoded */
 };
@@ -858,7 +855,6 @@ void		 crl_tree_free(struct crl_tree *);
 
 /* Validation of our objects. */
 
-int		 valid_roa(const char *, struct cert *, struct roa *);
 int		 valid_filehash(int, const char *, size_t);
 int		 valid_hash(unsigned char *, size_t, const char *, size_t);
 int		 valid_filename(const char *, size_t);
@@ -870,7 +866,6 @@ int		 valid_rsc(const char *, struct cert *, struct rsc *);
 int		 valid_econtent_version(const char *, const ASN1_INTEGER *,
 		    uint64_t);
 int		 valid_uuid(const char *);
-int		 valid_spl(const char *, struct cert *, struct spl *);
 
 /* Working with CMS. */
 void		*signed_object_parse(struct cert **, const char *, enum rtype,
@@ -891,7 +886,6 @@ int		 ip_addr_check_overlap(const struct cert_ip *,
 int		 ip_addr_check_covered(enum afi, const unsigned char *,
 		    const unsigned char *, const struct cert_ip *, size_t);
 int		 ip_cert_compose_ranges(struct cert_ip *);
-void		 ip_roa_compose_ranges(struct roa_ip *);
 void		 ip_warn(const char *, const char *, const struct cert_ip *);
 
 int		 sbgp_addr(const char *, struct cert_ip *, size_t *,
