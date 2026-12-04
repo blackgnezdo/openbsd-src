@@ -1,4 +1,4 @@
-/*	$OpenBSD: x509.c,v 1.143 2026/11/26 07:27:34 tb Exp $ */
+/*	$OpenBSD: x509.c,v 1.145 2026/12/04 15:03:10 job Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
@@ -159,40 +159,18 @@ x509_pubkey_get_ski(X509_PUBKEY *pubkey, const char *fn)
 	}
 	X509_ALGOR_get0(&aobj, &ptype, &pval, alg);
 
-	if (OBJ_obj2nid(aobj) == NID_rsaEncryption) {
-		if (ptype != V_ASN1_NULL || pval != NULL) {
-			warnx("%s: RFC 4055, 1.2, rsaEncryption "
-			    "parameters not NULL", fn);
-			return NULL;
-		}
-
-		goto done;
-	}
-
-	if (!experimental) {
-		warnx("%s: RFC 7935, 3.1 SPKI not RSAPublicKey", fn);
+	if (OBJ_obj2nid(aobj) != NID_rsaEncryption) {
+		OBJ_obj2txt(buf, sizeof(buf), aobj, 0);
+		warnx("%s: unsupported public key type %s", fn, buf);
 		return NULL;
 	}
 
-	if (OBJ_obj2nid(aobj) == NID_X9_62_id_ecPublicKey) {
-		if (ptype != V_ASN1_OBJECT) {
-			warnx("%s: RFC 5480, 2.1.1, ecPublicKey "
-			    "parameters not namedCurve", fn);
-			return NULL;
-		}
-		if (OBJ_obj2nid(pval) != NID_X9_62_prime256v1) {
-			warnx("%s: RFC 8608, 3.1, named curve not P-256", fn);
-			return NULL;
-		}
-
-		goto done;
+	if (ptype != V_ASN1_NULL || pval != NULL) {
+		warnx("%s: RFC 4055, 1.2, rsaEncryption parameters not NULL",
+		    fn);
+		return NULL;
 	}
 
-	OBJ_obj2txt(buf, sizeof(buf), aobj, 0);
-	warnx("%s: unsupported public key type %s", fn, buf);
-	return NULL;
-
- done:
 	if (!EVP_Digest(der, der_len, md, &md_len, EVP_sha1(), NULL)) {
 		warnx("%s: EVP_Digest failed", fn);
 		return NULL;
@@ -549,8 +527,7 @@ x509_valid_serial(const char *fn, const char *descr, const ASN1_INTEGER *i)
 
 /*
  * Helper to check the signature algorithm in the signed part of a cert
- * or CRL matches expectations. Only accept sha256WithRSAEncryption by
- * default and in experimental mode also accept ecdsa-with-SHA256.
+ * or CRL matches expectations. Only accept sha256WithRSAEncryption.
  * Check compliance of the parameter encoding as well.
  */
 int
@@ -581,17 +558,6 @@ x509_check_tbs_sigalg(const char *fn, const X509_ALGOR *tbsalg)
 		if (ptype == V_ASN1_UNDEF)
 			warnx("%s: RFC 4055, 5: %s without ASN.1 parameters",
 			    fn, LN_sha256WithRSAEncryption);
-		return 1;
-	}
-
-	if (experimental && nid == NID_ecdsa_with_SHA256) {
-		if (ptype != V_ASN1_UNDEF) {
-			warnx("%s: RFC 5758, 3.2: %s encoding MUST omit "
-			    "the parameters", fn, SN_ecdsa_with_SHA256);
-			return 0;
-		}
-		if (verbose)
-			warnx("%s: P-256 support is experimental", fn);
 		return 1;
 	}
 
