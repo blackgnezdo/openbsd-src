@@ -1,0 +1,4 @@
+--unwind 4
+--memory-leak-check
+--undefined-shift-check
+--signed-overflow-check

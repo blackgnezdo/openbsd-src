@@ -1,0 +1,9 @@
+printf
+splraise
+spllower
+splx
+detrunc
+deupdat
+uvm_vnp_setsize
+uvm_vnp_uncache
+knote_locked

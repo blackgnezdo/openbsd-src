@@ -1,0 +1,10 @@
+getblk:model_getblk
+bread:model_bread
+brelse:model_brelse
+bwrite:model_bwrite
+bawrite:model_bawrite
+bdwrite:model_bdwrite
+pcbmap:model_pcbmap
+uiomove:model_uiomove
+extendfile:model_extendfile
+vn_fsizechk:model_vn_fsizechk

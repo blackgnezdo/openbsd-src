@@ -1,0 +1,6 @@
+msdosfs_vnops.c:error = pcbmap(dep, bp->b_lblkno, &bp->b_blkno, 0, 0);
+msdosfs_vnops.c:SET(bp->b_flags, B_INVAL);
+msdosfs_vnops.c:error = bread(thisvp, cn, pmp->pm_bpcluster, &bp);
+msdosfs_vnops.c:error = uiomove(bp->b_data + croffset, n, uio);
+msdosfs_vnops.c:bdwrite(bp);
+msdosfs_vnops.c:extended = 1;

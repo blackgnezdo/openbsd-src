@@ -1,0 +1,3 @@
+msdosfs_vnops.c:error = pcbmap(dep, bp->b_lblkno, &bp->b_blkno, 0, 0);
+msdosfs_vnops.c:s = splbio();
+msdosfs_vnops.c:bp->b_dev = vp->v_rdev;
