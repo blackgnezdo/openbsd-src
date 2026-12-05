@@ -482,7 +482,7 @@ Rules for a harness
 	  created and left behind is asserted absent, or the comment
 	  names the kernel function that releases it later.  A teardown
 	  that frees it hides the leak from --memory-leak-check
-	  (net/pfsync_in_ins, FINDINGS).
+	  (net/pfsync_in_ins did, FINDINGS).
 	- a bound is an assertion, not an assumption.  An assume inside a
 	  model (bread: __CPROVER_assume(reads < N)) drops the longer runs
 	  without a message and keeps the loop's unwinding assertion from
@@ -880,7 +880,8 @@ Targets
 	sysv/shm
 		Three arbitrary calls out of shmget, shmat, shmdt and shmctl
 		on a table of two segments, then shmexit.  UVM objects are a
-		reference-counted model.  VIOLATED when the table bound in
+		reference-counted model; uao_reference asserts the kernel's
+		KASSERT(uo_refs > 0).  VIOLATED when the table bound in
 		shm_find_segment_by_shmid is removed, and when
 		shm_delete_mapping leaves a freed segment in the table.
 	sysv/semop
@@ -1595,14 +1596,17 @@ net/pfsync_in_ins
 	bytes of arbitrary content; real kif code with strlcpy, real state
 	key and scrub allocation, pf_state_insert a model asserting what the
 	handler validated.  VERIFIED: no out-of-bounds access, pool items,
-	key references and scrub buffers released (kifs: the harness
-	frees those left in the tree itself, FINDINGS), states_cur and
+	key references and scrub buffers released, no kif made by the
+	call left on the tree once its states are gone, states_cur and
 	states_tot grow by the states inserted, indexes from the message in
 	range, locks released.  mutant_prefix/ (pf.c before 0c58720fc) is
 	VIOLATED on the strlcpy over-read of an unterminated ifname;
 	mutant_timeout and mutant_direction (a validation one too weak),
 	mutant_keyref and mutant_states_cur (an error path's release
-	removed) are VIOLATED.  Native: CLEAN.  Check phase about 60 s,
+	removed) are VIOLATED; mutant_kifleak (pf_state_import before
+	pf.c 1.1256) is VIOLATED on the kif assertion alone.  The
+	harness passed on that code until its teardown stopped freeing
+	the leftover kif itself (FINDINGS).  Native: CLEAN.  Check phase about 60 s,
 	6.5 million variables.
 
 net/pfsync_in_tdb
