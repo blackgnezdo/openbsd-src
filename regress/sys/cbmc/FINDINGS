@@ -154,6 +154,23 @@ sys/msdosfs/msdosfs_fat.c, pcbmap (read)
 	msdosfs/pcbmap proves termination for walks of at most 4
 	entries only.
 
+sys/msdosfs/msdosfs_vnops.c, msdosfs_write (cbmc, from msdosfs/write)
+	With a damaged cluster chain (pcbmap returns E2BIG) the
+	whole-cluster path returns E2BIG from write(2) when nothing was
+	taken, where msdosfs_strategy reports EIO for the same chain
+	(8e23a26ff).  Undecided: whether write should convert it.
+
+sys/msdosfs/msdosfs_fat.c, extendfile (read, from msdosfs/write)
+	In the DE_CLEAR path, "if (pcbmap(...)) panic("extendfile:
+	pcbmap")" runs on clusters just chained; pcbmap fails there
+	when bread of a FAT block fails.  msdosfs/write models
+	extendfile as succeeding, so this is not covered.
+
+sys/ufs/ext2fs/ext2fs_vfsops.c, ext2fs_mountroot (read, from ext2fs/sbtime)
+	The base given to inittodr is now e2fs_time(wtime), up to
+	2^40 - 1 (before cc3ce0af6 it was below 2^32).  What inittodr
+	does with it is MD code; not looked at.
+
 Gaps in the targets themselves
 
 netinet/tcp_dooptions
@@ -222,6 +239,19 @@ netinet/tcp_sack_holes
 net/mbuf_* (pullup, pulldown and its splits, adj, copydata, split)
 	No mutant, although common/mbufcontract.h rests on their
 	properties.  25 of 81 targets have none.
+msdosfs/strategy, msdosfs/write
+	Guards without a mutant: strategy's VBLK/VCHR "spec" panic,
+	write's "cn > lastcn" test (the pcbmap model does not follow a
+	chain).  A mutant that removes the anchor in the fix itself
+	(mutant_prefix, write's noinval) runs under suite.sh -m with
+	CBMC_NO_COVER, so its missing anchor is not reported.
+
+ext2fs/sbtime, ext2fs/fsck_copyback
+	Negative times do not round trip: e2fs_set_time stores t mod
+	2^40, so a time before 1970 reads back as a time in the year
+	36812.  No caller passes one.  fsck_copyback replaces the union
+	b_un by a struct (CBMC 6.8 union-of-pointers imprecision).
+
 suite.sh -m
 	A mutant passes when anything fails; the property it must fail
 	is compared by eye.  The same holds for a target whose expect is

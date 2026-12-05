@@ -1812,13 +1812,23 @@ msdosfs/pcbmap
 	sectors of the FAT; no buffer held on return, none leaked; on
 	success *sp is in (0, pm_bpcluster], *bnp is written and *cnp is
 	not an EOF cluster; start cluster 0 without ATTR_DIRECTORY maps
-	nothing; the root directory maps the clusters below its size.
+	nothing; the root directory maps the clusters below its size;
+	*bnp is a block number in [0, 2^32) and never -1 (8e23a26ff's
+	msdosfs_strategy relies on it), is left alone on an error, and
+	the result is 0, E2BIG, EIO or bread's error (bread's model
+	returns any non-zero errno).  The outcomes are the model that
+	msdosfs/strategy and msdosfs/write use
+	(common/msdosfs_contract.h).
 	mutant_prefix/ is the file before 9385738f6 (VIOLATED on "bread:
 	request inside the FAT" and on the 16-bit read of a FAT12 entry
 	at the last byte of a short final block).  Nine more mutants,
 	each VIOLATED on the assertion its test protects: allnull,
 	rootsize, spclamp, dirattr, fatclamp, entryfit, sameblock,
-	nobrelse, eofs.  Not detected, with the reason: the two
+	nobrelse, eofs; two on the contract: bnpneg (a signed 32 bit
+	block number, "*bnp is a block number, never -1"), bnperr (*bnp
+	set to -1 at the end of the chain, "*bnp untouched on error").
+	All twelve are copies of the file after 8e23a26ff.  Not
+	detected, with the reason: the two
 	">= CLUST_RSRVD" tests moved by one (the reserved value 0xfffffff6
 	is then read as an entry or returned; no assertion looks at
 	which cluster is returned); the test of bread's error removed
@@ -1828,3 +1838,91 @@ msdosfs/pcbmap
 	reading); larger sectors, clusters and FATs; the LMMAX (20)
 	bound of fc_lmdistance.  Native: CLEAN, FINDING on mutant_prefix.
 	Check about 5 s, suite.sh -m about 1 minute.
+
+msdosfs/strategy
+	msdosfs_strategy() of sys/msdosfs/msdosfs_vnops.c on one buffer
+	of a regular file or directory vnode, B_READ and B_ASYNC
+	arbitrary, b_lblkno any 32 bit value, b_blkno equal to it
+	(unmapped) or another 32 bit value (mapped); pcbmap is a model
+	with the outcomes msdosfs/pcbmap proves
+	(common/msdosfs_contract.h), biodone and VOP_STRATEGY are
+	models that record the call.  VERIFIED: pcbmap is asked only for
+	an unmapped buffer, with &b_blkno and b_lblkno; a mapped buffer
+	or one pcbmap mapped goes to the device once at a block in
+	[0, 2^32) and is not completed here; a buffer pcbmap could not
+	map is completed once with B_ERROR and a non-zero b_error (EIO
+	for E2BIG, else pcbmap's error), the same value is returned,
+	the device is not called and b_blkno is left as it was (not -1).
+	vfs_bio ignores VOP_STRATEGY's return value and reports a failed
+	I/O only through B_ERROR and biodone, which is why these are
+	the properties.  mutant_prefix/ is the file before 8e23a26ff
+	(VIOLATED: no B_ERROR, b_blkno -1).  Ten more mutants, each
+	VIOLATED on the assertion its line protects: noberror, noerrno,
+	e2big, noreturn, nobiodone, twice, remap, nomap, ignore, mark.
+	Not covered: b_dev (CBMC reads v_un.vu_specinfo through the
+	union wrongly), B_CALL buffers, vnodes of other types (the "spec"
+	panic is not mutated: an msdosfs vnode is never a device), the
+	device's own strategy routine.  Native: CLEAN, FINDING on
+	mutant_prefix.  Check about 5 s, suite.sh -m about 1 minute.
+
+msdosfs/write
+	msdosfs_write() of sys/msdosfs/msdosfs_vnops.c on a regular
+	file of up to 3 clusters of 512 bytes, any offset inside the
+	file, a write of up to 2 clusters, IO_SYNC, IO_UNIT and
+	IO_APPEND arbitrary; getblk, bread, brelse, bwrite, bawrite,
+	bdwrite, pcbmap, uiomove, extendfile and vn_fsizechk are
+	models, the buffer cache keeps nothing.  VERIFIED: a buffer
+	pcbmap failed on is released B_INVAL and nothing is written
+	through it; every buffer is released once and none is held or
+	leaked on return; a buffer is mapped before it is written or
+	delayed; pcbmap is asked only for an unmapped buffer; after a
+	failed block the result is the error if nothing was taken, 0 if
+	earlier blocks were, and with IO_UNIT the error with the uio
+	restored.  mutant_prefix/ is the file before 8e23a26ff
+	(VIOLATED: the failed buffer is released valid).  Nine more
+	mutants, each VIOLATED on the assertion its line protects:
+	noinval, norelse, nobreak, noerr, nomap, remap, breadleak,
+	partial, unit.  Not covered: extendfile failures (ENOSPC,
+	deextend), the RLIMIT_FSIZE clamp, uiomove faults, the data,
+	larger clusters, writes past the end of the file; the
+	"cn > lastcn" test is not mutated (the pcbmap model does not
+	follow a chain).  Native: CLEAN, FINDING on mutant_prefix.
+	Check about 2 s, suite.sh -m about 1 minute.
+
+ext2fs/sbtime
+	The split superblock times of sys/ufs/ext2fs/ext2fs.h
+	(cc3ce0af6): struct ext2fs, e2fs_time() and e2fs_set_time() on
+	a superblock of arbitrary bytes and any time_t.  VERIFIED:
+	sizeof(struct ext2fs) is SBSIZE and every field the commit
+	added or moved is at its ext4 offset (0x274 .. 0x27e, 0x280,
+	0x284, 0x3fc); e2fs_time of the six attributes with a _hi field
+	is low | hi << 32, zero extended, in [0, 2^40); e2fs_set_time
+	of mtime, wtime, lastfsck and mkfs_time stores t mod 2^40, reads
+	back t for t in [0, 2^40), puts the low half little endian at
+	the field's offset and t >> 32 at the _hi field's offset, and
+	changes no other byte.  Seven mutants, each a copy of ext2fs.h
+	VIOLATED on the property it breaks: hishift, nohi, signext,
+	readshift, order, reserved, hiint.  Not covered: the users
+	(what inittodr does with a base up to 2^40 - 1), big endian
+	hosts, negative times (stored mod 2^40, they do not read back).
+	Native: CLEAN.  Check about 2 s, suite.sh -m about 20 s.
+
+ext2fs/fsck_copyback
+	copyback_sb() of sbin/fsck_ext2fs/setup.c, compiled as userland
+	code against the kernel's ext2fs.h with stand-in headers
+	(ustub/, staged through `included` with paths relative to $SYS).
+	The harness sets arbitrary times and _hi bytes in the buffer and
+	in sblock (loaded from the buffer, or unrelated to it as for the
+	alternate superblock, setup.c's copyback_sb(&asblk)), applies
+	main.c's e2fs_set_time of wtime and lastfsck with t in [0, 2^40)
+	or not, and calls the real copyback_sb().  VERIFIED: e2fs_time
+	of mtime, wtime and lastfsck of the buffer equals sblock's.
+	mutant_prefix/ is the file before b751709d8 (VIOLATED: the _hi
+	byte of the three times stayed what the buffer had, so a
+	superblock whose wtime or lastfsck fsck set, or whose times
+	came from the primary, kept its old high byte).  The buffer's
+	union b_un is a struct here (`#define union struct`; CBMC 6.8
+	reads b_un.b_fs back as an arbitrary value, see pitfalls) and
+	copyback_sb uses only b_fs.  Not covered: the other fields
+	copyback_sb copies, the rest of setup.c.  Native: CLEAN, FINDING
+	on mutant_prefix.  Check about 1 s.
