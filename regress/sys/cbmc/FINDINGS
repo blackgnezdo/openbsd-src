@@ -178,7 +178,10 @@ sysv/shm
 	such assertion, so the target does not check that shm's callers
 	hold a reference when they take another.  Found by
 	models_changed.sh (kernel-proofs skill); the assertion has not
-	been added or run.
+	been added or run.  model_uvm_map drops the mapping's reference
+	at once, so after a successful map the model's count is one
+	lower than the kernel's: the assertion in the model would be
+	stricter than the KASSERT.
 ext2fs/ext4_find_extent, ext4_bmapext, ext4_bufatoff, ext4_ext_read,
 udf/mountfs
 	The bread model bounds the reads with __CPROVER_assume(g_reads <
