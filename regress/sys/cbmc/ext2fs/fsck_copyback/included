@@ -1,0 +1,13 @@
+../sbin/fsck_ext2fs/setup.c
+../sbin/fsck_ext2fs/fsck.h
+../sbin/fsck_ext2fs/extern.h
+../sbin/fsck/fsutil.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/errno.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/fcntl.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/stdio.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/stdlib.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/unistd.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/util.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/string.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/ctype.h
+../regress/sys/cbmc/ext2fs/fsck_copyback/ustub/err.h

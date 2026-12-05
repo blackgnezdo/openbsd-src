@@ -1,0 +1,3 @@
+--unwind 3
+--undefined-shift-check
+--signed-overflow-check

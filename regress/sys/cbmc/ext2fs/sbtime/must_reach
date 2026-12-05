@@ -1,0 +1,2 @@
+ext2fs.h:*hi = val >> 32;
+ext2fs.h:*low = val;
