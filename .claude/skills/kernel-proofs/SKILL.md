@@ -156,7 +156,9 @@ guarantee, one for the callee that assumes it
 ## Verifying a hand-back
 
 A subagent's report is a claim. Before committing, do these yourself;
-they take a few minutes and each has caught a wrong report.
+they take a few minutes and each has caught a wrong report. They
+apply unchanged to a hand-back from your own model: the lost-write
+review came from one, and its targets were never committed.
 
 1. `sh suite.sh -m <target>` and `sh native.sh <target>`. Compare with
    the report.
