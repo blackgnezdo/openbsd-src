@@ -1,5 +1,6 @@
-import sys
+import os, sys
 src, out = sys.argv[1:3]
+mutant = sys.argv[3] if len(sys.argv) > 3 else None
 s = open(src).read()
 def rep(s, a, b):
     assert s.count(a) == 1, a
@@ -7,9 +8,11 @@ def rep(s, a, b):
 # Builds the target's ext2fs_vnops.c from the tree's: patch 9 of the ext2
 # series ("write a symlink's target before entering its name") and its
 # fix (truncate a written target in bad: before VNON).  usage:
-#   python3 mkp9fix.py sys/ufs/ext2fs/ext2fs_vnops.c out.c
-# then inline ext2fs_extern.h with the new prototype in place of its
-# #include (cbmc.sh overrides .c files only).
+#   python3 mkp9fix.py sys/ufs/ext2fs/ext2fs_vnops.c out.c [async]
+# ext2fs_extern.h (next to src) is inlined with the new prototype in
+# place of its #include: cbmc.sh overrides .c files only.
+# "async" also applies the mutant: the update before ext2fs_direnter
+# does not wait.  run.sh uses both.
 # patch 9
 s = rep(s, """	return (ext2fs_makeinode(MAKEIMODE(ap->a_vap->va_type,
 	    ap->a_vap->va_mode), ap->a_dvp, ap->a_vpp, ap->a_cnp));""",
@@ -91,4 +94,22 @@ s = rep(s, """	pool_put(&namei_pool, cnp->cn_pnbuf);
 	if (target != NULL && ext2fs_size(ip) != 0)
 		(void)ext2fs_truncate(ip, (off_t)0, 0, NOCRED);
 	ip->i_e2fs_nlink = 0;""")
+
+# the patched prototype, inlined
+h = open(os.path.join(os.path.dirname(src), "ext2fs_extern.h")).read()
+h = rep(h, """int	ext2fs_makeinode(int, struct vnode *, struct vnode **,
+	    struct componentname *cnp);""",
+"""int	ext2fs_makeinode(int, struct vnode *, struct vnode **,
+	    struct componentname *cnp, const char *);""")
+s = rep(s, "#include <ufs/ext2fs/ext2fs_extern.h>\n", h)
+
+if mutant == "async":
+    s = rep(s, """	 * Make sure inode goes to disk before directory entry.
+	 */
+	if ((error = ext2fs_update(ip, 1)) != 0)""",
+"""	 * Make sure inode goes to disk before directory entry.
+	 */
+	if ((error = ext2fs_update(ip, 0)) != 0)""")
+elif mutant is not None:
+    sys.exit("unknown mutant: " + mutant)
 open(out, "w").write(s)

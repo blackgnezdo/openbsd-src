@@ -5,8 +5,9 @@ a patch could drop `ip->i_flag |= IN_CHANGE | IN_UPDATE` when it moved
 a symlink's target ahead of the directory entry. A harness that only
 checks the in-memory inode cannot answer that: the target is in
 memory whether or not it ever reaches the disk. The worked example is
-`persistence/symlink_persist/`. Until patch 9 is in the tree, it runs
-with `CBMC_OVERRIDE_DIR` on a file built by `mkp9fix.py`.
+`persistence/symlink_persist/`. Until patch 9 is in the tree,
+`sh run.sh` there builds the patched file and a mutant with
+`mkp9fix.py` and runs the target on them (about a minute).
 
 ## The idea: a ghost copy of what the disk will hold
 
@@ -55,25 +56,21 @@ State two, over the ghost:
 Check one followed byte at an arbitrary position (`j`) rather than the
 whole buffer, as the other targets do.
 
-### Gap in the worked example
+### The gap the worked example had
 
-`symlink_persist`'s update model sets `odin` and `odin_written` for
-`waitfor` 0 and 1 alike, and the "order:" assertions in the
-`ext2fs_direnter` model read `odin`. By reading, the target therefore
-passes unchanged if `ext2fs_makeinode`'s `ext2fs_update(ip, 1)` ahead
-of `ext2fs_direnter` becomes `ext2fs_update(ip, 0)`: the kernel's
-"Make sure inode goes to disk before directory entry" would no
-longer hold, and the assertion named after it would. To close it:
+As first written, `symlink_persist`'s update model set one ghost
+(`odin`) for `waitfor` 0 and 1 alike, and the "order:" assertions in
+the `ext2fs_direnter` model read it. A mutant that changes
+`ext2fs_makeinode`'s `ext2fs_update(ip, 1)` ahead of
+`ext2fs_direnter` to `ext2fs_update(ip, 0)` then came back with no
+failure: the kernel's "Make sure inode goes to disk before directory
+entry" no longer held, and the assertion named after it did.
 
-- add a second ghost (`odin_sync`) that the model copies only when
-  `waitfor` is set and the write did not fail;
-- make the "order:" assertions read it;
-- add `mutant_async/` with that `1` changed to `0`; it must fail
-  "order:" and nothing else.
-
-This has not been run. Until it is, quote the target's "order" result
-as "the inode was handed to the update function before the name was
-entered", not as an on-disk order.
+The target now has a second ghost, `odin_sync`, copied only when
+`waitfor` is set and the write did not fail, and the "order:"
+assertions read it. The patched file is VERIFIED and the mutant
+(`mkp9fix.py ... async`) fails the two "order: ... before its name"
+assertions and nothing else. `run.sh` checks both.
 
 ## Checks against a vacuous result
 
@@ -99,28 +96,30 @@ Results here:
 
 ## What this level of model does not cover
 
-- **Disk write order.** The ghost is "on disk or in a delayed-write
-  buffer". The order of two delayed writes, or of a delayed write
-  against a synchronous one, is not modelled. Saying so is not
-  enough when the patch under review changes that order: the
-  property stays on the review's list and is settled by reading or
-  reported as open (`soundness.md` 7). In the worked example a long
-  symlink's data block is a delayed write (`vn_rdwr` without
-  `IO_SYNC`), and the patch moves it ahead of the synchronous inode
-  update. The inode that points at the block now reaches the disk
-  first, every time. "A new block's contents before its pointer"
-  (below) is the rule this touches, and the review did not examine
-  it.
+- **Disk write order between two delayed writes.** `odin` is "on
+  disk or in a delayed-write buffer"; the order in which the syncer
+  writes two such buffers is not modelled.
+- **A delayed write against a synchronous one** was first listed
+  here as not modelled, although the patch under review changes
+  exactly that: a long symlink's data block is a delayed write
+  (`vn_rdwr` without `IO_SYNC`), and the patch moves it ahead of the
+  synchronous inode update. A property the patch changes stays on
+  the review's list (`soundness.md` 7). It is one assertion in the
+  update model, compiled with `ORDER_DATA`: a synchronous write of
+  the inode does not carry a pointer to a block whose contents are
+  only delayed ("a new block's contents before its pointer", below).
+  The tree before the patch does not fail it. The patched file fails
+  it and nothing else (`run.sh`, third run). Whether that is
+  acceptable for a symlink is the patch author's decision; the
+  review has to put it in front of them.
 - **Failure of the asynchronous update's read.** The real
   ext2fs_update clears `IN_MODIFIED` before its `bread`, so a failed
   read loses the marks in the kernel too. Leave it out and say so, or
   the persistence property fails for a reason unrelated to the patch.
 - **Crashes.** Ordering is checked at the visible event. A crash
   between two synchronous writes is equivalent to stopping at that
-  point, so an ordering property over a synchronous-only ghost
-  covers it. With the single ghost of the worked example it does not
-  (see "Gap in the worked example"). Nothing else about crashes is
-  modelled.
+  point, so an ordering property over the synchronous-only ghost
+  covers it. Nothing else about crashes is modelled.
 
 ## Where else this applies
 

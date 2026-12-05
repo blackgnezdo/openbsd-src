@@ -2,7 +2,7 @@
 # Compare the functions harness.c copies from ext2fs_inode.c with the tree.
 # usage: sh check_copies.sh [path to sys/ufs/ext2fs/ext2fs_inode.c]
 H=$(dirname "$0")/harness.c
-S=${1:-$(dirname "$0")/../../../../../sys/ufs/ext2fs/ext2fs_inode.c}
+S=${1:-$(dirname "$0")/../../../../../../sys/ufs/ext2fs/ext2fs_inode.c}
 ext() { awk -v f="$2" 'index($0, f "(") == 1 { p = 1; print prev }
 	p { print } p && $0 == "}" { exit } { prev = $0 }' "$1"; }
 rc=0

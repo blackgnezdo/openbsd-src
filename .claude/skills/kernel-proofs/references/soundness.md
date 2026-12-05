@@ -299,12 +299,14 @@ to account for. Each ends in one of three states:
 
 A property the model cannot express moves to the second or third
 state. It does not leave the list. The symlink persistence target
-states that the order of a long target's data block against the
+stated that the order of a long target's data block against the
 other writes "is not modelled". The patch it reviews changes that
 order: the inode that points at the block is now written
-synchronously while the block is still a delayed write. Whether that
-matters is a question for reading and for the user, and the reply
-has to raise it.
+synchronously while the block is still a delayed write. Once
+written down, it was one assertion in the update model: the tree
+before the patch does not fail it, and the patched file fails it and
+nothing else (`persistence.md`). "Not modelled" had been a choice,
+and the property it set aside was the one the patch changed.
 
 ## 8. Evidence that can be rerun
 
@@ -322,9 +324,12 @@ file to run on unless one is kept. State of the worked examples in
   lost-write targets, their mutants and the trace decoder are gone,
   and the header names functions (`lw_ev`, `lw_obj_owner`,
   `env_evcode`) whose definitions were in them.
-- `persistence/symlink_persist` can be rebuilt: `mkp9fix.py` still
-  applies to the tree (checked after the December merge), and
-  `check_copies.sh` reports its six copies unchanged.
+- `persistence/symlink_persist` did not run as kept: it had no
+  `sources` file (cbmc.sh: "missing target file"), the patched
+  prototype had to be inlined by hand, and `check_copies.sh`
+  looked for the tree one directory too high. It now has `run.sh`,
+  which builds the patched file and the mutant and checks the three
+  expected results.
 - `ext2fs/symlink_makeinode` and `getattr_times`, which `pitfalls.md`
   cites as examples, are not under regress/sys/cbmc.
 - None of them is run by `suite.sh`.

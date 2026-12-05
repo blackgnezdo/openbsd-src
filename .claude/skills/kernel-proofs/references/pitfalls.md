@@ -160,9 +160,10 @@ that does not exist proves nothing. Trace it when the path passes
 such a value.
 
 **An ordering property over a ghost that a delayed write also
-sets.** symlink_persist's "order:" assertions pass whether the inode
-update before the directory entry is synchronous or not
-(`persistence.md`, "Gap in the worked example").
+sets.** symlink_persist's "order:" assertions passed whether the
+inode update before the directory entry was synchronous or not; a
+mutant that made it asynchronous came back with no failure
+(`persistence.md`, "The gap the worked example had").
 
 **A sleep model that always returns 0.** The caller's `EWOULDBLOCK`
 and `EINTR` paths never run. Both schedulers assert the form they
