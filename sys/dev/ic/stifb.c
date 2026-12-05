@@ -1,4 +1,4 @@
-/*	$OpenBSD: stifb.c,v 1.2 2026/12/01 18:32:42 miod Exp $	*/
+/*	$OpenBSD: stifb.c,v 1.4 2026/12/03 16:45:59 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -547,7 +547,7 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 	sc->sc_wsd.textops = &stifb_emulops;
 	sc->sc_wsd.fontwidth = sc->sc_curfont.width;
 	sc->sc_wsd.fontheight = sc->sc_curfont.height;
-	sc->sc_wsd.capabilities = WSSCREEN_REVERSE;
+	sc->sc_wsd.capabilities = WSSCREEN_REVERSE | WSSCREEN_UNDERLINE;
 
 	sc->sc_scrlist[0] = &sc->sc_wsd;
 	sc->sc_screenlist.nscreens = 1;
@@ -845,6 +845,9 @@ stifb_bmove(struct sti_rom *rom, struct sti_cfg *cfg, int x1, int y1, int x2,
 		a.in.bg_colour = STI_COLOUR_BLACK;
 		break;
 	case bmf_underline:
+		a.flags.flags |= STI_BLKMVF_CLR;
+		a.in.bg_colour = STI_COLOUR_WHITE;
+		break;
 	case bmf_copy:
 		a.in.fg_colour = STI_COLOUR_WHITE;
 		a.in.bg_colour = STI_COLOUR_BLACK;
@@ -1159,9 +1162,9 @@ stifb_putchar(void *v, int row, int col, u_int uc, uint32_t attr)
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 	struct sti_rom *rom = sc->sc_rom;
 	struct sti_font *fp = &sc->sc_curfont;
-	int bg, fg;
+	int bg, fg, ul;
 
-	stifb_unpack_attr(sc, attr, &fg, &bg, NULL);
+	stifb_unpack_attr(sc, attr, &fg, &bg, &ul);
 
 	if (sc->sc_romfont != NULL) {
 		/*
@@ -1211,6 +1214,13 @@ stifb_putchar(void *v, int row, int col, u_int uc, uint32_t attr)
 		a.in.width = fp->width;
 
 		(*rom->blkmv)(&a.flags, &a.in, &a.out, &sc->sc_cfg);
+	}
+
+	if (ul) {
+		int x = col * fp->width;
+		int y = row * fp->height + fp->height - 1;
+		stifb_bmove(rom, &sc->sc_cfg, x, y, x, y, 1, fp->width,
+		    bmf_underline);
 	}
 
 	return 0;
@@ -1277,7 +1287,7 @@ stifb_pack_attr(void *v, int fg, int bg, int flags, uint32_t *pattr)
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 #endif
 
-	*pattr = flags & WSATTR_REVERSE;
+	*pattr = flags & (WSATTR_REVERSE | WSATTR_UNDERLINE);
 	return 0;
 }
 
@@ -1296,7 +1306,7 @@ stifb_unpack_attr(void *v, uint32_t attr, int *fg, int *bg, int *ul)
 		*bg = STI_COLOUR_BLACK;
 	}
 	if (ul != NULL)
-		*ul = 0;
+		*ul = attr & WSATTR_UNDERLINE;
 }
 
 int
@@ -1551,6 +1561,36 @@ sti_inquire(struct sti_rom *rom, bus_space_handle_t romh,
 		return (error);
 
 	error = stifb_screen_setup_internal(rom, &cc, &ecc, inq, einq);
+
+	if (error == 0) {
+		/*
+		 * The EG/Grafitti driver needs some extra initialization
+		 * done by the rom code in order to operate properly.
+		 * This is roughly equivalent to:
+		 *   stifb_init(rom, &cc, STI_FBMODE)
+		 * but asking for all the text planes to remain enabled.
+		 *
+		 * Note the very similar Artist hardware doesn't need any
+		 * such extra initialization.
+		 */
+		if (dd->dd_grid[0] == STI_DD_EG) {
+			struct sti_initflags flags = {};
+			struct sti_initin in = {};
+			struct sti_einitin ein = {};
+			struct sti_initout out = {};
+
+			flags.flags = STI_INITF_WAIT | STI_INITF_EBET |
+			    STI_INITF_TEXT | STI_INITF_NTEXT;
+			in.text_planes = 3;
+			in.ext_in = &ein;
+			(*rom->init)(&flags, &in, &out, &cc);
+			/*
+			 * Report a negative error here, to tell apart
+			 * from code_setup or screen_setup errors.
+			 */
+			error = -out.errno;
+		}
+	}
 
 	free(ecc.addr, M_DEVBUF, dd->dd_stimemreq);
 
