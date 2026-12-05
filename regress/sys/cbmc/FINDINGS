@@ -33,6 +33,8 @@ Fixed on this branch and not upstream
 	72de2a7d3	ufs_dirbad read-only from mnt_flag
 	c4c826265	ext2fs directory entries in lookup and readdir,
 			readdir buffer at MAXBSIZE
+	9385738f6	msdosfs pcbmap FAT reads inside the FAT (added
+			after that merge)
 	Upstream has, in the same form: 0c58720fc (pfsync peer reads,
 	targets net/pfsync_in_clr, _ins, _tdb), 01fea79e8 and 0615bc1fb
 	(pf tags, /0 mask; 34d59093f, 5260cd972 here), 2f6d8ba00
@@ -144,6 +146,13 @@ sys/net/pf_ioctl.c, pf_statelim_add (read)
 sys/net/pf_table.c, pfr_attach_table/pfr_detach_table (read)
 	Table reference counting on the rule and DIOCADDTABLE paths is
 	modelled in pf/pf_sourcelim_add, not proven.
+
+sys/msdosfs/msdosfs_fat.c, pcbmap (read)
+	The walk is bounded by findcn alone.  deget and extendfile pass
+	CLUST_END (0xffffffff); on a FAT whose chain is a cycle the loop
+	then runs up to 2^32 times, each iteration on a cached block.
+	msdosfs/pcbmap proves termination for walks of at most 4
+	entries only.
 
 Gaps in the targets themselves
 

@@ -1797,3 +1797,34 @@ ext2fs/readdir, ext2fs/readdir_size
 	reports bad entries through ufs_dirbad (VIOLATED: a read-write
 	mount panics on a user-chosen offset).  Without --no-simplify:
 	with it CBMC 6.8 fails an invariant on __CPROVER_havoc_slice.
+
+msdosfs/pcbmap
+	pcbmap() and fatblock() of sys/msdosfs/msdosfs_fat.c on a FAT12,
+	FAT16 or FAT32 volume whose mount fields are computed as
+	msdosfs_mountfs does from raw BPB values that pass its checks
+	(BytesPerSec 512 to 2048, SecPerClust 1 to 8, a FAT of 1 to 9
+	sectors, and the FAT32 sector count that wraps to 0), with an
+	arbitrary start cluster, file size, attributes and fat cache, any
+	of bnp, cnp, sp NULL, and FAT blocks of arbitrary content; bread
+	and brelse are models, bread may fail.  At most 4 FAT entries are
+	walked and 4 blocks read (assertions, no assume).  VERIFIED: no
+	access outside a block or the cache; bread is asked only for
+	sectors of the FAT; no buffer held on return, none leaked; on
+	success *sp is in (0, pm_bpcluster], *bnp is written and *cnp is
+	not an EOF cluster; start cluster 0 without ATTR_DIRECTORY maps
+	nothing; the root directory maps the clusters below its size.
+	mutant_prefix/ is the file before 9385738f6 (VIOLATED on "bread:
+	request inside the FAT" and on the 16-bit read of a FAT12 entry
+	at the last byte of a short final block).  Nine more mutants,
+	each VIOLATED on the assertion its test protects: allnull,
+	rootsize, spclamp, dirattr, fatclamp, entryfit, sameblock,
+	nobrelse, eofs.  Not detected, with the reason: the two
+	">= CLUST_RSRVD" tests moved by one (the reserved value 0xfffffff6
+	is then read as an entry or returned; no assertion looks at
+	which cluster is returned); the test of bread's error removed
+	(the model hands out readable bytes with an error).  Not covered:
+	walks of more than 4 entries, so not the length of a walk to
+	CLUST_END on a chain that is a cycle (up to 2^32 iterations, by
+	reading); larger sectors, clusters and FATs; the LMMAX (20)
+	bound of fc_lmdistance.  Native: CLEAN, FINDING on mutant_prefix.
+	Check about 5 s, suite.sh -m about 1 minute.
