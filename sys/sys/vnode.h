@@ -644,6 +644,7 @@ int 	getvnode(struct proc *, int, struct file **);
 void	uvm_vnp_setsize(struct vnode *, off_t);
 void	uvm_vnp_sync(struct mount *);
 int	uvm_vnp_uncache(struct vnode *);
+int	uvm_vnp_uncache_range(struct vnode *, off_t, off_t);
 
 
 #endif /* _KERNEL */

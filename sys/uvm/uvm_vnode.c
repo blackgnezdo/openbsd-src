@@ -82,6 +82,7 @@ extern int rebooting;
  */
 void		 uvn_cluster(struct uvm_object *, voff_t, voff_t *, voff_t *);
 void		 uvn_detach(struct uvm_object *);
+void		 uvn_free_clean(struct uvm_object *, voff_t, voff_t);
 boolean_t	 uvn_flush(struct uvm_object *, voff_t, voff_t, int);
 int		 uvn_get(struct uvm_object *, voff_t, vm_page_t *, int *, int,
 		     vm_prot_t, int, int);
@@ -1287,6 +1288,42 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 }
 
 /*
+ * uvn_free_clean: free the clean pages of [start, stop), so that the next
+ *	access reads the file again.
+ *
+ * => object must be locked by the caller
+ * => busy, wired and dirty pages are left alone
+ */
+void
+uvn_free_clean(struct uvm_object *uobj, voff_t start, voff_t stop)
+{
+	struct vm_page *pp;
+	voff_t off;
+
+	KASSERT(rw_write_held(uobj->vmobjlock));
+
+	uvm_lock_pageq();
+	for (off = trunc_page(start); off < stop; off += PAGE_SIZE) {
+		if ((pp = uvm_pagelookup(uobj, off)) == NULL)
+			continue;
+		if ((pp->pg_flags & (PG_BUSY|PG_CLEAN)) != PG_CLEAN ||
+		    pp->wire_count != 0)
+			continue;
+		/* unmap it first, so that the modified bit is final */
+		pmap_page_protect(pp, PROT_NONE);
+		if (pmap_is_modified(pp)) {
+			atomic_clearbits_int(&pp->pg_flags, PG_CLEAN);
+			continue;
+		}
+		/* dequeue first to prevent lock recursion */
+		if (pp->pg_flags & (PQ_ACTIVE|PQ_INACTIVE))
+			uvm_pagedequeue(pp);
+		uvm_pagefree(pp);
+	}
+	uvm_unlock_pageq();
+}
+
+/*
  * uvm_vnp_uncache: disable "persisting" in a vnode... when last reference
  * is gone we will kill the object (flushing dirty pages back to the vnode
  * if needed).
@@ -1327,6 +1364,16 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 int
 uvm_vnp_uncache(struct vnode *vp)
 {
+	return uvm_vnp_uncache_range(vp, 0, 0);
+}
+
+/*
+ * uvm_vnp_uncache_range: uvm_vnp_uncache() for a caller that is about to
+ *	change [off, off + len) of the file in the buffer cache: a write.
+ */
+int
+uvm_vnp_uncache_range(struct vnode *vp, off_t off, off_t len)
+{
 	struct uvm_vnode *uvn = vp->v_uvm;
 	struct uvm_object *uobj;
 
@@ -1346,6 +1393,15 @@ uvm_vnp_uncache(struct vnode *vp)
 	 */
 	uvn->u_flags &= ~UVM_VNODE_CANPERSIST;
 	if (uvn->u_obj.uo_refs) {
+		/*
+		 * The uvn is in use, by a mapping or only by uvm_vnp_sync()
+		 * for the length of a sync(2), so we cannot kill it.  The
+		 * caller is about to change [off, off + len) behind the
+		 * pages' back.  Free the clean ones, or a mapping would
+		 * read the old data, or write it back over the new.
+		 */
+		if (len > 0)
+			uvn_free_clean(uobj, off, off + len);
 		rw_exit(uobj->vmobjlock);
 		return FALSE;
 	}

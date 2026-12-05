@@ -315,7 +315,7 @@ ext2fs_write(void *v)
 			uvm_vnp_setsize(vp, ext2fs_size(ip));
 			extended = 1;
 		}
-		uvm_vnp_uncache(vp);
+		uvm_vnp_uncache_range(vp, uio->uio_offset, xfersize);
 
 		size = fs->e2fs_bsize - bp->b_resid;
 		if (size < xfersize)
