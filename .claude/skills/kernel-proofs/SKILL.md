@@ -224,7 +224,7 @@ review came from one, and its targets were never committed.
    guarantee before the call (cited), the end of a panic model, or a
    cut. A cut inside a model drops executions of the code under test
    without a message; it should have been tried as an assertion
-   first (`soundness.md` 2 and 3). Eleven committed harnesses call
+   first (`soundness.md` 2 and 3). Ten committed harnesses call
    it although the README rule says none.
 13. For each anchor and each mutant, look at what took the execution
    there. If it passes the arbitrary result of a bodiless function,

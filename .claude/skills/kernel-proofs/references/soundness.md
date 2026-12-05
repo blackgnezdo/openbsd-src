@@ -78,23 +78,33 @@ R's wait". A bound written as `__CPROVER_assume` drops the longer
 executions without a word. The loop's unwinding assertion does not
 fire either, because the path ends at the assume first.
 
-Five file-system harnesses bound the number of `bread` calls with
+Five file-system harnesses bounded the number of `bread` calls with
 `__CPROVER_assume(g_reads < NREADS)` inside the bread model
 (ext2fs/ext4_find_extent, ext4_bmapext, ext4_bufatoff, ext4_ext_read,
-udf/mountfs). In ext4_find_extent, NREADS is 2 and `--unwind` is 18.
+udf/mountfs). In ext4_find_extent, NREADS was 2 and `--unwind` 18.
 The depth loop of `ext4_ext_find_extent` reads one block per level and
 `ext4_ext_check_header` limits the depth to `EXT4_EXT_DEPTH_MAX` (5).
-The target therefore covers trees of depth 0 to 2. Its comment says
-"at most NREADS reads", so the cut is stated. What the form of the
-bound loses, established by reading and not yet run:
+The target therefore covered trees of depth 0 to 2. Its comment said
+"at most NREADS reads", so the cut was stated. What happened when
+the assume became an assertion:
 
-- "loops terminate" is not shown for that loop by this target;
-- a mutant that drops `depth > EXT4_EXT_DEPTH_MAX` changes nothing
-  the target can see.
+- At NREADS 2: one property of 723 fails, the bound itself, with a
+  depth-5 tree in the trace. Every other property, the loop's
+  unwinding assertion included, holds with the reads unlimited. The
+  cut had hidden no defect, and it had also hidden that fact.
+- At NREADS `EXT4_EXT_DEPTH_MAX`: VERIFIED. "At most
+  EXT4_EXT_DEPTH_MAX blocks are read" is now a proved property, and
+  every depth the code admits is covered.
+- A mutant that admits depth 6 fails that assertion and nothing
+  else. Under the assume it could not have been seen.
+- Cost: the target takes 210 s where it took 55 s, and its two
+  mutants 460 s and 640 s where the one took under a minute. A
+  failing run of this model is far slower than a passing one (the
+  NREADS 2 failure took 14 minutes), so try the assertion at the
+  code's own limit before concluding that the uncut proof is too
+  expensive.
 
-With the bound as an assertion and NREADS at 5 ("find_extent reads
-at most EXT4_EXT_DEPTH_MAX blocks"), the same line is a proved
-property and that mutant fails it.
+The other four are unchanged (FINDINGS).
 
 Rules:
 
@@ -131,7 +141,7 @@ Rules:
 
 ## 3. Assumptions
 
-README "Rules for a harness" says no `__CPROVER_assume`. Eleven
+README "Rules for a harness" says no `__CPROVER_assume`. Ten
 committed harnesses call it. On every hand-back:
 
 	grep -n __CPROVER_assume <target>/harness.c

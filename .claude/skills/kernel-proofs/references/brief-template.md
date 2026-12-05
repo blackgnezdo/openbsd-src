@@ -166,7 +166,7 @@ README or the example did not tell you, and what you did instead).
 | Degenerate inputs | A brief said laststart < lastend; a FIN without data gives equality, and that was the finding |
 | Self-contained comments | Committed harnesses cited "the brief" |
 | One mutant per guard, survivors reported | 25 of 81 targets have no mutant; the brief asked for one mutant that fails, and a survivor (igmp's IGMP_MINLEN test) was replaced by one that did |
-| Assume only for a cited caller guarantee; bounds as assertions | Five harnesses cut longer runs with an assume in the bread model; one covers 2 of the 5 tree levels the code admits and cannot see a mutant of the depth test |
+| Assume only for a cited caller guarantee; bounds as assertions | Five harnesses cut longer runs with an assume in the bread model; one covered 2 of the 5 tree levels the code admits and could not see a mutant of the depth test. As an assertion at the code's limit it was VERIFIED for all five |
 | Outcome list per model | A model kept passing after upstream added a KASSERT to the function it stands for |
 | "Not covered" list, constants and widths | Two findings at 256 entries and 65536 bytes were outside every bound and found by reading |
 | Shift and signed-overflow checks in opts | Off by default; only the two targets that prove a fix of that class turn one on |

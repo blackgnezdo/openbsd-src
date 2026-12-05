@@ -1711,12 +1711,19 @@ ext2fs/ext4_find_extent
 	ext4_ext_find_extent() of sys/ufs/ext2fs/ext2fs_extents.c on an
 	inode whose dinode (the in-inode root, 60 bytes) has arbitrary
 	content and on extent blocks of arbitrary content, 64 bytes (the
-	kernel's are 1024 << n; 64 holds a header and 4 entries), at most
-	2 reads.  VERIFIED, check about 10 s: no access outside the dinode
-	or a block; a returned ep_ext is one of its header's entries; only
-	path->ep_bp is held.  mutant_nostart/ starts the binary searches
-	at the first entry (VIOLATED: with lbn below it the header itself
-	is returned as an extent).  The source before a8b853ca1 (eh_ecount
+	kernel's are 1024 << n; 64 holds a header and 4 entries), trees
+	of every depth ext4_ext_check_header admits (0 to
+	EXT4_EXT_DEPTH_MAX, 5).  VERIFIED, cover about 180 s, check about
+	30 s: no access outside the dinode or a block; a returned ep_ext
+	is one of its header's entries; only path->ep_bp is held; at most
+	EXT4_EXT_DEPTH_MAX blocks are read (an assertion in the bread
+	model; until it replaced an assume of at most 2 reads, depths 3
+	to 5 were cut).  mutant_nostart/ starts the binary searches at
+	the first entry (VIOLATED on "find: ep_ext is one of its header's
+	entries": with lbn below it the header itself is returned as an
+	extent; check 460 s).  mutant_depth/ admits depth 6 (VIOLATED on
+	"bread: at most EXT4_EXT_DEPTH_MAX reads" alone; check 640 s).
+	suite.sh -m on this target takes about 22 minutes.  The source before a8b853ca1 (eh_ecount
 	from disk unchecked) and the fix without the check of headers
 	read from blocks are not mutants here: CBMC times out on them (900
 	s, all properties at once); with --stop-on-fail it reports r

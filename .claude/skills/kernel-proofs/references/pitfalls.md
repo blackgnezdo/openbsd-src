@@ -139,7 +139,8 @@ g_reads < NREADS)` in a bread model ends every longer run without a
 message, and the unwinding assertion of the loop that makes the reads
 never fires. The comment says "a bound"; the run cannot tell whether
 the code ever exceeds it. Write the bound as an assertion first
-(`soundness.md` 2). Five file-system targets have this form.
+(`soundness.md` 2). Four file-system targets still have this form;
+the fifth, converted, is VERIFIED for every depth its code admits.
 
 **VERIFIED on a model older than the function it stands for.** After
 a merge, sysv/shm's `model_uao_reference` lacked the

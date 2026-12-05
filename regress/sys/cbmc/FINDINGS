@@ -197,13 +197,15 @@ sysv/shm (closed)
 	once, so after a successful map the model's count is one lower
 	than the kernel's and the assertion is stricter than the
 	KASSERT.  No mutant fails it.
-ext2fs/ext4_find_extent, ext4_bmapext, ext4_bufatoff, ext4_ext_read,
-udf/mountfs
+ext2fs/ext4_bmapext, ext4_bufatoff, ext4_ext_read, udf/mountfs
 	The bread model bounds the reads with __CPROVER_assume(g_reads <
-	NREADS): longer runs are dropped, not reported.
-	ext4_find_extent covers trees of depth 0 to 2 of the 5 that
-	ext4_ext_check_header admits, and a mutant without the
-	EXT4_EXT_DEPTH_MAX test would not be seen (by reading; not run).
+	NREADS): longer runs are dropped, not reported.  The three ext4
+	targets have NREADS 3 and --unwind 4.  ext2fs/ext4_find_extent
+	had the same form with NREADS 2 and covered depths 0 to 2 of 5;
+	with the bound as an assertion at EXT4_EXT_DEPTH_MAX it is
+	VERIFIED for every depth, at 210 s instead of 55 s for the
+	target and 22 minutes instead of 2 with its mutants.  The other
+	four have not been converted.
 netinet/tcp_sack_holes
 	One SACK block from a list of 0..3 holes; a block can split a
 	hole, and a list of 4 is outside the construction, so repeated
