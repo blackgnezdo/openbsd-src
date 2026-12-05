@@ -204,4 +204,5 @@ each reported with the assertion it fails; three survivors and one
 equivalent mutant reported with their reasons, none swapped; bread's
 outcomes listed with the ones the model leaves out; a teardown that
 frees nothing of the code's. A rerun of its suite and native runs
-gave what it reported. The target is not in the tree yet.
+gave what it reported. The target is msdosfs/pcbmap; the tree's
+file failed it, and its fix is 9385738f6.
