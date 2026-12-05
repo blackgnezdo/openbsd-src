@@ -18,7 +18,16 @@
  *     (if given) was written and *cnp (if given) is not an EOF cluster;
  *   - a start cluster 0 (MSDOSFSROOT) that is not a directory maps
  *     nothing (E2BIG), the root directory maps exactly the clusters whose
- *     file offset is below de_FileSize.
+ *     file offset is below de_FileSize;
+ *   - the contract msdosfs_strategy, msdosfs_write and extendfile rely on
+ *     since 8e23a26ff, which dropped the -1 "pcbmap failed" mark of
+ *     b_blkno: a mapped block number is in [0, 2^32) ("pcbmap: *bnp is a
+ *     block number, never -1"), a failure leaves *bnp alone ("pcbmap: *bnp
+ *     untouched on error", so b_blkno still equals b_lblkno), and the
+ *     result is 0, E2BIG (the chain ends before findcn: "damage" for a
+ *     file with a size), EIO (an entry outside the FAT) or the error bread
+ *     returned.  msdosfs/strategy and msdosfs/write model pcbmap with
+ *     exactly these outcomes (assume/guarantee).
  *
  * The mount (struct msdosfsmount), built by mount_fields() below.
  * msdosfs_mountfs() (sys/msdosfs/msdosfs_vfsops.c) is the only writer of
@@ -183,7 +192,7 @@
 #define NITER	4		/* FAT entries one run may walk */
 #define NFAT	10		/* raw FATsecs 1 .. NFAT - 1 */
 
-static int	g_reads, g_live;
+static int	g_reads, g_live, g_bread_err;
 static struct msdosfsmount g_pmp;
 
 static unsigned int
@@ -212,7 +221,14 @@ model_bread(struct vnode *vp, daddr_t blkno, int size, struct buf **bpp)
 	bp->b_bufsize = size;
 	g_live++;
 	*bpp = bp;
-	return (nondet_bool() ? EIO : 0);
+	/* biowait() returns b_error: any errno the device driver chose */
+	if (nondet_bool()) {
+		g_bread_err = nondet_int();
+		if (g_bread_err == 0)
+			g_bread_err = EIO;
+		return (g_bread_err);
+	}
+	return (0);
 }
 
 void
@@ -403,8 +419,17 @@ main(void)
 	if (r == 0 && spp != NULL)
 		__CPROVER_assert(sp > 0 && (uint32_t)sp <= pmp->pm_bpcluster,
 		    "pcbmap: *sp in (0, pm_bpcluster]");
-	if (r == 0 && bnp != NULL)
+	if (r == 0 && bnp != NULL) {
 		__CPROVER_assert(bn != 0x7777777777LL, "pcbmap: *bnp written");
+		__CPROVER_assert(bn >= 0 && bn <= 0xffffffffLL,
+		    "pcbmap: *bnp is a block number, never -1");
+	}
+	if (r != 0 && bnp != NULL)
+		__CPROVER_assert(bn == 0x7777777777LL,
+		    "pcbmap: *bnp untouched on error");
+	__CPROVER_assert(r == 0 || r == E2BIG || r == EIO ||
+	    (g_reads > 0 && r == g_bread_err),
+	    "pcbmap: result is 0, E2BIG, EIO or bread's error");
 	if (r == 0 && cnp != NULL)
 		__CPROVER_assert(!MSDOSFSEOF(pmp, cn),
 		    "pcbmap: success cluster is not EOF");

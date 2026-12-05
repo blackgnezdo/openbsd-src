@@ -1048,8 +1048,6 @@ extendfile(struct denode *dep, uint32_t count, struct buf **bpp, uint32_t *ncp,
 					 * Do the bmap now, as in msdosfs_write
 					 */
 					if (pcbmap(dep, bp->b_lblkno, &bp->b_blkno, 0, 0))
-						bp->b_blkno = -1;
-					if (bp->b_blkno == -1)
 						panic("extendfile: pcbmap");
 				}
 				clrbuf(bp);
