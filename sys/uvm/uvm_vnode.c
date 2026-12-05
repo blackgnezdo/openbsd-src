@@ -293,6 +293,21 @@ uvn_detach(struct uvm_object *uobj)
 	KERNEL_LOCK();
 	rw_enter(uobj->vmobjlock, RW_WRITE);
 	if (atomic_dec_int_nv(&uobj->uo_refs) != 0) {
+		uvn = (struct uvm_vnode *)uobj;
+		/*
+		 * if the only reference left is uvm_vnp_sync's, which it
+		 * holds until it gets round to flushing this uvn, treat
+		 * this as the last one: write back and free the pages now,
+		 * as killing the uvn would.   if we left a dirty page, a
+		 * write(2) could not get rid of it (uvm_vnp_uncache sees a
+		 * reference and keeps the pages), and sync would then write
+		 * it back over the newer data.   CANPERSIST is clear on any
+		 * uvn that has had a writable mapping.
+		 */
+		if (uobj->uo_refs == 1 && uvn->u_syncref &&
+		    (uvn->u_flags & UVM_VNODE_CANPERSIST) == 0)
+			(void)uvn_flush(uobj, 0, 0,
+			    PGO_CLEANIT|PGO_FREE|PGO_ALLPAGES);
 		rw_exit(uobj->vmobjlock);
 		KERNEL_UNLOCK();
 		return;
@@ -301,6 +316,7 @@ uvn_detach(struct uvm_object *uobj)
 	/* get other pointers ... */
 	uvn = (struct uvm_vnode *) uobj;
 	vp = uvn->u_vnode;
+	uvn->u_syncref = 0;	/* no references left, uvm_vnp_sync's neither */
 
 	/*
 	 * clear VTEXT flag now that there are no mappings left (VTEXT is used
@@ -1534,6 +1550,8 @@ uvm_vnp_sync(struct mount *mp)
 		 */
 		if (atomic_inc_int_nv(&uvn->u_obj.uo_refs) == 1)
 			vref(vp);
+		/* mark our reference for uvn_detach (see there) */
+		uvn->u_syncref = 1;
 
 		SIMPLEQ_INSERT_HEAD(&uvn_sync_q, uvn, u_syncq);
 	}
@@ -1559,10 +1577,22 @@ uvm_vnp_sync(struct mount *mp)
 			LIST_REMOVE(uvn, u_wlist);
 			uvn->u_flags &= ~UVM_VNODE_WRITEABLE;
 		}
-		rw_exit(uvn->u_obj.vmobjlock);
 
-		/* now drop our reference to the uvn */
-		uvn_detach(&uvn->u_obj);
+		/*
+		 * now drop our reference to the uvn.   while others hold
+		 * references (uvn_detach decrements under the object lock,
+		 * so none of them can be the last), unmark and drop it
+		 * here.   otherwise uvn_detach unmarks as the count reaches
+		 * zero.
+		 */
+		if (uvn->u_obj.uo_refs > 1) {
+			uvn->u_syncref = 0;
+			atomic_dec_int(&uvn->u_obj.uo_refs);
+			rw_exit(uvn->u_obj.vmobjlock);
+		} else {
+			rw_exit(uvn->u_obj.vmobjlock);
+			uvn_detach(&uvn->u_obj);
+		}
 	}
 
 	rw_exit_write(&uvn_sync_lock);

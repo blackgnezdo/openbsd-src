@@ -61,6 +61,7 @@ struct uvm_vnode {
 	int u_flags;			/* [v] flags */
 	int u_nio;			/* [v] number of running I/O requests */
 	voff_t u_size;			/* [v] size of object */
+	int u_syncref;			/* [S,v] uvm_vnp_sync holds a ref */
 
 	LIST_ENTRY(uvm_vnode) u_wlist;	/* [K] list of writeable vnode objs */
 
