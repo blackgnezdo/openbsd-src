@@ -412,8 +412,11 @@ copyback_sb(struct bufarea *bp)
 	bp->b_un.b_fs->e2fs_fpg = letoh32(sblock.e2fs.e2fs_fpg);
 	bp->b_un.b_fs->e2fs_ipg = letoh32(sblock.e2fs.e2fs_ipg);
 	bp->b_un.b_fs->e2fs_mtime = letoh32(sblock.e2fs.e2fs_mtime);
+	bp->b_un.b_fs->e2fs_mtime_hi = sblock.e2fs.e2fs_mtime_hi;
 	bp->b_un.b_fs->e2fs_wtime = letoh32(sblock.e2fs.e2fs_wtime);
+	bp->b_un.b_fs->e2fs_wtime_hi = sblock.e2fs.e2fs_wtime_hi;
 	bp->b_un.b_fs->e2fs_lastfsck = letoh32(sblock.e2fs.e2fs_lastfsck);
+	bp->b_un.b_fs->e2fs_lastfsck_hi = sblock.e2fs.e2fs_lastfsck_hi;
 	bp->b_un.b_fs->e2fs_fsckintv = letoh32(sblock.e2fs.e2fs_fsckintv);
 	bp->b_un.b_fs->e2fs_creator = letoh32(sblock.e2fs.e2fs_creator);
 	bp->b_un.b_fs->e2fs_rev = letoh32(sblock.e2fs.e2fs_rev);
