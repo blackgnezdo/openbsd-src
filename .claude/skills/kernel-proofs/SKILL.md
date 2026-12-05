@@ -56,6 +56,7 @@ From the delegations in this tree so far:
 | History of a check, other BSDs, userland callers | Sonnet with the git mirror | Found the commit that explained a check we had misread (see "Before changing a check") |
 | The first model of a new kernel facility (the route table in `netinet/arp_proxy`) | You | Then hand later targets the worked example |
 | Reviewing a whole patch or series under proof: property list, method choice, harnesses, mutants, verdict (UVM refcounts under concurrency; a nine-patch ext2fs series plus a KASAN patch) | Your own model, as a general-purpose subagent | Each took 1-1.5 hours and 100-200 tool calls; both found a defect, and both reported framework gaps |
+| A new kind of property on a patch (deadlock and liveness of a lost-write fix in uvm_vnode.c: three threads, three roles, three trees, five mutants) | Your own model, as a general-purpose subagent, run in the background | 6.3 hours and 383 tool calls; it built a new scheduler (`lwsched.h`) and a reachability script, and found two issues by reading |
 
 A stalled cheap subagent is not a reason to relaunch it with a longer
 budget. Read its notes, find which rung of the cost ladder it is on
@@ -84,7 +85,13 @@ Good targets, in the order they have paid off here:
 Poor targets: large state machines, code dominated by function
 pointers. Concurrency is possible but costly: reference counts and
 lock protocols over one object, by explicit interleaving
-(`references/concurrency.md`).
+(`references/concurrency.md`). Deadlock, lock order and bounded
+liveness need blocking environment threads (`lwsched.h`, same file).
+
+- A patch that moves, drops or adds a dirty mark, or reorders a write
+  against the step that makes the object reachable. Model the update
+  function with a ghost copy of what it writes, and assert ordering
+  and persistence (`references/persistence.md`).
 
 - An invariant over a shared object that one function establishes
   and others rely on (the route gateway behind an ARP or ND entry).
@@ -172,7 +179,12 @@ The user and peer sessions send patches to prove, often as text.
    already on the branch first.
 2. Write the properties down before any harness: the author's claims,
    plus what the change could break (callers' assumptions, error paths,
-   lock order, new KASSERTs that callers must now satisfy).
+   lock order, new KASSERTs that callers must now satisfy). For a
+   change to sleeping or locking code, add deadlock, lock order, lost
+   wakeup and liveness. For a change to dirty marks or write order,
+   add persistence and ordering. Give each property its own assertion
+   text, so the tree and each mutant can be shown to fail the right
+   one.
 3. Run every target on both the tree and the patched files. Report a
    defect the patch introduces separately from one already in the
    tree.
@@ -347,8 +359,13 @@ write the result into the README before delegating again.
 - `references/brief-template.md` — the brief to copy for each
   subagent, with the clauses that prevent known failure modes.
 - `references/concurrency.md` — properties, method and pitfalls for
-  concurrent code; `references/concurrency/` holds the interleaving
-  scheduler `uvmsched.h` and two worked targets.
+  concurrent code: safety with `uvmsched.h`, deadlock and liveness
+  with `lwsched.h`, data loss with ghost versions.
+  `references/concurrency/` holds both schedulers, two worked targets
+  and `anchors.sh` (reachability when location coverage is too slow).
+- `references/persistence.md` — what reaches the disk, and in what
+  order: a ghost copy kept by the update model.
+  `references/persistence/symlink_persist/` is the worked target.
 - `references/pitfalls.md` — symptom, cause and resolution for the
   problems met so far, grouped by where they show up. Read it when a
   hand-back looks wrong or a subagent stalls, before designing a new

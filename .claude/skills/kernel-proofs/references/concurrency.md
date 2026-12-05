@@ -11,6 +11,12 @@ example is in `concurrency/`:
   `CBMC_OVERRIDE_DIR` until those fixes are in the tree.
 - Mutants go in `mutant_*/` as the README says; they are not kept here.
 
+Extended later on a lost-write fix in `uvm_vnode.c` (munmap, write(2)
+and sync(2) on one file): deadlock, lock order, lost wakeup, bounded
+liveness and data loss. See "Liveness and deadlock" below; the
+scheduler is `concurrency/lwsched.h`, and `concurrency/anchors.sh`
+checks reachability when cbmc.sh's coverage is too slow.
+
 ## Writing the properties down first
 
 State each property over named quantities before writing a harness.
@@ -93,6 +99,100 @@ Required checks against a vacuous proof:
   test still returned NULL for a dead object, so the mutant came back
   UNQUALIFIED.
 
+## Liveness and deadlock (`lwsched.h`)
+
+`uvmsched.h` checks safety: its environment steps never block, so it
+cannot show a thread waiting for another. `lwsched.h` extends it:
+- **Owners.** Every lock, buffer (`B_BUSY`) and busy page records its
+  owner: R or an environment thread. An environment thread may hold
+  one across its steps, such as a vnode lock or a buffer, so R may
+  have to wait.
+- **R waits by running the others.** `R_WAIT(cond, msg)` gives up R's
+  kernel lock and interlock, then runs enabled environment steps
+  (`env_progress`, one call site per thread) until `cond` holds:
+  - if no step is enabled and `cond` is false, every thread is blocked
+    and `msg` fails ("deadlock", or "lost wakeup" for a sleep);
+  - waiting for something the waiter holds itself fails at once
+    ("sleeps on a buffer it holds itself").
+- **Lock order as ranks.** The harness gives each lock kind a rank
+  (`lw_max_rank`). Every blocking acquisition, and every wait for a
+  busy page, asserts the waiter holds only lower ranks. This finds an
+  inversion even where the bounded schedules never reach the deadlock
+  it allows. No sleeping with a mutex held.
+- **Liveness as bounded fairness.** After R returns, `env_finish()`
+  reports one of three outcomes: all threads done, stuck, or bound
+  exhausted. Assert all done, then the final state: nothing held, no
+  I/O in flight, counts back to their idle values. Also assert that
+  each bound (`ENV_FINISH`, `R_WAITN`) was enough. Otherwise a schedule
+  that runs out of steps is silently dropped, and the property is
+  vacuous for it.
+- **Termination.** cbmc.sh's unwinding assertions, including on the
+  scheduler's own loops: a thread that never finishes fails them.
+
+Where threads interleave:
+- **Only at sleeps, when every path holds KERNEL_LOCK.** This was true
+  of munmap, write(2) and sync here, and it shrinks the model a lot.
+  It is sound only if every path holds the lock: check it by reading,
+  and state it.
+- **An outside holder of a lock** (a fault or the pagedaemon on the
+  same object) is a bounded `LW_CONTEND` sleep at R's acquisition.
+  This is the only way an outside thread enters the model.
+- **Releases are not interleaving points.** A step right after a
+  release commutes to R's next acquisition (a left mover).
+- **Every environment step boundary releases the kernel lock.** That
+  allows more schedules than the kernel has, not fewer.
+
+### Rotate R across the threads
+
+The thread that runs real code is the only one checked against the
+tree; the others are copies. Make one target per role (R = munmap,
+R = write(2), R = sync), each with the other two as environment
+copies:
+- A mutant only counts in a role where its function is R. In a role
+  where it is a copy, "no failures" proves nothing.
+- Each copied function is real code in some other role, which is the
+  best available check on the copy.
+
+### Data-loss properties: ghost versions
+
+To check for a lost write, give the data version numbers, not
+contents:
+- 0 is the disk, 1 a store through the mapping, 2 write(2)'s data.
+- Every page and block carries its version; every pageout and copy
+  moves versions.
+
+Assert:
+- no clean resident page holds an older version than the block
+  (stale clean page);
+- no dirty or busy page does (stale dirty page);
+- no pageout writes an older version over a newer one (lost write);
+- at the end, the block holds the newest version.
+
+Each is a separate assertion, so a partial fix shows which one it
+fixes: 6aa41a14d fixed only the stale clean page.
+
+### Costs met
+
+- **cbmc.sh's location coverage** (`--cover location`) did not finish:
+  158k goals. Run the check with `CBMC_NO_COVER`, which cbmc.sh labels
+  UNQUALIFIED when nothing fails. Then check the anchors with
+  `concurrency/anchors.sh`: a `__CPROVER_cover` on each anchor line and
+  `--cover cover`, a handful of goals. Report the pair as "no failures,
+  anchors reached", not as VERIFIED.
+- **`LIST_REMOVE` through `le_prev` in a copied step** made the formula
+  explode. Replace it in the copy with a removal from the one-element
+  list; the real function keeps the macro.
+- **Constant thread indices.** Write the scheduler loops so a thread's
+  guard is a constant at each unrolled call site. A step that cannot be
+  enabled there (R holds the kernel lock) then drops out of the
+  formula.
+- **Cut paths to fit memory.** One mutant target replaced a callee
+  with `__CPROVER_assume(0)`. A violation found on the paths that
+  remain is still real; say what was cut.
+- Sizes for scale: 3 threads, 14 to 16 environment steps after R, and
+  `ENV_BURST` 2 checked in 1 to 7 minutes with 3 to 17 million
+  variables.
+
 ## Pitfalls met
 
 - **An environment step copied from code the fix changes goes stale.**
@@ -110,6 +210,17 @@ Required checks against a vacuous proof:
   point of R instead.
 - **`CBMC_TRACE` out of memory** on the larger targets:
   `--slice-formula` helps (not in `cbmc.sh` yet).
+- **`uvmsched.h`'s `KERNEL_LOCK` does nothing without
+  MULTIPROCESSOR,** so the kernel lock was never an interleaving point.
+  `lwsched.h` defines `_kernel_lock`/`_kernel_unlock` itself; a harness
+  built on `uvmsched.h` that needs the kernel lock must redefine it.
+- **Traces of a long schedule are unreadable.** Record a small event
+  code at every step and wait (`lw_ev`), and decode the trace into a
+  numbered interleaving with a script. The counterexamples in a report
+  should be written that way, one line per step.
+- **A comment the code no longer matches** ("map locked" in
+  `uvn_detach`; munmap calls it after `vm_map_unlock`). Model what the
+  code does, check the caller by reading, and report the stale comment.
 
 ## What reading must still cover
 

@@ -112,6 +112,24 @@ according to whether `udv_reference` takes the lock. A fix to
 fix changes code that a harness copies or probes, write a target that
 calls the real fixed function.
 
+**A harness that checks memory, not the disk.** symlink_makeinode
+asserted the target in the in-memory inode, so dropping the dirty
+mark that gets it written was not noticed. When a patch moves, drops
+or adds a mark (`IN_CHANGE`, `IN_UPDATE`, `IN_MODIFIED`, `PG_CLEAN`),
+model the update function with a ghost copy of what it writes
+(`persistence.md`).
+
+**"No failures" with `CBMC_NO_COVER`.** cbmc.sh labels such a run
+UNQUALIFIED: nothing failed, and nothing shows the code was reached.
+Pair it with an anchor check (`concurrency/anchors.sh`) before calling
+it a result, and report it as "no failures, anchors reached".
+
+**A mutant run where the mutated function is a copy.** In a
+multi-role concurrency target, only R runs the real file. A mutant of
+a function that the environment copies shows no failures in that
+role and proves nothing (mut2_noflush with R = write(2)). Run each
+mutant in the role where its function is R.
+
 ## 2. Results that look bad and are not
 
 **Native FINDING on signed overflow in a nondet time or counter.**
@@ -269,6 +287,13 @@ real name again after the #undef.
 **A length check ahead of m_pullup is redundant with it** (igmp,
 carp): mutate the length passed to both, not the check alone.
 
+**The tree before a patch fails older assertions too.** A VIOLATED
+on the tree or on a mutant does not say which property failed. Read
+cbmc.sh's list of failed assertion texts: the tree should fail exactly
+the properties the patch fixes, and each mutant the one it targets.
+Give every property its own assertion text so the list can be read
+this way.
+
 ## 3. Cost: time and memory
 
 Start from the `PHASE` line, not from the HINT text alone.
@@ -312,6 +337,20 @@ every symbolic list order tried timed out. tcp_sack_holes: 3 holes
 and 2 blocks timed out (default solver at 600 s, cadical at 1500 s);
 1 block took 700 s with cadical. Use a constant base that puts the wrap inside the data, a fixed
 order, one loop step from any invariant state, and state the gaps.
+
+**A target's timeout inside its own check time.** tcp_dooptions'
+check takes 1436 to 1568 s, which straddles its 1500 s timeout, so it
+timed out in some runs. Before suspecting a merge, run the target on
+the trees before and after it with a long `CBMC_TIMEOUT`; an identical
+`vars=`/`clauses=` line means the merge changed nothing. Then set the
+timeout to about 1.5 times the slowest check.
+
+**`LIST_REMOVE` through `le_prev` in a copied environment step**
+exploded the formula (sync role of the lost-write model). Use a
+removal from the known one-element list in the copy.
+
+**Location coverage on a large concurrency model** (158k goals) did
+not finish. Use `concurrency/anchors.sh`.
 
 ## 4. Loop contracts
 
@@ -430,7 +469,12 @@ slower from a loaded run.
 is dirty. Subagents' in-progress directories and embargoed fixes stay
 uncommitted; answer in one line.
 
-**README growth.** Every round adds rules.**Code that is not in the tree** (KASAN from another branch). Prove
+**README growth.** Every round adds rules. When a section stops being
+a recipe a small model can follow top to bottom, restructure it
+rather than append; the brief names sections, so keep section titles
+stable.
+
+**Code that is not in the tree** (KASAN from another branch). Prove
 the arithmetic in a standalone C file run with `cbmc file.c
 --function check_*`, and analyse the rest against the tree's code
 that it hooks into (vfs_biomem.c, vfs_bio.c). Say which parts were
@@ -449,10 +493,19 @@ give it to the user.
 the default 30. Give a sweep of several targets an explicit
 long limit.
 
- When a section stops being
-a recipe a small model can follow top to bottom, restructure it
-rather than append; the brief names sections, so keep section titles
-stable.
+**After merging upstream.** Three things break:
+- **Renamed or folded functions.** bpf_filter.c 1.43 folded
+  `_bpf_lfilter` into `_bpf_filter`. The target's `keep`, `opts`
+  (`--unwindset` names) and harness all name the function. `grep -rn`
+  the old name under regress/sys/cbmc after each merge.
+- **Verbatim copies.** A copy's callees can change: `EXT2FS_ITIMES`
+  now calls `ext2fs_set_?time`, which harnesses that copy
+  ext2fs_inode.c code must also copy. Run every `check_copies.sh`.
+- **Mutant copies go stale.** Each mutant holds a whole kernel file;
+  see section 7.
+
+Merge the upstream repository itself. The fork's `origin/master` can
+lag behind (it was two weeks older than what was already merged).
 
 ## 7. Fixes and mutants
 
@@ -481,7 +534,11 @@ sibling functions for the pattern (the IPCP and IPv6CP option
 handlers after the LCP one) and report candidates without building
 targets.
 
-**Commit order for a public fix:****Cleanup that changes state before it releases.** ext2fs_makeinode's
+**Commit order for a public fix:** kernel fix alone; then the target
+with `expect` VERIFIED and `mutant_prefix/`. For an embargoed one see
+SKILL.md.
+
+**Cleanup that changes state before it releases.** ext2fs_makeinode's
 `bad:` path sets `v_type = VNON` and then `vput`s; `ext2fs_truncate`
 returns 0 for VNON, so data written before the failure (a long
 symlink target) is never freed. A patch that moves work ahead of a
@@ -489,9 +546,30 @@ later failure point makes such paths reachable with state the old
 cleanup never saw. Check what the cleanup's callees do with the state
 set just before them.
 
- kernel fix alone; then the target
-with `expect` VERIFIED and `mutant_prefix/`. For an embargoed one see
-SKILL.md.
+**Rebasing mutants after the source changed.** For each mutant file,
+find the commit that last changed it. If its kernel source changed
+since then:
+1. Take the mutant's own change as a diff against the source at that
+   commit.
+2. Apply the diff to the current source.
+
+Results after the December merge, 31 stale mutants:
+- 22 applied cleanly.
+- 3 needed the `$OpenBSD$` id line set aside. Check that the hunk
+  lands in the same function.
+- 1 lost its context and was rebuilt by hand from its description.
+- 5 `mutant_prefix` copies, whose source changed only by later fixes of
+  ours, are snapshots of the old code: leave them.
+
+Rerun every target whose mutants changed with `suite.sh -m`.
+
+**A mutant that removes the mark, and one that moves the write.** For
+a persistence property, the two useful mutants are:
+- the old code without the mark it needed;
+- the new code with the write moved after the update that clears the
+  marks.
+
+Both must fail the persistence assertion specifically.
 
 ## 8. What the checker does not look at
 
@@ -507,7 +585,12 @@ So that a VERIFIED is not read as more than it is:
   only for copies to user space.
 - Interrupts, other threads, locks, sleeping: not modelled, except
   where a target models a sleep point explicitly (`sysv/shm`,
-  `sysv/semop`) or uses explicit interleaving (`concurrency.md`).
+  `sysv/semop`) or uses explicit interleaving (`concurrency.md`). Deadlock and liveness
+  only with blocking environment threads (`lwsched.h`), and only
+  within the step bounds.
+- What reaches the disk: a VERIFIED on in-memory state says nothing
+  about it unless the update function is modelled with a ghost copy
+  (`persistence.md`).
 - Atomic operations: on amd64 they are inline asm that CBMC ignores
   without a warning. A target whose code uses `atomic_*` needs models
   in `replace`.
