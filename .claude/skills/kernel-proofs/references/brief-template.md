@@ -196,5 +196,12 @@ That example's bread model has the assume the clause forbids. Both
 designs bounded the reads with an assertion, listed the guards with
 a mutant and an expected failing assertion or a survivor's reason
 for each, gave bread's outcomes from vfs_bio.c, and ended with "Not
-covered"; Haiku's said the example breaks the rule. This was a
-design on paper: no harness was built or run.
+covered"; Haiku's said the example breaks the rule. Those were
+designs on paper. Sonnet then built the target from the full
+template: 96 tool calls, 22 real runs and 11 dry ones, about 15
+minutes. No assume; the read limit is an assertion; nine mutants,
+each reported with the assertion it fails; three survivors and one
+equivalent mutant reported with their reasons, none swapped; bread's
+outcomes listed with the ones the model leaves out; a teardown that
+frees nothing of the code's. A rerun of its suite and native runs
+gave what it reported. The target is not in the tree yet.

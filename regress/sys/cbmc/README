@@ -417,6 +417,11 @@ Adding a target
 	   mutant that moves the bound by one (netinet/tcp_pulloutofband,
 	   mutant_cnt: "panic reached").  A mutant of an included kernel
 	   file is a full copy of that file.
+	   While the tree itself is VIOLATED, a mutant of the tree's file
+	   fails for the tree's reason and measures nothing: mutate the
+	   fixed file (CBMC_OVERRIDE_DIR on a copy shows the fix
+	   VERIFIED first).  To trace a second failing property, run on a
+	   copy in which the first is fixed: CBMC_TRACE gives the first.
 	8. Check degenerate inputs the caller admits before narrowing the
 	   input: a length of 0, equal endpoints, an empty list.  tcp_input
 	   calls tcp_update_sack_list for a FIN without data, so the
