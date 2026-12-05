@@ -172,3 +172,28 @@ pf/pf_walk_header
 	The embedded ICMP caller of pf_walk_header is not covered.
 no expect.native for most targets
 	The native suite pass (suite.sh -n) has not been recorded.
+sysv/shm
+	model_uao_reference only increments.  uvm_aobj.c 1.124 added
+	KASSERT(uobj->uo_refs > 0) to uao_reference; the model has no
+	such assertion, so the target does not check that shm's callers
+	hold a reference when they take another.  Found by
+	models_changed.sh (kernel-proofs skill); the assertion has not
+	been added or run.
+ext2fs/ext4_find_extent, ext4_bmapext, ext4_bufatoff, ext4_ext_read,
+udf/mountfs
+	The bread model bounds the reads with __CPROVER_assume(g_reads <
+	NREADS): longer runs are dropped, not reported.
+	ext4_find_extent covers trees of depth 0 to 2 of the 5 that
+	ext4_ext_check_header admits, and a mutant without the
+	EXT4_EXT_DEPTH_MAX test would not be seen (by reading; not run).
+netinet/tcp_sack_holes
+	One SACK block from a list of 0..3 holes; a block can split a
+	hole, and a list of 4 is outside the construction, so repeated
+	blocks are covered only while the list stays within 3.
+net/mbuf_* (pullup, pulldown and its splits, adj, copydata, split)
+	No mutant, although common/mbufcontract.h rests on their
+	properties.  25 of 81 targets have none.
+suite.sh -m
+	A mutant passes when anything fails; the property it must fail
+	is compared by eye.  The same holds for a target whose expect is
+	VIOLATED (acpi/amlprims, ffs/mountfs).

@@ -398,11 +398,21 @@ Adding a target
 	   source before a fix.  suite.sh -m runs each with
 	   CBMC_OVERRIDE_DIR and CBMC_NO_COVER and expects VIOLATED.
 	   A mutant that fails nothing prints UNQUALIFIED (no cover run,
-	   no failure) and suite.sh reports FAIL: the change is
-	   equivalent under the harness's properties.  Either add the
-	   property that distinguishes it, or drop the mutant and name
-	   the change in the README entry as not detected (netinet/
-	   tcp_reass: SEQ_GT -> SEQ_GEQ).  To show that a panic is
+	   no failure) and suite.sh reports FAIL: no property of the
+	   harness sees the change.  Find out which of three things that
+	   is and write it in the README entry: another test in the
+	   kernel implies the removed one (name it); no assertion
+	   observes the difference (add the property; netinet/tcp_reass
+	   records SEQ_GT -> SEQ_GEQ as not detected, with what it
+	   changes); or the difference needs an input outside the bounds,
+	   the assumptions or a model (list it under "Not covered" with
+	   the bound that hides it).  Do not replace a surviving mutant
+	   by one that fails without that line.
+	   List the function's guards (every test that rejects, clamps
+	   or bounds an input-derived value) and give each a mutant or a
+	   reason; for a check of minutes, the guards on the anchors'
+	   paths.  Write in the entry the assertion text each mutant
+	   must fail: suite.sh accepts any failure.  To show that a panic is
 	   reachable only when a caller's guarantee is broken, use a
 	   mutant that moves the bound by one (netinet/tcp_pulloutofband,
 	   mutant_cnt: "panic reached").  A mutant of an included kernel
@@ -444,14 +454,38 @@ Techniques used by the targets
 	  hull, which elements survive unchanged).  A loop that applies
 	  the same step per item (SACK blocks) is covered by one step
 	  from any state the invariant allows, when the full loop costs
-	  too much; say so in the entry.
+	  too much; say so in the entry.  That is an induction, and it
+	  holds only if the construction produces every state the
+	  invariant allows or the step stays inside what it produces.
+	  The assertion on the built state shows built states satisfy
+	  the invariant, not the reverse.  If the step can leave the
+	  built set (a list one longer than the construction makes),
+	  the result is one step from the built set: say that, or
+	  assert after the step that the state is in the built set
+	  again.
 	- conservation: one arbitrary position or byte is followed through
 	  the call (mbufkit_track): before the cut it stays, after it it
 	  moves by the cut's length, and a sequence number held before is
 	  held exactly once after (netinet/tcp_pulloutofband, tcp_reass)
 
 Rules for a harness
-	- no __CPROVER_assume; bound unconstrained values with arithmetic
+	- no __CPROVER_assume; bound unconstrained values with arithmetic.
+	  The two exceptions, each with its reason in the harness comment:
+	  a caller's guarantee stated before the call under test (cite the
+	  caller by function and quoted text), and __CPROVER_assume(0)
+	  after the assertion in a model of a function that does not
+	  return (panic).  A construction by arithmetic must be able to
+	  produce every state the callers can: say why it does, or list
+	  what it leaves out.
+	- a bound is an assertion, not an assumption.  An assume inside a
+	  model (bread: __CPROVER_assume(reads < N)) drops the longer runs
+	  without a message and keeps the loop's unwinding assertion from
+	  firing.  Write __CPROVER_assert(reads < N, "bread: at most N
+	  reads") first: if it holds it is a property of the code.  If it
+	  fails the bound is a cut: then assume, and give in the comment
+	  the code's own limit on the loop and why a further iteration
+	  runs the same code from a state the earlier ones established,
+	  or write "not covered".
 	- do not drop functions on the path from keep, or add them to
 	  nobody, to make a failure go away
 	- when the model lives in a different file than its callers, the
@@ -1508,9 +1542,11 @@ netinet/tcp_sack_holes
 	except that the head may be empty; start <= rxmit <= end; last end
 	< rcv_lastsack <= snd_max; snd_numholes == length for a non-empty
 	list; no hole leaked or freed while listed (live count and
-	--memory-leak-check).  Several blocks are several applications
-	from a state the invariant allows; two blocks with 3 holes timed
-	out at 1500 s.  EMPTY_HEAD_OK 0 is VIOLATED (FINDINGS).  Not
+	--memory-leak-check).  This is one block from a list of 0..3
+	holes.  A block inside a hole splits it, so the list after it can
+	have 4, which the construction does not build: several blocks are
+	several applications only while the list stays within 3.  Two
+	blocks with 3 holes timed out at 1500 s.  EMPTY_HEAD_OK 0 is VIOLATED (FINDINGS).  Not
 	covered: the TCP_SACKHOLE_LIMIT exits, t_maxseg other than 512,
 	dups.  Mutants VIOLATED: snd_numholes-- removed, the trim test
 	SEQ_LT, SEQ_MIN for SEQ_MAX on rxmit, the rxmit test inverted in
