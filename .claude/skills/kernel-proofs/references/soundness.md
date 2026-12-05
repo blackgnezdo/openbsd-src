@@ -197,11 +197,12 @@ passing. Run
 	sh .claude/skills/kernel-proofs/references/models_changed.sh \
 	    <commit before the merge>
 
-after every merge. It lists every function that some target models
-(a `replace` line, or a kernel function's name defined in a harness)
-and whose body differs between the two commits, with the targets.
-Read each diff against the model's outcome list. Macros and header
-inlines a model stands in for are not detected.
+after every merge. Its CHANGED and GONE lines give every function
+that some target models (a `replace` line, or a kernel function's
+name defined in a harness) and whose body differs between the two
+commits, with the targets. Read each diff against the model's
+outcome list. Macros and header inlines a model stands in for are
+not detected. (Its KEPT lines are section 9.)
 
 Its first run, over the history this branch has, listed six
 functions. One is a stale model: `uvm_aobj.c` 1.124 added
@@ -209,6 +210,14 @@ functions. One is a stale model: `uvm_aobj.c` 1.124 added
 `model_uao_reference` still only increments. The target stayed
 VERIFIED through the merge and no longer checks what the kernel now
 requires of shm's callers (FINDINGS, "Gaps in the targets").
+
+Without the script this is not found by diligence. A session with
+the earlier version of this skill was asked whether the proofs were
+still good on the merged tree. In 57 tool calls it intersected the
+merged files with every target's `sources` and `included`, diffed
+all 117 mutant files, and checked 416 names and every anchor. It
+reported nothing broken. `uvm_aobj.c` is in no target's file lists,
+because the function is modelled.
 
 ## 5. An inductive step needs closure
 
@@ -331,3 +340,55 @@ For the next patch review:
 - Keep the decoder and any script a quoted result depended on.
 - When a result cannot be kept in runnable form, say so next to the
   number.
+
+## 9. What the harness does after the call, and upstream fixes
+
+Code in the harness that runs after the call under test and frees,
+releases or resets something is part of the property. It says that
+whatever it cleans up may be left behind. With `--memory-leak-check`
+that is how a leak passes: the harness frees the object first.
+
+net/pfsync_in_ins ends by walking the kif tree and freeing every
+entry, under the comment "what is left on the tree (a kif
+pfi_kif_get made and no state took, or the seeded one)". Its README
+entry listed "kifs released" under VERIFIED. `pf.c` 1.1256 then
+moved pf_state_import's `sp->af == 0` skip ahead of `pfi_kif_get`
+and added, at `cleanup_state`, `pfi_kif_unref(kif,
+PFI_KIF_REF_NONE)` with the comment "drop the kif pfi_kif_get() made
+if nothing references it". The target's `expect` was VERIFIED on
+the code before that change and is VERIFIED after it, with the same
+harness. The teardown's comment shows its author saw the leftover
+kif; the harness treats it as normal, and neither the README entry
+nor FINDINGS recorded it.
+
+- After the call the harness releases only what it created itself
+  before the call.
+- For anything the code under test created and left behind, assert
+  that it is absent, or name the kernel function that owns it and
+  releases it later, the way a caller's guarantee is cited.
+- "Nothing in the kernel releases this" is a lead to triage (SKILL.md,
+  "Deciding what is a finding"), not a line of teardown.
+
+**An upstream fix to code a target checks is a mutant handed to
+you.** If the fix removes a defect that the target's stated
+properties exclude, the code before the fix should have been
+VIOLATED. It was VERIFIED, so the harness has a hole, and the hole
+is still there for the next defect of that kind. After a merge the
+KEPT lines of `models_changed.sh` list the functions that targets
+check with their real body and that changed. For each, read the
+upstream diff and ask what it fixes:
+
+- a defect the properties exclude: find what in the harness let it
+  pass (teardown, bound, model, missing assertion), repair it, and
+  keep the old hunk as a mutant that must now fail;
+- a defect outside the properties (a reference count nobody
+  asserts, a check on who sent the packet): a property the target
+  could have had. Add it or list it under "Not covered";
+- the fix this tree already carried, or no change in behaviour:
+  nothing to do.
+
+Over this branch's four merges there are 17, 8, 8 and 0 KEPT lines.
+Besides the kif they show `usbd_setup_pipe` (`usb_subr.c`), which
+four usb targets check with its real body: upstream added
+`ep->refcnt--` to its error path, and no harness under usb/ mentions
+`refcnt`. Neither has been repaired (FINDINGS).

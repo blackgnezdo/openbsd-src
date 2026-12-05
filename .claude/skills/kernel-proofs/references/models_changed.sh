@@ -1,8 +1,13 @@
 #!/bin/sh
 # models_changed.sh OLD [NEW]
-# Which kernel functions that a proof target models changed between two
-# commits (NEW defaults to HEAD)?  A harness model of a function whose
-# behaviour upstream changed keeps passing; nothing else reports it.
+# Which kernel functions that a proof target models, or checks with their
+# real body, changed between two commits (NEW defaults to HEAD)?
+#
+# A harness model of a function whose behaviour upstream changed keeps
+# passing; nothing else reports it.  A change to a function a target
+# checks is worth reading for another reason: if it fixes a defect that
+# the target's properties exclude, the target passed on the defective
+# code and its harness has a hole.
 #
 # A target models a function when its replace file redirects it, or when
 # harness.c defines a function of the same name as one a kernel .c file
@@ -11,7 +16,11 @@
 # the body at OLD and at NEW is compared.  Output, one line each:
 #	CHANGED name file: target ...
 #	GONE    name file: target ...	(defined at OLD, not at NEW)
-# Exit status 1 if anything is listed.
+# A target checks a function with its real body when the function's file
+# is in the target's sources and its name in keep, or when the file is in
+# included and the name is in neither nobody nor replace.  For these:
+#	KEPT    name file: target ...	(body differs)
+# Exit status 1 if a CHANGED or GONE line was printed.
 #
 # Relies on KNF: a definition has the function's name at the start of a
 # line and its closing brace alone at the start of a line.  A line that
@@ -63,5 +72,34 @@ while IFS= read -r file; do
 		echo "$w $fn $file:$ts"
 		rc=1
 	done < "$tmp/cand"
+
+	# functions of this file that targets check with their real body
+	rel=${file#sys/}
+	: > "$tmp/kept"
+	for d in $(grep -lxF "$rel" regress/sys/cbmc/*/*/sources \
+	    regress/sys/cbmc/*/*/included 2>/dev/null); do
+		t=${d#regress/sys/cbmc/}; k=${d##*/}; t=${t%/*}
+		d=${d%/*}
+		if [ "$k" = sources ]; then
+			sed 's/#.*//' "$d/keep" 2>/dev/null | tr -s ' \t' '\n\n'
+		else
+			{ sed 's/#.*//' "$d/nobody" 2>/dev/null |
+			    tr -s ' \t' '\n\n'
+			  sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\):.*/\1/p' \
+			    "$d/replace" 2>/dev/null; } | sort -u > "$tmp/drop"
+			grep -v ';[[:space:]]*$' "$tmp/a" |
+			    sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)(.*/\1/p' |
+			    sort -u | comm -23 - "$tmp/drop"
+		fi | grep . | sed "s|\$|	$t|"
+	done | sort -u > "$tmp/kept"
+	cut -f1 "$tmp/kept" | sort -u | while IFS= read -r fn; do
+		body "$tmp/a" "$fn" > "$tmp/fa"
+		[ -s "$tmp/fa" ] || continue
+		body "$tmp/b" "$fn" > "$tmp/fb"
+		cmp -s "$tmp/fa" "$tmp/fb" && continue
+		ts=$(awk -F'\t' -v f="$fn" '$1 == f { printf " %s", $2 }' \
+		    "$tmp/kept")
+		echo "KEPT $fn $file:$ts"
+	done
 done < "$tmp/files"
 exit $rc

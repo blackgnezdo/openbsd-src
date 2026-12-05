@@ -172,6 +172,21 @@ pf/pf_walk_header
 	The embedded ICMP caller of pf_walk_header is not covered.
 no expect.native for most targets
 	The native suite pass (suite.sh -n) has not been recorded.
+net/pfsync_in_ins
+	The teardown frees every kif left in the tree, "a kif
+	pfi_kif_get made and no state took" included, and asserts only
+	that its reference counts are 0.  pf.c 1.1256 (pf_state_import:
+	the af == 0 skip moved ahead of pfi_kif_get, and
+	pfi_kif_unref(kif, PFI_KIF_REF_NONE) at cleanup_state) removed
+	such a leftover kif; the target was VERIFIED before and after.
+	Not done: assert that only the seeded kif remains, and keep the
+	hunks before 1.1256 as a mutant.
+usb/ubcmtp, usb/umcs, usb/uow, usb/usps
+	All four check usbd_setup_pipe with its real body.  usb_subr.c
+	gained ep->refcnt-- on the open_pipe error path; no harness
+	under usb/ mentions refcnt, so none could have seen the missing
+	decrement.  Whether the targets reach that error path has not
+	been checked.
 sysv/shm
 	model_uao_reference only increments.  uvm_aobj.c 1.124 added
 	KASSERT(uobj->uo_refs > 0) to uao_reference; the model has no

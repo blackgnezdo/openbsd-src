@@ -37,6 +37,15 @@ name by name: hardware access, logging and counters are fine;
 anything with an out-pointer or ownership needs a model in the
 harness.
 
+**VERIFIED, and the harness cleaned up after the code.** A teardown
+that frees whatever is left on a list, or releases a reference the
+code under test took, hides exactly that leak from
+`--memory-leak-check`. net/pfsync_in_ins freed the kifs left in the
+tree, one of them created by the call and referenced by nothing;
+upstream fixed that leak two merges later, and the target was
+VERIFIED on both sides of the fix. Read the lines after the call
+(`soundness.md` 9).
+
 **VERIFIED after the subagent shrank the problem.** Look for a
 smaller size macro, a lower segment count, a lookup model that returns
 NULL, a dropped `--memory-leak-check`, an emptied `loops` file. Each
@@ -541,8 +550,8 @@ give it to the user.
 the default 30. Give a sweep of several targets an explicit
 long limit.
 
-**After merging upstream.** Three things break loudly, and a fourth
-silently:
+**After merging upstream.** Three things break loudly, and two say
+nothing:
 - **Renamed or folded functions.** bpf_filter.c 1.43 folded
   `_bpf_lfilter` into `_bpf_filter`. The target's `keep`, `opts`
   (`--unwindset` names) and harness all name the function. `grep -rn`
@@ -558,6 +567,10 @@ silently:
   each listed function against its model (`soundness.md` 4). Caller
   guarantees cited by line number move too; cite them by function
   and quoted text.
+- **Upstream fixes in code a target checks.** The same script's
+  KEPT lines list them. A fix of a defect the target's properties
+  exclude means the target passed on defective code: the harness has
+  a hole (`soundness.md` 9).
 
 Merge the upstream repository itself. The fork's `origin/master` can
 lag behind (it was two weeks older than what was already merged).

@@ -114,6 +114,12 @@ Rules:
   the harness comment what it can do: each return value, what it
   writes and when it leaves it unwritten, what it frees or replaces,
   whether it can sleep. Say which of these your model produces.
+- After the call under test, free or release only what the harness
+  created before the call. If the code under test leaves something
+  behind that it created (an object, a reference, a list entry),
+  do not clean it up to make the leak check pass: assert it is
+  absent, or name the kernel function that releases it later, or
+  report it.
 - If the code computes with values from the input, add
   --undefined-shift-check and --signed-overflow-check to opts.
 - If you build the entry state by arithmetic to satisfy an
@@ -164,6 +170,7 @@ README or the example did not tell you, and what you did instead).
 | Outcome list per model | A model kept passing after upstream added a KASSERT to the function it stands for |
 | "Not covered" list, constants and widths | Two findings at 256 entries and 65536 bytes were outside every bound and found by reading |
 | Shift and signed-overflow checks in opts | Off by default; only the two targets that prove a fix of that class turn one on |
+| Teardown frees only the harness's own objects | A teardown freed "a kif pfi_kif_get made and no state took"; the entry said kifs were released, and upstream later fixed that leak in pf_state_import |
 | States the construction cannot build | "One step from any invariant state" was claimed from lists of up to 3 where the step makes 4 |
 
 ## Resuming a subagent after a restart
@@ -181,3 +188,13 @@ change that removes its blocker.]
 Your job: [numbered remaining steps].
 [Same rules block; say how many budget slots are used.]
 ```
+
+The mutant, assume, outcome-list and "Not covered" clauses were
+given to Sonnet and to Haiku for a design of `pcbmap`
+(msdosfs_fat.c), with ext2fs/ext4_find_extent as the worked example.
+That example's bread model has the assume the clause forbids. Both
+designs bounded the reads with an assertion, listed the guards with
+a mutant and an expected failing assertion or a survivor's reason
+for each, gave bread's outcomes from vfs_bio.c, and ended with "Not
+covered"; Haiku's said the example breaks the rule. This was a
+design on paper: no harness was built or run.

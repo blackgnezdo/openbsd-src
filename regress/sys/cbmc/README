@@ -477,6 +477,12 @@ Rules for a harness
 	  return (panic).  A construction by arithmetic must be able to
 	  produce every state the callers can: say why it does, or list
 	  what it leaves out.
+	- after the call under test the harness frees or releases only
+	  what it created before the call.  What the code under test
+	  created and left behind is asserted absent, or the comment
+	  names the kernel function that releases it later.  A teardown
+	  that frees it hides the leak from --memory-leak-check
+	  (net/pfsync_in_ins, FINDINGS).
 	- a bound is an assertion, not an assumption.  An assume inside a
 	  model (bread: __CPROVER_assume(reads < N)) drops the longer runs
 	  without a message and keeps the loop's unwinding assertion from
@@ -1589,7 +1595,8 @@ net/pfsync_in_ins
 	bytes of arbitrary content; real kif code with strlcpy, real state
 	key and scrub allocation, pf_state_insert a model asserting what the
 	handler validated.  VERIFIED: no out-of-bounds access, pool items,
-	key references, scrub buffers and kifs released, states_cur and
+	key references and scrub buffers released (kifs: the harness
+	frees those left in the tree itself, FINDINGS), states_cur and
 	states_tot grow by the states inserted, indexes from the message in
 	range, locks released.  mutant_prefix/ (pf.c before 0c58720fc) is
 	VIOLATED on the strlcpy over-read of an unterminated ifname;

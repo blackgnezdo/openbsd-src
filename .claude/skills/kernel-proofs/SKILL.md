@@ -38,8 +38,8 @@ each before reading a RESULT word.
 The checks in "Verifying a hand-back" and the entries in
 `references/pitfalls.md` are instances of this rule. For a case they
 do not list, reason from the rule. `references/soundness.md` works it
-out for bounds, assumptions, models, inductive steps, mutants and
-patch reviews, with the cases from this tree. Read it before your
+out for bounds, assumptions, models, inductive steps, mutants, patch
+reviews and harness teardown, with the cases from this tree. Read it before your
 first round and before any reply that reports a result.
 
 ## The loop
@@ -232,6 +232,11 @@ review came from one, and its targets were never committed.
    if the kernel can produce that value there.
 14. Check that the directory is closed: every `#include "..."` and
    every file a script reads is in the repository.
+15. Read what the harness does after the call. Anything it frees or
+   releases that the code under test created is a leak the target
+   cannot report. It needs the kernel function that releases it
+   later, or it is a lead (`soundness.md` 9: net/pfsync_in_ins freed
+   the leftover kif itself, and upstream later fixed the leak).
 
 ## Reviewing a patch someone else wrote
 
@@ -387,9 +392,14 @@ fix to satisfy it; say why in one line and move on.
   a subagent derive inputs by hand.
 - **After merging upstream**, besides what fails loudly (pitfalls 6):
   `sh .claude/skills/kernel-proofs/references/models_changed.sh
-  <commit before the merge>` lists the kernel functions that targets
-  model and that changed. Such a target keeps passing on a stale
-  model; read each one against its model.
+  <commit before the merge>`. Its CHANGED lines are the kernel
+  functions that targets model and that changed: such a target keeps
+  passing on a stale model, so read each one against its model. Its
+  KEPT lines are the changed functions that targets check with their
+  real body: where upstream fixed a defect there, the target had
+  passed on the defective code, so find the hole in the harness
+  (`soundness.md` 9). Neither is found by rerunning the suite or by
+  checking file lists, mutants and anchors.
 - **Long runs and the tool's limits.** Foreground calls go to the
   background after about 2 minutes; background calls stop at 30
   minutes unless given a longer limit. A `suite.sh -m` on a target
