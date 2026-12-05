@@ -701,7 +701,7 @@ msdosfs_write(void *v)
 			dep->de_FileSize = uio->uio_offset + n;
 			uvm_vnp_setsize(vp, dep->de_FileSize);
 		}
-		uvm_vnp_uncache(vp);
+		uvm_vnp_uncache_range(vp, uio->uio_offset, n);
 		/*
 		 * Should these vnode_pager_* functions be done on dir
 		 * files?

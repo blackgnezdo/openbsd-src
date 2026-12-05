@@ -350,7 +350,7 @@ ffs_write(void *v)
 			uvm_vnp_setsize(vp, DIP(ip, size));
 			extended = 1;
 		}
-		(void)uvm_vnp_uncache(vp);
+		(void)uvm_vnp_uncache_range(vp, uio->uio_offset, xfersize);
 
 		size = blksize(fs, ip, lbn) - bp->b_resid;
 		if (size < xfersize)
