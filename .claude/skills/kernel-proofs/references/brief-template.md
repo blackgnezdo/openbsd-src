@@ -42,13 +42,29 @@ Required outcome: `sh cbmc.sh [dir]` gives RESULT: VERIFIED, or
 VIOLATED with a failure you can explain as a kernel defect by reading
 the source and giving the concrete input bytes that trigger it (not a
 harness or model artifact). must_reach: at least four anchors in
-different cases of the function. A mutant/[file] with one length
-check removed must give VIOLATED. Write `expect`. Run
-`sh suite.sh -m [dir]` and `sh native.sh [dir] 60` and report both.
+different cases of the function. Write `expect`.
+Mutants: list every test in [function] that rejects, clamps or
+bounds a value derived from the input[: the ones on the anchors'
+paths]. Make one mutant_<name>/ per test, weakened by one where that
+is possible. Each must give VIOLATED on the access or postcondition
+that test protects; report the failing assertion text of each. A
+mutant that fails nothing is a result, not an error: keep it out of
+the directory, and report it with the reason you found (another test
+makes it redundant: which one; no assertion sees it; or the input
+that would show it is outside your bounds or models). Do not replace
+it by a different mutant without reporting it.
+Run `sh suite.sh -m [dir]` and `sh native.sh [dir] 60` and report both.
 
 If you reduce a size bound, drop a check, or replace a callee to get
 a result, that is allowed but must be stated in the harness comment
 and at the top of your report, with the reason.
+
+Everything in the harness that removes executions is part of the
+result. End the harness comment with a list "Not covered": each size
+bound, each model that produces only some of what the real function
+can do, each input shape left out, and each constant or type width
+in [function] that your bound does not reach (a 16-bit count stored
+in 8 bits needs 256 entries).
 
 Rules:
 - Create files only under [dir] and the scratch directory [path].
@@ -86,6 +102,24 @@ Rules:
   `#ifndef NATIVE_SHIM_H`.
 - Check the inputs the caller admits at their degenerate values
   (length 0, equal endpoints, empty list) before narrowing them.
+- No __CPROVER_assume, with two exceptions: a guarantee of the
+  caller, placed before the call under test and cited by the
+  caller's function name and the text of its check; and
+  __CPROVER_assume(0) after the assertion in a model of a function
+  that does not return. A limit on how often a model may be called
+  (reads, allocations) is a __CPROVER_assert, not an assume: an
+  assume there silently drops the longer runs. If the assertion
+  fails, report it; do not turn it into an assume on your own.
+- For every kernel function you model, read its source and list in
+  the harness comment what it can do: each return value, what it
+  writes and when it leaves it unwritten, what it frees or replaces,
+  whether it can sleep. Say which of these your model produces.
+- If the code computes with values from the input, add
+  --undefined-shift-check and --signed-overflow-check to opts.
+- If you build the entry state by arithmetic to satisfy an
+  invariant, say in the comment which states the invariant allows
+  that your construction cannot build (longer lists, another order).
+  If the function can produce such a state, say so in the report.
 - The harness comment must stand alone: no references to this brief
   or your report.
 - Keep [scratch]/NOTES: append after every run what you tried, the
@@ -93,11 +127,13 @@ Rules:
   resuming: read it first.
 
 Final report (short): RESULT lines from both engines; PHASE check
-time and vars; anchors; the NOBODY line; mutation result; bounds as
-built versus as asked; any kernel finding with file:line and input
-bytes; counts of real and dry runs; and a numbered list "README
-gaps" (each thing you needed that the README or the example did not
-tell you, and what you did instead).
+time and vars; anchors; the NOBODY line; the guard list with, per
+guard, the mutant's result and failing assertion, or the reason for
+a survivor or for no mutant; every __CPROVER_assume with its kind;
+the "Not covered" list; bounds as built versus as asked; any kernel
+finding with file:line and input bytes; counts of real and dry runs;
+and a numbered list "README gaps" (each thing you needed that the
+README or the example did not tell you, and what you did instead).
 ```
 
 ## Clauses and why they exist
@@ -123,6 +159,12 @@ tell you, and what you did instead).
 | Static scaffolding, 0xbe, native replace | Two false native FINDINGs and one false leak in one round |
 | Degenerate inputs | A brief said laststart < lastend; a FIN without data gives equality, and that was the finding |
 | Self-contained comments | Committed harnesses cited "the brief" |
+| One mutant per guard, survivors reported | 25 of 81 targets have no mutant; the brief asked for one mutant that fails, and a survivor (igmp's IGMP_MINLEN test) was replaced by one that did |
+| Assume only for a cited caller guarantee; bounds as assertions | Five harnesses cut longer runs with an assume in the bread model; one covers 2 of the 5 tree levels the code admits and cannot see a mutant of the depth test |
+| Outcome list per model | A model kept passing after upstream added a KASSERT to the function it stands for |
+| "Not covered" list, constants and widths | Two findings at 256 entries and 65536 bytes were outside every bound and found by reading |
+| Shift and signed-overflow checks in opts | Off by default; only the two targets that prove a fix of that class turn one on |
+| States the construction cannot build | "One step from any invariant state" was claimed from lists of up to 3 where the step makes 4 |
 
 ## Resuming a subagent after a restart
 

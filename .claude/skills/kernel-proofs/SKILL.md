@@ -18,6 +18,30 @@ That makes the framework and the README the product, and each target
 a test of them. When a subagent struggles, the valuable output is the
 change that stops the next subagent struggling the same way.
 
+## What a result is evidence of
+
+Every model, bound and cut in a harness changes the set of executions
+the checker sees, in one of two directions. Decide the direction of
+each before reading a RESULT word.
+
+- **More executions than the kernel has**: a bodiless function's
+  arbitrary return value, an input no caller passes, a scheduler that
+  may switch anywhere. VERIFIED survives these. VIOLATED, "anchor
+  reached" and "mutant VIOLATED" do not, unless the execution behind
+  them is one the kernel has.
+- **Fewer executions**: a size bound, `__CPROVER_assume`, a model
+  that produces some of its callee's outcomes, a bodiless function's
+  missing effects, a fixed order, a cut path. VIOLATED survives
+  these. VERIFIED holds only for the executions kept, and the list of
+  what was dropped is part of the result.
+
+The checks in "Verifying a hand-back" and the entries in
+`references/pitfalls.md` are instances of this rule. For a case they
+do not list, reason from the rule. `references/soundness.md` works it
+out for bounds, assumptions, models, inductive steps, mutants and
+patch reviews, with the cases from this tree. Read it before your
+first round and before any reply that reports a result.
+
 ## The loop
 
 1. **Pick targets** (you). See "Picking targets".
@@ -34,7 +58,12 @@ change that stops the next subagent struggling the same way.
    `references/pitfalls.md` saying why it is neither.
 6. **Commit** (you, never the subagent): kernel fixes as their own
    commits, target directories separately, shared-framework changes
-   only after `sh selftest/run.sh` and `sh suite.sh -m` pass.
+   only after `sh selftest/run.sh` and `sh suite.sh -m` pass. A
+   target is committed in a form that reruns from the repository
+   alone: for a patch that is not in the tree, the patch and each
+   mutant as diffs next to the harness (`soundness.md` 8). Each of
+   the three patch reviews so far left results in this skill whose
+   harnesses are not all in the repository.
 7. **Record** in `regress/sys/cbmc/FINDINGS` what stays open after
    the round: unfixed findings, observations made by reading, and
    gaps in a target. A finding fixed in the same round, with its
@@ -110,6 +139,9 @@ liveness need blocking environment threads (`lwsched.h`, same file).
   the invariant a function keeps and a reference result, build an
   entry state that satisfies it by arithmetic, assert both after the
   call (README "Techniques": invariant preservation, conservation).
+  One step from a built state covers a loop only if the construction
+  reaches every state the invariant admits, or the step stays inside
+  what it builds (`soundness.md` 5).
   The four TCP targets (reass, SACK list, SACK holes, urgent byte)
   came back VERIFIED with mutants that only such properties catch,
   settled three FINDINGS items, and found two degenerate-input
@@ -140,17 +172,28 @@ they take a few minutes and each has caught a wrong report.
    segment counts and option counts until the run passes, and say so
    only in passing. A smaller bound is acceptable when stated in the
    harness comment and the README entry, and when the defect class
-   you care about fits inside it.
+   you care about fits inside it. Compare the bound with the
+   constants the function tests its input against and with the width
+   of every type an input-derived value is stored in: the entry names
+   each one the bound cannot reach (`soundness.md` 2).
 5. Read every model the harness adds. A model that replaces `bcopy`
    by a range check is sound only if nothing later reads the copied
    bytes; a model that returns NULL to cut a path removes that path
    from the proof. Check that native builds do real work in such
    models (`#ifdef NATIVE_SHIM_H`), otherwise ASan sees nothing.
+   For each model, open the real function and list its outcomes:
+   return values with the error ones, what it writes and when it
+   does not, what it frees or replaces, whether it can sleep. The
+   model must produce each, or the comment names the ones it leaves
+   out (`soundness.md` 4).
 6. Check each assumption in the harness comment against the callers'
    source. An assumption stronger than what callers guarantee gives a
    false VERIFIED.
 7. A mutant must exist and be VIOLATED for the reason intended, on a
-   mutant built from the current kernel source.
+   mutant built from the current kernel source. One mutant chosen to
+   fail measures little: ask for the list of the function's guards
+   with a mutant or a reason for each, and the assertion text each
+   must fail (`soundness.md` 6).
 8. Check every concrete input in the report against each guard on its
    path, with the struct sizes from a compile, or get it from
    `CBMC_TRACE=1`. Two reports in a row gave sizeof(struct
@@ -166,10 +209,27 @@ they take a few minutes and each has caught a wrong report.
 10. Read the harness comment as a stranger would: it must stand
    alone. Remove references to "the brief" or "the report"; for an
    embargoed lead, nothing in it may hint at the lead.
-11. A mutant that comes back UNQUALIFIED under `suite.sh -m` is
-   equivalent under the properties. Accept dropping it only with the
-   reason in the README entry ("SEQ_GT -> SEQ_GEQ not detected:
-   changes only which of two equal entries survives").
+11. A mutant that comes back UNQUALIFIED under `suite.sh -m` was not
+   seen by any property. That has three possible causes, and the
+   README entry says which: another kernel test implies the removed
+   one (name it); no assertion observes the difference (add it, or
+   record it: "SEQ_GT -> SEQ_GEQ not detected: changes only which of
+   two equal entries survives"); or the difference needs an input
+   outside the bounds, assumptions or models (a hole: list it under
+   "Not covered"). A survivor swapped for a mutant that dies, without
+   that line, is a measurement thrown away.
+12. `grep -n __CPROVER_assume harness.c`. Each hit is a caller's
+   guarantee before the call (cited), the end of a panic model, or a
+   cut. A cut inside a model drops executions of the code under test
+   without a message; it should have been tried as an assertion
+   first (`soundness.md` 2 and 3). Eleven committed harnesses call
+   it although the README rule says none.
+13. For each anchor and each mutant, look at what took the execution
+   there. If it passes the arbitrary result of a bodiless function,
+   or a field the kernel always initialises, the evidence holds only
+   if the kernel can produce that value there.
+14. Check that the directory is closed: every `#include "..."` and
+   every file a script reads is in the repository.
 
 ## Reviewing a patch someone else wrote
 
@@ -184,7 +244,7 @@ The user and peer sessions send patches to prove, often as text.
    wakeup and liveness. For a change to dirty marks or write order,
    add persistence and ordering. Give each property its own assertion
    text, so the tree and each mutant can be shown to fail the right
-   one.
+   one. Number the list: the reply accounts for every number.
 3. Run every target on both the tree and the patched files. Report a
    defect the patch introduces separately from one already in the
    tree.
@@ -192,8 +252,14 @@ The user and peer sessions send patches to prove, often as text.
    the patch as sent and VERIFIED on the fix, with a mutant of the fix
    that is VIOLATED. Rerun that pair yourself before passing it on.
 5. Separate what was proved from what was read in the reply, and
-   state the bounds. Replies to other sessions may have to go through
-   the user as a file.
+   state the bounds. Every property of step 2 ends in one of three
+   states: checked by a harness with its mutant, checked by reading,
+   or open. A property the model cannot express moves to reading or
+   to open; "not modelled" in a harness comment does not close it
+   (`soundness.md` 7). Replies to other sessions may have to go
+   through the user as a file.
+6. Keep the review rerunnable: commit the harness with the patch and
+   its mutants as diffs, and any script a quoted number depended on.
 
 ## Deciding what is a finding
 
@@ -317,6 +383,11 @@ fix to satisfy it; say why in one line and move on.
   (suite.sh takes target names).
 - **Ask for a counterexample** with `CBMC_TRACE=1` rather than letting
   a subagent derive inputs by hand.
+- **After merging upstream**, besides what fails loudly (pitfalls 6):
+  `sh .claude/skills/kernel-proofs/references/models_changed.sh
+  <commit before the merge>` lists the kernel functions that targets
+  model and that changed. Such a target keeps passing on a stale
+  model; read each one against its model.
 - **Long runs and the tool's limits.** Foreground calls go to the
   background after about 2 minutes; background calls stop at 30
   minutes unless given a longer limit. A `suite.sh -m` on a target
@@ -361,11 +432,17 @@ write the result into the README before delegating again.
 - `references/concurrency.md` — properties, method and pitfalls for
   concurrent code: safety with `uvmsched.h`, deadlock and liveness
   with `lwsched.h`, data loss with ghost versions.
-  `references/concurrency/` holds both schedulers, two worked targets
-  and `anchors.sh` (reachability when location coverage is too slow).
+  `references/concurrency/` holds both schedulers, `anchors.sh`
+  (reachability when location coverage is too slow) and two targets
+  that do not build as kept (the file says what is missing).
 - `references/persistence.md` — what reaches the disk, and in what
   order: a ghost copy kept by the update model.
   `references/persistence/symlink_persist/` is the worked target.
+- `references/soundness.md` — what each verdict is evidence of: the
+  two directions, bounds, assumptions, models, inductive steps,
+  mutants, patch reviews, rerunnable evidence.
+  `references/models_changed.sh` lists stale-model candidates after
+  a merge.
 - `references/pitfalls.md` — symptom, cause and resolution for the
   problems met so far, grouped by where they show up. Read it when a
   hand-back looks wrong or a subagent stalls, before designing a new

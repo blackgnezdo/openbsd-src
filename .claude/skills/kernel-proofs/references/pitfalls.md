@@ -4,6 +4,12 @@ Each entry: what you see, what is behind it, what to do. Grouped by
 where the symptom shows up. All of these were resolved by the
 orchestrator; none needs the user.
 
+The entries are cases. The rule most of them are cases of is in
+`soundness.md`: a model or bound either adds executions (VERIFIED
+stays valid; VIOLATED, a reached anchor and a killed mutant need a
+real execution behind them) or removes some (the reverse). For a
+symptom that is not listed, decide which of the two it is.
+
 Contents
 1. Results that look good and are not
 2. Results that look bad and are not
@@ -119,6 +125,40 @@ or adds a mark (`IN_CHANGE`, `IN_UPDATE`, `IN_MODIFIED`, `PG_CLEAN`),
 model the update function with a ghost copy of what it writes
 (`persistence.md`).
 
+**VERIFIED with a bound written as an assume.** `__CPROVER_assume(
+g_reads < NREADS)` in a bread model ends every longer run without a
+message, and the unwinding assertion of the loop that makes the reads
+never fires. The comment says "a bound"; the run cannot tell whether
+the code ever exceeds it. Write the bound as an assertion first
+(`soundness.md` 2). Five file-system targets have this form.
+
+**VERIFIED on a model older than the function it stands for.** After
+a merge, sysv/shm's `model_uao_reference` lacked the
+`KASSERT(uo_refs > 0)` that upstream had added to `uao_reference`.
+Nothing failed. Run `models_changed.sh` after every merge
+(`soundness.md` 4).
+
+**"One step from any state the invariant allows", from a built
+state.** The construction builds some of the states the invariant
+allows (0..3 holes), and the step can produce one it does not build
+(4). The result is one step from the built set (`soundness.md` 5).
+
+**An anchor reached, or a mutant VIOLATED, through a value the
+kernel never produces.** A bodiless function returned an error its
+real body cannot return in that state, or a field the kernel always
+sets was arbitrary. Both checks are existential, so an execution
+that does not exist proves nothing. Trace it when the path passes
+such a value.
+
+**An ordering property over a ghost that a delayed write also
+sets.** symlink_persist's "order:" assertions pass whether the inode
+update before the directory entry is synchronous or not
+(`persistence.md`, "Gap in the worked example").
+
+**A sleep model that always returns 0.** The caller's `EWOULDBLOCK`
+and `EINTR` paths never run. Both schedulers assert the form they
+model (`concurrency.md`, "Sleeps").
+
 **"No failures" with `CBMC_NO_COVER`.** cbmc.sh labels such a run
 UNQUALIFIED: nothing failed, and nothing shows the code was reached.
 Pair it with an anchor check (`concurrency/anchors.sh`) before calling
@@ -212,10 +252,14 @@ property can be the check of the constructed entry state. Fix the
 construction and trace again; only a trace ending in kernel code or a
 postcondition is evidence.
 
-**A mutant UNQUALIFIED under `suite.sh -m`.** Nothing failed: the
-change is equivalent under the properties (tcp_reass SEQ_GEQ,
-tcp_sack_holes "lastack = th_ack"). Add a distinguishing property or
-drop the mutant and say so; it is not a framework fault.
+**A mutant UNQUALIFIED under `suite.sh -m`.** Nothing failed: no
+property saw the change (tcp_reass SEQ_GEQ, tcp_sack_holes "lastack =
+th_ack"). It is not a framework fault, and it is not yet a reason to
+drop the mutant. Decide which it is: another kernel test implies the
+removed one; no assertion observes the difference; or the input that
+shows the difference is outside the bounds, assumptions or models.
+Write the answer in the README entry. The third is a hole in the
+proof and goes under "Not covered" (`soundness.md` 6).
 
 **`conflicting function declarations 'log'`.** The kernel's `log()`
 collides with CBMC's builtin `log(double)`. `#define log
@@ -244,9 +288,13 @@ leak-checked: free it on every exit path of main, early returns
 included.
 
 **A mutant that stays VERIFIED.** The removed check may be redundant
-with a later one (igmp's IGMP_MINLEN test and its m_pullup). Mutate the
-check that actually guards the access, preferably by one (minlen - 1),
-rather than deleting a block.
+with a later one (igmp's IGMP_MINLEN test and its m_pullup). Record
+that in the README entry with the test that makes it redundant: it is
+a fact about the kernel, and the survivor is the evidence for it.
+Then also mutate the check that actually guards the access,
+preferably by one (minlen - 1), rather than deleting a block. If no
+later test explains the survivor, it is one of the other two cases of
+the entry above.
 
 **A pool model that the native build ignores.** native.sh links
 common/stubs_pool.c's pool_get, not a harness model named in replace
@@ -493,7 +541,8 @@ give it to the user.
 the default 30. Give a sweep of several targets an explicit
 long limit.
 
-**After merging upstream.** Three things break:
+**After merging upstream.** Three things break loudly, and a fourth
+silently:
 - **Renamed or folded functions.** bpf_filter.c 1.43 folded
   `_bpf_lfilter` into `_bpf_filter`. The target's `keep`, `opts`
   (`--unwindset` names) and harness all name the function. `grep -rn`
@@ -503,6 +552,12 @@ long limit.
   ext2fs_inode.c code must also copy. Run every `check_copies.sh`.
 - **Mutant copies go stale.** Each mutant holds a whole kernel file;
   see section 7.
+- **Models go stale, and nothing fails.** A harness model of a kernel
+  function that upstream changed still passes. Run
+  `references/models_changed.sh <commit before the merge>` and read
+  each listed function against its model (`soundness.md` 4). Caller
+  guarantees cited by line number move too; cite them by function
+  and quoted text.
 
 Merge the upstream repository itself. The fork's `origin/master` can
 lag behind (it was two weeks older than what was already merged).
@@ -581,6 +636,15 @@ So that a VERIFIED is not read as more than it is:
   narrowing conversions and shifts are not checked. A truncation is
   found only when it leads to an out-of-bounds access
   (`msg_copyout`).
+- Overflow that stays inside one object. The pointer checks are per
+  object, and `--bounds-check` sees an index only where it is written
+  on the array itself. A copy through a pointer into a member array
+  that runs on into the next member passes (`memcpy` into
+  `e2di_shortlink` inside the dinode; the README says the same of
+  data inside an mbuf cluster under mbufkit.h). For a buffer that is
+  a member, add a postcondition on the bytes after it, or give the
+  buffer an object of its own with the data at its end, as
+  `mbufcontract.h` does. Not confirmed by a run in this review.
 - Uninitialised reads: only natively, with `NATIVE_SAN=msan`, and
   only for copies to user space.
 - Interrupts, other threads, locks, sleeping: not modelled, except
@@ -594,8 +658,13 @@ So that a VERIFIED is not read as more than it is:
 - Atomic operations: on amd64 they are inline asm that CBMC ignores
   without a warning. A target whose code uses `atomic_*` needs models
   in `replace`.
-- Sizes beyond the bounds in the harness comment.
-- Paths cut by a model.
+- Sizes beyond the bounds in the harness comment. Integer-width
+  boundaries (256 entries, 65536 bytes) are beyond every bound used
+  so far; both FINDINGS items of that kind were found by reading.
+- Paths cut by a model, and runs ended by a `__CPROVER_assume` in
+  one. Neither prints anything.
+- Returns of a sleep other than 0 after a wakeup (timeout, signal).
+- States an arithmetic construction does not build.
 - The models themselves: `common/mbufcontract.h` states what the mbuf
   functions promise, and nothing mechanically ties those statements
   to the `net/mbuf_*` proofs of the real functions.

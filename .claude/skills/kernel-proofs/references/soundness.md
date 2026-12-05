@@ -1,0 +1,333 @@
+# What a result is evidence of
+
+A harness replaces the kernel around the function under test with
+something smaller. Every replacement changes the set of executions
+the checker sees. Whether a verdict can be trusted depends on the
+direction of that change, so decide the direction of each model,
+bound and cut before reading the RESULT word. The entries in
+`pitfalls.md` are instances of the rules below; when a case is not
+listed there, derive it from here.
+
+Contents
+1. Two directions
+2. Bounds: assert them or argue them
+3. Assumptions
+4. Models are axioms
+5. An inductive step needs closure
+6. Mutants: enumerate, and read the survivors
+7. "Not modelled" is not a verdict
+8. Evidence that can be rerun
+
+## 1. Two directions
+
+- **More executions than the kernel has.** A bodiless function's
+  arbitrary return value. An input no caller passes. An allocation
+  that may fail anywhere. A scheduler that may switch at every step
+  boundary.
+- **Fewer executions than the kernel has.** A size or iteration
+  bound. `__CPROVER_assume`. A model that produces some of its
+  callee's outcomes. A bodiless function's missing side effects. A
+  constant base or fixed order. `ENV_BURST`. A path cut with
+  `__CPROVER_assume(0)`. A function pointer bound in `fptargets`.
+
+A bodiless function is both at once: more in its return value, fewer
+in its effects.
+
+| Claim | Says | Holds with "more" | Holds with "fewer" |
+|---|---|---|---|
+| VERIFIED; every thread finishes; every wait ends | no execution fails | yes | only for the executions kept |
+| VIOLATED | some execution fails | only if that execution is real | yes |
+| anchor reached | some execution gets there | only if that execution is real | yes |
+| mutant VIOLATED | some execution tells the mutant apart | only if that execution is real | yes |
+
+What follows from the table:
+
+- **A VERIFIED is a statement about the executions kept.** The list
+  of "fewer" items is its hypothesis. The harness comment and the
+  README entry must carry the whole list, and the reply to the user
+  repeats it. An item missing from the list is an overclaim, however
+  the run came out.
+- **The two defences against a vacuous proof are both of the
+  existential kind.** `must_reach` and mutants show that some
+  execution exists, and "more" can supply one the kernel does not
+  have. An anchor in an error branch behind a bodiless call is
+  reached because the call returned an error; that is evidence only
+  if the real callee can fail there. A mutant counts when the failing
+  execution is one the kernel has: the failed property is the access
+  the removed check guards, and the input on the way passes every
+  guard (hand-back check 8). SKILL.md already asks for a concrete
+  external input before a VIOLATED is a finding; ask the same of an
+  anchor or a mutant whenever the path to it passes a bodiless
+  function's result or an arbitrary field the kernel initialises.
+- **A violation found after a cut is still real; a pass is not
+  wider.** `concurrency.md` uses this for a mutant target that cut a
+  callee to fit memory. The reverse use (cut, then report VERIFIED)
+  needs the cut in the hypothesis list.
+- **Deadlock depends on what is enabled in a state, not only on
+  which executions exist.** A model that lets a step run where the
+  kernel would block hides a stuck state; one that blocks a step the
+  kernel would run invents one. "More schedules" is safe for it only
+  while `env_enabled` is exact. Lock order by rank does not depend on
+  this, which is why `lwsched.h` checks both.
+
+## 2. Bounds: assert them or argue them
+
+A bound that the checker enforces reports when it is exceeded:
+`--unwinding-assertions`, or `lwsched.h`'s "harness: R_WAITN bounds
+R's wait". A bound written as `__CPROVER_assume` drops the longer
+executions without a word. The loop's unwinding assertion does not
+fire either, because the path ends at the assume first.
+
+Five file-system harnesses bound the number of `bread` calls with
+`__CPROVER_assume(g_reads < NREADS)` inside the bread model
+(ext2fs/ext4_find_extent, ext4_bmapext, ext4_bufatoff, ext4_ext_read,
+udf/mountfs). In ext4_find_extent, NREADS is 2 and `--unwind` is 18.
+The depth loop of `ext4_ext_find_extent` reads one block per level and
+`ext4_ext_check_header` limits the depth to `EXT4_EXT_DEPTH_MAX` (5).
+The target therefore covers trees of depth 0 to 2. Its comment says
+"at most NREADS reads", so the cut is stated. What the form of the
+bound loses, established by reading and not yet run:
+
+- "loops terminate" is not shown for that loop by this target;
+- a mutant that drops `depth > EXT4_EXT_DEPTH_MAX` changes nothing
+  the target can see.
+
+With the bound as an assertion and NREADS at 5 ("find_extent reads
+at most EXT4_EXT_DEPTH_MAX blocks"), the same line is a proved
+property and that mutant fails it.
+
+Rules:
+
+- **Write a bound as an assertion first.** If it holds, it is a
+  fact about the code and goes in the property list. If it fails, it
+  is a cut.
+- **For a cut, give the argument for what was cut** in the harness
+  comment: the code's own limit on the loop with file and function,
+  and why step k + 1 runs the same code from a state that satisfies
+  what step k established. If there is no such argument, say "not
+  covered", not "a bound".
+- **Take the bound from the code's constants.** List every constant
+  the function compares an input-derived value with (`MHLEN`,
+  `EXT2_MAXSYMLINKLEN`, a table size), and every store of such a
+  value into a narrower type. A bound should put inputs on both
+  sides of each. Name in the README entry the ones it cannot reach.
+  Two FINDINGS entries are of this kind and were found by reading,
+  outside every harness bound: `rsn_npmkids` (a 16-bit count stored
+  in a `u_int8_t`, needs 256 entries) and `icmp6_redirect_input` (a
+  length of 0 for a jumbogram, needs 65536 bytes).
+- **Arithmetic checks are off by default** (`--no-standard-checks`,
+  kept from CBMC 5.95). Two targets turn one back on in `opts`, each
+  to prove the fix of a defect of that class: pf/pf_sourcelim_add
+  (`--undefined-shift-check`, the /0 mask) and net/rtm_metrics
+  (`--signed-overflow-check`, the expiry overflow that the native
+  engine's UBSan had shown first). No other target looks for the
+  class. Add both to the `opts` of a new target whose code computes
+  with input-derived values; a failure there is the "undefined
+  behaviour without a memory effect" class.
+  `--conversion-check` and `--unsigned-overflow-check` have not been
+  measured on this suite: the kernel wraps and narrows on purpose in
+  many places, so try them as one extra run and treat the failures
+  inside the function under test as a reading list, not as results.
+
+## 3. Assumptions
+
+README "Rules for a harness" says no `__CPROVER_assume`. Eleven
+committed harnesses call it. On every hand-back:
+
+	grep -n __CPROVER_assume <target>/harness.c
+
+and sort each hit:
+
+- **A caller's guarantee, before the call.** It restricts the input.
+  Cite the caller by function and quoted text; line numbers move
+  with every upstream merge. A second target that asserts the same
+  predicate at the caller is better than a citation.
+- **A cut, inside a model the code under test calls.** It discards
+  an execution that has already started, with everything that
+  execution would have done wrong afterwards. Failures before the
+  assume still count. Treat it as section 2 says.
+- **The end of a path that cannot continue** (`__CPROVER_assume(0)`
+  after the assertion in a panic model). Fine.
+
+Arithmetic construction and `assume` fail differently. An `assume`
+that is too strong removes executions, and anchors and mutants can
+show that. A construction that cannot produce some state the callers
+can produce also removes executions, and nothing in a run shows it.
+"Built by arithmetic, no assume" is therefore a claim of its own:
+that the construction produces every admitted state. Say in the
+comment why it does (netinet/arp_consumers: "every value of the
+invariant is reachable"), or list what it leaves out.
+
+## 4. Models are axioms
+
+A model of a kernel function is something the proof assumes and
+never checks. For a model to keep VERIFIED meaningful it must produce
+every outcome the real function can produce in the states the target
+reaches. Before accepting a model, list the real function's outcomes
+from its source and tick each against the model:
+
+- every return value, error returns included;
+- every out-parameter and object it writes, and when it leaves them
+  unwritten;
+- everything it frees, consumes or replaces (a different pointer
+  back);
+- whether it can sleep (section "Sleeps" in `concurrency.md`);
+- the locks it takes or needs.
+
+A model that asserts more than the kernel requires
+(`mbufcontract.h`'s `m_free` rejects NULL) only costs false
+failures. A model that returns fewer outcomes costs false proofs.
+
+**Weight the evidence by how many targets rest on the model.**
+`common/mbufcontract.h` stands under most parser targets. Its
+promises are said to be the properties of the net/mbuf_* targets,
+nothing ties the two mechanically (FINDINGS), and those targets
+(mbuf_pullup, mbuf_pulldown and its three splits, mbuf_adj,
+mbuf_copydata, mbuf_split) have no mutant. Twenty-five of 81 targets
+have none; these are the ones where it matters most. When a contract
+is used by a second target, put its predicate in one place that both
+the proving target (as an assertion on the real function's result)
+and the model include, so that they cannot drift apart.
+
+**After an upstream merge a model goes stale silently.** A renamed
+function, a verbatim copy and a mutant copy all fail loudly. A
+harness model of a function whose behaviour upstream changed keeps
+passing. Run
+
+	sh .claude/skills/kernel-proofs/references/models_changed.sh \
+	    <commit before the merge>
+
+after every merge. It lists every function that some target models
+(a `replace` line, or a kernel function's name defined in a harness)
+and whose body differs between the two commits, with the targets.
+Read each diff against the model's outcome list. Macros and header
+inlines a model stands in for are not detected.
+
+Its first run, over the history this branch has, listed six
+functions. One is a stale model: `uvm_aobj.c` 1.124 added
+`KASSERT(uobj->uo_refs > 0)` to `uao_reference`, and sysv/shm's
+`model_uao_reference` still only increments. The target stayed
+VERIFIED through the merge and no longer checks what the kernel now
+requires of shm's callers (FINDINGS, "Gaps in the targets").
+
+## 5. An inductive step needs closure
+
+"The loop applies the same step per item, so one step from any state
+the invariant allows covers the loop" (README "Techniques") is an
+induction. It needs the step to start from **every** state the
+invariant admits, or from a set that the step maps into itself.
+
+A harness that builds the entry state by arithmetic starts from the
+states it builds. The assertion of the invariant on the built state
+checks that built states satisfy the invariant; it says nothing
+about the other direction. When the step can leave the built set, the
+induction does not go through:
+
+- netinet/tcp_sack_holes builds 0..3 holes and applies one SACK
+  block. A block inside a hole splits it, so the state after the
+  step can have 4 holes, which the construction never produces. What
+  is proved is one block from any list of up to 3 holes. "Several
+  blocks are several applications" holds only while the list stays
+  within 3.
+- The same holds for a constant base or a fixed order: the step must
+  be shown to keep the base and the order, or the claim is one step.
+
+Ways to close it, cheapest first:
+
+- State the result as one step from the built set, and name the
+  built set.
+- Assert on the state after the step that it is again in the built
+  set (size within the bound, order kept). Where that assertion
+  fails, the trace is the state the construction misses.
+- Start from an arbitrary state constrained only by the invariant
+  (`__CPROVER_assume(inv(s))` on an unconstrained `s`, before the
+  call). This is the one place an assume is the more complete
+  choice; the anchors and mutants guard against an invariant that
+  admits nothing.
+
+## 6. Mutants: enumerate, and read the survivors
+
+A mutant chosen by the author of the harness, to be killed by that
+harness, measures little. The informative ones are those that
+survive.
+
+- **List the guards, then mutate them.** For the function under
+  test, list every test that rejects, clamps or bounds an
+  input-derived value. Each gets a mutant (off by one where that is
+  possible), or a line in the README entry saying why not. For a
+  target whose check takes minutes, do the guards on the paths of
+  its anchors and list the rest as not tried. Generating the copies
+  is script work for a cheaper model.
+- **A survivor has one of three explanations; say which.**
+  1. The mutated program is equivalent: another test implies the
+     removed one. Name that test. The redundancy is a fact about the
+     kernel worth one line in the entry.
+  2. No property observes the difference. Add the property. The
+     guard was there for a reason, and the harness has no assertion
+     for it.
+  3. The difference needs an input outside the bounds, the
+     assumptions or a model's outcomes. That is a hole in the proof:
+     record it under "Not covered" with the bound that hides it.
+  Replacing a survivor with a mutant that dies, without the line
+  that says which of the three it was, discards the measurement.
+- **Pin the reason a mutant fails.** `suite.sh -m` accepts any
+  failure, an unwinding assertion included. Write the assertion text
+  each mutant must fail in the README entry and compare it with the
+  lines `suite.sh` prints under the mutant. The same weakness holds
+  for a target whose `expect` is VIOLATED (acpi/amlprims,
+  ffs/mountfs): a new failing property after a merge does not change
+  the word.
+
+## 7. "Not modelled" is not a verdict
+
+When reviewing a patch, the properties written down first
+(SKILL.md, "Reviewing a patch", step 2) are the ones the reply has
+to account for. Each ends in one of three states:
+
+- checked by a harness, with its mutant;
+- checked by reading, and reported as reading;
+- open, reported as a risk the review did not settle.
+
+A property the model cannot express moves to the second or third
+state. It does not leave the list. The symlink persistence target
+states that the order of a long target's data block against the
+other writes "is not modelled". The patch it reviews changes that
+order: the inode that points at the block is now written
+synchronously while the block is still a delayed write. Whether that
+matters is a question for reading and for the user, and the reply
+has to raise it.
+
+## 8. Evidence that can be rerun
+
+A result quoted in this skill or in the README is worth what a later
+session can reproduce from the repository. The scratchpad is not
+durable, and a proof of a patch that is not in the tree has no source
+file to run on unless one is kept. State of the worked examples in
+`references/`, by inspection:
+
+- `concurrency/udv_detach_mt_attlocked/harness.c` is one `#include`
+  of `../udv_detach_mt/harness.c`, which was not kept.
+- `concurrency/uao_detach_mt_fix` needs a fixed `uvm_aobj.c` (with
+  `uao_list_ref`) that is neither in the tree nor here.
+- No harness that uses `lwsched.h` was kept: the three-role
+  lost-write targets, their mutants and the trace decoder are gone,
+  and the header names functions (`lw_ev`, `lw_obj_owner`,
+  `env_evcode`) whose definitions were in them.
+- `persistence/symlink_persist` can be rebuilt: `mkp9fix.py` still
+  applies to the tree (checked after the December merge), and
+  `check_copies.sh` reports its six copies unchanged.
+- `ext2fs/symlink_makeinode` and `getattr_times`, which `pitfalls.md`
+  cites as examples, are not under regress/sys/cbmc.
+- None of them is run by `suite.sh`.
+
+For the next patch review:
+
+- Commit the patch under review as a diff next to the harness, and
+  each mutant of it as a diff against the patched file. A script
+  that applies them and fails when one does not apply replaces
+  `CBMC_OVERRIDE_DIR` set by hand.
+- Check that the target directory is closed: every `#include "..."`
+  and every file a script reads is in the repository.
+- Keep the decoder and any script a quoted result depended on.
+- When a result cannot be kept in runnable form, say so next to the
+  number.
