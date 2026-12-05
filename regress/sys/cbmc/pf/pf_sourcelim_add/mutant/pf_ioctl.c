@@ -1,4 +1,4 @@
-/*	$OpenBSD: pf_ioctl.c,v 1.440 2026/11/23 16:04:46 gnezdo Exp $ */
+/*	$OpenBSD: pf_ioctl.c,v 1.441 2026/12/02 12:10:46 sashan Exp $ */
 
 /*
  * Copyright (c) 2001 Daniel Hartmeier
@@ -2349,13 +2349,13 @@ pfioctl(dev_t dev, u_long cmd, caddr_t addr, int flags, struct proc *p)
 			error = ENAMETOOLONG;
 			goto fail;
 		}
-		NET_LOCK();
+		NET_LOCK_SHARED();
 		PF_LOCK();
 		ruleset = pf_find_ruleset(pr->anchor);
 		if (ruleset == NULL) {
 			error = EINVAL;
 			PF_UNLOCK();
-			NET_UNLOCK();
+			NET_UNLOCK_SHARED();
 			goto fail;
 		}
 		rule = TAILQ_LAST(ruleset->rules.active.ptr, pf_rulequeue);
@@ -2367,7 +2367,7 @@ pfioctl(dev_t dev, u_long cmd, caddr_t addr, int flags, struct proc *p)
 		pf_anchor_take(ruleset->anchor);
 		rule = TAILQ_FIRST(ruleset->rules.active.ptr);
 		PF_UNLOCK();
-		NET_UNLOCK();
+		NET_UNLOCK_SHARED();
 
 		t = pf_open_trans(minor(dev));
 		if (t == NULL) {
@@ -2385,7 +2385,7 @@ pfioctl(dev_t dev, u_long cmd, caddr_t addr, int flags, struct proc *p)
 		struct pf_ruleset	*ruleset;
 		struct pf_rule		*rule;
 		struct pf_trans		*t;
-		int			 i;
+		int			 i, clear;
 
 		t = pf_find_trans(minor(dev), pr->ticket);
 		if (t == NULL) {
@@ -2398,22 +2398,23 @@ pfioctl(dev_t dev, u_long cmd, caddr_t addr, int flags, struct proc *p)
 			goto fail;
 		}
 
-		NET_LOCK();
+		/* only clearing the counters modifies the rule */
+		clear = (pr->action == PF_GET_CLR_CNTR);
+		if (clear)
+			NET_LOCK();
+		else
+			NET_LOCK_SHARED();
 		PF_LOCK();
 		KASSERT(t->pftgr_anchor != NULL);
 		ruleset = &t->pftgr_anchor->ruleset;
 		if (t->pftgr_version != ruleset->rules.active.version) {
 			error = EBUSY;
-			PF_UNLOCK();
-			NET_UNLOCK();
-			goto fail;
+			goto getrule_unlock;
 		}
 		rule = t->pftgr_rule;
 		if (rule == NULL) {
 			error = ENOENT;
-			PF_UNLOCK();
-			NET_UNLOCK();
-			goto fail;
+			goto getrule_unlock;
 		}
 		memcpy(&pr->rule, rule, sizeof(struct pf_rule));
 		memset(&pr->rule.entries, 0, sizeof(pr->rule.entries));
@@ -2427,9 +2428,7 @@ pfioctl(dev_t dev, u_long cmd, caddr_t addr, int flags, struct proc *p)
 		pr->rule.pktrate.limit /= PF_THRESHOLD_MULT;
 		if (pf_anchor_copyout(ruleset, rule, pr)) {
 			error = EBUSY;
-			PF_UNLOCK();
-			NET_UNLOCK();
-			goto fail;
+			goto getrule_unlock;
 		}
 		pf_addr_copyout(&pr->rule.src.addr);
 		pf_addr_copyout(&pr->rule.dst.addr);
@@ -2443,7 +2442,7 @@ pfioctl(dev_t dev, u_long cmd, caddr_t addr, int flags, struct proc *p)
 				pr->rule.skip[i].nr =
 				    rule->skip[i].ptr->nr;
 
-		if (pr->action == PF_GET_CLR_CNTR) {
+		if (clear) {
 			rule->evaluations = 0;
 			rule->packets[0] = rule->packets[1] = 0;
 			rule->bytes[0] = rule->bytes[1] = 0;
@@ -2451,8 +2450,12 @@ pfioctl(dev_t dev, u_long cmd, caddr_t addr, int flags, struct proc *p)
 		}
 		pr->nr = rule->nr;
 		t->pftgr_rule = TAILQ_NEXT(rule, entries);
+getrule_unlock:
 		PF_UNLOCK();
-		NET_UNLOCK();
+		if (clear)
+			NET_UNLOCK();
+		else
+			NET_UNLOCK_SHARED();
 		break;
 	}
 
@@ -3920,11 +3923,11 @@ pfioctl(dev_t dev, u_long cmd, caddr_t addr, int flags, struct proc *p)
 	case DIOCGETSYNFLWATS: {
 		struct pfioc_synflwats *io = (struct pfioc_synflwats *)addr;
 
-		NET_LOCK();
+		NET_LOCK_SHARED();
 		PF_LOCK();
 		error = pf_syncookies_getwats(io);
 		PF_UNLOCK();
-		NET_UNLOCK();
+		NET_UNLOCK_SHARED();
 		break;
 	}
 

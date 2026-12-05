@@ -1,4 +1,4 @@
-/*	$OpenBSD: ufs_lookup.c,v 1.61 2024/02/03 18:51:58 beck Exp $	*/
+/*	$OpenBSD: ufs_lookup.c,v 1.62 2026/11/28 17:45:09 gnezdo Exp $	*/
 /*	$NetBSD: ufs_lookup.c,v 1.7 1996/02/09 22:36:06 christos Exp $	*/
 
 /*

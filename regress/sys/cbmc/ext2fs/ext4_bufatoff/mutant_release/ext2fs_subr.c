@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_subr.c,v 1.41 2026/11/14 22:28:44 kirill Exp $	*/
+/*	$OpenBSD: ext2fs_subr.c,v 1.42 2026/11/28 20:48:24 gnezdo Exp $	*/
 /*	$NetBSD: ext2fs_subr.c,v 1.1 1997/06/11 09:34:03 bouyer Exp $	*/
 
 /*
@@ -75,7 +75,8 @@ ext2fs_bufatoff(struct inode *ip, off_t offset, char **res, struct buf **bpp)
 
 		memset(&path, 0, sizeof path);
 		if (ext4_ext_find_extent(fs, ip, lbn, &path) == NULL ||
-		    (ep = path.ep_ext) == NULL) {
+		    (ep = path.ep_ext) == NULL || !ext4_ext_maps(ep, lbn)) {
+			/* a hole: through VOP_BMAP, which reads it as 0 */
 			if (path.ep_bp != NULL)
 				brelse(path.ep_bp);
 			goto normal;
