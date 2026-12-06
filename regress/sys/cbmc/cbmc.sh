@@ -22,6 +22,8 @@
 #   opts        extra cbmc options (loop bounds), one per line
 #   config      optional; "HEADER MACRO VALUE" lines, stand-ins for headers
 #               config(8) generates (e.g. "ioapic.h NIOAPIC 1")
+#   incdir      optional; directories (relative to cbmc/) searched
+#               before the kernel headers, e.g. common/once
 #   models      optional; further common models to link, e.g. "mbuf"
 #   stubflags   optional; -D options for common/stubs_alloc.c
 #   replace     optional; FUNCTION:MODEL lines, calls to FUNCTION are
@@ -136,8 +138,15 @@ echo '#define NBPFILTER 1' > "$W/inc/bpfilter.h"
 	echo "#define $m $v" > "$W/inc/$h"
 done < "$T/config"
 
+# <target>/incdir: directories (relative to this one) searched before
+# the kernel headers, e.g. common/once, whose wrappers guard headers
+# that have no include guard.
+INCDIRS=""
+[ -f "$T/incdir" ] && for d in $(cat "$T/incdir"); do
+	INCDIRS="$INCDIRS -I$HERE/$d"
+done
 CPPFLAGS="-nostdinc -D_KERNEL -D__OpenBSD__ -DDIAGNOSTIC -Dmalloc=kmalloc \
-    -Dfree=kfree -I$W/inc -I$SYS -I$SYS/arch -I$SYS/dev/usb \
+    -Dfree=kfree $INCDIRS -I$W/inc -I$SYS -I$SYS/arch -I$SYS/dev/usb \
     -I$HERE/common"
 
 objs=""

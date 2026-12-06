@@ -54,8 +54,15 @@ for f in $(cat "$T/nobody"); do
 done
 
 # Same preprocessing as cbmc.sh (gcc -E), plus the CBMC primitive shim.
+# <target>/incdir: directories (relative to this one) searched before
+# the kernel headers, e.g. common/once, whose wrappers guard headers
+# that have no include guard.
+INCDIRS=""
+[ -f "$T/incdir" ] && for d in $(cat "$T/incdir"); do
+	INCDIRS="$INCDIRS -I$HERE/$d"
+done
 CPPFLAGS="-nostdinc -D_KERNEL -D__OpenBSD__ -DDIAGNOSTIC -Dmalloc=kmalloc \
-    -Dfree=kfree -I$W/inc -I$SYS -I$SYS/arch -I$SYS/dev/usb \
+    -Dfree=kfree $INCDIRS -I$W/inc -I$SYS -I$SYS/arch -I$SYS/dev/usb \
     -I$HERE/common"
 SHIM="-include $N/shim.h"
 
