@@ -1,0 +1,5 @@
+kern_sched.c:TAILQ_INSERT_TAIL(&spc->spc_deadproc, p, p_runq);
+kern_sched.c:tuagg_add_runtime();
+kern_sched.c:sched_toidle();
+kern_sched.c:idle->p_stat = SRUN;
+kern_sched.c:cpu_switchto(NULL, idle);
