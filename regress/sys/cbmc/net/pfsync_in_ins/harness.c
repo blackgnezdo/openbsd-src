@@ -221,6 +221,7 @@ model_pkt_hash(sa_family_t af, uint8_t proto, const struct pf_addr *src,
 /* ---- kif tree: RB_FIND / RB_INSERT of pfi_ifs ---- */
 static struct pfi_kif *g_tree[3];
 static int g_ntree;
+static struct pfi_kif *g_seed;	/* the kif main put on the tree, or NULL */
 
 struct pfi_kif *
 model_kif_find(struct pfi_ifhead *head, struct pfi_kif *key)
@@ -399,6 +400,7 @@ main(void)
 	if (nondet_bool()) {
 		k = model_kif_alloc("x", M_WAITOK);
 		g_tree[g_ntree++] = k;
+		g_seed = k;
 	}
 
 	sel = nondet_uint() & 3;
@@ -438,8 +440,15 @@ main(void)
 	__CPROVER_assert(g_n_state == 0 && g_n_key == 0 && g_n_scrub == 0,
 	    "pool items all released");
 
-	/* kif references: what is left on the tree (a kif pfi_kif_get made
-	 * and no state took, or the seeded one) holds no reference */
+	/*
+	 * kifs: the states are gone, so every kif pfi_kif_get made has
+	 * been freed by the last pfi_kif_unref (of pf_state_import for a
+	 * state it did not insert, of the teardown above otherwise).
+	 * Only the seeded one may be left, and the harness frees only
+	 * that one.
+	 */
+	__CPROVER_assert(g_ntree == 0 || (g_ntree == 1 && g_tree[0] == g_seed),
+	    "kif tree: no kif made by the call is left");
 	while (g_ntree > 0) {
 		k = g_tree[g_ntree - 1];
 		__CPROVER_assert(k->pfik_states == 0 && k->pfik_rules == 0 &&

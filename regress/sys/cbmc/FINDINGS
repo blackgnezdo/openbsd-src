@@ -33,6 +33,8 @@ Fixed on this branch and not upstream
 	72de2a7d3	ufs_dirbad read-only from mnt_flag
 	c4c826265	ext2fs directory entries in lookup and readdir,
 			readdir buffer at MAXBSIZE
+	9385738f6	msdosfs pcbmap FAT reads inside the FAT (added
+			after that merge)
 	Upstream has, in the same form: 0c58720fc (pfsync peer reads,
 	targets net/pfsync_in_clr, _ins, _tdb), 01fea79e8 and 0615bc1fb
 	(pf tags, /0 mask; 34d59093f, 5260cd972 here), 2f6d8ba00
@@ -145,6 +147,13 @@ sys/net/pf_table.c, pfr_attach_table/pfr_detach_table (read)
 	Table reference counting on the rule and DIOCADDTABLE paths is
 	modelled in pf/pf_sourcelim_add, not proven.
 
+sys/msdosfs/msdosfs_fat.c, pcbmap (read)
+	The walk is bounded by findcn alone.  deget and extendfile pass
+	CLUST_END (0xffffffff); on a FAT whose chain is a cycle the loop
+	then runs up to 2^32 times, each iteration on a cached block.
+	msdosfs/pcbmap proves termination for walks of at most 4
+	entries only.
+
 Gaps in the targets themselves
 
 netinet/tcp_dooptions
@@ -172,3 +181,48 @@ pf/pf_walk_header
 	The embedded ICMP caller of pf_walk_header is not covered.
 no expect.native for most targets
 	The native suite pass (suite.sh -n) has not been recorded.
+net/pfsync_in_ins (closed)
+	The teardown freed every kif left in the tree, "a kif
+	pfi_kif_get made and no state took" included, and asserted only
+	that its reference counts were 0.  pf.c 1.1256 (pf_state_import:
+	the af == 0 skip moved ahead of pfi_kif_get, and
+	pfi_kif_unref(kif, PFI_KIF_REF_NONE) at cleanup_state) removed
+	such a leftover kif; the target was VERIFIED before and after.
+	Now the teardown asserts that at most the seeded kif is left
+	("kif tree: no kif made by the call is left"): VERIFIED, and
+	mutant_kifleak (the two hunks before 1.1256) fails that
+	assertion and no other.
+usb/ubcmtp, usb/umcs, usb/uow, usb/usps
+	All four check usbd_setup_pipe with its real body.  usb_subr.c
+	gained ep->refcnt-- on the open_pipe error path; no harness
+	under usb/ mentions refcnt, so none could have seen the missing
+	decrement.  Whether the targets reach that error path has not
+	been checked.
+sysv/shm (closed)
+	model_uao_reference only incremented after uvm_aobj.c 1.124
+	added KASSERT(uobj->uo_refs > 0) to uao_reference.  Found by
+	models_changed.sh (kernel-proofs skill).  The model now asserts
+	it: VERIFIED.  model_uvm_map drops the mapping's reference at
+	once, so after a successful map the model's count is one lower
+	than the kernel's and the assertion is stricter than the
+	KASSERT.  No mutant fails it.
+ext2fs/ext4_bmapext, ext4_bufatoff, ext4_ext_read, udf/mountfs
+	The bread model bounds the reads with __CPROVER_assume(g_reads <
+	NREADS): longer runs are dropped, not reported.  The three ext4
+	targets have NREADS 3 and --unwind 4.  ext2fs/ext4_find_extent
+	had the same form with NREADS 2 and covered depths 0 to 2 of 5;
+	with the bound as an assertion at EXT4_EXT_DEPTH_MAX it is
+	VERIFIED for every depth, at 210 s instead of 55 s for the
+	target and 22 minutes instead of 2 with its mutants.  The other
+	four have not been converted.
+netinet/tcp_sack_holes
+	One SACK block from a list of 0..3 holes; a block can split a
+	hole, and a list of 4 is outside the construction, so repeated
+	blocks are covered only while the list stays within 3.
+net/mbuf_* (pullup, pulldown and its splits, adj, copydata, split)
+	No mutant, although common/mbufcontract.h rests on their
+	properties.  25 of 81 targets have none.
+suite.sh -m
+	A mutant passes when anything fails; the property it must fail
+	is compared by eye.  The same holds for a target whose expect is
+	VIOLATED (acpi/amlprims, ffs/mountfs).

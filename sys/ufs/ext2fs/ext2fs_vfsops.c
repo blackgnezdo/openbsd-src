@@ -141,7 +141,7 @@ ext2fs_mountroot(void)
 	}
 	(void)ext2fs_statfs(mp, &mp->mnt_stat, p);
 	vfs_unbusy(mp);
-	inittodr(fs->e2fs.e2fs_wtime);
+	inittodr(e2fs_time(&fs->e2fs, e2fs_wtime));
 	return (0);
 }
 
@@ -261,7 +261,7 @@ ext2fs_mount(struct mount *mp, const char *path, void *data,
 	if (fs->e2fs_fmod != 0) {	/* XXX */
 		fs->e2fs_fmod = 0;
 		if (fs->e2fs.e2fs_state == 0)
-			fs->e2fs.e2fs_wtime = gettime();
+			e2fs_set_time(&fs->e2fs, e2fs_wtime, gettime());
 		else
 			printf("%s: file system not clean; please fsck(8)\n",
 			    mp->mnt_stat.f_mntfromname);
@@ -809,7 +809,7 @@ ext2fs_sync(struct mount *mp, int waitfor, int stall,
 	}		
 	if (fs->e2fs_fmod != 0) {
 		fs->e2fs_fmod = 0;
-		fs->e2fs.e2fs_wtime = gettime();
+		e2fs_set_time(&fs->e2fs, e2fs_wtime, gettime());
 		if ((error = ext2fs_cgupdate(ump, waitfor)))
 			allerror = error;
 	}

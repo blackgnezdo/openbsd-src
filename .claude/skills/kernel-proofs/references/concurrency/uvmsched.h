@@ -220,6 +220,17 @@ rw_status(struct rwlock *rwl)
 	return 0;
 }
 
+/*
+ * The sleep models below return 0 after a matching wakeup and nothing
+ * else.  A timeout (EWOULDBLOCK without a wakeup) and a signal (EINTR
+ * or ERESTART with PCATCH), and the caller's error path after either,
+ * are not explored.  The form that is modelled is asserted, so that
+ * code which sleeps another way fails here instead of passing.
+ */
+#define SLEEP_MODELLED(prio, nsecs)					\
+	__CPROVER_assert((nsecs) == INFSLP && ((prio) & PCATCH) == 0,	\
+	    "sleep: modelled form (no timeout, no PCATCH)")
+
 int
 msleep_nsec(const volatile void *chan, struct mutex *mtx, int prio,
     const char *wmesg, uint64_t nsecs)
@@ -229,6 +240,7 @@ msleep_nsec(const volatile void *chan, struct mutex *mtx, int prio,
 		__CPROVER_assert(0, "harness: env steps do not sleep");
 		return 0;
 	}
+	SLEEP_MODELLED(prio, nsecs);
 	__CPROVER_assert(mtx->mtx_owner == 1, "msleep: interlock held");
 	mtx->mtx_owner = 0;
 	r_sleep(chan);
@@ -245,6 +257,7 @@ rwsleep_nsec(const volatile void *chan, struct rwlock *rwl, int prio,
 		__CPROVER_assert(0, "harness: env steps do not sleep");
 		return 0;
 	}
+	SLEEP_MODELLED(prio, nsecs);
 	__CPROVER_assert(rwl->rwl_owner == 1, "rwsleep: interlock held");
 	rwl->rwl_owner = 0;
 	r_sleep(chan);

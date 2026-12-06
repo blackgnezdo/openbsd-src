@@ -11,11 +11,23 @@ example is in `concurrency/`:
   `CBMC_OVERRIDE_DIR` until those fixes are in the tree.
 - Mutants go in `mutant_*/` as the README says; they are not kept here.
 
+Neither target builds from what is kept. `udv_detach_mt_attlocked`
+includes `../udv_detach_mt/harness.c`, which is not here, and the
+fixed `uvm_device.c` and `uvm_aobj.c` (with `uao_list_ref`) are in
+neither the tree nor this directory. Read `uao_detach_mt_fix/harness.c`
+for the shape of a target; do not quote its result as reproducible.
+The next concurrency review commits its patched files as diffs
+(`soundness.md` 8).
+
 Extended later on a lost-write fix in `uvm_vnode.c` (munmap, write(2)
 and sync(2) on one file): deadlock, lock order, lost wakeup, bounded
 liveness and data loss. See "Liveness and deadlock" below; the
 scheduler is `concurrency/lwsched.h`, and `concurrency/anchors.sh`
-checks reachability when cbmc.sh's coverage is too slow.
+checks reachability when cbmc.sh's coverage is too slow. The three
+targets of that review, their mutants and the trace decoder were not
+kept: `lwsched.h` calls `lw_ev`, `lw_obj_owner` and `env_evcode` and
+reads `kl_env`, which those harnesses defined. The sizes and times
+under "Costs met" cannot be rerun.
 
 ## Writing the properties down first
 
@@ -77,11 +89,21 @@ failures.
 - **End of run:** `env_finish()` lets the environment complete, then
   `main` asserts the final state.
 - **Sleeps:** R gives up its interlock, and the environment must wake
-  it; a lost wakeup is reported.
+  it; a lost wakeup is reported. See "Sleeps" below for what the
+  sleep models leave out.
 - **Probes:** set `env_off` during set-up to stop interleaving.
 
 What this does not cover, to be stated in every harness comment:
-- R's plain loads and stores are not interleaving points.
+- R's plain loads and stores are not interleaving points. This is
+  sound only for accesses that commute with every environment step:
+  local data, or shared data read and written under a lock R holds
+  from the read to the last use of the value. List R's accesses to
+  shared state outside a lock section by reading the function (a
+  count tested after the unlock, a flag read before the lock is
+  taken). Each one is an interleaving point to add (an `env_run()`
+  before it, through a macro in the copy under test) or a line in the
+  comment. A patch to a reference-count protocol is likely to add or
+  remove exactly such an access.
 - `ENV_BURST` and `ENV_FINISH` bound the schedules.
 - One object and one instance of each thread.
 - Sequential consistency only.
@@ -98,6 +120,47 @@ Required checks against a vacuous proof:
   the change unobserved. In `uao_list_ref`, dropping the `refs == 0`
   test still returned NULL for a dead object, so the mutant came back
   UNQUALIFIED.
+
+## Sleeps
+
+A sleep is where the kernel's schedules and the model's differ most.
+Three things to check on every concurrency target.
+
+**What the sleep model returns.** Both schedulers return 0 from
+`msleep_nsec`, `rwsleep_nsec` and `tsleep_nsec` after a matching
+wakeup, and nothing else. A sleep with a timeout can return
+`EWOULDBLOCK` with no wakeup; a sleep with `PCATCH` can return `EINTR`
+or `ERESTART`. The caller's error path after such a return (drop a
+reference, clear a WANTED flag, leave a list) is where an interrupted
+wait goes wrong, and the model never runs it. The UVM code these
+schedulers were written for sleeps with `PVM` and `INFSLP` only, so
+nothing was lost there. Both headers now assert that form ("sleep:
+modelled form"). When that assertion fails on new code, extend the
+model: return each error the flags allow, nondeterministically, and
+for a timeout do not require a wakeup.
+
+**A wakeup makes the sleeper runnable; it does not run it.** Other
+threads can run between the `wakeup()` and the moment R holds its
+interlock again, and can make the awaited condition false again.
+Kernel code is correct only if it tests the condition in a loop. The
+model must let environment steps run in that gap, or `if (busy)
+sleep` passes as well as `while (busy) sleep`. `uvmsched.h` has the
+gap: its `mtx_enter` and `rw_enter` call `env_run()` before R takes
+the lock back. In `lwsched.h` R takes its interlock back directly
+(`lw_rw_take`), and steps run there only under `LW_CONTEND` for a
+lock the harness declares contended. Check it with a mutant that
+turns one `while` around a sleep into an `if`: it must fail. If it
+survives, the model lacks the gap.
+
+**Everything that can sleep is an interleaving point.** In the model
+that interleaves only at sleeps (below), a function with no body
+that can sleep hides one: `malloc` with `M_WAITOK`, `pool_get` with
+`PR_WAITOK`, `bread` and `biowait`, `vn_lock`, `uvm_wait`, a
+contended `rw_enter`, `copyin` and `copyout` (a page fault). The
+common allocation models never sleep. When reading the NOBODY line
+and the models of a concurrency target, ask of each name whether the
+real function can sleep, in addition to what SKILL.md's hand-back
+check 3 asks.
 
 ## Liveness and deadlock (`lwsched.h`)
 
@@ -138,9 +201,22 @@ Where threads interleave:
   same object) is a bounded `LW_CONTEND` sleep at R's acquisition.
   This is the only way an outside thread enters the model.
 - **Releases are not interleaving points.** A step right after a
-  release commutes to R's next acquisition (a left mover).
+  release commutes to R's next acquisition (a left mover). The
+  condition is the same as for plain loads and stores above: between
+  the release and its next interleaving point R touches no shared
+  state that an environment step writes. A value R reads after
+  dropping the lock breaks it.
+- **`lwsched.h`'s `mtx_enter` is not an interleaving point either.**
+  That was right for the one mutex of the lost-write model, taken
+  with the vmobjlock held. In a target where R takes a mutex with no
+  such lock held, add `env_run()` there.
 - **Every environment step boundary releases the kernel lock.** That
-  allows more schedules than the kernel has, not fewer.
+  allows more schedules than the kernel has, not fewer. More
+  schedules keep "no execution fails" and "every thread finishes"
+  valid. "Stuck" is different: it depends on what is enabled in a
+  state, so it is as good as `env_enabled` is exact (`soundness.md`
+  1). A guard that leaves out a lock the step takes hides a deadlock;
+  one that names a lock the step does not need invents one.
 
 ### Rotate R across the threads
 

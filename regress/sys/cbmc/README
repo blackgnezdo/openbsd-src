@@ -398,15 +398,30 @@ Adding a target
 	   source before a fix.  suite.sh -m runs each with
 	   CBMC_OVERRIDE_DIR and CBMC_NO_COVER and expects VIOLATED.
 	   A mutant that fails nothing prints UNQUALIFIED (no cover run,
-	   no failure) and suite.sh reports FAIL: the change is
-	   equivalent under the harness's properties.  Either add the
-	   property that distinguishes it, or drop the mutant and name
-	   the change in the README entry as not detected (netinet/
-	   tcp_reass: SEQ_GT -> SEQ_GEQ).  To show that a panic is
+	   no failure) and suite.sh reports FAIL: no property of the
+	   harness sees the change.  Find out which of three things that
+	   is and write it in the README entry: another test in the
+	   kernel implies the removed one (name it); no assertion
+	   observes the difference (add the property; netinet/tcp_reass
+	   records SEQ_GT -> SEQ_GEQ as not detected, with what it
+	   changes); or the difference needs an input outside the bounds,
+	   the assumptions or a model (list it under "Not covered" with
+	   the bound that hides it).  Do not replace a surviving mutant
+	   by one that fails without that line.
+	   List the function's guards (every test that rejects, clamps
+	   or bounds an input-derived value) and give each a mutant or a
+	   reason; for a check of minutes, the guards on the anchors'
+	   paths.  Write in the entry the assertion text each mutant
+	   must fail: suite.sh accepts any failure.  To show that a panic is
 	   reachable only when a caller's guarantee is broken, use a
 	   mutant that moves the bound by one (netinet/tcp_pulloutofband,
 	   mutant_cnt: "panic reached").  A mutant of an included kernel
 	   file is a full copy of that file.
+	   While the tree itself is VIOLATED, a mutant of the tree's file
+	   fails for the tree's reason and measures nothing: mutate the
+	   fixed file (CBMC_OVERRIDE_DIR on a copy shows the fix
+	   VERIFIED first).  To trace a second failing property, run on a
+	   copy in which the first is fixed: CBMC_TRACE gives the first.
 	8. Check degenerate inputs the caller admits before narrowing the
 	   input: a length of 0, equal endpoints, an empty list.  tcp_input
 	   calls tcp_update_sack_list for a FIN without data, so the
@@ -444,14 +459,44 @@ Techniques used by the targets
 	  hull, which elements survive unchanged).  A loop that applies
 	  the same step per item (SACK blocks) is covered by one step
 	  from any state the invariant allows, when the full loop costs
-	  too much; say so in the entry.
+	  too much; say so in the entry.  That is an induction, and it
+	  holds only if the construction produces every state the
+	  invariant allows or the step stays inside what it produces.
+	  The assertion on the built state shows built states satisfy
+	  the invariant, not the reverse.  If the step can leave the
+	  built set (a list one longer than the construction makes),
+	  the result is one step from the built set: say that, or
+	  assert after the step that the state is in the built set
+	  again.
 	- conservation: one arbitrary position or byte is followed through
 	  the call (mbufkit_track): before the cut it stays, after it it
 	  moves by the cut's length, and a sequence number held before is
 	  held exactly once after (netinet/tcp_pulloutofband, tcp_reass)
 
 Rules for a harness
-	- no __CPROVER_assume; bound unconstrained values with arithmetic
+	- no __CPROVER_assume; bound unconstrained values with arithmetic.
+	  The two exceptions, each with its reason in the harness comment:
+	  a caller's guarantee stated before the call under test (cite the
+	  caller by function and quoted text), and __CPROVER_assume(0)
+	  after the assertion in a model of a function that does not
+	  return (panic).  A construction by arithmetic must be able to
+	  produce every state the callers can: say why it does, or list
+	  what it leaves out.
+	- after the call under test the harness frees or releases only
+	  what it created before the call.  What the code under test
+	  created and left behind is asserted absent, or the comment
+	  names the kernel function that releases it later.  A teardown
+	  that frees it hides the leak from --memory-leak-check
+	  (net/pfsync_in_ins did, FINDINGS).
+	- a bound is an assertion, not an assumption.  An assume inside a
+	  model (bread: __CPROVER_assume(reads < N)) drops the longer runs
+	  without a message and keeps the loop's unwinding assertion from
+	  firing.  Write __CPROVER_assert(reads < N, "bread: at most N
+	  reads") first: if it holds it is a property of the code.  If it
+	  fails the bound is a cut: then assume, and give in the comment
+	  the code's own limit on the loop and why a further iteration
+	  runs the same code from a state the earlier ones established,
+	  or write "not covered".
 	- do not drop functions on the path from keep, or add them to
 	  nobody, to make a failure go away
 	- when the model lives in a different file than its callers, the
@@ -840,7 +885,8 @@ Targets
 	sysv/shm
 		Three arbitrary calls out of shmget, shmat, shmdt and shmctl
 		on a table of two segments, then shmexit.  UVM objects are a
-		reference-counted model.  VIOLATED when the table bound in
+		reference-counted model; uao_reference asserts the kernel's
+		KASSERT(uo_refs > 0).  VIOLATED when the table bound in
 		shm_find_segment_by_shmid is removed, and when
 		shm_delete_mapping leaves a freed segment in the table.
 	sysv/semop
@@ -1508,9 +1554,11 @@ netinet/tcp_sack_holes
 	except that the head may be empty; start <= rxmit <= end; last end
 	< rcv_lastsack <= snd_max; snd_numholes == length for a non-empty
 	list; no hole leaked or freed while listed (live count and
-	--memory-leak-check).  Several blocks are several applications
-	from a state the invariant allows; two blocks with 3 holes timed
-	out at 1500 s.  EMPTY_HEAD_OK 0 is VIOLATED (FINDINGS).  Not
+	--memory-leak-check).  This is one block from a list of 0..3
+	holes.  A block inside a hole splits it, so the list after it can
+	have 4, which the construction does not build: several blocks are
+	several applications only while the list stays within 3.  Two
+	blocks with 3 holes timed out at 1500 s.  EMPTY_HEAD_OK 0 is VIOLATED (FINDINGS).  Not
 	covered: the TCP_SACKHOLE_LIMIT exits, t_maxseg other than 512,
 	dups.  Mutants VIOLATED: snd_numholes-- removed, the trim test
 	SEQ_LT, SEQ_MIN for SEQ_MAX on rxmit, the rxmit test inverted in
@@ -1553,13 +1601,17 @@ net/pfsync_in_ins
 	bytes of arbitrary content; real kif code with strlcpy, real state
 	key and scrub allocation, pf_state_insert a model asserting what the
 	handler validated.  VERIFIED: no out-of-bounds access, pool items,
-	key references, scrub buffers and kifs released, states_cur and
+	key references and scrub buffers released, no kif made by the
+	call left on the tree once its states are gone, states_cur and
 	states_tot grow by the states inserted, indexes from the message in
 	range, locks released.  mutant_prefix/ (pf.c before 0c58720fc) is
 	VIOLATED on the strlcpy over-read of an unterminated ifname;
 	mutant_timeout and mutant_direction (a validation one too weak),
 	mutant_keyref and mutant_states_cur (an error path's release
-	removed) are VIOLATED.  Native: CLEAN.  Check phase about 60 s,
+	removed) are VIOLATED; mutant_kifleak (pf_state_import before
+	pf.c 1.1256) is VIOLATED on the kif assertion alone.  The
+	harness passed on that code until its teardown stopped freeing
+	the leftover kif itself (FINDINGS).  Native: CLEAN.  Check phase about 60 s,
 	6.5 million variables.
 
 net/pfsync_in_tdb
@@ -1659,12 +1711,19 @@ ext2fs/ext4_find_extent
 	ext4_ext_find_extent() of sys/ufs/ext2fs/ext2fs_extents.c on an
 	inode whose dinode (the in-inode root, 60 bytes) has arbitrary
 	content and on extent blocks of arbitrary content, 64 bytes (the
-	kernel's are 1024 << n; 64 holds a header and 4 entries), at most
-	2 reads.  VERIFIED, check about 10 s: no access outside the dinode
-	or a block; a returned ep_ext is one of its header's entries; only
-	path->ep_bp is held.  mutant_nostart/ starts the binary searches
-	at the first entry (VIOLATED: with lbn below it the header itself
-	is returned as an extent).  The source before a8b853ca1 (eh_ecount
+	kernel's are 1024 << n; 64 holds a header and 4 entries), trees
+	of every depth ext4_ext_check_header admits (0 to
+	EXT4_EXT_DEPTH_MAX, 5).  VERIFIED, cover about 180 s, check about
+	30 s: no access outside the dinode or a block; a returned ep_ext
+	is one of its header's entries; only path->ep_bp is held; at most
+	EXT4_EXT_DEPTH_MAX blocks are read (an assertion in the bread
+	model; until it replaced an assume of at most 2 reads, depths 3
+	to 5 were cut).  mutant_nostart/ starts the binary searches at
+	the first entry (VIOLATED on "find: ep_ext is one of its header's
+	entries": with lbn below it the header itself is returned as an
+	extent; check 460 s).  mutant_depth/ admits depth 6 (VIOLATED on
+	"bread: at most EXT4_EXT_DEPTH_MAX reads" alone; check 640 s).
+	suite.sh -m on this target takes about 22 minutes.  The source before a8b853ca1 (eh_ecount
 	from disk unchecked) and the fix without the check of headers
 	read from blocks are not mutants here: CBMC times out on them (900
 	s, all properties at once); with --stop-on-fail it reports r
@@ -1738,3 +1797,34 @@ ext2fs/readdir, ext2fs/readdir_size
 	reports bad entries through ufs_dirbad (VIOLATED: a read-write
 	mount panics on a user-chosen offset).  Without --no-simplify:
 	with it CBMC 6.8 fails an invariant on __CPROVER_havoc_slice.
+
+msdosfs/pcbmap
+	pcbmap() and fatblock() of sys/msdosfs/msdosfs_fat.c on a FAT12,
+	FAT16 or FAT32 volume whose mount fields are computed as
+	msdosfs_mountfs does from raw BPB values that pass its checks
+	(BytesPerSec 512 to 2048, SecPerClust 1 to 8, a FAT of 1 to 9
+	sectors, and the FAT32 sector count that wraps to 0), with an
+	arbitrary start cluster, file size, attributes and fat cache, any
+	of bnp, cnp, sp NULL, and FAT blocks of arbitrary content; bread
+	and brelse are models, bread may fail.  At most 4 FAT entries are
+	walked and 4 blocks read (assertions, no assume).  VERIFIED: no
+	access outside a block or the cache; bread is asked only for
+	sectors of the FAT; no buffer held on return, none leaked; on
+	success *sp is in (0, pm_bpcluster], *bnp is written and *cnp is
+	not an EOF cluster; start cluster 0 without ATTR_DIRECTORY maps
+	nothing; the root directory maps the clusters below its size.
+	mutant_prefix/ is the file before 9385738f6 (VIOLATED on "bread:
+	request inside the FAT" and on the 16-bit read of a FAT12 entry
+	at the last byte of a short final block).  Nine more mutants,
+	each VIOLATED on the assertion its test protects: allnull,
+	rootsize, spclamp, dirattr, fatclamp, entryfit, sameblock,
+	nobrelse, eofs.  Not detected, with the reason: the two
+	">= CLUST_RSRVD" tests moved by one (the reserved value 0xfffffff6
+	is then read as an entry or returned; no assertion looks at
+	which cluster is returned); the test of bread's error removed
+	(the model hands out readable bytes with an error).  Not covered:
+	walks of more than 4 entries, so not the length of a walk to
+	CLUST_END on a chain that is a cycle (up to 2^32 iterations, by
+	reading); larger sectors, clusters and FATs; the LMMAX (20)
+	bound of fc_lmdistance.  Native: CLEAN, FINDING on mutant_prefix.
+	Check about 5 s, suite.sh -m about 1 minute.

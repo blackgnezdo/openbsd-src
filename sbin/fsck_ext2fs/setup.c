@@ -335,13 +335,16 @@ readsb(int listerr)
 	asblk.b_un.b_fs->e2fs_rbcount = sblk.b_un.b_fs->e2fs_rbcount;
 	asblk.b_un.b_fs->e2fs_fbcount = sblk.b_un.b_fs->e2fs_fbcount;
 	asblk.b_un.b_fs->e2fs_ficount = sblk.b_un.b_fs->e2fs_ficount;
-	asblk.b_un.b_fs->e2fs_mtime = sblk.b_un.b_fs->e2fs_mtime;
-	asblk.b_un.b_fs->e2fs_wtime = sblk.b_un.b_fs->e2fs_wtime;
+	e2fs_set_time(asblk.b_un.b_fs, e2fs_mtime,
+	    e2fs_time(sblk.b_un.b_fs, e2fs_mtime));
+	e2fs_set_time(asblk.b_un.b_fs, e2fs_wtime,
+	    e2fs_time(sblk.b_un.b_fs, e2fs_wtime));
 	asblk.b_un.b_fs->e2fs_mnt_count = sblk.b_un.b_fs->e2fs_mnt_count;
 	asblk.b_un.b_fs->e2fs_max_mnt_count = sblk.b_un.b_fs->e2fs_max_mnt_count;
 	asblk.b_un.b_fs->e2fs_state = sblk.b_un.b_fs->e2fs_state;
 	asblk.b_un.b_fs->e2fs_beh = sblk.b_un.b_fs->e2fs_beh;
-	asblk.b_un.b_fs->e2fs_lastfsck = sblk.b_un.b_fs->e2fs_lastfsck;
+	e2fs_set_time(asblk.b_un.b_fs, e2fs_lastfsck,
+	    e2fs_time(sblk.b_un.b_fs, e2fs_lastfsck));
 	asblk.b_un.b_fs->e2fs_fsckintv = sblk.b_un.b_fs->e2fs_fsckintv;
 	asblk.b_un.b_fs->e2fs_ruid = sblk.b_un.b_fs->e2fs_ruid;
 	asblk.b_un.b_fs->e2fs_rgid = sblk.b_un.b_fs->e2fs_rgid;

@@ -6,7 +6,9 @@
  * arbitrary, and on extent blocks of arbitrary content: bread hands out
  * FSIZE arbitrary bytes (e2fs_fsize, the size ext4_ext_find_extent
  * reads), or fails (it still hands out a buffer, as bread(9) does).
- * At most NREADS reads per run (longer runs are cut: a bound).
+ * The model asserts that a run makes at most EXT4_EXT_DEPTH_MAX reads:
+ * one per level, and ext4_ext_check_header limits the depth.  So every
+ * depth the code admits is covered.
  *
  * Properties:
  *   - no access outside an object (the dinode, the extent blocks);
@@ -15,7 +17,8 @@
  *     ext4_bmapext, ext4_ext_read and ext2fs_bufatoff read e_blk and
  *     e_start_* through it;
  *   - the only buffer held on return is path->ep_bp (NULL on a NULL
- *     return); the others are released.
+ *     return); the others are released;
+ *   - at most EXT4_EXT_DEPTH_MAX blocks are read.
  */
 #include "cbmc_harness.h"
 #include "ext2fs_extents.c"
@@ -23,9 +26,7 @@
 #ifndef FSIZE
 #define FSIZE	64	/* the kernel's is 1024 << n; 64 holds a header and 4 entries */
 #endif
-#ifndef NREADS
-#define NREADS	2
-#endif
+#define NREADS	EXT4_EXT_DEPTH_MAX
 
 static int	g_reads, g_live;
 
@@ -34,7 +35,8 @@ model_bread(struct vnode *vp, daddr_t blkno, int size, struct buf **bpp)
 {
 	struct buf *bp;
 
-	__CPROVER_assume(g_reads < NREADS);
+	__CPROVER_assert(g_reads < NREADS,
+	    "bread: at most EXT4_EXT_DEPTH_MAX reads");
 	g_reads++;
 	bp = malloc(sizeof(*bp), M_TEMP, M_WAITOK | M_ZERO);
 	bp->b_data = malloc(size, M_TEMP, M_WAITOK);	/* arbitrary bytes */

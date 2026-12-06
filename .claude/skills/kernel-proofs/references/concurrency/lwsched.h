@@ -236,7 +236,9 @@ r_sleep(const volatile void *chan)
 /*
  * mutexes (spinning): R or an environment step, never across a wait.
  * Not interleaving points: the only one here, the page queue lock, is
- * taken with the vmobjlock held.
+ * taken with the vmobjlock held.  A harness in which R takes a mutex
+ * with no such lock held must call env_run() here (when !in_env), or
+ * the schedules that switch at that point are not explored.
  */
 static int	mtx_held_r;
 
@@ -347,6 +349,17 @@ rw_status(struct rwlock *rwl)
 	return 0;
 }
 
+/*
+ * The sleep models below return 0 after a matching wakeup and nothing
+ * else.  A timeout (EWOULDBLOCK without a wakeup) and a signal (EINTR
+ * or ERESTART with PCATCH), and the caller's error path after either,
+ * are not explored.  The form that is modelled is asserted, so that
+ * code which sleeps another way fails here instead of passing.
+ */
+#define SLEEP_MODELLED(prio, nsecs)					\
+	__CPROVER_assert((nsecs) == INFSLP && ((prio) & PCATCH) == 0,	\
+	    "sleep: modelled form (no timeout, no PCATCH)")
+
 int
 msleep_nsec(const volatile void *chan, struct mutex *mtx, int prio,
     const char *wmesg, uint64_t nsecs)
@@ -355,6 +368,7 @@ msleep_nsec(const volatile void *chan, struct mutex *mtx, int prio,
 		__CPROVER_assert(0, "harness: env step would sleep");
 		return 0;
 	}
+	SLEEP_MODELLED(prio, nsecs);
 	__CPROVER_assert(mtx->mtx_owner == TID_R, "msleep: interlock held");
 	mtx->mtx_owner = 0;
 	mtx_held_r--;
@@ -373,6 +387,7 @@ rwsleep_nsec(const volatile void *chan, struct rwlock *rwl, int prio,
 		__CPROVER_assert(0, "harness: env step would sleep");
 		return 0;
 	}
+	SLEEP_MODELLED(prio, nsecs);
 	__CPROVER_assert(rwl->rwl_owner == TID_R, "rwsleep: interlock held");
 	rwl->rwl_owner = 0;
 	__CPROVER_assert(mtx_held_r == 0, "R sleeps holding a mutex");
@@ -390,6 +405,7 @@ tsleep_nsec(const volatile void *chan, int prio, const char *wmesg,
 		__CPROVER_assert(0, "harness: env step would sleep");
 		return 0;
 	}
+	SLEEP_MODELLED(prio, nsecs);
 	__CPROVER_assert(mtx_held_r == 0, "R sleeps holding a mutex");
 	r_sleep(chan);
 	return 0;

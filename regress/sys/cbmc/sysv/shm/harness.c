@@ -57,6 +57,8 @@ model_uao_detach(struct uvm_object *o)
 void
 model_uao_reference(struct uvm_object *o)
 {
+	/* KASSERT(uobj->uo_refs > 0), uvm_aobj.c 1.124 */
+	__CPROVER_assert(o->uo_refs > 0, "uao_reference: object referenced");
 	o->uo_refs++;
 }
 

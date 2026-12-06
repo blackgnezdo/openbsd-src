@@ -36,7 +36,8 @@
  *   - ext2fs_update: verbatim up to and including the IN_MODIFIED test
  *     (EXT2FS_ITIMES, return if clean, clear IN_MODIFIED); then, for the
  *     new inode, the dinode is copied to odin, which stands for the
- *     inode block on disk or in a delayed-write buffer.  A synchronous
+ *     inode block on disk or in a delayed-write buffer, and for
+ *     waitfor 1 also to odin_sync, which stands for the disk alone.  A synchronous
  *     update (waitfor 1) may instead fail with EIO before the copy (bread
  *     or bwrite failed).  An asynchronous one (waitfor 0) always copies:
  *     a failed bread there is not modelled.  The real code clears
@@ -71,13 +72,18 @@
  *   - vn_rdwr is called on the locked new vnode, typed VLNK, with
  *     IO_NODELOCKED, from the target buffer, which it only reads.
  *
- * Persistence properties (odin is what the disk will hold):
- *   - order: when ext2fs_direnter enters the name, odin already holds the
+ * Persistence properties (odin is what the disk will hold once the
+ * delayed writes are out; odin_sync is what it holds now):
+ *   - order: when ext2fs_direnter enters the name, odin_sync already holds the
  *     new inode with one link and its mode; for a symlink also the size
  *     and the target (short: the followed byte in e2di_shortlink; long:
  *     e2di_blocks[0] = BLK).  The long target's data block itself is a
  *     delayed write (vn_rdwr without IO_SYNC); its order with respect to
  *     the directory block is not modelled;
+ *   - with ORDER_DATA defined: no synchronous update writes the inode
+ *     with e2di_blocks[0] = BLK, since BLK's contents are only a delayed
+ *     write.  The patched file fails this (run.sh), the tree before the
+ *     patch does not;
  *   - persist: on success, when the call has returned (for symlink after
  *     its vput, so after ext2fs_inactive), odin holds the inode as the
  *     properties above describe it, or the inode is still marked
@@ -173,23 +179,32 @@ static char	 diskblk[TMAX];
 static int	 diskblk_len;
 static struct ext2fs_dinode odin;	/* INO's dinode as last written */
 static int	 odin_written;
+/* the same, as last written by a synchronous update that succeeded */
+static struct ext2fs_dinode odin_sync;
+static int	 odin_sync_written;
 static int	 h_symlink, h_len, h_j;	/* main's choices, for the models */
 
-/* odin holds the new inode as it must be once its name exists */
+/* d holds the new inode as it must be once its name exists */
 static int
-odin_complete(void)
+din_complete(const struct ext2fs_dinode *d, int written)
 {
-	if (!odin_written || odin.e2di_nlink != 1 ||
-	    odin.e2di_mode != tdin.e2di_mode)
+	if (!written || d->e2di_nlink != 1 ||
+	    d->e2di_mode != tdin.e2di_mode)
 		return (0);
 	if (!h_symlink)
 		return (1);
-	if (odin.e2di_size != h_len)
+	if (d->e2di_size != h_len)
 		return (0);
 	if (h_len < EXT2_MAXSYMLINKLEN)
 		return (h_j >= h_len ||
-		    ((char *)odin.e2di_shortlink)[h_j] == tbuf[h_j]);
-	return (letoh32(odin.e2di_blocks[0]) == BLK);
+		    ((const char *)d->e2di_shortlink)[h_j] == tbuf[h_j]);
+	return (letoh32(d->e2di_blocks[0]) == BLK);
+}
+
+static int
+odin_complete(void)
+{
+	return (din_complete(&odin, odin_written));
 }
 
 /* ---- verbatim from ext2fs_inode.c ---- */
@@ -322,6 +337,20 @@ ext2fs_update(struct inode *ip, int waitfor)
 	if (ip == &tino) {
 		odin = tdin;
 		odin_written = 1;
+#ifdef ORDER_DATA
+		/*
+		 * BLK's contents are only ever a delayed write here: the
+		 * vn_rdwr model asserts that IO_SYNC is not set.
+		 */
+		__CPROVER_assert(!waitfor ||
+		    letoh32(tdin.e2di_blocks[0]) != BLK,
+		    "order: a block's contents are on disk before the inode "
+		    "that points at it");
+#endif
+		if (waitfor) {
+			odin_sync = tdin;
+			odin_sync_written = 1;
+		}
 	}
 	return (0);
 }
@@ -419,10 +448,11 @@ ext2fs_direnter(struct inode *ip, struct vnode *dvp, struct componentname *cnp)
 	__CPROVER_assert(tvp_locked, "direnter: new vnode locked");
 	if (nondet_bool())
 		return (nondet_bool() ? ENOSPC : EIO);
-	__CPROVER_assert(odin_written && odin.e2di_nlink == 1 &&
-	    odin.e2di_mode == tdin.e2di_mode,
+	/* "on disk": written by a synchronous update, not a delayed one */
+	__CPROVER_assert(odin_sync_written && odin_sync.e2di_nlink == 1 &&
+	    odin_sync.e2di_mode == tdin.e2di_mode,
 	    "order: the inode is on disk before its name");
-	__CPROVER_assert(odin_complete(),
+	__CPROVER_assert(din_complete(&odin_sync, odin_sync_written),
 	    "order: the inode and a symlink's target are on disk before its name");
 	dirent = 1;
 	dirent_ino = ip->i_number;
