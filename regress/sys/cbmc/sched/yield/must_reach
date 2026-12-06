@@ -1,0 +1,8 @@
+sched_bsd.c:setrunqueue(p->p_cpu, p, p->p_usrpri);
+kern_sched.c:atomic_setbits_int(&p->p_flag, P_CPUPEG);
+sched_bsd.c:nextproc = sched_chooseproc();
+kern_sched.c:remrunqueue(p);
+sched_bsd.c:cpu_switchto(p, nextproc);
+sched_bsd.c:p->p_stat = SONPROC;
+kern_sched.c:TAILQ_INSERT_TAIL(&spc->spc_qs[queue], p, p_runq);
+sched_bsd.c:MUTEX_OLDIPL(&sched_lock) = oldipl;
