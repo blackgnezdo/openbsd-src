@@ -323,7 +323,7 @@ const volatile void *ps_chan[2];
  * State classes.  "on CPU" means ci_curproc of some CPU.
  */
 enum ps_class {
-	PSC_RUN,	/* on CPU, SONPROC */
+	PSC_RUN,	/* on CPU, SONPROC, maybe P_INSCHED */
 	PSC_INSLP,	/* on CPU, SSLEEP, P_INSCHED, on slpque (sleep_setup
 			   done, sleep_finish's SCHED_LOCK not yet taken) */
 	PSC_INSLP_WOKEN,/* on CPU, SSLEEP, P_INSCHED, woken: no wchan */
@@ -470,7 +470,14 @@ ps_build(int first)
 		switch (cls) {
 		case PSC_RUN:
 			p->p_stat = SONPROC;
-			f |= nondet_int() & P_SINTR;	/* not yet cleared */
+			/*
+			 * P_SINTR: woken, not yet cleared by sleep_finish.
+			 * P_INSCHED: setrunnable() of a thread inside
+			 * proc_stop_setup()..proc_stop_finish() or
+			 * sleep_setup()..sleep_finish() made it SONPROC;
+			 * the finish clears P_INSCHED.
+			 */
+			f |= nondet_int() & (P_SINTR | P_INSCHED);
 			break;
 		case PSC_INSLP:
 		case PSC_INSTOP_W:
@@ -496,6 +503,7 @@ ps_build(int first)
 			break;
 		case PSC_RUNNABLE:
 			p->p_stat = SRUN;
+			f |= nondet_int() & P_SINTR;	/* woken sleeper */
 			ps_tq_insert(&p->p_cpu->ci_schedstate.spc_qs[PS_PRI >> 2],
 			    p);
 			p->p_cpu->ci_schedstate.spc_whichqs |= 1U << (PS_PRI >> 2);
