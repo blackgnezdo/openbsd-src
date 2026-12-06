@@ -1,0 +1,9 @@
+kern_synch.c:if ((error = sleep_signal_check(p, 0)) != 0) {
+kern_synch.c:TAILQ_REMOVE(&slpque[LOOKUP(p->p_wchan)], p, p_runq);
+kern_synch.c:p->p_ru.ru_nvcsw++;
+kern_synch.c:KASSERT(p->p_stat == SONPROC || p->p_stat == SSLEEP);
+kern_synch.c:process_stop(pr, P_SUSPSIG, SINGLE_SUSPEND);
+kern_synch.c:process_suspend_signal(pr);
+kern_synch.c:error = sleep_signal_check(p, 1);
+sched_bsd.c:cpu_switchto(p, nextproc);
+kern_sched.c:TAILQ_INSERT_TAIL(&spc->spc_qs[queue], p, p_runq);
