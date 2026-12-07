@@ -138,9 +138,10 @@ ext2fs_readdir(void *v)
 	struct dirent dstd;
 	struct uio auio;
 	struct iovec aiov;
-	caddr_t dirbuf;
+	char *dirbuf;
 	off_t off = uio->uio_offset;
-	int e2d_reclen, boff, tail;
+	size_t pos, bufleft;
+	int reclen, blkleft;
 
 	if (vp->v_type != VDIR)
 		return (ENOTDIR);
@@ -166,30 +167,30 @@ ext2fs_readdir(void *v)
 	error = VOP_READ(ap->a_vp, &auio, 0, ap->a_cred);
 	if (error == 0) {
 		readcnt = e2fs_count - auio.uio_resid;
-		dp = (struct ext2fs_direct *) dirbuf;
-		while ((char *)dp < (char *)dirbuf + readcnt &&
-		    (char *)dirbuf + readcnt - (char *)dp >= EXT2FS_DIRSIZ(0)) {
+		pos = 0;	/* where off is in dirbuf */
+		while (pos + EXT2FS_DIRSIZ(0) <= readcnt) {
+			dp = (struct ext2fs_direct *)(dirbuf + pos);
+			reclen = letoh16(dp->e2d_reclen);
+			blkleft = fs->e2fs_bsize - (off & (fs->e2fs_bsize - 1));
+			bufleft = readcnt - pos;
 			/*
-			 * As ext2fs_search_dirblock(): an entry holds its name,
-			 * is a multiple of 4 long and stays in its block.  Go
-			 * on from the next block after a bad one, or when less
-			 * than a header is left in this one.
+			 * As in ext2fs_search_dirblock(), an entry holds its
+			 * name, is a multiple of 4 long and ends inside its
+			 * block (so a header that would cross the block's end
+			 * is bad too).  It must also end inside the bytes read.
+			 * The offset comes from the user (lseek, seekdir), so a
+			 * bad entry need not be corruption: skip to the next
+			 * block quietly, as ufs_readdir() does, and leave
+			 * reporting to lookup.
 			 */
-			boff = off & (fs->e2fs_bsize - 1);
-			tail = fs->e2fs_bsize - boff < EXT2FS_DIRSIZ(0);
-			e2d_reclen = letoh16(dp->e2d_reclen);
-			if (tail ||
-			    e2d_reclen < EXT2FS_DIRSIZ(dp->e2d_namlen) ||
-			    e2d_reclen % 4 != 0 ||
-			    e2d_reclen > fs->e2fs_bsize - boff ||
-			    e2d_reclen >
-			    (char *)dirbuf + readcnt - (char *)dp) {
-				if (!tail)
+			if (reclen < EXT2FS_DIRSIZ(dp->e2d_namlen) ||
+			    reclen % 4 != 0 ||
+			    reclen > blkleft || reclen > bufleft) {
+				if (blkleft >= EXT2FS_DIRSIZ(0))
 					ufs_dirbad(VTOI(vp), off,
 					    "mangled entry");
-				off += fs->e2fs_bsize - boff;
-				dp = (struct ext2fs_direct *)
-				    ((char *)dp + fs->e2fs_bsize - boff);
+				off += blkleft;
+				pos += blkleft;
 				continue;
 			}
 			ext2fs_dirconv2ffs(dp, &dstd);
@@ -200,13 +201,12 @@ ext2fs_readdir(void *v)
 			if (dstd.d_reclen > uio->uio_resid) {
 				break;
 			}
-			dstd.d_off = off + e2d_reclen;
+			dstd.d_off = off + reclen;
 			if ((error = uiomove((caddr_t)&dstd, dstd.d_reclen, uio)) != 0) {
 				break;
 			}
-			off = off + e2d_reclen;
-			/* advance dp */
-			dp = (struct ext2fs_direct *) ((char *)dp + e2d_reclen);
+			off += reclen;
+			pos += reclen;
 		}
 		/* we need to correct uio_offset */
 		uio->uio_offset = off;
