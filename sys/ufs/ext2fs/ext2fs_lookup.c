@@ -666,7 +666,7 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 		 * compaction is viable.
 		 */
 		if (ssp->slotstatus != FOUND) {
-			int size = letoh16(ep->e2d_reclen);
+			int size = reclen;
 
 			if (ep->e2d_ino != 0)
 				size -= EXT2FS_DIRSIZ(ep->e2d_namlen);
@@ -674,7 +674,7 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 				if (size >= ssp->slotneeded) {
 					ssp->slotstatus = FOUND;
 					ssp->slotoffset = ip->i_offset;
-					ssp->slotsize = letoh16(ep->e2d_reclen);
+					ssp->slotsize = reclen;
 				} else if (ssp->slotstatus == NONE) {
 					ssp->slotfreespace += size;
 					if (ssp->slotoffset == -1)
@@ -682,7 +682,7 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 					if (ssp->slotfreespace >= ssp->slotneeded) {
 						ssp->slotstatus = COMPACT;
 						ssp->slotsize = ip->i_offset +
-							  letoh16(ep->e2d_reclen) - ssp->slotoffset;
+						    reclen - ssp->slotoffset;
 					}
 				}
 			}
@@ -705,8 +705,8 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 			}
 		}
 		*prevoffp = ip->i_offset;
-		ip->i_offset += letoh16(ep->e2d_reclen);
-		offset += letoh16(ep->e2d_reclen);
+		ip->i_offset += reclen;
+		offset += reclen;
 		*entryoffsetinblockp = offset;
 		if (ep->e2d_ino)
 			*endusefulp = ip->i_offset;
