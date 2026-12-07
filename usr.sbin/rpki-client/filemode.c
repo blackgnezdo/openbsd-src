@@ -1,4 +1,4 @@
-/*	$OpenBSD: filemode.c,v 1.98 2026/11/26 09:01:52 tb Exp $ */
+/*	$OpenBSD: filemode.c,v 1.101 2026/12/07 06:10:11 tb Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -229,7 +229,8 @@ parse_load_certchain(char *uri)
 			goto fail;
 		}
 		cert->talid = a->cert->talid;
-		a = auth_insert(uri, &auths, cert, a, crl);
+		if ((a = auth_insert(uri, &auths, cert, a, crl)) == NULL)
+			goto fail;
 		uripath_add(uri, cert);
 		stack[i - 1] = NULL;
 	}
@@ -269,7 +270,11 @@ parse_load_ta(struct tal *tal)
 		goto out;
 
 	cert->talid = tal->id;
-	auth_insert(file, &auths, cert, NULL, NULL);
+	if (auth_insert(file, &auths, cert, NULL, NULL) == NULL) {
+		warnx("%s: failed to insert cert into auth tree", file);
+		cert_free(cert);
+		goto out;
+	}
 	for (i = 0; i < tal->num_uris; i++) {
 		if (strncasecmp(tal->uri[i], RSYNC_PROTO, RSYNC_PROTO_LEN) != 0)
 			continue;
@@ -390,8 +395,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 	struct mft *mft = NULL;
 	struct roa *roa = NULL;
 	struct rsc *rsc = NULL;
-	struct spl *spl = NULL;
-	struct tak *tak = NULL;
 	struct tal *tal = NULL;
 	char *aia = NULL;
 	time_t *notbefore = NULL, *expires = NULL, *notafter = NULL;
@@ -523,24 +526,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 		notbefore = &cert->notbefore;
 		notafter = &cert->notafter;
 		break;
-	case RTYPE_SPL:
-		spl = signed_object_parse(&cert, file, type, -1, buf, len);
-		if (spl == NULL)
-			break;
-		aia = cert->aia;
-		expires = &spl->expires;
-		notbefore = &cert->notbefore;
-		notafter = &cert->notafter;
-		break;
-	case RTYPE_TAK:
-		tak = signed_object_parse(&cert, file, type, -1, buf, len);
-		if (tak == NULL)
-			break;
-		aia = cert->aia;
-		expires = &tak->expires;
-		notbefore = &cert->notbefore;
-		notafter = &cert->notafter;
-		break;
 	case RTYPE_TAL:
 		tal = tal_parse(file, buf, len);
 		if (tal == NULL)
@@ -568,8 +553,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 			case RTYPE_RSC:
 				status = rsc->valid;
 				break;
-			case RTYPE_SPL:
-				status = spl->valid;
 			default:
 				break;
 			}
@@ -624,12 +607,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 			break;
 		case RTYPE_RSC:
 			rsc_print(cert, rsc);
-			break;
-		case RTYPE_SPL:
-			spl_print(cert, spl);
-			break;
-		case RTYPE_TAK:
-			tak_print(cert, tak);
 			break;
 		default:
 			break;
@@ -699,8 +676,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 	mft_free(mft);
 	roa_free(roa);
 	rsc_free(rsc);
-	spl_free(spl);
-	tak_free(tak);
 	tal_free(tal);
 }
 
