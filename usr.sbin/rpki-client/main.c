@@ -1,4 +1,4 @@
-/*	$OpenBSD: main.c,v 1.348 2026/12/01 12:14:01 tb Exp $ */
+/*	$OpenBSD: main.c,v 1.350 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -603,7 +603,6 @@ entity_process(struct ibuf *b, struct validation_data *vd, struct stats *st)
 	struct mft	*mft;
 	struct roa	*roa;
 	struct aspa	*aspa;
-	struct spl	*spl;
 	struct repo	*rp = NULL;
 	char		*file;
 	time_t		 mtime;
@@ -723,23 +722,6 @@ entity_process(struct ibuf *b, struct validation_data *vd, struct stats *st)
 			repo_stat_inc(rp, talid, type, STYPE_INVALID);
 		aspa_free(aspa);
 		break;
-	case RTYPE_SPL:
-		io_read_buf(b, &ok, sizeof(ok));
-		if (ok == 0) {
-			if (experimental)
-				repo_stat_inc(rp, talid, type, STYPE_FAIL);
-			break;
-		}
-		spl = spl_read(b);
-		if (spl->valid) {
-			ca_set_confirmed(&vd->cas, spl->issuerid);
-			spl_insert_vsps(file, &vd->vsps, spl, rp);
-		} else
-			repo_stat_inc(rp, talid, type, STYPE_INVALID);
-		spl_free(spl);
-		break;
-	case RTYPE_TAK:
-		break;
 	case RTYPE_FILE:
 		break;
 	default:
@@ -837,18 +819,12 @@ sum_stats(const struct repo *rp, const struct repotalstats *in, void *arg)
 	out->aspas_invalid += in->aspas_invalid;
 	out->brks += in->brks;
 	out->crls += in->crls;
-	out->taks += in->taks;
 	out->vrps += in->vrps;
 	out->vrps_uniqs += in->vrps_uniqs;
 	out->vaps += in->vaps;
 	out->vaps_uniqs += in->vaps_uniqs;
 	out->vaps_pas += in->vaps_pas;
 	out->vaps_overflowed += in->vaps_overflowed;
-	out->spls += in->spls;
-	out->spls_fail += in->spls_fail;
-	out->spls_invalid += in->spls_invalid;
-	out->vsps += in->vsps;
-	out->vsps_uniqs += in->vsps_uniqs;
 }
 
 static void
@@ -1047,7 +1023,6 @@ main(int argc, char *argv[])
 	RB_INIT(&vd.vrps);
 	RB_INIT(&vd.brks);
 	RB_INIT(&vd.vaps);
-	RB_INIT(&vd.vsps);
 	RB_INIT(&vd.cas);
 	RB_INIT(&vd.ccr.mfts);
 	RB_INIT(&vd.ccr.vrps);
@@ -1661,12 +1636,6 @@ main(int argc, char *argv[])
 	    "invalid)\n", stats.repo_tal_stats.aspas,
 	    stats.repo_tal_stats.aspas_fail,
 	    stats.repo_tal_stats.aspas_invalid);
-	if (experimental) {
-		printf("Signed Prefix Lists: %u "
-		    "(%u failed parse, %u invalid)\n",
-		    stats.repo_tal_stats.spls, stats.repo_tal_stats.spls_fail,
-		    stats.repo_tal_stats.spls_invalid);
-	}
 	printf("BGPsec Router Certificates: %u\n", stats.repo_tal_stats.brks);
 	printf("Certificates: %u (%u invalid, %u non-functional, %u sync "
 	    "deferred, %u unconfirmed, %u bad)\n",
@@ -1682,7 +1651,6 @@ main(int argc, char *argv[])
 	    stats.repo_tal_stats.mfts, stats.repo_tal_stats.mfts_fail,
 	    stats.repo_tal_stats.mfts_gap);
 	printf("Certificate revocation lists: %u\n", stats.repo_tal_stats.crls);
-	printf("Trust Anchor Keys: %u\n", stats.repo_tal_stats.taks);
 	printf("Repositories: %u\n", stats.repos);
 	printf("New files moved into validated cache: %u\n",
 	    stats.repo_stats.new_files);
@@ -1695,8 +1663,6 @@ main(int argc, char *argv[])
 	printf("VAP Entries: %u (%u unique, %u overflowed)\n",
 	    stats.repo_tal_stats.vaps, stats.repo_tal_stats.vaps_uniqs,
 	    stats.repo_tal_stats.vaps_overflowed);
-	printf("VSP Entries: %u (%u unique)\n", stats.repo_tal_stats.vsps,
-	    stats.repo_tal_stats.vsps_uniqs);
 
 	/* Memory cleanup. */
 	repo_free();

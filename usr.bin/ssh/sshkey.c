@@ -1,4 +1,4 @@
-/* $OpenBSD: sshkey.c,v 1.169 2026/12/05 00:42:45 djm Exp $ */
+/* $OpenBSD: sshkey.c,v 1.172 2026/12/06 01:24:14 djm Exp $ */
 /*
  * Copyright (c) 2000, 2001 Markus Friedl.  All rights reserved.
  * Copyright (c) 2008 Alexander von Gernler.  All rights reserved.
@@ -98,6 +98,10 @@ extern const struct sshkey_impl sshkey_ecdsa_sk_impl;
 extern const struct sshkey_impl sshkey_ecdsa_sk_cert_impl;
 extern const struct sshkey_impl sshkey_ecdsa_sk_webauthn_impl;
 extern const struct sshkey_impl sshkey_ecdsa_sk_webauthn_cert_impl;
+extern const struct sshkey_impl sshkey_ecdsa_p384_sk_impl;
+extern const struct sshkey_impl sshkey_ecdsa_p384_sk_cert_impl;
+extern const struct sshkey_impl sshkey_ecdsa_p384_sk_webauthn_impl;
+extern const struct sshkey_impl sshkey_ecdsa_p384_sk_webauthn_cert_impl;
 extern const struct sshkey_impl sshkey_ecdsa_nistp256_impl;
 extern const struct sshkey_impl sshkey_ecdsa_nistp256_cert_impl;
 extern const struct sshkey_impl sshkey_ecdsa_nistp384_impl;
@@ -132,6 +136,10 @@ const struct sshkey_impl * const keyimpls[] = {
 	&sshkey_ecdsa_sk_cert_impl,
 	&sshkey_ecdsa_sk_webauthn_impl,
 	&sshkey_ecdsa_sk_webauthn_cert_impl,
+	&sshkey_ecdsa_p384_sk_impl,
+	&sshkey_ecdsa_p384_sk_cert_impl,
+	&sshkey_ecdsa_p384_sk_webauthn_impl,
+	&sshkey_ecdsa_p384_sk_webauthn_cert_impl,
 	&sshkey_rsa_impl,
 	&sshkey_rsa_cert_impl,
 	&sshkey_rsa_sha256_impl,
@@ -254,8 +262,10 @@ key_type_is_ecdsa_variant(int type)
 	switch (type) {
 	case KEY_ECDSA:
 	case KEY_ECDSA_CERT:
-	case KEY_ECDSA_SK:
-	case KEY_ECDSA_SK_CERT:
+	case KEY_ECDSA_P256_SK:
+	case KEY_ECDSA_P256_SK_CERT:
+	case KEY_ECDSA_P384_SK:
+	case KEY_ECDSA_P384_SK_CERT:
 		return 1;
 	}
 	return 0;
@@ -279,7 +289,7 @@ sshkey_ecdsa_nid_from_name(const char *name)
 int
 sshkey_match_keyname_to_sigalgs(const char *keyname, const char *sigalgs)
 {
-	int ktype;
+	int i, ktype;
 
 	if (sigalgs == NULL || *sigalgs == '\0' ||
 	    (ktype = sshkey_type_from_name(keyname)) == KEY_UNSPEC)
@@ -295,17 +305,15 @@ sshkey_match_keyname_to_sigalgs(const char *keyname, const char *sigalgs)
 		    sigalgs, 0) == 1 ||
 		    match_pattern_list("rsa-sha2-512-cert-v01@openssh.com",
 		    sigalgs, 0) == 1;
-	} else if (ktype == KEY_ECDSA_SK) {
-		return match_pattern_list("sk-ecdsa-sha2-nistp256@openssh.com",
-		    sigalgs, 0) == 1 || match_pattern_list(
-		    "webauthn-sk-ecdsa-sha2-nistp256@openssh.com",
-		    sigalgs, 0) == 1;
-	} else if (ktype == KEY_ECDSA_SK_CERT) {
-		return match_pattern_list(
-		    "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",
-		    sigalgs, 0) == 1 || match_pattern_list(
-		    "webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",
-		    sigalgs, 0) == 1;
+	} else if (sshkey_type_plain(ktype) == KEY_ECDSA_P256_SK ||
+	    sshkey_type_plain(ktype) == KEY_ECDSA_P384_SK) {
+		/* Match both the native and WebAuthn names for this key type. */
+		for (i = 0; keyimpls[i] != NULL; i++) {
+			if (keyimpls[i]->type == ktype &&
+			    match_pattern_list(keyimpls[i]->name, sigalgs, 0) == 1)
+				return 1;
+		}
+		return 0;
 	} else
 		return match_pattern_list(keyname, sigalgs, 0) == 1;
 }
@@ -411,7 +419,8 @@ sshkey_is_sk(const struct sshkey *k)
 	if (k == NULL)
 		return 0;
 	switch (sshkey_type_plain(k->type)) {
-	case KEY_ECDSA_SK:
+	case KEY_ECDSA_P256_SK:
+	case KEY_ECDSA_P384_SK:
 	case KEY_ED25519_SK:
 		return 1;
 	default:
@@ -428,8 +437,10 @@ sshkey_type_plain(int type)
 		return KEY_RSA;
 	case KEY_ECDSA_CERT:
 		return KEY_ECDSA;
-	case KEY_ECDSA_SK_CERT:
-		return KEY_ECDSA_SK;
+	case KEY_ECDSA_P256_SK_CERT:
+		return KEY_ECDSA_P256_SK;
+	case KEY_ECDSA_P384_SK_CERT:
+		return KEY_ECDSA_P384_SK;
 	case KEY_ED25519_CERT:
 		return KEY_ED25519;
 	case KEY_MLDSA44_ED25519_CERT:
@@ -452,8 +463,10 @@ sshkey_type_certified(int type)
 		return KEY_RSA_CERT;
 	case KEY_ECDSA:
 		return KEY_ECDSA_CERT;
-	case KEY_ECDSA_SK:
-		return KEY_ECDSA_SK_CERT;
+	case KEY_ECDSA_P256_SK:
+		return KEY_ECDSA_P256_SK_CERT;
+	case KEY_ECDSA_P384_SK:
+		return KEY_ECDSA_P384_SK_CERT;
 	case KEY_ED25519:
 		return KEY_ED25519_CERT;
 	case KEY_MLDSA44_ED25519:
@@ -3411,7 +3424,8 @@ sshkey_private_to_fileblob(struct sshkey *key, struct sshbuf *blob,
 #endif /* WITH_OPENSSL */
 	case KEY_ED25519_SK:
 #ifdef WITH_OPENSSL
-	case KEY_ECDSA_SK:
+	case KEY_ECDSA_P256_SK:
+	case KEY_ECDSA_P384_SK:
 #endif /* WITH_OPENSSL */
 	case KEY_MLDSA44_ED25519:
 	case KEY_MLDSA87_P384:

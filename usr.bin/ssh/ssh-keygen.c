@@ -1,4 +1,4 @@
-/* $OpenBSD: ssh-keygen.c,v 1.514 2026/12/05 00:42:45 djm Exp $ */
+/* $OpenBSD: ssh-keygen.c,v 1.517 2026/12/06 01:24:14 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1994 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -250,9 +250,13 @@ ask_filename(struct passwd *pw, const char *prompt)
 		case KEY_ECDSA:
 			name = _PATH_SSH_CLIENT_ID_ECDSA;
 			break;
-		case KEY_ECDSA_SK_CERT:
-		case KEY_ECDSA_SK:
+		case KEY_ECDSA_P256_SK_CERT:
+		case KEY_ECDSA_P256_SK:
 			name = _PATH_SSH_CLIENT_ID_ECDSA_SK;
+			break;
+		case KEY_ECDSA_P384_SK_CERT:
+		case KEY_ECDSA_P384_SK:
+			name = _PATH_SSH_CLIENT_ID_ECDSA384_SK;
 			break;
 		case KEY_RSA_CERT:
 		case KEY_RSA:
@@ -641,16 +645,14 @@ do_convert_from_ssh2(struct passwd *pw, struct sshkey **k, int *private)
 {
 	int r, blen, escaped = 0;
 	u_int len;
-	char line[1024];
-	struct sshbuf *buf;
-	char encoded[8096];
+	char line[1024], *encoded;
+	struct sshbuf *buf, *b64;
 	FILE *fp;
 
-	if ((buf = sshbuf_new()) == NULL)
+	if ((buf = sshbuf_new()) == NULL || (b64 = sshbuf_new()) == NULL)
 		fatal("sshbuf_new failed");
 	if ((fp = fopen(identity_file, "r")) == NULL)
 		fatal("%s: %s: %s", __progname, identity_file, strerror(errno));
-	encoded[0] = '\0';
 	while ((blen = get_line(fp, line, sizeof(line))) != -1) {
 		if (blen > 0 && line[blen - 1] == '\\')
 			escaped++;
@@ -669,8 +671,12 @@ do_convert_from_ssh2(struct passwd *pw, struct sshkey **k, int *private)
 			/* fprintf(stderr, "escaped: %s", line); */
 			continue;
 		}
-		strlcat(encoded, line, sizeof(encoded));
+		if ((r = sshbuf_put(b64, line, strlen(line))) != 0)
+			fatal_fr(r, "sshbuf_put");
 	}
+	if ((encoded = sshbuf_dup_string(b64)) == NULL)
+		fatal_f("sshbuf_dup_string failed");
+	sshbuf_free(b64);
 	len = strlen(encoded);
 	if (((len % 4) == 3) &&
 	    (encoded[len-1] == '=') &&
@@ -679,6 +685,7 @@ do_convert_from_ssh2(struct passwd *pw, struct sshkey **k, int *private)
 		encoded[len-3] = '\0';
 	if ((r = sshbuf_b64tod(buf, encoded)) != 0)
 		fatal_fr(r, "base64 decode");
+	freezero(encoded, len);
 	if (*private) {
 		if ((*k = do_convert_private_ssh2(buf)) == NULL)
 			fatal_f("private key conversion failed");
@@ -3336,8 +3343,20 @@ do_download_sk(const char *skprovider, const char *device)
 		freezero(pin, strlen(pin));
 
 	for (i = 0; i < nsrks; i++) {
+		const char *ktype;
+
 		key = srks[i]->key;
-		if (key->type != KEY_ECDSA_SK && key->type != KEY_ED25519_SK) {
+		switch (key->type) {
+		case KEY_ECDSA_P256_SK:
+			ktype = "ecdsa_sk";
+			break;
+		case KEY_ECDSA_P384_SK:
+			ktype = "ecdsa384_sk";
+			break;
+		case KEY_ED25519_SK:
+			ktype = "ed25519_sk";
+			break;
+		default:
 			error("Unsupported key type %s (%d)",
 			    sshkey_type(key), key->type);
 			continue;
@@ -3349,8 +3368,7 @@ do_download_sk(const char *skprovider, const char *device)
 		    sshkey_type(key), fp, key->sk_application, key->sk_flags);
 		ext = sk_suffix(key->sk_application,
 		    srks[i]->user_id, srks[i]->user_id_len);
-		xasprintf(&path, "id_%s_rk%s%s",
-		    key->type == KEY_ECDSA_SK ? "ecdsa_sk" : "ed25519_sk",
+		xasprintf(&path, "id_%s_rk%s%s", ktype,
 		    *ext == '\0' ? "" : "_", ext);
 
 		xasprintf(&pubpath, "%s.pub", path);
@@ -3447,8 +3465,9 @@ usage(void)
 	fprintf(stderr,
 	    "usage: ssh-keygen [-q] [-a rounds] [-b bits] [-C comment] [-f output_keyfile]\n"
 	    "                  [-m format] [-N new_passphrase] [-O option]\n"
-	    "                  [-t ecdsa|ecdsa-sk|ed25519|ed25519-sk|mldsa44-ed25519|\n"
-	    "                      mldsa87-p384|rsa] [-w provider] [-Z cipher]\n"
+	    "                  [-t ecdsa|ecdsa-sk|ecdsa384-sk|ed25519|ed25519-sk|\n"
+	    "                      mldsa44-ed25519|mldsa87-p384|rsa] [-w provider]\n"
+	    "                  [-Z cipher]\n"
 	    "       ssh-keygen -p [-a rounds] [-f keyfile] [-m format] [-N new_passphrase]\n"
 	    "                   [-P old_passphrase] [-Z cipher]\n"
 #ifdef WITH_OPENSSL
@@ -3987,7 +4006,8 @@ main(int argc, char **argv)
 		printf("Generating public/private %s key pair.\n",
 		    key_type_name);
 	switch (type) {
-	case KEY_ECDSA_SK:
+	case KEY_ECDSA_P256_SK:
+	case KEY_ECDSA_P384_SK:
 	case KEY_ED25519_SK:
 		for (i = 0; i < nopts; i++) {
 			if (strcasecmp(opts[i], "no-touch-required") == 0) {
