@@ -1,0 +1,6 @@
+mtx_enter:ps_mtx_enter
+mtx_leave:ps_mtx_leave
+cpu_switchto:ps_cpu_switchto
+sched_choosecpu:ps_sched_choosecpu
+sched_steal_proc:ps_sched_steal_proc
+exit1:ps_model_exit1
