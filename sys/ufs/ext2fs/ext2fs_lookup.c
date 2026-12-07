@@ -138,7 +138,7 @@ ext2fs_readdir(void *v)
 	struct dirent dstd;
 	struct uio auio;
 	struct iovec aiov;
-	caddr_t dirbuf;
+	char *dirbuf;
 	off_t off = uio->uio_offset;
 	int e2d_reclen, boff, tail;
 
@@ -167,8 +167,8 @@ ext2fs_readdir(void *v)
 	if (error == 0) {
 		readcnt = e2fs_count - auio.uio_resid;
 		dp = (struct ext2fs_direct *) dirbuf;
-		while ((char *)dp < (char *)dirbuf + readcnt &&
-		    (char *)dirbuf + readcnt - (char *)dp >= EXT2FS_DIRSIZ(0)) {
+		while ((char *)dp < dirbuf + readcnt &&
+		    dirbuf + readcnt - (char *)dp >= EXT2FS_DIRSIZ(0)) {
 			/*
 			 * As ext2fs_search_dirblock(): an entry holds its name,
 			 * is a multiple of 4 long and stays in its block.  Go
@@ -186,7 +186,7 @@ ext2fs_readdir(void *v)
 			    e2d_reclen % 4 != 0 ||
 			    e2d_reclen > fs->e2fs_bsize - boff ||
 			    e2d_reclen >
-			    (char *)dirbuf + readcnt - (char *)dp) {
+			    dirbuf + readcnt - (char *)dp) {
 				off += fs->e2fs_bsize - boff;
 				dp = (struct ext2fs_direct *)
 				    ((char *)dp + fs->e2fs_bsize - boff);
