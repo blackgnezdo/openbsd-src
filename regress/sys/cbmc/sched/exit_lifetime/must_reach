@@ -1,0 +1,5 @@
+kern_exit.c:TAILQ_REMOVE(&deadproc, p, p_runq);
+kern_exit.c:process_zap(pr);
+kern_exit.c:prsignal(pr->ps_pptr, SIGCHLD);
+kern_exit.c:proc_free(p);
+kern_exit.c:pr->ps_exitcnt--;

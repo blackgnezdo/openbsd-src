@@ -22,6 +22,8 @@ Fixed on this branch and not upstream
 	284374d1b	rtm_xaddrs pointers past the message
 	f3ca3aa5c	ieee80211_parse_rsn_body pointer formation
 	bb2c37b4a	m_dup1 packet header mbuf
+	86dee9de7	exit2() use of the struct process after
+			process_zap() (ps_exitcnt counted down in exit1)
 	76f5dd290, 916018f12	ipmi SMIC loop bound, BMC reply length
 	1eb9b557e	acpimadt_validate entry header
 	3eb637104	udf_getfid fragment lengths
@@ -231,8 +233,7 @@ sched/ (syzbot 17bfef0da19f8114c44c, deadproc corrupt in reaper)
 	lists is VERIFIED to keep the invariant of common/procsched.h
 	(README, sched/), so no single section, run from a state that
 	satisfies it, leaves a thread on two lists or on the wrong one.
-	Not covered: the reaper's dequeue and frees (no committed
-	target); interleavings inside a section with unlocked reads
+	Not covered: interleavings inside a section with unlocked reads
 	(schedcpu, cursig's unlocked tests); fork, ptrace and drm by
 	reading only; states the harnesses exclude, each named in its
 	comment.  The crash needs one of these, or a write to p_runq

@@ -19,10 +19,13 @@
  * or off CPU (deadproc may hold threads already, the reaper is not
  * among the modelled threads).  exit2() takes the dead thread's
  * process's ps_mtx and deadproc_mutex (models of mtx_enter/mtx_leave
- * check owner and recursion) and calls wakeup(&deadproc), which is a
- * model here (replace file): it asserts that no modelled thread sleeps
- * on &deadproc (the modelled sleepers are on ps_chan[], the reaper
- * that sleeps there is not a modelled thread) and wakes nobody.  The
+ * check owner and recursion) and calls wakeup(&deadproc), and for a
+ * thread that is not the main thread, when it was the last one,
+ * wakeup(&pr->ps_threads).  wakeup is a model here (replace file): it
+ * asserts that the channel is one of those and that no modelled thread
+ * sleeps on it (the modelled sleepers are on ps_chan[]; the reaper on
+ * &deadproc and the main thread in "thrdeath" on &pr->ps_threads,
+ * kern_exit.c:179, are not modelled threads) and wakes nobody.  The
  * real wakeup_n() four times in a row is too large for the solver;
  * sched/wakeup_n checks it.
  *
@@ -38,10 +41,12 @@ ps_wakeup_deadproc(const volatile void *chan)
 {
 	int i;
 
-	__CPROVER_assert(chan == &deadproc, "wakeup: only &deadproc is woken");
+	__CPROVER_assert(chan == &deadproc || chan == &ps_pr.ps_threads ||
+	    chan == &ps_parent.ps_threads,
+	    "wakeup: &deadproc or a process's ps_threads");
 	for (i = 0; i < PS_NALL; i++)
 		__CPROVER_assert(ps_thr[i]->p_wchan != chan,
-		    "wakeup: no modelled thread sleeps on &deadproc");
+		    "wakeup: no modelled thread sleeps on the channel");
 }
 
 /* The copy of kern_sched.c:185-188 (spc = &ci->ci_schedstate, ci = CPU 0). */

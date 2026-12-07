@@ -1,4 +1,5 @@
-kern_exit.c:tuagg_add_process(p->p_p, p);
+kern_exit.c:pr->ps_exitcnt--;
+kern_exit.c:wakeup(&pr->ps_threads);
 kern_exit.c:mtx_enter(&deadproc_mutex);
 kern_exit.c:TAILQ_INSERT_TAIL(&deadproc, p, p_runq);
 kern_exit.c:mtx_leave(&deadproc_mutex);

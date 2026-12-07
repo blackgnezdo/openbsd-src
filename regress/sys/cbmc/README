@@ -1864,8 +1864,26 @@ sched/ (common/procsched.h)
 		unlocked p_stat read and SCHED_LOCK is not covered.
 	sched/sched_exit, sched/idle_drain	sched_exit() onto
 		spc_deadproc; the idle thread's drain (copied, four
-		lines) and exit2() onto deadproc; wakeup(&deadproc) is a
-		model asserting no modelled thread sleeps there.
+		lines) and exit2() onto deadproc; wakeup is a model
+		asserting the channel is &deadproc or a process's
+		ps_threads and that no modelled thread sleeps there.
+	sched/reaper_step	two iterations of the real reaper(): it
+		frees only a thread on no list, and with process_zap()
+		the main thread it dequeued.
+	sched/exit_lifetime	a struct process is not freed while one
+		of its threads will still use it.  The main thread, a
+		second thread and the reaper, interleaved step by step
+		(the others may also run before each of the second
+		thread's mtx_enter(&pr->ps_mtx) in exit2()); the main
+		thread leaves its "thrdeath" wait only when the counters
+		allow it.  probe() runs exit2() on a spare thread to see
+		whether exit2() counts threads out of ps_exitcnt; if not,
+		the harness does it as the pre-fix exit1() did (a copy of
+		those seven lines).  mutant_prefix/ (kern_exit.c before
+		86dee9de7) and mutant_after/ (exit2() using pr again
+		after the decrement) are VIOLATED on "pr may be freed: T
+		is done with it".  One process, two threads, two reaper
+		iterations.
 	sched/cursig_stop, sched/cursig_trap	cursig() taking a stop
 		signal, untraced and through proc_trap(); at most two
 		signals pending, two threads of the process.  Check 310 s
@@ -1878,4 +1896,4 @@ sched/ (common/procsched.h)
 	ptrace's unsleep and setrunnable of the trapped thread
 	(sys_process.c:518, the pair sched/ptsignal proves for
 	SIGKILL); drm's __set_current_state (drm_linux.c:129, unsleep
-	then SONPROC under SCHED_LOCK); the reaper.
+	then SONPROC under SCHED_LOCK).
