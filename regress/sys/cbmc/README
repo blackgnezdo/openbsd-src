@@ -1828,3 +1828,54 @@ msdosfs/pcbmap
 	reading); larger sectors, clusters and FATs; the LMMAX (20)
 	bound of fc_lmdistance.  Native: CLEAN, FINDING on mutant_prefix.
 	Check about 5 s, suite.sh -m about 1 minute.
+sched/ (common/procsched.h)
+	The p_runq protocol of struct proc: a thread is on its sleep
+	queue (slpque), its CPU's run queue (spc_qs), wakeup_n()'s
+	local list, a CPU's spc_deadproc or deadproc, according to
+	p_stat, p_wchan, P_INSCHED and whether it is on a CPU.
+	procsched.h builds any state satisfying that invariant over two
+	CPUs, three threads of one process and one of its parent
+	(ps_build), keeps list membership as ghost state checked on
+	every TAILQ operation on p_runq, checks the invariant before
+	and after a SCHED_LOCK section and at cpu_switchto(), which
+	ends the path.  The induction over sections is sound only for
+	sections that are all listed here; exit1()'s unlocked
+	p_stat = SDEAD store is the only write outside them.  Each
+	target has a mutant that drops or duplicates one list
+	operation or flag update.  Excluded states are named, with the
+	kernel line that guarantees them, in each harness comment;
+	several targets exclude curproc with P_SUSPSIG or P_SUSPSINGLE
+	set on entry (KASSERT in process_stop(), kern_sig.c:1604).
+	sched/wakeup_n	wakeup_n() with n = -1..3 and endtsleep().
+	sched/ptsignal	ptsignal_locked() with SIGKILL, SIGSTOP,
+		SIGTSTP, SIGCONT, SIGUSR1, SIGCHLD, process- and
+		thread-directed, from every class.
+	sched/sleep_setup, sched/sleep_finish	both halves of a sleep;
+		sleep_finish from the four sleep and stop classes,
+		without its timeout half (endtsleep is in wakeup_n).
+		Check 2 s and 100 s.
+	sched/yield	yield(), preempt(), sched_peg_curproc().
+	sched/chooseproc_halt	mi_switch() through sched_chooseproc()
+		with SPCF_SHOULDHALT and pegged threads; sched_choosecpu
+		is a model returning p_cpu for P_CPUPEG.  Check 150 s,
+		3.2M vars (the 32-queue loop).
+	sched/schedcpu	schedcpu()'s requeue at a new priority.
+		Single-threaded: a thread changing state between the
+		unlocked p_stat read and SCHED_LOCK is not covered.
+	sched/sched_exit, sched/idle_drain	sched_exit() onto
+		spc_deadproc; the idle thread's drain (copied, four
+		lines) and exit2() onto deadproc; wakeup(&deadproc) is a
+		model asserting no modelled thread sleeps there.
+	sched/cursig_stop, sched/cursig_trap	cursig() taking a stop
+		signal, untraced and through proc_trap(); at most two
+		signals pending, two threads of the process.  Check 310 s
+		and 210 s, 7.8M and 5.1M vars.
+	sched/single_thread	single_thread_set() and _clear(); cover
+		about 30 minutes (timeout 4800).
+	sched/suspend_check	proc_suspend_check() at deep 0 and 1.
+	Not covered by a target, checked by reading: fork1()'s
+	setrunqueue of a new thread (on no list, kern_fork.c:346);
+	ptrace's unsleep and setrunnable of the trapped thread
+	(sys_process.c:518, the pair sched/ptsignal proves for
+	SIGKILL); drm's __set_current_state (drm_linux.c:129, unsleep
+	then SONPROC under SCHED_LOCK); the reaper.

@@ -226,3 +226,14 @@ suite.sh -m
 	A mutant passes when anything fails; the property it must fail
 	is compared by eye.  The same holds for a target whose expect is
 	VIOLATED (acpi/amlprims, ffs/mountfs).
+sched/ (syzbot 17bfef0da19f8114c44c, deadproc corrupt in reaper)
+	Every SCHED_LOCK section that moves a thread between p_runq
+	lists is VERIFIED to keep the invariant of common/procsched.h
+	(README, sched/), so no single section, run from a state that
+	satisfies it, leaves a thread on two lists or on the wrong one.
+	Not covered: the reaper's dequeue and frees (no committed
+	target); interleavings inside a section with unlocked reads
+	(schedcpu, cursig's unlocked tests); fork, ptrace and drm by
+	reading only; states the harnesses exclude, each named in its
+	comment.  The crash needs one of these, or a write to p_runq
+	through a stale pointer, which the model does not represent.
