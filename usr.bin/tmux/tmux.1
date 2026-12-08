@@ -1,4 +1,4 @@
-.\" $OpenBSD: tmux.1,v 1.1212 2026/12/04 13:51:23 nicm Exp $
+.\" $OpenBSD: tmux.1,v 1.1215 2026/12/07 14:08:07 nicm Exp $
 .\"
 .\" Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
 .\"
@@ -14,7 +14,7 @@
 .\" IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING
 .\" OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: December 4 2026 $
+.Dd $Mdocdate: December 7 2026 $
 .Dt TMUX 1
 .Os
 .Sh NAME
@@ -3425,10 +3425,14 @@ The
 command works only if at least one client is attached.
 .Tg joinp
 .It Xo Ic join\-pane
-.Op Fl bdfhv
+.Op Fl AbdfhvW
 .Op Fl l Ar size
 .Op Fl s Ar src\-pane
 .Op Fl t Ar dst\-pane
+.Op Fl x Ar width
+.Op Fl y Ar height
+.Op Fl X Ar x\-position
+.Op Fl Y Ar y\-position
 .Xc
 .D1 Pq alias: Ic joinp
 Like
@@ -3454,7 +3458,25 @@ is omitted and a marked pane is present (see
 .Fl m ) ,
 the marked pane is used rather than the current pane.
 .Pp
-If
+With
+.Fl W ,
+.Ar src\-pane
+is moved into the target window as a floating pane.
+.Fl A
+keeps it visible above a zoomed pane.
+.Fl x
+and
+.Fl y
+set its size, and
+.Fl X
+and
+.Fl Y
+set its position, as for
+.Ic new\-pane .
+.Pp
+Without
+.Fl W ,
+if
 .Ar src\-pane
 is floating and
 .Ar dst\-pane
@@ -3632,7 +3654,7 @@ or
 reverses the sort order.
 .Tg movep
 .It Xo Ic move\-pane
-.Op Fl bdfhMv
+.Op Fl AbdfhMvW
 .Op Fl D Op Ar lines
 .Op Fl l Ar size
 .Op Fl L Op Ar columns
@@ -3641,14 +3663,18 @@ reverses the sort order.
 .Op Fl s Ar src\-pane
 .Op Fl t Ar dst\-pane
 .Op Fl U Op Ar lines
+.Op Fl x Ar width
+.Op Fl y Ar height
 .Op Fl X Ar x\-position
 .Op Fl Y Ar y\-position
 .Op Fl z Ar z\-index
 .Xc
 .D1 Pq alias: Ic movep
-Does the same as
-.Ic join\-pane ,
-except if given
+Works like
+.Ic join\-pane .
+When
+.Fl W
+is omitted,
 .Fl D ,
 .Fl L ,
 .Fl P ,
@@ -3658,7 +3684,7 @@ except if given
 .Fl Y
 or
 .Fl z
-in which case move the target floating pane.
+moves the target floating pane.
 .Fl D ,
 .Fl L ,
 .Fl R
@@ -6810,6 +6836,8 @@ Run when a client switches to a light theme.
 Run when a client switches to a dark theme.
 .It command\-error
 Run when a command fails.
+.It key\-table\-changed
+Run when a client's key table is changed.
 .It marked\-pane\-changed
 Run when the marked pane is set or cleared.
 .It pane\-activity
@@ -9035,6 +9063,7 @@ option.
 .Op Fl bCE
 .Op Fl c Ar start\-directory
 .Op Fl d Ar delay
+.Op Fl n Ar name
 .Op Fl t Ar target\-pane
 .Op Ar shell\-command Op Ar argument ...
 .Xc
@@ -9067,16 +9096,31 @@ run-shell 'myscript.sh #{1} #{2}' foo bar
 With
 .Fl b ,
 the command is run in the background.
-.Fl d
-waits for
-.Ar delay
-seconds before starting the command.
 .Fl E
 redirects the command's stderr to stdout instead of ignoring it.
 If
 .Fl c
 is given, the current working directory is set to
 .Ar start\-directory .
+.Pp
+.Fl d
+starts a timer that expires after
+.Ar delay
+seconds.
+If a command is given, it runs when the timer expires.
+.Fl n
+names the timer.
+The name is global and may include formats such as
+.Ql #{pane_id}
+or
+.Ql #{session_id} .
+Adding a timer with the same name replaces the pending timer.
+Giving the name without
+.Fl d
+or
+.Ar shell\-command
+cancels any pending timer with that name.
+.Pp
 If
 .Fl C
 is not given, any output to stdout is displayed in view mode (in the pane
