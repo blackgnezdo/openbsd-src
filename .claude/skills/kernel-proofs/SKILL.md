@@ -85,6 +85,7 @@ From the delegations in this tree so far:
 | History of a check, other BSDs, userland callers | Sonnet with the git mirror | Found the commit that explained a check we had misread (see "Before changing a check") |
 | The first model of a new kernel facility (the route table in `netinet/arp_proxy`) | You | Then hand later targets the worked example |
 | Reviewing a whole patch or series under proof: property list, method choice, harnesses, mutants, verdict (UVM refcounts under concurrency; a nine-patch ext2fs series plus a KASAN patch) | Your own model, as a general-purpose subagent | Each took 1-1.5 hours and 100-200 tool calls; both found a defect, and both reported framework gaps |
+| One small patch per target, tree VIOLATED and patch VERIFIED, with mutants of the patch | Sonnet; Haiku when the target is a copy of an existing one with counting models | Four finished in 1 to 2.3 hours and 85 to 240 tool calls each; one stalled on cost (a header dispatch under the track memcpy model, pitfalls 3) and finished after you narrowed the call |
 | A new kind of property on a patch (deadlock and liveness of a lost-write fix in uvm_vnode.c: three threads, three roles, three trees, five mutants) | Your own model, as a general-purpose subagent, run in the background | 6.3 hours and 383 tool calls; it built a new scheduler (`lwsched.h`) and a reachability script, and found two issues by reading |
 
 A stalled cheap subagent is not a reason to relaunch it with a longer
@@ -246,7 +247,11 @@ The user and peer sessions send patches to prove, often as text.
    already on the branch first.
 2. Write the properties down before any harness: the author's claims,
    plus what the change could break (callers' assumptions, error paths,
-   lock order, new KASSERTs that callers must now satisfy). For a
+   lock order, new KASSERTs that callers must now satisfy, new reads
+   of input the old code ignored, and behaviour the author did not
+   describe: what a new limit drops besides the attack). A new limit
+   checked and then acted on outside a lock is a property too: read
+   whether two callers can pass it at once (shared net lock). For a
    change to sleeping or locking code, add deadlock, lock order, lost
    wakeup and liveness. For a change to dirty marks or write order,
    add persistence and ordering. Give each property its own assertion
