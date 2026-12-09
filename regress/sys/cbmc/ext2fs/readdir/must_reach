@@ -1,1 +1,1 @@
-ext2fs_lookup.c:ext2fs_dirconv2ffs(dp, &dstd);
+ext2fs_lookup.c:dp, &dstd);
