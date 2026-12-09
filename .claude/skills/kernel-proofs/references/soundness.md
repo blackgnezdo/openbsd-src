@@ -280,7 +280,10 @@ survive.
 - **A survivor has one of three explanations; say which.**
   1. The mutated program is equivalent: another test implies the
      removed one. Name that test. The redundancy is a fact about the
-     kernel worth one line in the entry.
+     kernel worth one line in the entry. It can be a statement as
+     well as a test: ext2fs_dirconv2ffs's `default: d_type =
+     DT_UNKNOWN` survives removal, because the `memset` before it
+     leaves 0, which is `DT_UNKNOWN`.
   2. No property observes the difference. Add the property. The
      guard was there for a reason, and the harness has no assertion
      for it.
@@ -289,6 +292,15 @@ survive.
      record it under "Not covered" with the bound that hides it.
   Replacing a survivor with a mutant that dies, without the line
   that says which of the three it was, discards the measurement.
+- **A round trip sees only what the writer writes.** A property "what
+  the write side stores reads back as the original" says nothing
+  about the reader on inputs the writer never produces: other
+  implementations, older revisions, corrupt images. In ext2fs/dirconv
+  the round trip missed both mutants that dropped half of the
+  file-type condition, because the writer stores 0 without it. Pair a
+  round trip with a direct property over arbitrary input, against a
+  table written independently of the code (designated initializers
+  from the spec, not the code's `switch`).
 - **Pin the reason a mutant fails.** `suite.sh -m` accepts any
   failure, an unwinding assertion included. Write the assertion text
   each mutant must fail in the README entry and compare it with the

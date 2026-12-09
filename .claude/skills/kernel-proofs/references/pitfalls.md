@@ -194,6 +194,12 @@ queue.** It asserts m_nextpkt is NULL and returns NULL; ml_purge calls
 m_freem on queued packets. Return m_nextpkt as the kernel does
 (netinet/arp_consumers).
 
+**A mutant run by hand is VACUOUS.** `suite.sh -m` runs mutants with
+`CBMC_NO_COVER=1`. A mutant that deletes the anchored lines (the
+whole `switch` of ext2fs_dirconv2ffs) is VACUOUS without it, while
+its list of failed assertions is right. Run mutants by hand with
+`CBMC_NO_COVER=1 CBMC_OVERRIDE_DIR=<mutant> sh cbmc.sh <target>`.
+
 **`rw_status` and `splassert_fail` on the NOBODY line.** They come
 from NET_ASSERT_LOCKED under DIAGNOSTIC: no out-parameter, and
 splassert_fail does not end the path. Harmless.
@@ -385,6 +391,12 @@ loops took 2.8 million variables and timed out. A region-check model
 (replace __builtin_bcmp / __builtin_bcopy; assert r_ok/w_ok of all n
 bytes, guard n == 0, real loops natively) keeps the bounds property
 and drops contents (netinet6/nd6_consumers).
+
+**libkern strncpy on a 255-byte name.** Its NUL-padding loop is
+nested in the copy loop: the coverage run unwound it 55343 times and
+timed out at 300 s (ext2fs/dirconv). The properties did not depend on
+the name's length, so bound it (`e2d_namlen <= NAMEMAX`, 8): under a
+second. State the bound in the entry.
 
 **Two segments is the limit for the real mbuf code.** Three took
 `m_pullup` past 150 s. Do not ask for more; the contract models are
@@ -630,6 +642,11 @@ Results after the December merge, 31 stale mutants:
 - 1 lost its context and was rebuilt by hand from its description.
 - 5 `mutant_prefix` copies, whose source changed only by later fixes of
   ours, are snapshots of the old code: leave them.
+
+Diff against the source at the mutant's own commit, not against the
+current tree: a diff against the tree also reverses every commit made
+since. readdir/mutant_dirbad, rebased that way, carried the
+search_dirblock code from before a later cleanup back with it.
 
 Rerun every target whose mutants changed with `suite.sh -m`.
 

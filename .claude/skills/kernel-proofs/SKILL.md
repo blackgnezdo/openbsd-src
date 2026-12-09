@@ -254,7 +254,12 @@ The user and peer sessions send patches to prove, often as text.
    one. Number the list: the reply accounts for every number.
 3. Run every target on both the tree and the patched files. Report a
    defect the patch introduces separately from one already in the
-   tree.
+   tree. A patch made against an older base: apply its hunks by hand
+   to the current code and say where the result differs from the
+   text sent. A VACUOUS result on the patched files usually means a
+   `must_reach` anchor quotes a line the patch changed. Anchor on a
+   fragment both versions keep (`dp, &dstd);`), not on the changed
+   text.
 4. For a defect, write the fix and show the same harness VIOLATED on
    the patch as sent and VERIFIED on the fix, with a mutant of the fix
    that is VIOLATED. Rerun that pair yourself before passing it on.
@@ -267,6 +272,11 @@ The user and peer sessions send patches to prove, often as text.
    through the user as a file.
 6. Keep the review rerunnable: commit the harness with the patch and
    its mutants as diffs, and any script a quoted number depended on.
+   A harness that calls a changed interface does not build on the
+   tree; keep it in scratch and commit it after the patch, not before.
+7. For a cleanup whose claim is "same behaviour", prove equivalence
+   of one loop step (`references/equivalence.md`). Rerunning the
+   targets shows only that their properties still hold.
 
 ## Deciding what is a finding
 
@@ -434,6 +444,9 @@ In brief, read the `PHASE` line and act on where the cost is:
    fixed, reduce a per-item loop to one item from any invariant state,
    and list what that leaves out (README "Known limits").
 
+6. Equivalence of two versions of a loop ran out of memory: prove
+   that one step is equivalent instead (`references/equivalence.md`).
+
 If none applies, that is new ground: work on it yourself, measure, and
 write the result into the README before delegating again.
 
@@ -450,6 +463,9 @@ write the result into the README before delegating again.
 - `references/persistence.md` — what reaches the disk, and in what
   order: a ghost copy kept by the update model.
   `references/persistence/symlink_persist/` is the worked target.
+- `references/equivalence.md` — proving that a cleanup keeps
+  behaviour, one loop step at a time; `references/equivalence/
+  readdir_step.c` is the worked proof.
 - `references/soundness.md` — what each verdict is evidence of: the
   two directions, bounds, assumptions, models, inductive steps,
   mutants, patch reviews, rerunnable evidence.
