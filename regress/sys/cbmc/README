@@ -1798,6 +1798,30 @@ ext2fs/readdir, ext2fs/readdir_size
 	mount panics on a user-chosen offset).  Without --no-simplify:
 	with it CBMC 6.8 fails an invariant on __CPROVER_havoc_slice.
 
+ext2fs/dirconv
+	ext2fs_dirconv2ffs() of sys/ufs/ext2fs/ext2fs_lookup.c, the
+	conversion of one directory entry for getdents(2), with an
+	arbitrary superblock revision and incompatible features, an
+	arbitrary entry (names of up to 8 bytes) and an arbitrary dirent
+	before the call; strncpy is libkern's.  FT is the write side's
+	test (ext2fs_direnter, ext2fs_mkdir): rev > E2FS_REV0 and
+	EXT2F_INCOMPAT_FTYPE.  VERIFIED: with FT, d_type is the ext2
+	spec's mapping of e2d_type (a table of the harness's own),
+	DT_UNKNOWN for 0 and for types >= EXT2_FT_MAX; without FT,
+	DT_UNKNOWN whatever the type byte holds (in a rev 0 entry it is
+	the high byte of the name length); round trip: for the type byte
+	the write side stores for an inode of any mode, d_type is
+	IFTODT(mode) with FT and a known format, DT_UNKNOWN otherwise;
+	d_fileno, d_namlen, the name with zeros after it, d_off 0 and
+	d_reclen DIRENT_SIZE.  Mutants, each VIOLATED: swap (FIFO and
+	SOCK exchanged; mapping and round trip), norev and noftype (one
+	half of FT dropped; mapping only: the write side stores 0 without
+	FT, so the round trip cannot see it), raw (d_type = e2d_type;
+	both), unpatched (always DT_UNKNOWN, the code before d_type;
+	both).  Not detected, equivalent: the assignment in the switch's
+	default arm removed (the memset before it leaves d_type 0, which
+	is DT_UNKNOWN).  Check under a second.
+
 msdosfs/pcbmap
 	pcbmap() and fatblock() of sys/msdosfs/msdosfs_fat.c on a FAT12,
 	FAT16 or FAT32 volume whose mount fields are computed as

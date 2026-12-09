@@ -1,0 +1,2 @@
+ext2fs_lookup.c:ffsdir->d_type = DT_LNK;
+ext2fs_lookup.c:ffsdir->d_type = DT_FIFO;
