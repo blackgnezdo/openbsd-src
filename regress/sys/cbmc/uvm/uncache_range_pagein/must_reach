@@ -1,0 +1,3 @@
+ffs_vnops.c:error = uiomove(bp->b_data + blkoffset, xfersize, uio);
+uvm_vnode.c:uvn_free_clean(uobj, off, off + len);
+uvm_vnode.c:uvm_pagefree(pp);

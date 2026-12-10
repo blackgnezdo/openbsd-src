@@ -1,0 +1,10 @@
+--unwind 2
+--unwindset uvn_detach.0:1,uvn_detach.1:2,uvn_flush.0:2,uvn_flush.1:2,uvn_flush.2:2,uvn_flush.3:3,uvn_flush.4:1
+--unwindset uvm_mk_pcluster.0:1,uvm_mk_pcluster.1:3,uvm_pager_dropcluster.0:2,uvn_free_clean.0:2
+--unwindset uvn_io.0:1,uvn_io.1:2,uvn_io.2:2,uvn_io.3:1,uvn_attach.0:1,uvn_attach.1:2
+--unwindset ws_vn_lock.0:8,ws_vn_lock.1:8,ws_uvm_pagewait.0:8,ws_uvm_pagewait.1:8,ws_VOP_WRITE.0:8,ws_VOP_WRITE.1:8
+--unwindset env_progress.0:3,env_progress.1:3,env_progress.2:3,env_one.0:3,env_all_done.0:3
+--unwindset env_finish.0:9,env_run.0:2,env_step.0:2,ws_init.0:2
+--unwindset lw_rw_take.0:7,env_run_nokl.0:3,env_run_nokl.1:2,ws_uvn_flush.0:3
+--unwindset ws_VOP_WRITE.2:8
+--slice-formula

@@ -1,0 +1,4 @@
+uvm_vnode.c:uvn_free_clean(uobj, off, off + len);
+uvm_vnode.c:uvm_pagefree(pp);
+uvm_vnode.c:atomic_clearbits_int(&pp->pg_flags, PG_CLEAN);
+uvm_vnode.c:uvn_detach(&uvn->u_obj);

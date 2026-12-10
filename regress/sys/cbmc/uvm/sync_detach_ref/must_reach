@@ -1,0 +1,4 @@
+uvm_vnode.c:(void)uvn_flush(uobj, 0, 0,
+uvm_vnode.c:uvn->u_syncref = 1;
+uvm_vnode.c:atomic_dec_int(&uvn->u_obj.uo_refs);
+uvm_vnode.c:uvn->u_flags |= UVM_VNODE_DYING;

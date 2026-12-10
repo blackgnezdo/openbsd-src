@@ -1,0 +1,4 @@
+ufs/ffs/ffs_vnops.c
+uvm/uvm_vnode.c
+uvm/uvm_vnode.h
+sys/vnode.h
