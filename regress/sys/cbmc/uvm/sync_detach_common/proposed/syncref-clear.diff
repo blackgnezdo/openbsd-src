@@ -1,0 +1,10 @@
+--- a/sys/uvm/uvm_vnode.c	2026-12-10 07:00:17.059251651 +0000
++++ b/sys/uvm/uvm_vnode.c	2026-12-10 16:05:58.317786881 +0000
+@@ -1590,6 +1590,7 @@
+ 			atomic_dec_int(&uvn->u_obj.uo_refs);
+ 			rw_exit(uvn->u_obj.vmobjlock);
+ 		} else {
++			uvn->u_syncref = 0;
+ 			rw_exit(uvn->u_obj.vmobjlock);
+ 			uvn_detach(&uvn->u_obj);
+ 		}
