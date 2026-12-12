@@ -103,3 +103,9 @@ UPC 02:34:21 kernel OpenBSD 8.0-current (KASAN_SYZKALLER) #0: Fri Dec 11 23:19:3
 UPC 02:34:21 ncpu 4 physmem 2130706432
 UPC 02:34:21 upc active 
 UPC 02:34:27 RUN warmread: warmread -t 120 -j 8 -s 1 /mnt/t/warmread
+  OK warmread rw 1555756
+  OK warmread rw_mmapread 2087681
+  OK warmread rw_proc 1529888
+  OK warmread trunc 6259376
+UPC 02:36:27 PASS warmread
+UPC 02:36:27 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite

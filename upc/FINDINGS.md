@@ -1,6 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
-UPC findings: none yet. Entries marked "KASAN adaptation" are changes to our
+UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
+passes), U3 (vref panic in nfs_inactive). Open: O1-O4. Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -65,6 +66,39 @@ KASAN port needed to run UPC, still being verified by the runtime tests.
   each time); fixed A1 passes 3/3 (fsx, fsstress, cold read-back, host fsck
   clean); B (no option UPC) passes.
 - Attribution: UPC only (the read worker exists only with option UPC).
+
+## U3. panic "vref used where vget required" in nfs_inactive (UPC, NFS)
+
+Kernel A (KASAN + option UPC, 461611bfc04), suite nfs, during
+regress/sys/ffs/nfs (fstest), at process exit (logs/A-nfs.log):
+
+    panic: vref used where vget required
+    vref+0xa7
+    uvm_pc_revalidate_begin+0x276
+    nfs_invalidate_pages+0xf7
+    nfs_inactive+0x157
+    VOP_INACTIVE+0x21c
+    vrele+0x499
+    process_zap+0x22e
+    dowait6 / sys_wait4
+
+nfs_inactive() calls nfs_vinvalbuf() for a sillyrenamed file (unlinked while
+open). In LOGICAL mode that reaches nfs_invalidate_pages() and
+uvm_pc_revalidate_begin(), which does vref(vp) when uo_refs goes 0 -> 1
+(sys/uvm/uvm_pc.c, "if (atomic_inc_int_nv(&uobj->uo_refs) == 1) vref(vp)").
+Inside VOP_INACTIVE v_usecount is 0, and vref() panics on that. Its comment
+says "A temporary reference keeps an existing object valid even if its
+reference count had reached zero", which vref cannot do. Minimal repro
+(suites/nfssilly.sh): on a loopback NFS mount with vfs.nfs.upcenable=1,
+open a file, write 256K, unlink it, close. Runs on A (mode 1 and 0), B, C:
+logs/summary-U3.txt (queued).
+
+## O4. NFS stress errors in both modes on A
+
+With upcenable=1 and 0, all 4 fsx instances fail at once (read EIO; two die
+of SIGBUS), warmread pread/fstat get EAGAIN, redirty dies of SIGSEGV;
+truncmap and upc_bench pass (logs/A-nfs.log). Reruns on B and C queued
+(logs/{B,C}-nfs.log).
 
 ## Open items (being attributed, not findings yet)
 
