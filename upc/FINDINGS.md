@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive). Open: O1-O4. Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed). Open: O1, O2, O4. Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -209,3 +209,8 @@ Summary: logs/summary-U2fix.txt.
   B (UPC patch, option UPC off), same test: about a minute in, "UVM: pid
   98084 (memhog), uid 0 killed: out of swap"; heartbeats every 30s
   throughout; memhog -W 988 passes OK; PASS (logs/B-pressure-768M.log).
+  C (stock KASAN), same test: the hog is killed "out of swap", 20
+  heartbeats, memhog -W PASS (logs/C-pressure-768M.log).
+  Verdict: O3 is a UPC behaviour change (option UPC on A only): under
+  anonymous memory exhaustion with no swap, A livelocks in
+  uvm_reclaim_wait() where B and C kill the hog.

@@ -1,0 +1,27 @@
+== phase fsxmatrix
+  UPC 03:59:44 BEGIN fsxmatrix fs='ffs16k ffs4k mfs' cells='reopen' N=20000 P=4
+  UPC 03:59:44 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 03:59:44 ncpu 4 physmem 2130706432
+  UPC 03:59:44 upc active 
+  UPC 03:59:48 PASS fsx ffs16k/reopen ops: 20000 20000 20000 20000 
+  UPC 03:59:51 PASS fsstress ffs16k
+  UPC 03:59:58 read-back ffs16k     3898 entries
+  UPC 04:00:03 PASS fsx ffs4k/reopen ops: 20000 20000 20000 20000 
+  UPC 04:00:06 PASS fsstress ffs4k
+  UPC 04:00:13 read-back ffs4k     4043 entries
+  UPC 04:00:17 PASS fsx mfs/reopen ops: 20000 20000 20000 20000 
+  UPC 04:00:20 PASS fsstress mfs
+  UPC 04:00:25 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+3777 files, 648389 used, 6681464 free (128 frags, 835167 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=A suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/A-fsx-reopen.log

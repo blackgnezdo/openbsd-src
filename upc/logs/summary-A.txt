@@ -17,3 +17,7 @@ DONE
 12:08:29 C-nfs: UPCRUN STATUS: FAIL kern=C suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/C-nfs.log
 12:39:10 A-pressure-768M-h: UPCRUN STATUS: FAIL kern=A suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/A-pressure-768M-h.log
 12:49:23 B-pressure-768M: UPCRUN STATUS: PASS kern=B suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/B-pressure-768M.log
+12:59:37 C-pressure-768M: UPCRUN STATUS: PASS kern=C suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/C-pressure-768M.log
+13:00:28 A-fsx-reopen: UPCRUN STATUS: PASS kern=A suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/A-fsx-reopen.log
+13:00:45 probe-C: UPCRUN STATUS: PASS kern=C suite=probe fsck=clean log=/home/claude/upc-kasan/upc/logs/probe-C.log
+13:01:01 probe-B: UPCRUN STATUS: PASS kern=B suite=probe fsck=clean log=/home/claude/upc-kasan/upc/logs/probe-B.log
