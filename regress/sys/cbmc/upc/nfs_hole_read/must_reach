@@ -1,0 +1,2 @@
+nfs_vnops.c:error = nfs_readrpc_cred(ap->a_vp, &uio, cred);
+nfs_vnops.c:error = EIO;

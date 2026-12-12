@@ -1,0 +1,5 @@
+nfs_readrpc_cred:h_readrpc
+nfs_read_write_image:h_read_write_image
+VOP_ISLOCKED:h_vop_islocked
+crhold:h_crhold
+crfree:h_crfree
