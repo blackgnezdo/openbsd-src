@@ -1,3 +1,4 @@
 negtest C rc=0
 negtest B rc=0
 negtest A rc=0
+cycle A rc=3

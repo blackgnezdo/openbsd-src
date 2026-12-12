@@ -1,2 +1,68 @@
 >> 4c6366fd3ad TEST ONLY: option UPC in KASAN
 >> build KASAN_SYZKALLER
+>> boot (up to 300s)
+== failure summary ==
+KASAN: invalid read of 4096 bytes at 0xffff80002a1be000 from pc 0xffffffff81cb17ac
+KASAN: first bad byte at 0xffff80002a1be000 (+0); shadow 0xfe: kmem page redzone (unallocated)
+KASAN: pc: pmap_copy_pages+0x62c
+KASAN: call trace:
+#0  kasan_memcpy+0x170
+#1  pmap_copy_pages+0x62c
+#2  uvm_pc_fill+0xaf0
+#3  uvm_pc_getrange_internal+0x3f4e
+#4  uvm_pc_read_move+0xd0e
+#5  ffs_vop_read_pages+0xd56
+#6  vn_read_dispatch+0x527
+#7  vn_read_user+0x1647
+#8  vn_read+0x9b0
+#9  dofilereadv+0x39e
+#10 sys_read+0x14f
+#11 syscall+0x118e
+#12 Xsyscall+0x128
+KASAN: shadow of 0xffff80002a1bdf00..0xffff80002a1be180 (1 cell = 8 bytes):
+ 0xffff80002a1bdf00: 08 08 08 08 08 08 08 08 08 08 08 08 08 08 08 08
+ 0xffff80002a1bdf80: 08 08 08 08 08 08 08 08 08 08 08 08 08 08 08 08
+>0xffff80002a1be000:[fe]fe fe fe fe fe fe fe fe fe fe fe fe fe fe fe
+ 0xffff80002a1be080: fe fe fe fe fe fe fe fe fe fe fe fe fe fe fe fe
+ 0xffff80002a1be100: fe fe fe fe fe fe fe fe fe fe fe fe fe fe fe fe
+KASAN: legend: 00 valid; 01..07 partial; fb malloc redzone; fc malloc freed; fd pool freed; fe kmem; fa global; f1..f4/f8 stack/scope
+panic: Caught invalid memory access at ffff80002a1be000 size 4096 op 0
+Stopped at      db_enter+0x17:  popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+*521261  22562      0         0x3          0    0K ttyflags
+db_enter() at db_enter+0x17
+panic(ffffffff84997e43) at panic+0x296
+kasan_memcpy(fffffd8069f63000,ffff80002a1be000,1000) at kasan_memcpy+0x18f
+pmap_copy_pages(ffff80002a1b4788,4,0,ffff80002a1be000,4000,1,0) at pmap_copy_pages+0x62c
+uvm_pc_fill(ffff80002a1b4770,ffff80002a1b4390) at uvm_pc_fill+0xaf0
+uvm_pc_getrange_internal(ffff80002a195620,0,4000,20,ffff80002a1b4770,ffff80002a1b4760,ffff80002a1b5550,ffff8080054368e8,ffff800000cbb580,ffff80002a195620) at uvm_pc_getrange_internal+0x3f4e
+uvm_pc_read_move(ffff80002a195620,ffff80002a1b5540,4000,ffff800000132f08) at uvm_pc_read_move+0xd0e
+ffs_vop_read_pages(ffff80002a1b4f00) at ffs_vop_read_pages+0xd56
+vn_read_dispatch(ffff80002a195620,ffff80002a1b5540,20000,ffff800000132f08,ffff80002a1b5200) at vn_read_dispatch+0x527
+vn_read_user(ffff80002a195620,ffff80002a1b5540,20000,ffff800000132f08,100,ffff800000c42aa8) at vn_read_user+0x1647
+vn_read(ffff800000c42aa8,ffff80002a1b5540,0) at vn_read+0x9b0
+dofilereadv(ffff80002a1a92b0,3,ffff80002a1b5540,0,ffff80002a1b5700) at dofilereadv+0x39e
+sys_read(ffff80002a1a92b0,ffff80002a1b57a0,ffff80002a1b5700) at sys_read+0x14f
+syscall(ffff80002a1b57a0) at syscall+0x118e
+end trace frame: 0xffff80002a1b5820, count: 0
+
+== symbolized backtrace ==
+  0xffffffff81cb17ac           arch/amd64/amd64/pmap.c:1800
+  db_enter+0x17                arch/amd64/amd64/db_interface.c:462
+  panic+0x296                  kern/subr_prf.c:198
+  kasan_memcpy+0x18f           kern/subr_kasan.c:1008
+  pmap_copy_pages+0x62c        arch/amd64/amd64/pmap.c:1800
+  uvm_pc_fill+0xaf0            uvm/uvm_pc.c:2007
+  uvm_pc_getrange_internal+0x3f4e uvm/uvm_pc.c:2763
+  uvm_pc_read_move+0xd0e       uvm/uvm_pc.c:2879
+  ffs_vop_read_pages+0xd56     ufs/ffs/ffs_page_vnops.c:264
+  vn_read_dispatch+0x527       kern/vfs_vops.c:995
+  vn_read_user+0x1647          kern/vfs_vnops.c:1879
+  vn_read+0x9b0                kern/vfs_vnops.c:2992
+  dofilereadv+0x39e            kern/sys_generic.c:252
+  sys_read+0x14f               kern/sys_generic.c:172
+  syscall+0x118e               sys/syscall_mi.h:176
+
+================================================================
+STATUS: RUNTIME-FAULT
+================================================================

@@ -1,0 +1,23 @@
+# UPC under KASAN: findings
+
+## F1. KASAN false positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
+
+- Test: `bin/kasan cycle` of A (KASAN_SYZKALLER = KASAN + WITNESS + option UPC),
+  first file read during boot (ttyflags). Log: logs/cycle-A-witness.txt.
+- Report: `KASAN: invalid read of 4096 bytes at 0xffff80002a1be000`, shadow
+  0xfe kmem page redzone, kasan_memcpy <- pmap_copy_pages <- uvm_pc_fill_run
+  (uvm_pc.c:2007) <- uvm_pc_getrange_internal <- uvm_pc_read_move <-
+  ffs_vop_read_pages <- vn_read.
+- Cause: uvm_pc_image_alloc() (uvm_pc_worker.c) takes multi-page backing with
+  km_alloc(kp_dirty). The KASAN port redzones kp_dirty backing for allocators
+  (malloc/pool) to carve per object; the transfer image is used whole as an
+  i/o + copy buffer. Same pattern: nfs_unstable_init()'s nr_data
+  (NFS_UNSTABLE_MAXPAGES pages, kp_dirty). All other km_alloc callers UPC adds
+  use kp_none/kp_zero (valid).
+- Fix (KASAN side, test tree only): kasan_alloc(va, size, size) after both
+  allocations under #ifdef KASAN (upck/kasan-upc cb66a549827).
+- Attribution: A only (code is option UPC); B and C boot clean.
+- New negtest cases: upc_image_clean (positive; must FAIL on the tree without
+  the fix, logs/negtest-A-nofix.txt) and upc_copy_oob (negative: a
+  pmap_copy_pages() copy out of a too-short malloc buffer must report, proving
+  UPC's copy path is instrumented).
