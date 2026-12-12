@@ -15,7 +15,7 @@ else
 fi
 mkfs1; mnt
 vmstat -s > /tmp/vmstat.before
-memhog -H -t $PR_T > /tmp/hog.out 2>&1 &
+memhog -H ${PR_M:+-m $PR_M} -t $PR_T > /tmp/hog.out 2>&1 &
 hp=$!
 ( while :; do say "hb $(vmstat | tail -1)"; sleep 30; done ) &
 hb=$!
