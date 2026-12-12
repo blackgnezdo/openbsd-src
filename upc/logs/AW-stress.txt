@@ -1,0 +1,43 @@
+== phase stress
+  OpenBSD 8.0-current (KASAN_SYZKALLER) #0: Fri Dec 11 23:19:33 PST 2026
+      greg@rizzy.nest.cx:/home/greg/s/kasan-triage/.work/build/KASAN_SYZKALLER
+  UPC 02:34:21 BEGIN stress 'warmread growwrite redirty redirty_x truncmap' t=120 j=8
+  UPC 02:34:21 kernel OpenBSD 8.0-current (KASAN_SYZKALLER) #0: Fri Dec 11 23:19:33 PST 2026 (AW)
+  UPC 02:34:21 ncpu 4 physmem 2130706432
+  UPC 02:34:21 upc active 
+  UPC 02:34:27 RUN warmread: warmread -t 120 -j 8 -s 1 /mnt/t/warmread
+  UPC 02:36:27 PASS warmread
+  UPC 02:36:27 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite
+    FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+  UPC 02:37:32 FAIL growwrite exit 1
+  FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+  UPC 02:37:33 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/growwrite
+    FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+  UPC 02:37:35 FAIL growwrite-R exit 1
+  FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+  UPC 02:37:35 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  UPC 02:39:35 PASS redirty
+  UPC 02:39:36 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  UPC 02:39:36 PASS redirty-R
+  UPC 02:39:36 RUN redirty_x: redirty -t 120 -j 4 -s 1 -x -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  UPC 02:41:36 PASS redirty_x
+  UPC 02:41:36 RUN redirty_x-R: redirty -R -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  UPC 02:41:36 PASS redirty_x-R
+  UPC 02:41:36 RUN truncmap: truncmap -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/truncmap
+  UPC 02:43:37 PASS truncmap
+  UPC 02:43:37 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
+  UPC 02:43:37 PASS truncmap-R
+  UPC 02:43:37 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+16 files, 107880 used, 904839 free (47 frags, 113099 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=AW suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/AW-stress.log

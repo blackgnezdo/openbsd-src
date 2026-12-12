@@ -10,3 +10,4 @@ stage-image: staged
 10:26:09 A-pressure-768M: UPCRUN STATUS: FAIL kern=A suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/A-pressure-768M.log
 11:26:48 A-pressure-2G: UPCRUN STATUS: FAIL kern=A suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/A-pressure-2G.log
 11:34:12 A-nfs: UPCRUN STATUS: FAIL kern=A suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/A-nfs.log
+11:43:40 AW-stress: UPCRUN STATUS: FAIL kern=AW suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/AW-stress.log
