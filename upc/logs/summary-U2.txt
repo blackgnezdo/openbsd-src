@@ -1,0 +1,5 @@
+08:12:29 U2 run 1 A0: UPCRUN STATUS: FAIL kern=A0 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2-1-A0.log panic: kernel diagnostic assertion 
+08:12:40 U2 run 2 A0: UPCRUN STATUS: FAIL kern=A0 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2-2-A0.log panic: kernel diagnostic assertion 
+08:12:51 U2 run 3 A0: UPCRUN STATUS: FAIL kern=A0 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2-3-A0.log panic: kernel diagnostic assertion 
+08:13:18 U2 run 4 A1: UPCRUN STATUS: PASS kern=A1 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2-4-A1.log 
+08:13:44 U2 run 5 A1: UPCRUN STATUS: PASS kern=A1 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2-5-A1.log 
