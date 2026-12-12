@@ -1,0 +1,19 @@
+== phase pressure
+  UPC 00:26:15 BEGIN pressure t=600 j=4 z=96M
+  UPC 00:26:15 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 00:26:15 ncpu 4 physmem 788529152
+  UPC 00:26:15 upc active 
+  UPC 00:26:18 swap off /dev/sd0b
+  UPC 00:26:18 RUN memhog-W: memhog -W -t 600 -j 4 -z 96 /mnt/t
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+5 files, 196737 used, 815982 free (14 frags, 101996 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/A-pressure-768M.log
