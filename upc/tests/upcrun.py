@@ -45,7 +45,7 @@ DISK = HOME_DIR + "/disks/test.raw"
 DISK2 = HOME_DIR + "/disks/test2.raw"
 END = re.compile(r"UPC (?:\S+ )?END rc=(\S+)")
 MARKERS = r"UPC \S* ?END rc=\S+|panic:|Stopped at|ddb\{?\d*\}?>|login:"
-FAULT_RE = re.compile(r"Stopped at|ddb\{|uvm_fault\(|KASAN|panic:|witness:|lock order reversal")
+FAULT_RE = re.compile(r"Stopped at|ddb\{|uvm_fault\(|KASAN: |panic:|witness:|lock order reversal")
 
 
 def sync_tree():

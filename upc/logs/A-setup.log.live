@@ -1,13 +1,13 @@
 Connected to /dev/ttyp6 (speed 115200)
-[ using 6652632 bytes of bsd ELF symbol table ]
+[ using 6654064 bytes of bsd ELF symbol table ]
 Copyright (c) 1982, 1986, 1989, 1991, 1993
 	The Regents of the University of California.  All rights reserved.
 Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
 
-OpenBSD 8.0-current (A) #0: Fri Dec 11 22:52:45 PST 2026
-    greg@rizzy.nest.cx:/home/greg/upck/build/A
+OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/A1
 real mem = 2130706432 (2032MB)
-avail mem = 1829601280 (1744MB)
+avail mem = 1829593088 (1744MB)
 random: boothowto does not indicate good seed
 mpath0 at root
 scsibus0 at mpath0: 256 targets
@@ -57,7 +57,7 @@ Connected to /dev/ttyp6 (speed 115200)
 viornd0 at virtio0
 virtio0: msix per-VQ
 virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
-vio0 at virtio1: 1 queue, address fe:e1:bb:d1:c5:ae
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:b7:cf
 virtio1: msix per-VQ
 virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
 vioblk0 at virtio2
@@ -87,7 +87,7 @@ Connected to /dev/ttyp6 (speed 115200)
 pf enabled
 clearing /tmp
 starting network
-starting early daemons: syslogdDec 11 22:56:26 kasan syslogd[30005]: priv_open_log "/var/log/daemon": No such file or directory
+starting early daemons: syslogdDec 11 23:20:11 kasan syslogd[18943]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
 savecore: no core dump
@@ -97,146 +97,16 @@ creating runtime link editor directory cache.
 preserving editor files.
 starting network daemons: sshd.
 running rc.firsttime
-UPC 22:56:29 BEGIN setup cefd63df567f408b91278c9643f3aaed650b71e3 TEST ONLY: option UPC in KASAN
-UPC 22:56:29 kernel OpenBSD 8.0-current (A) #0: Fri Dec 11 22:52:45 PST 2026 (A)
-UPC 22:56:29 ncpu 4 physmem 2130706432
-UPC 22:56:29 upc active 
-UPC 22:56:33 built lib/libkvm
-UPC 22:56:35 built lib/libfuse
-UPC 22:56:36 built usr.bin/top
-UPC 22:56:36 built usr.bin/vmstat
-UPC 22:56:37 FAIL build usr.bin/systat
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c engine.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c if.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c inetname.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c iostat.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c main.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c mbufs.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c netstat.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c nfs.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c pigs.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c sensors.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c swap.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c vmstat.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c /usr/src/usr.bin/systat/../../usr.bin/vmstat/dkstats.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c pftop.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c cache.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c pf.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c pool.c
-cc -O2 -pipe  -DNOKVM -Werror-implicit-function-declaration -MD -MP  -I/usr/src/usr.bin/systat/../../usr.bin/vmstat -I/usr/src/usr.bin/systat/../../sbin/pfctl -c malloc.c
-pf.c:36:10: fatal error: 'pfctl_parser.h' file not found
-   36 | #include "pfctl_parser.h"
-      |          ^~~~~~~~~~~~~~~~
-1 error generated.
-*** Error 1 in /usr/src/usr.bin/systat (<sys.mk>:87 'pf.o')
-*** Error 1 in target 'pf.o'
-UPC 22:56:37 built usr.sbin/pstat
-sd2 at scsibus3 targ 1 lun 0: <OpenBSD, UPC isolation, 0001>
-sd2: 16MB, 512 bytes/sector, 32768 sectors
-sd2(vscsi0:1:0): Check Condition (error 0x70) on opcode 0x2a
-    SENSE KEY: Media Error
-     ASC/ASCQ: Write Error
-upc: /dev/sd2c dev 4,130 inode 3 offset 32768: writeback error 5
-sd2 detached
-sd2 at scsibus3 targ 1 lun 0: <OpenBSD, UPC isolation, 0001>
-sd2: 16MB, 512 bytes/sector, 32768 sectors
-sd2(vscsi0:1:0): Check Condition (error 0x70) on opcode 0x2a
-    SENSE KEY: Media Error
-     ASC/ASCQ: Write Error
-upc: /dev/sd2c dev 4,130 inode 3 offset 32768: writeback error 5
-sd2 detached
-sd2 at scsibus3 targ 1 lun 0: <OpenBSD, UPC isolation, 0001>
-sd2: 16MB, 512 bytes/sector, 32768 sectors
-sd2(vscsi0:1:0): Check Condition (error 0x70) on opcode 0x2a
-    SENSE KEY: Media Error
-     ASC/ASCQ: Write Error
-upc: /dev/sd2c dev 4,130 inode 3 offset 32768: writeback error 5
-sd2 detached
-sd2 at scsibus3 targ 1 lun 0: <OpenBSD, UPC isolation, 0001>
-sd2: 16MB, 512 bytes/sector, 32768 sectors
-sd2 detached
-sd2 at scsibus3 targ 1 lun 0: <OpenBSD, UPC isolation, 0001>
-sd2: 16MB, 512 bytes/sector, 32768 sectors
-sd2(vscsi0:1:0): Check Condition (error 0x70) on opcode 0x2a
-    SENSE KEY: Media Error
-     ASC/ASCQ: Write Error
-upc: /dev/sd2c dev 4,130 inode 3 offset 32768: writeback error 5
-sd2 detached
-UPC 22:56:44 FAIL build regress/sys/uvm/upc
-Image `/tmp/upc-isolation.wqGCcLZY/disk' complete
-first pwrite: -1, errno 5
-disjoint pwrite: 4096, errno 0
-backing fsync: -1, errno 5
-file offset 32768 rewritten on disk after fsync
-backing data sector 224
-reject WRITE 224 4096
-one medium error at file-data sector 224
-retry WRITE 224 4096
-synchronous writes persisted the old tail and sparse target
-remounted sparse file retained zeroes and both ranges
-
-===> indirect
-cc -O2 -pipe  -g  -MD -MP  -I/usr/src/regress/sys/uvm/upc/indirect/../../../../../sys -c image.c
-==== run-order ====
-sh /usr/src/regress/sys/uvm/upc/indirect/extract.sh /usr/src/regress/sys/uvm/upc/indirect/../../../../../sys > order.inc.tmp && mv order.inc.tmp order.inc
-cc -O2 -pipe  -g  -MD -MP -I. -o order /usr/src/regress/sys/uvm/upc/indirect/order.c
-In file included from /usr/src/regress/sys/uvm/upc/indirect/order.c:145:
-/usr/src/regress/sys/uvm/upc/indirect/order.inc:235:8: warning: call to undeclared function 'ffs_page_flush_end'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
-  235 |         end = ffs_page_flush_end(vp, end);
-      |               ^
-1 warning generated.
-ld: error: undefined symbol: ffs_page_flush_end
->>> referenced by order.inc:235
->>>               /tmp/order-c278bc.o:(trial)
-cc: error: linker command failed with exit code 1 (use -v to see invocation)
-*** Error 1 in indirect (Makefile:18 'order')
-FAILED
-*** Error 1 in indirect (<bsd.regress.mk>:105 'regress')
-*** Error 2 in /usr/src/regress/sys/uvm/upc (<bsd.subdir.mk>:48 'all')
-UPC 22:56:44 built regress/sys/kern/msync_file
-UPC 22:56:45 built regress/sys/kern/vnode_recycle
-UPC 22:57:10 built regress/sys/kern/upc_bench
-
-/mnt/regress-ffs/fstest_af465a63e23f6ac2da490a1b933b9212: write failed, file system is full
-
-/mnt/regress-ffs/fstest_b8c43601f48a84e628a1bbb379f3256a: create/symlink failed, no inodes free
-
-/mnt/regress-ffs/fstest_66d3d645b8add9a83bab67221ecf8201: create/symlink failed, no inodes free
-
-/mnt/regress-ffs/fstest_2f942515f794f36dad22be32e4227fad: create/symlink failed, no inodes free
-
-/mnt/regress-ffs/fstest_671fb7ababc5aad66ee0b53faf105448: create/symlink failed, no inodes free
-UPC 23:00:56 FAIL build regress/sys/ffs
-rmdir /mnt/regress-nfs-client 2>/dev/null || true
-grep: /etc/exports: No such file or directory
-pkill -KILL mountd || true
-rcctl -f start portmap
-rcctl -f stop nfsd
- portmaprcctl -f stop portmap
-rcctl -f start nfsd
- portmap nfsdrcctl -f start mountd
- mountdumount -f /dev/vnd0c 2>/dev/null || true
-rmdir /mnt/regress-nfs-server 2>/dev/null || true
-vnconfig -u vnd0 2>/dev/null || true
-rm -f stamp-mount
-dd if=/dev/zero of=diskimage bs=512 count=4k
-4096+0 records in
-4096+0 records out
-2097152 bytes transferred in 0.030 secs (67918704 bytes/sec)
-vnconfig vnd0 diskimage
-newfs vnd0c
-/dev/rvnd0c: 2.0MB in 4096 sectors of 512 bytes
-4 cylinder groups of 0.50MB, 32 blocks, 64 inodes each
-super-block backups (for fsck -b #) at:
- 160, 1184, 2208, 3232,
-mkdir -p /mnt/regress-nfs-server
-mount /dev/vnd0c /mnt/regress-nfs-server
-# wait until mountd(8) has exported the directory
-for i in `jot 100`; do  mount | grep 'regress-nfs-server .*NFS exported' && break;  [ $i = 100 ] && exit 1;  sleep .1;  done
-*** Error 1 in nfs (Makefile:30 'mount')
-*** Error 2 in nfs (<bsd.regress.mk>:87 'stamp-mount')
-*** Error 2 in nfs (<bsd.regress.mk>:95 'regress')
-*** Error 2 in /usr/src/regress/sys/ffs (<bsd.subdir.mk>:48 'all')
+UPC 23:20:13 BEGIN setup 461611bfc044343009752f72839875811996b569 TEST ONLY: option UPC in KASAN
+UPC 23:20:13 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+UPC 23:20:13 ncpu 4 physmem 2130706432
+UPC 23:20:13 upc active 
+UPC 23:20:17 built lib/libkvm
+UPC 23:20:19 built lib/libfuse
+UPC 23:20:19 built usr.bin/top
+UPC 23:20:20 built usr.bin/vmstat
+UPC 23:20:21 built usr.bin/systat
+UPC 23:20:21 built usr.sbin/pstat
 fsynclat
 growwrite
 memhog
@@ -244,6 +114,6 @@ redirty
 truncmap
 warmread
 wberr
-UPC 23:00:57 END rc=1
+UPC 23:20:23 END rc=0
 starting local daemons: cron.
-Fri Dec 11 23:00:57 PST 2026
+Fri Dec 11 23:20:23 PST 2026
