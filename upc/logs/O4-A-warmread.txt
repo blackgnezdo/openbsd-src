@@ -1,0 +1,31 @@
+== phase nfsrw
+  UPC 04:25:30 BEGIN nfsrw
+  UPC 04:25:30 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 04:25:30 ncpu 4 physmem 2130706432
+  UPC 04:25:30 upc active 
+  UPC 04:25:34 MODE 0
+  UPC 04:25:34 PASS nfsrw mode 0
+  UPC 04:25:39 mode 0: warmread rw -j 1: ok 
+  UPC 04:25:44 mode 0: warmread rw -j 2: ok 
+  UPC 04:25:49 mode 0: warmread rw -j 8: ok 
+  UPC 04:25:49 mode 0: fsx -R -W: ok
+  UPC 04:25:49 MODE 1
+  FAIL nfsrw 3 bad
+  UPC 04:25:49 FAIL nfsrw mode 1
+  UPC 04:25:50 mode 1: warmread rw -j 1: FAIL FAIL warmread rw: pread /mnt/n/wr1.1/warmread.rw.81113: Resource temporarily unavailable
+  UPC 04:25:56 mode 1: warmread rw -j 2: ok 
+  UPC 04:25:56 mode 1: warmread rw -j 8: FAIL FAIL warmread rw: pread /mnt/n/wr1.8/warmread.rw.59145: Resource temporarily unavailable
+  UPC 04:25:56 mode 1: fsx -R -W: FAIL
+  UPC 04:25:56 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+13 files, 560 used, 1012159 free (39 frags, 126515 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-warmread.log

@@ -10,3 +10,5 @@ U3 DONE
 13:23:51 O4-A-nfsrw5: UPCRUN STATUS: FAIL kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfsrw5.log
 13:24:23 O4-A-nfsrw6: UPCRUN STATUS: PASS kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfsrw6.log
 13:24:57 O4-A-nfshole: UPCRUN STATUS: FAIL kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfshole.log
+13:25:59 O4-A-warmread: UPCRUN STATUS: FAIL kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-warmread.log
+13:27:00 O4-A-nfsrace: UPCRUN STATUS: FAIL kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfsrace.log
