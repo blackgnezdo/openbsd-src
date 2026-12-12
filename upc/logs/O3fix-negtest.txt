@@ -1,2 +1,38 @@
 >> ea520be89c3 TEST: O3 fix (regress/sys/cbmc/uvm/reclaim_wait/fix.diff from 4a13c4cfd)
 >> build KASAN_GATE
+>> run the battery (up to 240s)
+  PASS case 0  malloc_test    clean
+  PASS case 1  pool_test      clean
+  PASS case 2  poolcache_test clean
+  PASS case 3  freelist_link  clean
+  PASS case 4  buf_clean      clean
+  PASS case 5  buf_regrow     clean
+  PASS case 6  upc_image_clean clean
+  PASS case 7  heap_oob_read  read 0xfb malloc redzone (out-of-bounds)
+  PASS case 8  heap_oob_write write 0xfb malloc redzone (out-of-bounds)
+  PASS case 9  heap_uaf       read 0xfc malloc use-after-free
+  PASS case 10 malloc_uaf_link read 0xfc malloc use-after-free
+  PASS case 11 quar_uaf_churn read 0xfc malloc use-after-free
+  PASS case 12 partial_gran   read 0x05 partial granule (out-of-bounds)
+  PASS case 13 width2         read 0xfb malloc redzone (out-of-bounds)
+  PASS case 14 width4         read 0xfb malloc redzone (out-of-bounds)
+  PASS case 15 width8         read 0xfb malloc redzone (out-of-bounds)
+  PASS case 16 width16        read 0xfb malloc redzone (out-of-bounds)
+  PASS case 17 pool_uaf       read 0xfd pool use-after-free (or unallocated item)
+  PASS case 18 pool_decoy     read 0xfd pool use-after-free (or unallocated item)
+  PASS case 19 pool_uaf_link  write 0xfd pool use-after-free (or unallocated item)
+  PASS case 20 poolcache_link read 0xfd pool use-after-free (or unallocated item)
+  PASS case 21 stack_redzone  write 0xf3 stack redzone (out-of-bounds)
+  PASS case 22 global_oob     write 0xfa global redzone (out-of-bounds)
+  PASS case 23 buf_oob_read   read 0xf9 buffer redzone (past b_bcount)
+  PASS case 24 buf_oob_write  write 0xf9 buffer redzone (past b_bcount)
+  PASS case 25 buf_adjcnt     read 0xf9 buffer redzone (past b_bcount)
+  PASS case 26 buf_partial    read 0x05 partial granule (out-of-bounds)
+  PASS case 27 buf_guard      read 0xfb malloc redzone (out-of-bounds)
+  PASS case 28 upc_copy_oob   read 0xfb malloc redzone (out-of-bounds)
+
+== summary: 29 cases, 29 passed, 0 failed ==
+
+================================================================
+STATUS: PASS
+================================================================
