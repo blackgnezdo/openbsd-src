@@ -6,3 +6,4 @@
 21:25:25 O3fix2-swap-2G: UPCRUN STATUS: PASS kern=AO2 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix2-swap-2G.log  1 OK memhog W 815  3 UVM: pid 48280 (memhog)  1 hog: MEMHOG 1400  3 killed: out of swap 
 21:29:32 O3fix2-fsxmatrix: UPCRUN STATUS: PASS kern=AO2 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix2-fsxmatrix.log 
 21:29:32 O3fix2 DONE
+21:40:17 O3fix2-swap-2G-r2: UPCRUN STATUS: PASS kern=AO2 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix2-swap-2G-r2.log OK memhog W 738 UVM: pid 29132 (tr) hog: OK memhog H held 1828 MB  maxswap=1048556K

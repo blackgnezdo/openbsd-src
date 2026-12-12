@@ -1,0 +1,250 @@
+== phase pressure
+  UPC 12:30:03 BEGIN pressure t=600 j=4 z=192M swap=1
+  UPC 12:30:03 kernel OpenBSD 8.0-current (AO2) #0: Sat Dec 12 11:40:53 PST 2026 (AO2)
+  UPC 12:30:03 ncpu 4 physmem 2130706432
+  UPC 12:30:03 upc active 
+  UPC 12:30:10 swap on /dev/sd0b
+  UPC 12:30:10 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 12:30:10 hb  5  63   35M   1563M 26957   0   0   0   0   0 2458   5 1330 37327 4496  3 19 78
+  UPC 12:30:10 ps 21743 6328 - memhog;14286 1660 kqread syslogd;81624 1056 kqread ntpd;79198 1228 sigsusp sh;20544 896 sigsusp sh;10456 1136 piperd tail;84801 1008 - vmstat;89877 684 - memhog;
+  UPC 12:30:10 swap 0K used of 1048560K 
+  UPC 12:30:15 ps 21743 516124 - memhog;89877 2092 nanoslp memhog;14286 1660 kqread syslogd;81624 1056 kqread ntpd;79198 1228 sigsusp sh; 92 136 nanoslp sleep;
+  UPC 12:30:15 swap 0K used of 1048560K 
+  UPC 12:30:20 ps 21743 638224 - memhog;89877 1128 nanoslp memhog;14286 516 kqread syslogd;81624 236 kqread ntpd;79198 396 sigsusp sh; 92 72 nanoslp sleep;
+  UPC 12:30:20 swap 189892K used of 1048560K 
+  UPC 12:30:25 ps 21743 684428 - memhog;89877 1416 nanoslp memhog;14286 948 kqread syslogd;81624 236 kqread ntpd;79198 396 sigsusp sh; 92 72 nanoslp sleep;
+  UPC 12:30:25 swap 464316K used of 1048560K 
+  UPC 12:30:31 ps 21743 654064 - memhog;89877 980 nanoslp memhog;14286 380 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh; 92 20 nanoslp sleep;
+  UPC 12:30:31 swap 732316K used of 1048560K 
+  UPC 12:30:36 ps 21743 565912 - memhog;89877 864 nanoslp memhog;14286 612 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh; 92 20 nanoslp sleep;
+  UPC 12:30:36 swap 1018176K used of 1048560K 
+  UPC 12:30:40 hb  7  62 2054M     30M 19349 1274 182 872   0 20919 1081 322 4170 14867 8452  4 66 30
+  UPC 12:30:41 ps 21743 398776 - memhog;89877 848 nanoslp memhog;14286 580 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;75997 132 nanoslp sleep;
+  UPC 12:30:41 swap 1048556K used of 1048560K 
+  UPC 12:30:47 ps 21743 192408 - memhog;89877 1004 nanoslp memhog;14286 160 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;75997 132 nanoslp sleep;
+  UPC 12:30:47 swap 1048556K used of 1048560K 
+  UPC 12:30:53 ps 21743 16236 flt_nor memhog;89877 872 nanoslp memhog;14286 112 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;75997 72 nanoslp sleep;
+  UPC 12:30:53 swap 1048556K used of 1048560K 
+  UPC 12:30:59 ps 21743 28292 - memhog;89877 908 nanoslp memhog;14286 112 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;75997 72 nanoslp sleep;
+  UPC 12:31:00 swap 1048556K used of 1048560K 
+  UPC 12:31:05 ps 21743 24088 - memhog;89877 1036 nanoslp memhog;14286 524 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;75997 72 nanoslp sleep;
+  UPC 12:31:05 swap 1048556K used of 1048560K 
+  UPC 12:31:11 hb  9  62 2068M      0M 11662 1063 445 771   0 31531 1299 501 5048 12005 10505  5 70 25
+  UPC 12:31:11 ps 21743 25600 - memhog;89877 940 nanoslp memhog;14286 188 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;85890 912 sysctll vmstat;25784 340 upcfaul tail;
+  UPC 12:31:11 swap 1048556K used of 1048560K 
+  UPC 12:31:18 ps 21743 7948 - memhog;89877 764 nanoslp memhog;14286 112 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;43362 132 nanoslp sleep;
+  UPC 12:31:18 swap 1048556K used of 1048560K 
+  UPC 12:31:23 ps 21743 38344 biowait memhog;89877 1036 nanoslp memhog;14286 112 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;43362 72 nanoslp sleep;
+  UPC 12:31:23 swap 1048556K used of 1048560K 
+  UPC 12:31:29 ps 21743 43472 - memhog;89877 948 nanoslp memhog;14286 112 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;43362 72 nanoslp sleep;
+  UPC 12:31:29 swap 1048124K used of 1048560K 
+  UPC 12:31:34 ps 21743 26972 biowait memhog;89877 1056 nanoslp memhog;14286 556 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;43362 72 nanoslp sleep;
+  UPC 12:31:34 swap 1048556K used of 1048560K 
+  UPC 12:31:40 ps 21743 28524 biowait memhog;89877 892 nanoslp memhog;14286 432 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;43362 72 nanoslp sleep;
+  UPC 12:31:40 swap 1048168K used of 1048560K 
+  UPC 12:31:43 hb  2  66 1910M      0M 8461 1198 518 781   0 36879 1324 598 5408 10813 11303  6 72 22
+  UPC 12:31:46 ps 21743 16260 biowait memhog;89877 1008 nanoslp memhog;14286 112 kqread syslogd;81624 4 kqread ntpd;79198 20 sigsusp sh;61176 132 nanoslp sleep;
+  UPC 12:31:46 swap 1048556K used of 1048560K 
+  UPC 12:31:51 ps 21743 53992 biowait memhog;89877 1004 nanoslp memhog;14286 112 kqread syslogd;81624 564 kqread ntpd;79198 20 sigsusp sh;61176 132 nanoslp sleep;
+  UPC 12:31:51 swap 1048556K used of 1048560K 
+  UPC 12:31:58 ps 21743 68624 - memhog;89877 1008 nanoslp memhog;14286 112 kqread syslogd;81624 508 kqread ntpd;79198 20 sigsusp sh;61176 72 nanoslp sleep;
+  UPC 12:31:58 swap 1048556K used of 1048560K 
+  UPC 12:32:04 ps 21743 10000 biowait memhog;89877 944 nanoslp memhog;14286 484 kqread syslogd;81624 104 kqread ntpd;79198 20 sigsusp sh;61176 72 nanoslp sleep;
+  UPC 12:32:04 swap 1048556K used of 1048560K 
+  UPC 12:32:09 ps 21743 35796 biowait memhog;89877 1116 nanoslp memhog;14286 436 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;61176 72 nanoslp sleep;
+  UPC 12:32:09 swap 1048556K used of 1048560K 
+  UPC 12:32:13 hb  7  62 2076M      0M 6926 991 651 832   0 38630 1526 579 5707 10184 11759  6 73 21
+  UPC 12:32:15 ps 21743 54812 biowait memhog;89877 924 nanoslp memhog;14286 196 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;90399 140 nanoslp sleep;
+  UPC 12:32:15 swap 1048556K used of 1048560K 
+  UPC 12:32:21 ps 21743 41168 - memhog;89877 1008 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;90399 140 nanoslp sleep;
+  UPC 12:32:21 swap 1048316K used of 1048560K 
+  UPC 12:32:27 ps 21743 36232 - memhog;89877 1116 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;90399 72 nanoslp sleep;
+  UPC 12:32:27 swap 1048304K used of 1048560K 
+  UPC 12:32:34 ps 21743 4636 - memhog;89877 816 nanoslp memhog;14286 472 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;90399 72 nanoslp sleep;
+  UPC 12:32:34 swap 1048556K used of 1048560K 
+  UPC 12:32:39 ps 21743 30252 - memhog;89877 956 nanoslp memhog;14286 420 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;90399 72 nanoslp sleep;
+  UPC 12:32:39 swap 1048556K used of 1048560K 
+  UPC 12:32:44 hb 11  61 1941M      0M 5851 999 664 872   0 40664 1506 600 5835  9797 12657  6 74 20
+  UPC 12:32:45 ps 21743 27724 - memhog;89877 808 - memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;54790 1048 - vmstat;60811 808 piperd tail;
+  UPC 12:32:45 swap 1048556K used of 1048560K 
+  UPC 12:32:51 ps 21743 17360 - memhog;89877 836 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;10999 136 nanoslp sleep;
+  UPC 12:32:51 swap 1048556K used of 1048560K 
+  UPC 12:32:56 ps 21743 37712 - memhog;89877 1016 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;10999 72 nanoslp sleep;
+  UPC 12:32:56 swap 1048556K used of 1048560K 
+  UPC 12:33:03 ps 21743 56500 - memhog;89877 1036 nanoslp memhog;14286 572 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;10999 72 nanoslp sleep;
+  UPC 12:33:03 swap 1048128K used of 1048560K 
+  UPC 12:33:09 ps 21743 22596 - memhog;89877 872 nanoslp memhog;14286 384 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;10999 72 nanoslp sleep;
+  UPC 12:33:09 swap 1048556K used of 1048560K 
+  UPC 12:33:14 ps 21743 23156 - memhog;89877 928 nanoslp memhog;14286 136 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;10999 72 nanoslp sleep;
+  UPC 12:33:14 swap 1048556K used of 1048560K 
+  UPC 12:33:15 hb  1  66 2076M      0M 5153 930 684 868   0 41307 1518 633 5912  9535 12810  6 74 20
+  UPC 12:33:20 ps 21743 30544 - memhog;89877 1064 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;89178 136 nanoslp sleep;
+  UPC 12:33:20 swap 1048388K used of 1048560K 
+  UPC 12:33:25 ps 21743 26112 - memhog;89877 892 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;89178 136 nanoslp sleep;
+  UPC 12:33:25 swap 1048556K used of 1048560K 
+  UPC 12:33:30 ps 21743 39648 biowait memhog;89877 828 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;89178 76 nanoslp sleep;
+  UPC 12:33:30 swap 1048556K used of 1048560K 
+  UPC 12:33:36 ps 21743 56520 - memhog;89877 1116 nanoslp memhog;14286 532 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;89178 76 nanoslp sleep;
+  UPC 12:33:36 swap 1048556K used of 1048560K 
+  UPC 12:33:41 ps 21743 34012 biowait memhog;89877 952 nanoslp memhog;14286 420 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;89178 76 nanoslp sleep;
+  UPC 12:33:41 swap 1048556K used of 1048560K 
+  UPC 12:33:45 hb  7  62 2019M      0M 4625 885 708 876   0 42128 1550 628 5954  9277 12808  6 74 19
+  UPC 12:33:47 ps 21743 25532 - memhog;89877 1020 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34101 136 nanoslp sleep;
+  UPC 12:33:47 swap 1048556K used of 1048560K 
+  UPC 12:33:52 ps 21743 45624 - memhog;89877 1024 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34101 136 nanoslp sleep;
+  UPC 12:33:52 swap 1048556K used of 1048560K 
+  UPC 12:33:59 ps 21743 47192 - memhog;89877 972 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34101 72 nanoslp sleep;
+  UPC 12:33:59 swap 1048556K used of 1048560K 
+  UPC 12:34:04 ps 21743 9856 - memhog;89877 972 nanoslp memhog;14286 532 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34101 72 nanoslp sleep;
+  UPC 12:34:04 swap 1048556K used of 1048560K 
+  UPC 12:34:09 ps 21743 38940 - memhog;89877 1064 nanoslp memhog;14286 416 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34101 72 nanoslp sleep;
+  UPC 12:34:09 swap 1048556K used of 1048560K 
+  UPC 12:34:15 ps 21743 51208 - memhog;89877 876 nanoslp memhog;14286 136 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34101 72 nanoslp sleep;
+  UPC 12:34:15 swap 1048556K used of 1048560K 
+  UPC 12:34:15 hb  9  60 2030M      0M 4250 834 733 890   0 42765 1585 617 6024  9144 12899  6 74 19
+  UPC 12:34:21 ps 21743 32888 - memhog;89877 908 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34361 132 nanoslp sleep;
+  UPC 12:34:21 swap 1048556K used of 1048560K 
+  UPC 12:34:27 ps 21743 15064 biowait memhog;89877 968 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34361 72 nanoslp sleep;
+  UPC 12:34:27 swap 1048552K used of 1048560K 
+  UPC 12:34:33 ps 21743 10664 biowait memhog;89877 928 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34361 72 nanoslp sleep;
+  UPC 12:34:33 swap 1048556K used of 1048560K 
+  UPC 12:34:38 ps 21743 38456 - memhog;89877 972 nanoslp memhog;14286 532 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34361 72 nanoslp sleep;
+  UPC 12:34:38 swap 1048556K used of 1048560K 
+  UPC 12:34:46 ps 21743 41856 - memhog;89877 904 nanoslp memhog;14286 248 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;34361 72 nanoslp sleep;
+  UPC 12:34:46 hb  9  60 1992M      1M 3911 883 730 884   0 42730 1566 664 6058  9027 13616  6 75 19
+  UPC 12:34:46 swap 1047828K used of 1048560K 
+  UPC 12:34:52 ps 21743 20360 - memhog;89877 888 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;59019 132 nanoslp sleep;
+  UPC 12:34:52 swap 1048556K used of 1048560K 
+  UPC 12:34:58 ps 21743 18596 biowait memhog;89877 1000 nanoslp memhog;14286 112 kqread syslogd;81624 76 kqread ntpd;79198 20 sigsusp sh;59019 72 nanoslp sleep;
+  UPC 12:34:58 swap 1048556K used of 1048560K 
+  UPC 12:35:05 ps 21743 22188 biowait memhog;89877 1004 nanoslp memhog;14286 596 kqread syslogd;81624 512 kqread ntpd;79198 20 sigsusp sh;59019 72 nanoslp sleep;
+  UPC 12:35:05 swap 1048536K used of 1048560K 
+  UPC 12:35:10 ps 21743 19840 - memhog;89877 1048 nanoslp memhog;14286 632 kqread syslogd;81624 808 kqread ntpd;79198 20 sigsusp sh;59019 20 nanoslp sleep;
+  UPC 12:35:10 swap 1048556K used of 1048560K 
+  UPC 12:35:16 hb 11  60 2121M      3M 3713 897 747 888   0 44717 1593 676 6091  8956 13885  6 75 18
+  UPC 12:35:16 ps 21743 56876 - memhog;89877 996 nanoslp memhog;14286 412 kqread syslogd;81624 432 kqread ntpd;79198 20 sigsusp sh;92440 532 - vmstat;64778 696 - tail;
+  UPC 12:35:16 swap 1048556K used of 1048560K 
+  UPC 12:35:22 ps 21743 21536 - memhog;89877 972 nanoslp memhog;14286 60 kqread syslogd;81624 68 kqread ntpd;79198 20 sigsusp sh;39638 136 nanoslp sleep;
+  UPC 12:35:22 swap 1048008K used of 1048560K 
+  UPC 12:35:28 ps 21743 29400 - memhog;89877 996 nanoslp memhog;14286 60 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;39638 72 nanoslp sleep;
+  UPC 12:35:28 swap 1048556K used of 1048560K 
+  UPC 12:35:33 ps 21743 51188 - memhog;89877 976 nanoslp memhog;14286 60 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;39638 72 nanoslp sleep;
+  UPC 12:35:33 swap 1048556K used of 1048560K 
+  UPC 12:35:38 ps 21743 44180 - memhog;89877 804 nanoslp memhog;14286 376 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;39638 72 nanoslp sleep;
+  UPC 12:35:38 swap 1048556K used of 1048560K 
+  UPC 12:35:44 ps 21743 40720 biowait memhog;89877 936 nanoslp memhog;14286 84 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;39638 72 nanoslp sleep;
+  UPC 12:35:44 swap 1048556K used of 1048560K 
+  UPC 12:35:47 hb  5  64 2077M      0M 3500 856 753 914   0 44620 1596 698 6198  8826 14320  6 76 18
+  UPC 12:35:50 ps 21743 34196 - memhog;89877 1088 nanoslp memhog;14286 84 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;38231 132 nanoslp sleep;
+  UPC 12:35:50 swap 1048340K used of 1048560K 
+  UPC 12:35:56 ps 21743 53080 - memhog;89877 944 nanoslp memhog;14286 60 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;38231 108 nanoslp sleep;
+  UPC 12:35:56 swap 1047992K used of 1048560K 
+  UPC 12:36:02 ps 21743 51160 - memhog;89877 1092 nanoslp memhog;14286 60 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;38231 72 nanoslp sleep;
+  UPC 12:36:02 swap 1048556K used of 1048560K 
+  UPC 12:36:08 ps 21743 37532 - memhog;89877 864 nanoslp memhog;14286 480 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;38231 72 nanoslp sleep;
+  UPC 12:36:08 swap 1048020K used of 1048560K 
+  UPC 12:36:15 ps 21743 21520 - memhog;89877 844 nanoslp memhog;14286 424 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;38231 72 nanoslp sleep;
+  UPC 12:36:15 swap 1048556K used of 1048560K 
+  UPC 12:36:18 hb  8  61 2038M      0M 3310 881 746 949   0 44817 1577 681 6258  8664 14921  6 76 18
+  UPC 12:36:20 ps 21743 25720 - memhog;89877 972 nanoslp memhog;14286 60 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh; 2392 132 nanoslp sleep;
+  UPC 12:36:20 swap 1048556K used of 1048560K 
+  UPC 12:36:30 ps 
+  UPC 12:36:30 swap 1048556K used of 1048560K 
+  UPC 12:36:30 KILL UVM: pid 29132 (tr), uid 0 killed: out of swap
+  UPC 12:36:35 ps 21743 60232 - memhog;89877 864 nanoslp memhog;14286 528 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh; 2392 72 nanoslp sleep;
+  UPC 12:36:35 swap 1048556K used of 1048560K 
+  UPC 12:36:42 ps 21743 57740 - memhog;89877 996 nanoslp memhog;14286 104 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh; 2392 72 nanoslp sleep;
+  UPC 12:36:42 swap 1048252K used of 1048560K 
+  UPC 12:36:47 ps 21743 26292 - memhog;89877 820 nanoslp memhog;14286 68 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh; 2392 72 nanoslp sleep;
+  UPC 12:36:47 swap 1048556K used of 1048560K 
+  UPC 12:36:48 hb  6  63 2080M      4M 3155 892 738 960   0 44956 1554 693 6277  8645 14907  6 76 17
+  UPC 12:36:52 ps 21743 51620 - memhog;89877 1092 nanoslp memhog;14286 68 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;73596 132 nanoslp sleep;
+  UPC 12:36:52 swap 1048556K used of 1048560K 
+  UPC 12:36:58 ps 21743 69784 - memhog;89877 992 nanoslp memhog;14286 68 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;73596 132 nanoslp sleep;
+  UPC 12:36:58 swap 1048556K used of 1048560K 
+  UPC 12:37:04 ps 21743 36852 biowait memhog;89877 1072 nanoslp memhog;14286 552 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;73596 72 nanoslp sleep;
+  UPC 12:37:04 swap 1048556K used of 1048560K 
+  UPC 12:37:09 ps 21743 36928 biowait memhog;89877 908 - memhog;14286 424 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;73596 72 nanoslp sleep;
+  UPC 12:37:09 swap 1048508K used of 1048560K 
+  UPC 12:37:15 ps 21743 32852 biowait memhog;89877 1036 nanoslp memhog;14286 80 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;73596 72 nanoslp sleep;
+  UPC 12:37:15 swap 1048556K used of 1048560K 
+  UPC 12:37:21 hb 14  58 1952M      0M 3010 883 736 982   0 45411 1545 682 6274  8582 14901  6 76 17
+  UPC 12:37:21 ps 21743 40464 biowait memhog;89877 1016 nanoslp memhog;14286 68 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;
+  UPC 12:37:21 swap 1048556K used of 1048560K 
+  UPC 12:37:26 ps 21743 32920 biowait memhog;89877 980 nanoslp memhog;14286 68 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;18450 132 nanoslp sleep;
+  UPC 12:37:26 swap 1048556K used of 1048560K 
+  UPC 12:37:33 ps 21743 35868 - memhog;89877 888 nanoslp memhog;14286 68 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;18450 132 nanoslp sleep;
+  UPC 12:37:33 swap 1048416K used of 1048560K 
+  UPC 12:37:39 ps 21743 9004 - memhog;89877 960 nanoslp memhog;14286 432 kqread syslogd;81624 56 kqread ntpd;79198 20 sigsusp sh;18450 72 nanoslp sleep;
+  UPC 12:37:39 swap 1048556K used of 1048560K 
+  UPC 12:37:44 ps 21743 54832 - memhog;89877 992 nanoslp memhog;14286 96 kqread syslogd;81624 540 kqread ntpd;79198 20 sigsusp sh;18450 72 nanoslp sleep;
+  UPC 12:37:44 swap 1048556K used of 1048560K 
+  UPC 12:37:50 ps 21743 88008 - memhog;89877 924 nanoslp memhog;14286 68 kqread syslogd;81624 432 kqread ntpd;79198 20 sigsusp sh;18450 72 nanoslp sleep;
+  UPC 12:37:50 swap 1048556K used of 1048560K 
+  UPC 12:37:51 hb  7  62 2073M      0M 2911 922 744 982   0 45521 1557 686 6285  8558 15033  6 77 17
+  UPC 12:37:56 ps 21743 57636 - memhog;89877 824 nanoslp memhog;14286 68 kqread syslogd;81624 136 kqread ntpd;79198 20 sigsusp sh;88748 132 nanoslp sleep;
+  UPC 12:37:56 swap 1048556K used of 1048560K 
+  UPC 12:38:02 ps 21743 18408 - memhog;89877 948 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;88748 72 nanoslp sleep;
+  UPC 12:38:02 swap 1048556K used of 1048560K 
+  UPC 12:38:07 ps 21743 23260 biowait memhog;89877 1028 nanoslp memhog;14286 472 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;88748 72 nanoslp sleep;
+  UPC 12:38:07 swap 1048556K used of 1048560K 
+  UPC 12:38:14 ps 21743 33072 - memhog;89877 1016 nanoslp memhog;14286 432 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;88748 72 nanoslp sleep;
+  UPC 12:38:14 swap 1048556K used of 1048560K 
+  UPC 12:38:20 ps 21743 36988 - memhog;89877 868 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;88748 72 nanoslp sleep;
+  UPC 12:38:21 swap 1048556K used of 1048560K 
+  UPC 12:38:21 hb  7  62 2036M      0M 2802 902 737 995   0 45750 1538 703 6297  8537 15114  6 77 17
+  UPC 12:38:26 ps 21743 30440 - memhog;89877 1112 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh; 3340 132 nanoslp sleep;
+  UPC 12:38:26 swap 1048556K used of 1048560K 
+  UPC 12:38:31 ps 21743 62632 - memhog;89877 1112 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh; 3340 132 nanoslp sleep;
+  UPC 12:38:31 swap 1048556K used of 1048560K 
+  UPC 12:38:37 ps 21743 49164 - memhog;89877 848 nanoslp memhog;14286 440 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh; 3340 72 nanoslp sleep;
+  UPC 12:38:37 swap 1048556K used of 1048560K 
+  UPC 12:38:43 ps 21743 17100 biowait memhog;89877 940 nanoslp memhog;14286 96 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh; 3340 72 nanoslp sleep;
+  UPC 12:38:43 swap 1048556K used of 1048560K 
+  UPC 12:38:50 ps 21743 34548 flt_nor memhog;89877 988 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh; 3340 72 nanoslp sleep;
+  UPC 12:38:50 swap 1048556K used of 1048560K 
+  UPC 12:38:51 hb  5  64 2069M      0M 2719 884 743 1022   0 45927 1546 698 6321  8505 15050  6 77 17
+  UPC 12:38:56 ps 21743 38996 biowait memhog;89877 1000 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;33925 136 nanoslp sleep;
+  UPC 12:38:56 swap 1048556K used of 1048560K 
+  UPC 12:39:03 ps 21743 10960 - memhog;89877 792 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;33925 72 nanoslp sleep;
+  UPC 12:39:03 swap 1048556K used of 1048560K 
+  UPC 12:39:09 ps 21743 56120 - memhog;89877 956 nanoslp memhog;14286 396 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;33925 72 nanoslp sleep;
+  UPC 12:39:09 swap 1048556K used of 1048560K 
+  UPC 12:39:14 ps 21743 75992 biowait memhog;89877 892 nanoslp memhog;14286 84 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;33925 72 nanoslp sleep;
+  UPC 12:39:14 swap 1048556K used of 1048560K 
+  UPC 12:39:20 ps 21743 52664 biowait memhog;89877 1048 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;33925 72 nanoslp sleep;
+  UPC 12:39:20 swap 1048556K used of 1048560K 
+  UPC 12:39:21 hb  8  61 2085M      0M 2649 897 751 1047   0 45961 1560 695 6344  8476 14962  6 77 17
+  UPC 12:39:26 ps 21743 39848 - memhog;89877 1088 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;36862 136 nanoslp sleep;
+  UPC 12:39:26 swap 1048556K used of 1048560K 
+  UPC 12:39:34 ps 21743 2768 - memhog;89877 948 nanoslp memhog;14286 468 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;36862 72 nanoslp sleep;
+  UPC 12:39:34 swap 1048556K used of 1048560K 
+  UPC 12:39:39 ps 21743 35020 - memhog;89877 976 nanoslp memhog;14286 420 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;36862 72 nanoslp sleep;
+  UPC 12:39:39 swap 1048556K used of 1048560K 
+  UPC 12:39:45 ps 21743 41824 biowait memhog;89877 984 nanoslp memhog;14286 376 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;36862 72 nanoslp sleep;
+  UPC 12:39:45 swap 1048556K used of 1048560K 
+  UPC 12:39:51 ps 21743 37240 - memhog;89877 960 nanoslp memhog;14286 108 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;36862 72 nanoslp sleep;
+  UPC 12:39:51 swap 1048408K used of 1048560K 
+  UPC 12:39:52 hb  8  61 2030M      0M 2563 913 742 1054   0 45801 1539 702 6335  8450 15165  6 77 17
+  UPC 12:39:56 ps 21743 15516 biowait memhog;89877 1096 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;76870 132 nanoslp sleep;
+  UPC 12:39:56 swap 1048556K used of 1048560K 
+  UPC 12:40:01 ps 21743 47860 - memhog;89877 1084 nanoslp memhog;14286 68 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;76870 132 nanoslp sleep;
+  UPC 12:40:01 swap 1048556K used of 1048560K 
+  UPC 12:40:07 ps 21743 67872 - memhog;89877 912 nanoslp memhog;14286 488 kqread syslogd;81624 100 kqread ntpd;79198 20 sigsusp sh;76870 72 nanoslp sleep;
+  UPC 12:40:08 swap 1048556K used of 1048560K 
+  UPC 12:40:12 PASS memhog-W
+  UPC 12:40:12 hog: OK memhog H held 1828 MB gen 2
+  UPC 12:40:13 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=AO2 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix2-swap-2G-r2.log
