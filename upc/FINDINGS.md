@@ -60,5 +60,8 @@ KASAN port needed to run UPC, still being verified by the runtime tests.
   free list with a stale PG_WANTED.
 - Test fix (upck/kasan-upc 6c714fd4503, labelled UPC TEST FIX): clear
   PG_WANTED after the wakeup at both sites.
-- Attribution: the read worker exists only with option UPC. Repro: 3x on
-  unfixed A0, 3x on fixed A1, 1x on B: logs/summary-U2.txt (pending).
+- Repro (fsxmatrix FSX_FS=ffs16k FSX_CELLS=flush, fresh boot each,
+  logs/summary-U2.txt): unfixed A0 panics 3/3 within seconds (Flags: 0x2
+  each time); fixed A1 passes 3/3 (fsx, fsstress, cold read-back, host fsck
+  clean); B (no option UPC) passes.
+- Attribution: UPC only (the read worker exists only with option UPC).

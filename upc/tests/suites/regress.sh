@@ -11,9 +11,12 @@ for d in $REGRESS_DIRS; do
 	(cd /usr/src/regress/$d && make REGRESS_TMPDIR=$M TMPDIR=$M VNODE_RECYCLE_DIR=$M \
 	    REGRESS_LOG=/tmp/regress.log regress) > /tmp/r.out 2>&1
 	r=$?
-	grep -E '^(FAIL|SKIP|DISABLED|XFAIL|XPASS)' /tmp/regress.log 2>/dev/null | sed 's/^/  /'
+	sed 's/^/  /' /tmp/regress.log 2>/dev/null
+	nf=$(grep -cE '^(FAIL|XPASS)' /tmp/regress.log 2>/dev/null)
+	ns=$(grep -c '^SKIP' /tmp/regress.log 2>/dev/null)
 	rm -f /tmp/regress.log
-	if [ $r = 0 ]; then say "PASS regress $d"; else fail "regress $d exit $r"; tail -40 /tmp/r.out; fi
+	if [ $r = 0 ] && [ "${nf:-0}" = 0 ]; then say "PASS regress $d (skipped ${ns:-0})"
+	else fail "regress $d exit $r, $nf failed"; grep -B2 -A25 -E 'FAILED|Error' /tmp/r.out | tail -60; fi
 done
 vmstat -s > /tmp/vmstat.after
 diff /tmp/vmstat.before /tmp/vmstat.after | grep -iE "file|dirty|writeback" | sed 's/^/  vmstat /'

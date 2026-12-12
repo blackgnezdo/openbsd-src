@@ -41,7 +41,8 @@ for fs in $FSX_FS; do
 			fi
 			i=$((i + 1))
 		done
-		[ $bad = 0 ] && say "PASS fsx $fs/$c"
+		ops=$(cat /tmp/fsx.*/out | sed -n 's/.*All \([0-9]*\) operations completed A-OK.*/\1/p' | tr '\n' ' ')
+		[ $bad = 0 ] && say "PASS fsx $fs/$c ops: $ops"
 	done
 	mkdir -p $M/fss
 	if $T/fsstress -d $M/fss -p $FSS_P -n $FSS_N -s $SEED > /tmp/fss.out 2>&1; then

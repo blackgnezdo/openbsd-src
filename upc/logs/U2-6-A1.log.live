@@ -101,3 +101,13 @@ UPC 23:13:51 BEGIN fsxmatrix fs='ffs16k' cells='flush' N=20000 P=4
 UPC 23:13:51 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A1)
 UPC 23:13:51 ncpu 4 physmem 2130706432
 UPC 23:13:51 upc active 
+UPC 23:13:55 PASS fsx ffs16k/flush
+UPC 23:13:59 PASS fsstress ffs16k
+UPC 23:14:07 read-back ffs16k     4117 entries
+UPC 23:14:08 END rc=0
+starting local daemons: cron.
+Fri Dec 11 23:14:08 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 
