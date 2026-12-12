@@ -15,6 +15,7 @@ for mode in ${NFS_MODES:-0 1}; do
 	mount -t nfs -o tcp 127.0.0.1:$M $N || { fail mount_nfs; continue; }
 	say "MODE $mode"
 	nfsrw $N/rw.$mode > /tmp/rw 2>&1 && say "mode $mode: nfsrw ok" || { say "mode $mode: nfsrw FAIL"; grep -a "errno=[1-9]\|WRONG" /tmp/rw | sed 's/^/    /'; }
+	nfsopen $N 50 2>&1
 	nfshole $N 100 2>&1
 	nfsrace $N/race.$mode 5 2>&1
 	for j in 1 8; do

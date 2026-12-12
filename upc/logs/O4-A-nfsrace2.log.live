@@ -122,3 +122,11 @@ UPC 04:29:16 mode 1: nfsrw ok
   fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
   same slot, one fd      reads=654967 writes=327491
   other slot, one fd     reads=665507 writes=332518
+  same slot, two fds     open O_RDONLY after writing: Resource temporarily unavailable
+  open+fstat vs write    opens=6887 writes=21120
+UPC 04:29:34 mode 1: warmread rw -j 1: FAIL FAIL warmread rw: pread /mnt/n/wr1.1/warmread.rw.92942: Resource temporarily unavailable
+UPC 04:29:35 mode 1: warmread rw -j 8: FAIL FAIL warmread rw: pread /mnt/n/wr1.8/warmread.rw.73400: Resource temporarily unavailable
+  dmesg:     greg@rizzy.nest.cx:/home/greg/upck/build/A1
+UPC 04:29:35 END rc=0
+starting local daemons: cron.
+Sat Dec 12 04:29:35 PST 2026
