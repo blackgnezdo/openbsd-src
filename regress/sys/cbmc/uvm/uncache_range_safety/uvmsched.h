@@ -210,6 +210,19 @@ rw_exit(struct rwlock *rwl)
 	env_run();
 }
 
+/* UPC tree: uvm_vnp_uncache's fast path takes the object lock with these */
+void
+rw_enter_write(struct rwlock *rwl)
+{
+	(void)rw_enter(rwl, RW_WRITE);
+}
+
+void
+rw_exit_write(struct rwlock *rwl)
+{
+	rw_exit(rwl);
+}
+
 int
 rw_status(struct rwlock *rwl)
 {

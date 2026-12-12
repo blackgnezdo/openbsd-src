@@ -170,7 +170,7 @@ env_enabled(int t)
 	case 5:
 		return vmobjlock.rwl_owner == 0;
 	case 3:
-		return vmobjlock.rwl_owner == 0 && uvm.pageqlock.mtx_owner == 0;
+		return vmobjlock.rwl_owner == 0 && uvm_pq.mtx_owner == 0;
 	case 1:
 		return !r_kl;	/* uvn_io takes the kernel lock (uvm_vnode.c:1224) */
 	default:

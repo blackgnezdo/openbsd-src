@@ -48,9 +48,14 @@ static int mapped_clear_calls;
 
 struct uvm uvm;
 struct rwlock netlock;
+/* UPC tree: no uvm.pageqlock / uvm_lock_pageq; a ghost queue lock stands in */
+struct mutex uvm_pq;
+#define uvm_lock_pageq()	mtx_enter(&uvm_pq)
+#define uvm_unlock_pageq()	mtx_leave(&uvm_pq)
 
 #undef free
 void free(void *);		/* CBMC's, with the double-free check */
+#define free(p, ...) free(p)
 
 /* replace: x86_atomic_setbits_u32:model_setbits etc. */
 void
@@ -106,12 +111,12 @@ uvm_pagelookup(struct uvm_object *uobj, voff_t off)
 void
 uvm_pagedequeue(struct vm_page *pg)
 {
-	MUTEX_ASSERT_LOCKED(&uvm.pageqlock);
+	MUTEX_ASSERT_LOCKED(&uvm_pq);
 	KASSERT(pg->wire_count == 0);
 	atomic_clearbits_int(&pg->pg_flags, PQ_ACTIVE | PQ_INACTIVE);
 }
 
-void
+int
 uvm_pagefree(struct vm_page *pg)
 {
 	int i = pgindex(pg);
@@ -138,6 +143,7 @@ uvm_pagefree(struct vm_page *pg)
 	pgs[i] = NULL;
 	nfreed++;
 	free(pg);
+	return 0;
 }
 
 void

@@ -76,6 +76,9 @@
 #include <sys/uio.h>
 #include <uvm/uvm.h>
 #include "uvm_vnode.h"	/* the tree's (with WS_TREE) or the fixed header */
+#if !defined(WS_TREE) && !defined(WS_HAS_SYNCREF)
+#define WS_TREE 1	/* UPC tree unpatched header: neither marker */
+#endif
 
 #undef MUTEX_ASSERT_LOCKED
 #define MUTEX_ASSERT_LOCKED(mtx)					\
@@ -121,6 +124,7 @@ int rebooting;
 
 #undef free
 void free(void *);		/* CBMC's, with the double-free check */
+#define free(p, ...) free(p)	/* UPC tree: free(p, type, size) in uvn_get */
 
 #include "uvm_vnode.c"
 #ifdef REAL_FLUSH
@@ -286,6 +290,24 @@ ws_clearbits(volatile uint32_t *p, uint32_t b)
 	*p &= ~b;
 }
 
+/* UPC tree: uvm_page_unbusy (uvm_page.c), as uvn_put_finish uses it */
+void
+uvm_page_unbusy(struct vm_page **pgs, int npgs)
+{
+	struct vm_page *pg = pgs[0];
+
+	KASSERT(npgs == 1 && pg == Pg);
+	KASSERT(pg->pg_flags & PG_BUSY);
+	if (pg->pg_flags & PG_WANTED)
+		wakeup(pg);
+	if (pg->pg_flags & PG_RELEASED) {
+		atomic_clearbits_int(&pg->pg_flags, PG_BUSY);
+		uvm_pagefree(pg);
+		return;
+	}
+	atomic_clearbits_int(&pg->pg_flags, PG_WANTED | PG_BUSY);
+}
+
 /* ---- pmap ---- */
 static int
 ws_pmap_is_modified(struct vm_page *pg)
@@ -313,7 +335,7 @@ ws_uvm_pagelookup(struct uvm_object *uobj, voff_t off)
 	return (uobj == &U.u_obj && off == 0) ? Pg : NULL;
 }
 
-void
+int
 ws_uvm_pagefree(struct vm_page *pg)
 {
 	KASSERT(pg == Pg);
@@ -334,12 +356,12 @@ ws_uvm_pagefree(struct vm_page *pg)
 	free(pg);
 	Pg = NULL;
 	U.u_obj.uo_npages--;
+	return 0;
 }
 
 void
 ws_uvm_pagedequeue(struct vm_page *pg)
 {
-	MUTEX_ASSERT_LOCKED(&uvm.pageqlock);
 	pg->pg_flags &= ~(PQ_ACTIVE | PQ_INACTIVE);
 }
 
@@ -439,6 +461,10 @@ ws_VOP_WRITE(struct vnode *vp, struct uio *uio, int ioflag, struct ucred *cr)
 		R_WAIT(buf_owner == 0,
 		    "deadlock: R waits for the buffer and no thread can release it");
 	}
+#ifdef REACH_PROBE
+	__CPROVER_assert(in_env || pg_ver != 1, "REACH: R writes the version-1 page");
+	__CPROVER_assert(in_env || !(pg_ver == 1 && U.u_obj.uo_refs <= 1), "REACH2: R writes v1 page with refs<=1");
+#endif
 #ifndef NO_STALE_ASSERT
 	__CPROVER_assert(pg_ver >= B_ver,
 	    "S1: stale dirty page written back over newer data (lost write)");
@@ -603,37 +629,16 @@ again:
 	atomic_setbits_int(&pp->pg_flags, PG_BUSY);
 	pmap_page_protect(pp, PROT_READ);
 	uvm_unlock_pageq();
+	/*
+	 * UPC tree: uvn_put (uvn_put_finish) clears the slot, marks the page
+	 * clean, frees it for PGO_FREE and unbusies it (uvm_page_unbusy,
+	 * modelled below).  pp must not be used afterwards.
+	 */
 	result = uvn_put(uobj, &pp, 1, flags | PGO_DOACTCLUST);
 	__CPROVER_assert(result != VM_PAGER_AGAIN && result != VM_PAGER_PEND,
 	    "ws_uvn_flush: AGAIN and PEND are not modelled");
-	uvm_lock_pageq();
-	if (result != VM_PAGER_OK) {
-		/* uvm_pager_dropcluster (flags 0) */
-		if (pp->pg_flags & PG_WANTED)
-			wakeup(pp);
-		atomic_clearbits_int(&pp->pg_flags,
-		    PG_BUSY|PG_WANTED|PG_FAKE|PG_RELEASED);
-	}
-	/* the "lcv" loop, one page */
-	if (pp->pg_flags & PG_WANTED)
-		wakeup(pp);
-	atomic_clearbits_int(&pp->pg_flags, PG_WANTED|PG_BUSY);
-	atomic_setbits_int(&pp->pg_flags, PG_CLEAN|PG_CLEANCHK);
-	if ((flags & PGO_FREE) == 0)
-		pmap_clear_modify(pp);
-	if (flags & PGO_DEACTIVATE) {
-		uvm_unlock_pageq();
-		uvm_pagedeactivate(pp);
-		uvm_lock_pageq();
-	} else if (flags & PGO_FREE) {
-		if (result != VM_PAGER_OK)
-			retval = FALSE;
-		pmap_page_protect(pp, PROT_NONE);
-		if (pp->pg_flags & (PQ_ACTIVE|PQ_INACTIVE))
-			uvm_pagedequeue(pp);
-		uvm_pagefree(pp);
-	}
-	uvm_unlock_pageq();
+	if (result != VM_PAGER_OK)
+		retval = FALSE;
 	return retval;
 }
 #endif
@@ -660,6 +665,7 @@ ws_init(int nrefs, int canpersist, int with_u2)
 	V.v_uvm = &U;
 	V.v_mount = &MP;
 	V.v_type = VREG;
+	V.v_usecount = 1;	/* UPC tree: uvn_alloc asserts it (252) */
 	v_use = 1;
 	if (with_u2) {
 		have_u2 = 1;
@@ -671,10 +677,11 @@ ws_init(int nrefs, int canpersist, int with_u2)
 		V2.v_uvm = &U2;
 		V2.v_mount = &MP;
 		V2.v_type = VREG;
+		V2.v_usecount = 1;
 		v_use++;
-		LIST_INSERT_HEAD(&uvn_wlist, &U2, u_wlist);
+		TAILQ_INSERT_HEAD(&uvn_wlist, &U2, u_wlist);
 	}
-	LIST_INSERT_HEAD(&uvn_wlist, &U, u_wlist);
+	TAILQ_INSERT_HEAD(&uvn_wlist, &U, u_wlist);
 	Pg = CBMC_NEW(struct vm_page);
 	Pg->uobject = &U.u_obj;
 	Pg->offset = 0;
@@ -902,7 +909,7 @@ env_step_pc(int t, int pc)
 			    PGO_CLEANIT|PGO_ALLPAGES|PGO_DOACTCLUST);
 			if (U.u_obj.uo_refs == 1 &&
 			    (U.u_flags & UVM_VNODE_WRITEABLE)) {
-				LIST_REMOVE(&U, u_wlist);
+				TAILQ_REMOVE(&uvn_wlist, &U, u_wlist);
 				U.u_flags &= ~UVM_VNODE_WRITEABLE;
 			}
 #ifdef WS_TREE

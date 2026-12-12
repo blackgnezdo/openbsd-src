@@ -297,7 +297,7 @@ main(void)
 	ret = uvm_vnp_uncache_range(&vp, off, len);
 	__CPROVER_assert(vmobjlock.rwl_owner == 0,
 	    "object lock released on return");
-	__CPROVER_assert(uvm.pageqlock.mtx_owner == 0,
+	__CPROVER_assert(uvm_pq.mtx_owner == 0,
 	    "page queue lock released on return");
 	for (i = 0; i < NPG; i++) {
 		int elig, rng;

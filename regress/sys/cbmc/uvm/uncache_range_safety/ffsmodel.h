@@ -178,6 +178,7 @@ ffs_setup(off_t off, size_t n)
 	fip.i_din1 = &fdin;
 	fip.i_vnode = &fvp;
 	fvp.v_type = VREG;
+	fvp.v_tag = VT_UFS;	/* scratch: real ffs vnode, so uvm_vnp_uncache can take its fast path */
 	fvp.v_data = &fip;
 	fvp.v_mount = &fmnt;
 	off0 = off;
