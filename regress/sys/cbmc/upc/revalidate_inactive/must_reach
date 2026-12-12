@@ -1,0 +1,3 @@
+uvm_pc.c:token->ur_object = uobj;
+uvm_pc.c:uvn->u_flags &= ~UVM_VNODE_RESIZING;
+uvm_vnode.c:(void)vrele(vp);

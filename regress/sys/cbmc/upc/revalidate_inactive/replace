@@ -1,0 +1,13 @@
+_atomic_add_int_nv:h_atomic_add_int_nv
+_atomic_sub_int_nv:h_atomic_sub_int_nv
+_atomic_inc_int:h_atomic_inc_int
+_atomic_dec_int:h_atomic_dec_int
+x86_atomic_setbits_u32:h_atomic_setbits_u32
+x86_atomic_clearbits_u32:h_atomic_clearbits_u32
+vref:h_vref
+vrele:h_vrele
+vn_pageio_mode:h_pageio_mode
+_rb_nfind:h_rb_nfind
+rw_write_held:h_held
+rw_lock_held:h_held
+VOP_ISLOCKED:h_vop_islocked
