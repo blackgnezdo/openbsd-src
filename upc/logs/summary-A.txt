@@ -1,3 +1,4 @@
 stage-image: staged
 08:20:26 A-setup: UPCRUN STATUS: FAIL kern=A suite=setup fsck=clean log=/home/claude/upc-kasan/upc/logs/A-setup.log
 08:20:38 A-setup: verdict FAIL was a runner false alarm (FAULT_RE matched 'KASAN' in the commit subject); suite END rc=0, all builds ok
+08:27:53 A-regress: UPCRUN STATUS: FAIL kern=A suite=regress fsck=clean log=/home/claude/upc-kasan/upc/logs/A-regress.log

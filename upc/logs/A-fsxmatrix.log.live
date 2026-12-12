@@ -1,13 +1,13 @@
 Connected to /dev/ttyp6 (speed 115200)
-[ using 6652632 bytes of bsd ELF symbol table ]
+[ using 6654064 bytes of bsd ELF symbol table ]
 Copyright (c) 1982, 1986, 1989, 1991, 1993
 	The Regents of the University of California.  All rights reserved.
 Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
 
-OpenBSD 8.0-current (A) #0: Fri Dec 11 22:52:45 PST 2026
-    greg@rizzy.nest.cx:/home/greg/upck/build/A
+OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/A1
 real mem = 2130706432 (2032MB)
-avail mem = 1829601280 (1744MB)
+avail mem = 1829593088 (1744MB)
 random: boothowto does not indicate good seed
 mpath0 at root
 scsibus0 at mpath0: 256 targets
@@ -21,7 +21,7 @@ Connected to /dev/ttyp6 (speed 115200)
 acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
 ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
 cpu0 at mainbus0: apid 0 (boot processor)
-cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
 cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
 cpu0: cpuid 6 eax=4<ARAT>
 cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
@@ -57,7 +57,7 @@ Connected to /dev/ttyp6 (speed 115200)
 viornd0 at virtio0
 virtio0: msix per-VQ
 virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
-vio0 at virtio1: 1 queue, address fe:e1:bb:d1:e9:60
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:41:e4
 virtio1: msix per-VQ
 virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
 vioblk0 at virtio2
@@ -87,7 +87,7 @@ Connected to /dev/ttyp6 (speed 115200)
 pf enabled
 clearing /tmp
 starting network
-starting early daemons: syslogdDec 11 23:08:29 kasan syslogd[18534]: priv_open_log "/var/log/daemon": No such file or directory
+starting early daemons: syslogdDec 11 23:27:58 kasan syslogd[29272]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
 savecore: no core dump
@@ -97,30 +97,10 @@ creating runtime link editor directory cache.
 preserving editor files.
 starting network daemons: sshd.
 running rc.firsttime
-UPC 23:08:31 BEGIN fsxmatrix fs='ffs16k ffs4k mfs' cells='default nommap flush sync reopen big' N=20000 P=4
-UPC 23:08:31 kernel OpenBSD 8.0-current (A) #0: Fri Dec 11 22:52:45 PST 2026 (A)
-UPC 23:08:31 ncpu 4 physmem 2130706432
-UPC 23:08:31 upc active 
-UPC 23:08:33 PASS fsx ffs16k/default
-UPC 23:08:34 PASS fsx ffs16k/nommap
-Flags: 0x2, will panic now.
-panic: kernel diagnostic assertion "(pg[i].pg_flags & PQ_FREE) == 0 && VALID_FLAGS(pg[i].pg_flags)" failed: file "/home/greg/upck/tree/A/sys/uvm/uvm_pmemrange.c", line 1321
-Stopped at      db_enter+0x9:   popq    %rbp
-    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
- 489920  88816      0         0x3          0    0  fsx
- 486641   6189      0         0x3          0    2  fsx
- 150867  70317      0         0x3          0    1  fsx
-* 56072  79713      0     0x14000      0x200    3  upcread
-db_enter() at db_enter+0x9
-panic(ffffffff84306e60) at panic+0x18f
-__assert(ffffffff83dca8c0,ffffffff83dca8e0,529,ffffffff83dcafe0) at __assert+0x48
-uvm_pmr_freepages(fffffd80099c9b80,1) at uvm_pmr_freepages+0x492
-uvm_page_ref_drop(fffffd80099c9b80,0) at uvm_page_ref_drop+0xdc
-uvm_pagefree(fffffd80099c9b80) at uvm_pagefree+0xdb
-uvm_pc_read_finish(ffffffff84972e60,0) at uvm_pc_read_finish+0x29a
-uvm_pc_read_worker(ffffffff84972e60) at uvm_pc_read_worker+0x204
-taskq_thread(ffff800000111600) at taskq_thread+0x167
-end trace frame: 0x0, count: 6
-https://www.openbsd.org/ddb.html describes the minimum info required in bug
-reports.  Insufficient info makes it difficult to find and fix bugs.
-ddb{3}> 
+UPC 23:27:59 BEGIN fsxmatrix fs='ffs16k ffs4k mfs' cells='default nommap flush sync reopen big' N=20000 P=4
+UPC 23:27:59 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+UPC 23:28:00 ncpu 4 physmem 2130706432
+UPC 23:28:00 upc active 
+UPC 23:28:02 PASS fsx ffs16k/default ops: 20000 20000 20000 20000 
+UPC 23:28:03 PASS fsx ffs16k/nommap ops: 20000 20000 20000 20000 
+UPC 23:28:07 PASS fsx ffs16k/flush ops: 20000 20000 20000 20000 

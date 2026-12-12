@@ -180,3 +180,67 @@ UPC 23:20:43 REGRESS sys/kern/upc_bench
   SUCCESS sys/kern/upc_bench/run-smoke
 UPC 23:21:08 PASS regress sys/kern/upc_bench (skipped 0)
 UPC 23:21:08 REGRESS sys/ffs/ffs
+
+/mnt/regress-ffs/fstest_7b342046da0db1090bf97090379b3482: write failed, file system is full
+
+/mnt/regress-ffs/fstest_9785a5e031ea4d40a13a9f94105fe435: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_d1785f93801e1888256907135c4c935b: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_c7d3826ed10f8c1cc71577a9eb9d5864: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_db7f984136691d6294e29bcf34916f90: create/symlink failed, no inodes free
+  SUCCESS sys/ffs/ffs/run-chflags
+  SUCCESS sys/ffs/ffs/run-chmod
+  SUCCESS sys/ffs/ffs/run-chown
+  SUCCESS sys/ffs/ffs/run-link
+  SUCCESS sys/ffs/ffs/run-mkdir
+  SUCCESS sys/ffs/ffs/run-mkfifo
+  SUCCESS sys/ffs/ffs/run-open
+  SUCCESS sys/ffs/ffs/run-rename
+  SUCCESS sys/ffs/ffs/run-rmdir
+  SUCCESS sys/ffs/ffs/run-symlink
+  SUCCESS sys/ffs/ffs/run-truncate
+  SUCCESS sys/ffs/ffs/run-unlink
+UPC 23:24:37 PASS regress sys/ffs/ffs (skipped 0)
+UPC 23:24:37 REGRESS sys/ffs/mfs
+
+/mnt/regress-mfs/fstest_0cebc02528232daf7c1c73bfcf918c97: write failed, file system is full
+
+/mnt/regress-mfs/fstest_b2c380e9d98068c803aa132345d331a1: create/symlink failed, no inodes free
+
+/mnt/regress-mfs/fstest_54dcea1cd56df7f81b93a8bf89025a78: create/symlink failed, no inodes free
+
+/mnt/regress-mfs/fstest_9d624162c380a089f32a8fa43f8f3554: create/symlink failed, no inodes free
+
+/mnt/regress-mfs/fstest_de91f47a8659c2a869253b5af5d60c24: create/symlink failed, no inodes free
+  SUCCESS sys/ffs/mfs/run-chflags
+  SUCCESS sys/ffs/mfs/run-chmod
+  SUCCESS sys/ffs/mfs/run-chown
+  SUCCESS sys/ffs/mfs/run-link
+  SUCCESS sys/ffs/mfs/run-mkdir
+  SUCCESS sys/ffs/mfs/run-mkfifo
+  SUCCESS sys/ffs/mfs/run-open
+  SUCCESS sys/ffs/mfs/run-rename
+  SUCCESS sys/ffs/mfs/run-rmdir
+  SUCCESS sys/ffs/mfs/run-symlink
+  SUCCESS sys/ffs/mfs/run-truncate
+  SUCCESS sys/ffs/mfs/run-unlink
+UPC 23:27:46 PASS regress sys/ffs/mfs (skipped 0)
+  vmstat <        3180 resident file cache pages
+  vmstat <          46 file pages charged to dirty budget
+  vmstat >       16357 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 file writeback errors
+  vmstat >           4 file writeback errors
+  vmstat <        1673 resident executable file pages
+  vmstat <        1507 resident other file pages
+  vmstat >       13249 resident executable file pages
+  vmstat >        3108 resident other file pages
+UPC 23:27:46 END rc=1
+starting local daemons: cron.
+Fri Dec 11 23:27:46 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 

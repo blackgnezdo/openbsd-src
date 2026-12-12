@@ -1,15 +1,15 @@
 
 ==== phase regress ====
 Connected to /dev/ttyp6 (speed 115200)
-[ using 6652632 bytes of bsd ELF symbol table ]
+[ using 6654064 bytes of bsd ELF symbol table ]
 Copyright (c) 1982, 1986, 1989, 1991, 1993
 	The Regents of the University of California.  All rights reserved.
 Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
 
-OpenBSD 8.0-current (A) #0: Fri Dec 11 22:52:45 PST 2026
-    greg@rizzy.nest.cx:/home/greg/upck/build/A
+OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/A1
 real mem = 2130706432 (2032MB)
-avail mem = 1829601280 (1744MB)
+avail mem = 1829593088 (1744MB)
 random: boothowto does not indicate good seed
 mpath0 at root
 scsibus0 at mpath0: 256 targets
@@ -59,7 +59,7 @@ Connected to /dev/ttyp6 (speed 115200)
 viornd0 at virtio0
 virtio0: msix per-VQ
 virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
-vio0 at virtio1: 1 queue, address fe:e1:bb:d1:9c:2a
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:14:27
 virtio1: msix per-VQ
 virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
 vioblk0 at virtio2
@@ -89,7 +89,7 @@ Connected to /dev/ttyp6 (speed 115200)
 pf enabled
 clearing /tmp
 starting network
-starting early daemons: syslogdDec 11 23:01:06 kasan syslogd[53032]: priv_open_log "/var/log/daemon": No such file or directory
+starting early daemons: syslogdDec 11 23:20:31 kasan syslogd[72134]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
 savecore: no core dump
@@ -99,11 +99,11 @@ creating runtime link editor directory cache.
 preserving editor files.
 starting network daemons: sshd.
 running rc.firsttime
-UPC 23:01:08 BEGIN regress sys/uvm/upc sys/kern/msync_file sys/kern/vnode_recycle sys/kern/upc_bench sys/ffs/ffs sys/ffs/mfs
-UPC 23:01:08 kernel OpenBSD 8.0-current (A) #0: Fri Dec 11 22:52:45 PST 2026 (A)
-UPC 23:01:08 ncpu 4 physmem 2130706432
-UPC 23:01:08 upc active 
-UPC 23:01:08 REGRESS sys/uvm/upc
+UPC 23:20:33 BEGIN regress sys/uvm/upc sys/kern/msync_file sys/kern/vnode_recycle sys/kern/upc_bench sys/ffs/ffs sys/ffs/mfs
+UPC 23:20:33 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+UPC 23:20:33 ncpu 4 physmem 2130706432
+UPC 23:20:33 upc active 
+UPC 23:20:33 REGRESS sys/uvm/upc
 sd2 at scsibus3 targ 1 lun 0: <OpenBSD, UPC isolation, 0001>
 sd2: 16MB, 512 bytes/sector, 32768 sectors
 sd2(vscsi0:1:0): Check Condition (error 0x70) on opcode 0x2a
@@ -135,52 +135,117 @@ sd2 at scsibus3 targ 1 lun 0: <OpenBSD, UPC isolation, 0001>
      ASC/ASCQ: Write Error
 upc: /dev/sd2c dev 4,130 inode 3 offset 32768: writeback error 5
 sd2 detached
-  FAIL sys/uvm/upc/indirect/run-order
-UPC 23:01:16 PASS regress sys/uvm/upc
-UPC 23:01:16 REGRESS sys/kern/msync_file
-UPC 23:01:16 PASS regress sys/kern/msync_file
-UPC 23:01:16 REGRESS sys/kern/vnode_recycle
-UPC 23:01:16 PASS regress sys/kern/vnode_recycle
-UPC 23:01:16 REGRESS sys/kern/upc_bench
-UPC 23:01:41 PASS regress sys/kern/upc_bench
-UPC 23:01:41 REGRESS sys/ffs/ffs
+  SUCCESS sys/uvm/upc/isolation/isolation
+  SUCCESS sys/uvm/upc/isolation/cluster
+  SUCCESS sys/uvm/upc/isolation/snapshot
+  SUCCESS sys/uvm/upc/isolation/syncwrite
+  FAIL sys/uvm/upc/indirect/run-order
+  SUCCESS sys/uvm/upc/indirect/run-image
+  SUCCESS sys/uvm/upc/observe/wired
+UPC 23:20:42 FAIL regress sys/uvm/upc exit 0, 1 failed
+>>>               /mnt/t/order-571748.o:(trial)
+cc: error: linker command failed with exit code 1 (use -v to see invocation)
+*** Error 1 in indirect (Makefile:18 'order')
+FAILED
+
+==== run-image ====
+cc -O2 -pipe  -g  -MD -MP  -I/usr/src/regress/sys/uvm/upc/indirect/../../../../../sys -c image.c
+cc   -o indirect-image image.o 
+sh /usr/src/regress/sys/uvm/upc/indirect/run-image.sh ./indirect-image
+/dev/rvnd0c: 32.0MB in 65536 sectors of 512 bytes
+4 cylinder groups of 8.00MB, 1024 blocks, 2048 inodes each
+super-block backups (for fsck -b #) at:
+ 32, 16416, 32800, 49184,
+FFS1: both raw indirect children and data visible at provider return; remount matched
+/dev/rvnd0c: 32.0MB in 65536 sectors of 512 bytes
+4 cylinder groups of 8.00MB, 1024 blocks, 2048 inodes each
+super-block backups (for fsck -b #) at:
+ 144, 16528, 32912, 49296,
+FFS2: both raw indirect children and data visible at provider return; remount matched
+
+===> observe
+==== run-regress-wired ====
+cc -O2 -pipe  -g -Wall -Wpointer-arith -Wuninitialized -Wstrict-prototypes -Wmissing-prototypes -Wunused -Wsign-compare -Wshadow  -MD -MP  -c observe.c
+cc   -o observe observe.o 
+/usr/src/regress/sys/uvm/upc/observe/observe wired /mnt/t
+UPC initial resident=15023 dirty=18 writeback=0 errors=4 waits=0 reclaimed=0
+UPC wired-dirty resident=15039 dirty=23 writeback=4 errors=4 waits=0 reclaimed=0
+UPC wired-synced resident=15039 dirty=17 writeback=0 errors=4 waits=0 reclaimed=0
+UPC unwired-synced resident=15039 dirty=0 writeback=0 errors=4 waits=0 reclaimed=0
+UPC 23:20:42 REGRESS sys/kern/msync_file
+  SUCCESS sys/kern/msync_file/msync_file
+UPC 23:20:43 PASS regress sys/kern/msync_file (skipped 0)
+UPC 23:20:43 REGRESS sys/kern/vnode_recycle
+  SUCCESS sys/kern/vnode_recycle/vnode_recycle
+UPC 23:20:43 PASS regress sys/kern/vnode_recycle (skipped 0)
+UPC 23:20:43 REGRESS sys/kern/upc_bench
+  SUCCESS sys/kern/upc_bench/run-smoke
+UPC 23:21:08 PASS regress sys/kern/upc_bench (skipped 0)
+UPC 23:21:08 REGRESS sys/ffs/ffs
 
-/mnt/regress-ffs/fstest_59657283e4b45b593d19e53956950615: write failed, file system is full
+/mnt/regress-ffs/fstest_7b342046da0db1090bf97090379b3482: write failed, file system is full
 
-/mnt/regress-ffs/fstest_dae44dc7819d497173be0e28bb7138d7: create/symlink failed, no inodes free
+/mnt/regress-ffs/fstest_9785a5e031ea4d40a13a9f94105fe435: create/symlink failed, no inodes free
 
-/mnt/regress-ffs/fstest_d781250082fd4fbe8f0c3048fbd11341: create/symlink failed, no inodes free
+/mnt/regress-ffs/fstest_d1785f93801e1888256907135c4c935b: create/symlink failed, no inodes free
 
-/mnt/regress-ffs/fstest_53755bfe027169c043e8355027f093cd: create/symlink failed, no inodes free
+/mnt/regress-ffs/fstest_c7d3826ed10f8c1cc71577a9eb9d5864: create/symlink failed, no inodes free
 
-/mnt/regress-ffs/fstest_02ba24b2a28f0aad0517484b3314fd2e: create/symlink failed, no inodes free
-UPC 23:05:11 PASS regress sys/ffs/ffs
-UPC 23:05:11 REGRESS sys/ffs/mfs
+/mnt/regress-ffs/fstest_db7f984136691d6294e29bcf34916f90: create/symlink failed, no inodes free
+  SUCCESS sys/ffs/ffs/run-chflags
+  SUCCESS sys/ffs/ffs/run-chmod
+  SUCCESS sys/ffs/ffs/run-chown
+  SUCCESS sys/ffs/ffs/run-link
+  SUCCESS sys/ffs/ffs/run-mkdir
+  SUCCESS sys/ffs/ffs/run-mkfifo
+  SUCCESS sys/ffs/ffs/run-open
+  SUCCESS sys/ffs/ffs/run-rename
+  SUCCESS sys/ffs/ffs/run-rmdir
+  SUCCESS sys/ffs/ffs/run-symlink
+  SUCCESS sys/ffs/ffs/run-truncate
+  SUCCESS sys/ffs/ffs/run-unlink
+UPC 23:24:37 PASS regress sys/ffs/ffs (skipped 0)
+UPC 23:24:37 REGRESS sys/ffs/mfs
 
-/mnt/regress-mfs/fstest_aabba61fb172af45c0ac718c43d97b7e: write failed, file system is full
+/mnt/regress-mfs/fstest_0cebc02528232daf7c1c73bfcf918c97: write failed, file system is full
 
-/mnt/regress-mfs/fstest_a7b37dae5b12725a64880464f0786ceb: create/symlink failed, no inodes free
+/mnt/regress-mfs/fstest_b2c380e9d98068c803aa132345d331a1: create/symlink failed, no inodes free
 
-/mnt/regress-mfs/fstest_bda0eff1f0229a5d398527a19def76f1: create/symlink failed, no inodes free
+/mnt/regress-mfs/fstest_54dcea1cd56df7f81b93a8bf89025a78: create/symlink failed, no inodes free
 
-/mnt/regress-mfs/fstest_b5ca6199a0285b5249d2d62f4bec8bd8: create/symlink failed, no inodes free
+/mnt/regress-mfs/fstest_9d624162c380a089f32a8fa43f8f3554: create/symlink failed, no inodes free
 
-/mnt/regress-mfs/fstest_d82e7232cdfea38d872318d01bceea0f: create/symlink failed, no inodes free
-UPC 23:08:20 PASS regress sys/ffs/mfs
-  vmstat <        3186 resident file cache pages
+/mnt/regress-mfs/fstest_de91f47a8659c2a869253b5af5d60c24: create/symlink failed, no inodes free
+  SUCCESS sys/ffs/mfs/run-chflags
+  SUCCESS sys/ffs/mfs/run-chmod
+  SUCCESS sys/ffs/mfs/run-chown
+  SUCCESS sys/ffs/mfs/run-link
+  SUCCESS sys/ffs/mfs/run-mkdir
+  SUCCESS sys/ffs/mfs/run-mkfifo
+  SUCCESS sys/ffs/mfs/run-open
+  SUCCESS sys/ffs/mfs/run-rename
+  SUCCESS sys/ffs/mfs/run-rmdir
+  SUCCESS sys/ffs/mfs/run-symlink
+  SUCCESS sys/ffs/mfs/run-truncate
+  SUCCESS sys/ffs/mfs/run-unlink
+UPC 23:27:46 PASS regress sys/ffs/mfs (skipped 0)
+  vmstat <        3180 resident file cache pages
   vmstat <          46 file pages charged to dirty budget
-  vmstat >       15616 resident file cache pages
+  vmstat >       16357 resident file cache pages
   vmstat >           1 file pages charged to dirty budget
   vmstat <           0 file writeback errors
   vmstat >           4 file writeback errors
-  vmstat <        1677 resident executable file pages
-  vmstat <        1509 resident other file pages
-  vmstat >       12843 resident executable file pages
-  vmstat >        2773 resident other file pages
-UPC 23:08:20 END rc=0
+  vmstat <        1673 resident executable file pages
+  vmstat <        1507 resident other file pages
+  vmstat >       13249 resident executable file pages
+  vmstat >        3108 resident other file pages
+UPC 23:27:46 END rc=1
 starting local daemons: cron.
-Fri Dec 11 23:08:21 PST 2026
+Fri Dec 11 23:27:46 PST 2026
 
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 
 ==== host fsck_ffs -fn ====
 ** /dev/rvnd2a (NO WRITE)
 ** File system is already clean

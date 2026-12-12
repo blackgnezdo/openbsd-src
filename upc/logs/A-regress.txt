@@ -1,0 +1,37 @@
+== phase regress
+  UPC 23:20:33 BEGIN regress sys/uvm/upc sys/kern/msync_file sys/kern/vnode_recycle sys/kern/upc_bench sys/ffs/ffs sys/ffs/mfs
+  UPC 23:20:33 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 23:20:33 ncpu 4 physmem 2130706432
+  UPC 23:20:33 upc active 
+  UPC 23:20:33 REGRESS sys/uvm/upc
+    FAIL sys/uvm/upc/indirect/run-order
+  UPC 23:20:42 FAIL regress sys/uvm/upc exit 0, 1 failed
+  FAILED
+  UPC initial resident=15023 dirty=18 writeback=0 errors=4 waits=0 reclaimed=0
+  UPC wired-dirty resident=15039 dirty=23 writeback=4 errors=4 waits=0 reclaimed=0
+  UPC wired-synced resident=15039 dirty=17 writeback=0 errors=4 waits=0 reclaimed=0
+  UPC unwired-synced resident=15039 dirty=0 writeback=0 errors=4 waits=0 reclaimed=0
+  UPC 23:20:42 REGRESS sys/kern/msync_file
+  UPC 23:20:43 PASS regress sys/kern/msync_file (skipped 0)
+  UPC 23:20:43 REGRESS sys/kern/vnode_recycle
+  UPC 23:20:43 PASS regress sys/kern/vnode_recycle (skipped 0)
+  UPC 23:20:43 REGRESS sys/kern/upc_bench
+  UPC 23:21:08 PASS regress sys/kern/upc_bench (skipped 0)
+  UPC 23:21:08 REGRESS sys/ffs/ffs
+  UPC 23:24:37 PASS regress sys/ffs/ffs (skipped 0)
+  UPC 23:24:37 REGRESS sys/ffs/mfs
+  UPC 23:27:46 PASS regress sys/ffs/mfs (skipped 0)
+  UPC 23:27:46 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=regress fsck=clean log=/home/claude/upc-kasan/upc/logs/A-regress.log
