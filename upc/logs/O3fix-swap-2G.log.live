@@ -113,3 +113,47 @@ UPC 10:54:35 hb  3  60   28M   1570M 26559   0   0   0   0   0 2289   4 1307 371
 UPC 10:55:05 hb  1  64 2055M      0M 18254 1272   5 755   0 19125 692 259 3267 14045 6479  4 66 30
 UPC 10:55:35 hb  5  62 2075M      0M 11130 1118 323 662   0 29340 1047 423 4422 11432 9339  5 70 25
 UPC 10:56:06 hb 10  57 2091M      0M 7944 948 347 681   0 30740 980 427 4700 10225 9965  5 72 23
+UPC 10:56:37 hb  7  60 2046M      0M 6215 1010 354 624   0 32454 931 508 4842  9519 13823  6 74 20
+UPC 10:57:08 hb  3  64 1948M      0M 5149 926 375 625   0 33012 933 499 5034  9133 13581  6 74 20
+UPC 10:57:39 hb  8  59 2063M      0M 4409 912 381 619   0 33882 916 501 5118  8827 14466  6 75 19
+UPC 10:58:09 hb  2  63 2064M     20M 3905 905 404 614   0 33947 942 489 5170  8562 14458  6 75 19
+UPC 10:58:41 hb  7  60 2087M      0M 3489 858 404 599   0 34507 926 477 5176  8355 14837  6 76 18
+UPC 10:59:11 hb  6  61 2074M      0M 3197 876 439 634   0 35134 986 485 5259  8201 14504  6 76 18
+UPC 10:59:41 hb  8  59 2079M      0M 2938 812 436 626   0 34723 968 476 5277  8077 14846  6 76 18
+UPC 11:00:12 hb  4  63 2068M      0M 2774 795 452 643   0 34966 996 484 5340  8024 14601  6 76 18
+UPC 11:00:43 hb  9  58 2078M      0M 2596 776 460 640   0 35727 1005 464 5390  7968 14392  6 76 18
+UPC 11:01:14 hb  5  62 2069M      0M 2457 788 479 632   0 36841 1038 466 5422  7893 14166  6 76 18
+UPC 11:01:44 hb  4  63 2092M      0M 2338 803 491 629   0 37171 1056 476 5467  7869 14454  6 76 18
+UPC 11:02:15 hb  9  58 2064M      0M 2223 802 495 637   0 37333 1062 478 5497  7847 14648  6 76 18
+UPC 11:02:45 hb  2  64 2033M      1M 2139 774 511 635   0 37742 1088 476 5550  7838 14533  6 76 18
+UPC 11:03:17 hb  5  62 2058M      0M 2049 758 513 651   0 38071 1090 469 5565  7789 14357  6 76 18
+UPC 11:03:48 hb  7  60 2018M      0M 1977 751 521 661   0 38307 1100 467 5598  7763 14270  6 76 18
+UPC 11:04:18 hb  7  60 2079M      5M 1913 751 526 684   0 38441 1109 478 5631  7735 14334  6 76 18
+  OK memhog W 692 passes
+UPC 11:04:37 PASS memhog-W
+smr: dispatch took 2.219961s
+UPC 11:04:37 hog: OK memhog H held 1828 MB gen 1
+  vmstat <      402900 pages free
+  vmstat >      404352 pages free
+  vmstat <       14668 resident file cache pages
+  vmstat <           7 file pages charged to dirty budget
+  vmstat >         424 resident file cache paguvme_msap
+e nt _valmlocs: outtat o f >sta   ti c  m a p   en t r1ie s
+file pages charged to dirty budget
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12561 resident executable file pages
+  vmstat <        2107 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >     4282132 waits for file dirty budget
+  vmstat >     1168087 clean file pages reclaimed
+  vmstat >         235 resident executable file pages
+  vmstat >         189 resident other file pages
+  vmstat >      572422 file pages read back within 30 seconds
+  vmstat >     1168087 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >      282823 number of times the pagedaemon scanned for free pages
+  vmstat >     1743518 pages freed by pagedaemon
+UPC 11:04:38 END rc=0
