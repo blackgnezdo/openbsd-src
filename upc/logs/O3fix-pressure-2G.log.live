@@ -109,3 +109,35 @@ UPC 10:33:22 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
 UPC 10:33:22 hb  2  60   30M   1569M 26588   0   0   0   0   0 2370   4 1311 37145 4202  3 20 78
 uvm_mapent_alloc: out of static map entries
 UPC 10:33:53 hb  7  60    3M      0M 17292 1159   0   0   0 64089 696 1371 2676 12543 15580  2 67 30
+UPC 10:34:28 hb  6  61    4M      1M 10133 640   0   0   0 109595 390 867 1666  6860 15246  1 61 37
+UVM: pid 94142 (vmstat), uid 0 killed: out of swap
+Killed 
+UPC 10:43:49 hb 
+  OK memhog W 12 passes
+UPC 10:43:49 PASS memhog-W
+smr: dispatch took 2.040104s
+UPC 10:43:51 hog: OK memhog H held 1604 MB gen 0
+  UVM: pid 94142 (vmstat), uid 0 killed: out of swap
+  vmstat <      402916 pages free
+  vmstat >      410069 pages free
+  vmstat <       14672 resident file cache pages
+  vmstat <           7 file pages charged to dirty budget
+  vmstat >        1033 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12562 resident executable file pages
+  vmstat <        2110 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >      151666 waits for file dirty budget
+  vmstat >      612833 clean file pages reclaimed
+  vmstat >         231 resident executable file pages
+  vmstat >         802 resident other file pages
+  vmstat >       46904 file pages read back within 30 seconds
+  vmstat >      612830 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >      203269 number of times the pagedaemon scanned for free pages
+  vmstat >      612881 pages freed by pagedaemon
+UPC 10:43:51 END rc=0

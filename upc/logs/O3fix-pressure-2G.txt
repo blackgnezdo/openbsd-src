@@ -1,0 +1,27 @@
+== phase pressure
+  UPC 10:33:15 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 10:33:15 kernel OpenBSD 8.0-current (AO) #0: Sat Dec 12 10:19:30 PST 2026 (AO)
+  UPC 10:33:15 ncpu 4 physmem 2130706432
+  UPC 10:33:15 upc active 
+  UPC 10:33:22 swap off /dev/sd0b
+  UPC 10:33:22 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 10:33:22 hb  2  60   30M   1569M 26588   0   0   0   0   0 2370   4 1311 37145 4202  3 20 78
+  UPC 10:33:53 hb  7  60    3M      0M 17292 1159   0   0   0 64089 696 1371 2676 12543 15580  2 67 30
+  UPC 10:34:28 hb  6  61    4M      1M 10133 640   0   0   0 109595 390 867 1666  6860 15246  1 61 37
+  UPC 10:43:49 hb 
+  UPC 10:43:49 PASS memhog-W
+  UPC 10:43:51 hog: OK memhog H held 1604 MB gen 0
+  UPC 10:43:51 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=AO suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-pressure-2G.log

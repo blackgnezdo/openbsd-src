@@ -1,3 +1,4 @@
 19:20:12 tree ea520be89c33c92ea52451786026453aeb7c79b9 = 63e8b8ae9be (AF) + O3 fix.diff (4a13c4cfd)
 19:22:45 negtest: rc=0 == summary: 29 cases, 29 passed, 0 failed == STATUS: PASS 
 19:33:06 O3fix-pressure-768M: UPCRUN STATUS: PASS kern=AO suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-pressure-768M.log hog: MEMHOG 444 killed: out of swap killed: out of swap 
+19:43:55 O3fix-pressure-2G: UPCRUN STATUS: PASS kern=AO suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-pressure-2G.log killed: out of swap killed: out of swap 
