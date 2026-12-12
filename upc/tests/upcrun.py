@@ -56,7 +56,7 @@ def sync_tree():
     tar = subprocess.Popen(["tar", "-C", HERE, "-cf", "-", "suites", "progs"],
                            stdout=subprocess.PIPE)
     subprocess.run(remote.ssh_argv(
-        f"mkdir -p {HOME_DIR}/disks {HOME_DIR}/t && rm -rf {HOME_DIR}/t/* && "
+        f"rm -rf {HOME_DIR}/t && mkdir -p {HOME_DIR}/disks {HOME_DIR}/t && "
         f"tar -C {HOME_DIR}/t -xf -"), stdin=tar.stdout, check=True)
     tar.wait()
 

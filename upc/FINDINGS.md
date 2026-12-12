@@ -1,6 +1,9 @@
-# UPC under KASAN: findings
+# UPC under KASAN: findings and KASAN adaptation notes
 
-## F1. KASAN false positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
+UPC findings: none yet. Entries marked "KASAN adaptation" are changes to our
+KASAN port needed to run UPC, still being verified by the runtime tests.
+
+## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
 
 - Test: `bin/kasan cycle` of A (KASAN_SYZKALLER = KASAN + WITNESS + option UPC),
   first file read during boot (ttyflags). Log: logs/cycle-A-witness.txt.

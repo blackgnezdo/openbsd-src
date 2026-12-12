@@ -1,0 +1,12 @@
+saved AW
+stage-image: staged
+07:55:58 A-setup: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:55:59 A-regress: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:55:59 A-fsxmatrix: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:55:59 A-stress: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:55:59 A-crash: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:55:59 A-wberr: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:55:59 A-pressure-768M: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:55:59 A-pressure-2G: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:56:00 A-nfs: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+07:56:00 AW-stress: subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
