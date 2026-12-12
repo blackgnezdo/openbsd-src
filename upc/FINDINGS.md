@@ -117,6 +117,13 @@ Note: as for U3, the "upcenable=0" half of logs/A-nfs.log was still LOGICAL
 mode, so both halves are LOGICAL. Real mode 0 and mode 1 reruns are queued
 (logs/A-nfs-mode{0,1}.log).
 
+B (UPC patch, option off; stock NFS both passes): fsx x4, warmread rw and
+trunc, redirty all PASS with no EIO/EAGAIN/signal (logs/B-nfs.log). B fails
+only truncmap shrinkgrow, redirty's cold verify and upc_bench: the
+mmap/write coherence gaps stock OpenBSD is expected to show (truncmap and
+redirty fail on stock home too). So the EIO/EAGAIN/SIGBUS failures point at
+LOGICAL mode.
+
 With upcenable=1 and 0, all 4 fsx instances fail at once (read EIO; two die
 of SIGBUS), warmread pread/fstat get EAGAIN, redirty dies of SIGSEGV;
 truncmap and upc_bench pass (logs/A-nfs.log). Reruns on B and C queued

@@ -1,0 +1,69 @@
+== phase nfs
+  UPC 02:46:14 BEGIN nfs modes='1 0'
+  UPC 02:46:14 kernel OpenBSD 8.0-current (B) #0: Fri Dec 11 22:55:41 PST 2026 (B)
+  UPC 02:46:14 ncpu 4 physmem 2130706432
+  UPC 02:46:14 upc inactive 
+  UPC 02:46:17 MODE upcenable=1 (nfs-logical)
+  UPC 02:46:32 PASS nfs1 fsx.0
+  UPC 02:46:32 PASS nfs1 fsx.1
+  UPC 02:46:32 PASS nfs1 fsx.2
+  UPC 02:46:32 PASS nfs1 fsx.3
+  UPC 02:46:32 RUN nfs1-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m1
+  UPC 02:48:02 PASS nfs1-warmread
+  UPC 02:48:02 RUN nfs1-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m1
+  UPC 02:49:32 PASS nfs1-warmread-trunc
+  UPC 02:49:32 RUN nfs1-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+  UPC 02:51:02 PASS nfs1-redirty
+  UPC 02:51:02 RUN nfs1-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m1
+    FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+  UPC 02:51:02 FAIL nfs1-truncmap exit 1
+  FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+  UPC 02:51:02 RUN nfs1-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+    FAIL redirty verify: /mnt/n/m1/redirty.dat offset 169848 (slot 21231, read): expected 0x52ef0000000002 observed 0x52ef0000000001
+  UPC 02:51:02 FAIL nfs1-redirty-R exit 1
+  FAIL redirty verify: /mnt/n/m1/redirty.dat offset 169848 (slot 21231, read): expected 0x52ef0000000002 observed 0x52ef0000000001
+  UPC 02:51:02 RUN nfs1-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m1
+    FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 02:51:02 FAIL nfs1-truncmap-R exit 1
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 02:51:02 FAIL nfs1 upc_bench
+  FAILED
+  UPC 02:51:02 MODE upcenable=0 (nfs-buffer)
+  UPC 02:51:16 PASS nfs0 fsx.0
+  UPC 02:51:16 PASS nfs0 fsx.1
+  UPC 02:51:16 PASS nfs0 fsx.2
+  UPC 02:51:16 PASS nfs0 fsx.3
+  UPC 02:51:16 RUN nfs0-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m0
+  UPC 02:52:46 PASS nfs0-warmread
+  UPC 02:52:46 RUN nfs0-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m0
+  UPC 02:54:16 PASS nfs0-warmread-trunc
+  UPC 02:54:16 RUN nfs0-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+  UPC 02:55:47 PASS nfs0-redirty
+  UPC 02:55:47 RUN nfs0-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m0
+    FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+  UPC 02:55:47 FAIL nfs0-truncmap exit 1
+  FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+  UPC 02:55:47 RUN nfs0-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+    FAIL redirty verify: /mnt/n/m0/redirty.dat offset 650360 (slot 81295, read): expected 0x13d8f0000000004 observed 0x13d8f0000000003
+  UPC 02:55:47 FAIL nfs0-redirty-R exit 1
+  FAIL redirty verify: /mnt/n/m0/redirty.dat offset 650360 (slot 81295, read): expected 0x13d8f0000000004 observed 0x13d8f0000000003
+  UPC 02:55:47 RUN nfs0-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m0
+    FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 02:55:47 FAIL nfs0-truncmap-R exit 1
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 02:56:08 PASS nfs0 upc_bench
+  UPC 02:59:44 PASS regress sys/ffs/nfs
+  UPC 02:59:44 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+15 files, 8946 used, 1003773 free (29 frags, 125468 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=B suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/B-nfs.log

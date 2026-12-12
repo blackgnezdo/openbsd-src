@@ -109,3 +109,76 @@ UPC 02:46:32 PASS nfs1 fsx.1
 UPC 02:46:32 PASS nfs1 fsx.2
 UPC 02:46:32 PASS nfs1 fsx.3
 UPC 02:46:32 RUN nfs1-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m1
+  OK warmread rw 345992
+UPC 02:48:02 PASS nfs1-warmread
+UPC 02:48:02 RUN nfs1-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m1
+  OK warmread trunc 1536480
+UPC 02:49:32 PASS nfs1-warmread-trunc
+UPC 02:49:32 RUN nfs1-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+  OK redirty run 569462
+UPC 02:51:02 PASS nfs1-redirty
+UPC 02:51:02 RUN nfs1-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m1
+  OK truncmap sigbus 1
+  FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+UPC 02:51:02 FAIL nfs1-truncmap exit 1
+OK truncmap sigbus 1
+FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+UPC 02:51:02 RUN nfs1-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+  FAIL redirty verify: /mnt/n/m1/redirty.dat offset 169848 (slot 21231, read): expected 0x52ef0000000002 observed 0x52ef0000000001
+UPC 02:51:02 FAIL nfs1-redirty-R exit 1
+FAIL redirty verify: /mnt/n/m1/redirty.dat offset 169848 (slot 21231, read): expected 0x52ef0000000002 observed 0x52ef0000000001
+UPC 02:51:02 RUN nfs1-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m1
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+UPC 02:51:02 FAIL nfs1-truncmap-R exit 1
+FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+UPC 02:51:02 FAIL nfs1 upc_bench
+==== run-smoke ====
+sh /usr/src/regress/sys/kern/upc_bench/run-regress.sh /usr/src/regress/sys/kern/upc_bench /mnt/n/m1  nfs-logical
+bench-scope: nfs-logical requires an observable UPC capability
+*** Error 1 in . (Makefile:37 'run-smoke')
+FAILED
+*** Error 1 in /usr/src/regress/sys/kern/upc_bench (<bsd.regress.mk>:105 'regress': if make -C /usr/src/regress/sys/kern/upc_bench run-smoke...)
+sysctl: third level name upcenable in vfs.nfs.upcenable is invalid
+UPC 02:51:02 MODE upcenable=0 (nfs-buffer)
+UPC 02:51:16 PASS nfs0 fsx.0
+UPC 02:51:16 PASS nfs0 fsx.1
+UPC 02:51:16 PASS nfs0 fsx.2
+UPC 02:51:16 PASS nfs0 fsx.3
+UPC 02:51:16 RUN nfs0-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m0
+  OK warmread rw 343934
+UPC 02:52:46 PASS nfs0-warmread
+UPC 02:52:46 RUN nfs0-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m0
+  OK warmread trunc 1459320
+UPC 02:54:16 PASS nfs0-warmread-trunc
+UPC 02:54:16 RUN nfs0-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+  OK redirty run 518709
+UPC 02:55:47 PASS nfs0-redirty
+UPC 02:55:47 RUN nfs0-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m0
+  OK truncmap sigbus 1
+  FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+UPC 02:55:47 FAIL nfs0-truncmap exit 1
+OK truncmap sigbus 1
+FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+UPC 02:55:47 RUN nfs0-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+  FAIL redirty verify: /mnt/n/m0/redirty.dat offset 650360 (slot 81295, read): expected 0x13d8f0000000004 observed 0x13d8f0000000003
+UPC 02:55:47 FAIL nfs0-redirty-R exit 1
+FAIL redirty verify: /mnt/n/m0/redirty.dat offset 650360 (slot 81295, read): expected 0x13d8f0000000004 observed 0x13d8f0000000003
+UPC 02:55:47 RUN nfs0-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m0
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+UPC 02:55:47 FAIL nfs0-truncmap-R exit 1
+FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+UPC 02:56:08 PASS nfs0 upc_bench
+
+/mnt/regress-nfs-client/fstest_767cad9f275e38a9b8ee7ca9d9c4dda7: write failed, file system is full
+
+/mnt/regress-nfs-client/fstest_c2dff8139e81edcf3d9789cd9d868e1b: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_11900e0671111f8a48cfdb2dd4b63e57: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_80e2897d3d3f799161a1420d55224be6: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_b2cacaab3c97272f8413a1a1381b7ee4: create/symlink failed, no inodes free
+UPC 02:59:44 PASS regress sys/ffs/nfs
+UPC 02:59:44 END rc=1
+starting local daemons: cron.
+Sat Dec 12 02:59:44 PST 2026
