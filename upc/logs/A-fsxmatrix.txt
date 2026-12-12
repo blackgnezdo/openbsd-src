@@ -1,12 +1,56 @@
-zsh:1: no matches found: /home/greg/upck/t/*
-Traceback (most recent call last):
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 211, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 139, in main
-    sync_tree()
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 58, in sync_tree
-    subprocess.run(remote.ssh_argv(
-  File "/usr/lib/python3.12/subprocess.py", line 571, in run
-    raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+== phase fsxmatrix
+  UPC 23:08:31 BEGIN fsxmatrix fs='ffs16k ffs4k mfs' cells='default nommap flush sync reopen big' N=20000 P=4
+  UPC 23:08:31 kernel OpenBSD 8.0-current (A) #0: Fri Dec 11 22:52:45 PST 2026 (A)
+  UPC 23:08:31 ncpu 4 physmem 2130706432
+  UPC 23:08:31 upc active 
+  UPC 23:08:33 PASS fsx ffs16k/default
+  UPC 23:08:34 PASS fsx ffs16k/nommap
+  FAULT: panic:
+== failure summary ==
+panic: kernel diagnostic assertion "(pg[i].pg_flags & PQ_FREE) == 0 && VALID_FLAGS(pg[i].pg_flags)" failed: file "/home/greg/upck/tree/A/sys/uvm/uvm_pmemrange.c", line 1321
+Stopped at      db_enter+0x9:   popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+ 489920  88816      0         0x3          0    0  fsx
+ 486641   6189      0         0x3          0    2  fsx
+ 150867  70317      0         0x3          0    1  fsx
+* 56072  79713      0     0x14000      0x200    3  upcread
+db_enter() at db_enter+0x9
+panic(ffffffff84306e60) at panic+0x18f
+__assert(ffffffff83dca8c0,ffffffff83dca8e0,529,ffffffff83dcafe0) at __assert+0x48
+uvm_pmr_freepages(fffffd80099c9b80,1) at uvm_pmr_freepages+0x492
+uvm_page_ref_drop(fffffd80099c9b80,0) at uvm_page_ref_drop+0xdc
+uvm_pagefree(fffffd80099c9b80) at uvm_pagefree+0xdb
+uvm_pc_read_finish(ffffffff84972e60,0) at uvm_pc_read_finish+0x29a
+uvm_pc_read_worker(ffffffff84972e60) at uvm_pc_read_worker+0x204
+taskq_thread(ffff800000111600) at taskq_thread+0x167
+end trace frame: 0x0, count: 6
+
+== symbolized backtrace ==
+  db_enter+0x9                 /home/greg/upck/tree/A/sys/arch/amd64/amd64/db_interface.c:462
+  panic+0x18f                  /home/greg/upck/tree/A/sys/kern/subr_prf.c:227
+  __assert+0x48                /home/greg/upck/tree/A/sys/kern/subr_prf.c:157
+  uvm_pmr_freepages+0x492      /home/greg/upck/tree/A/sys/uvm/uvm_pmemrange.c:1312
+  uvm_page_ref_drop+0xdc       /home/greg/upck/tree/A/sys/uvm/uvm_page.c:556
+  uvm_pagefree+0xdb            /home/greg/upck/tree/A/sys/uvm/uvm_page.c:1741
+  uvm_pc_read_finish+0x29a     /home/greg/upck/tree/A/sys/uvm/uvm_pc_read.c:504
+  uvm_pc_read_worker+0x204     /home/greg/upck/tree/A/sys/uvm/uvm_pc_read.c:442
+  taskq_thread+0x167           /home/greg/upck/tree/A/sys/kern/kern_task.c:473
+
+== host fsck_ffs -fn ==
+
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+FREE BLK COUNT(S) WRONG IN SUPERBLK
+SALVAGE? no
+
+SUMMARY INFORMATION BAD
+SALVAGE? no
+
+BLK(S) MISSING IN BIT MAPS
+SALVAGE? no
+
+13 files, 653 used, 2028059 free (11 frags, 253506 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/A-fsxmatrix.log

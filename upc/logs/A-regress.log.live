@@ -142,3 +142,39 @@ UPC 23:01:16 PASS regress sys/kern/vnode_recycle
 UPC 23:01:16 REGRESS sys/kern/upc_bench
 UPC 23:01:41 PASS regress sys/kern/upc_bench
 UPC 23:01:41 REGRESS sys/ffs/ffs
+
+/mnt/regress-ffs/fstest_59657283e4b45b593d19e53956950615: write failed, file system is full
+
+/mnt/regress-ffs/fstest_dae44dc7819d497173be0e28bb7138d7: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_d781250082fd4fbe8f0c3048fbd11341: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_53755bfe027169c043e8355027f093cd: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_02ba24b2a28f0aad0517484b3314fd2e: create/symlink failed, no inodes free
+UPC 23:05:11 PASS regress sys/ffs/ffs
+UPC 23:05:11 REGRESS sys/ffs/mfs
+
+/mnt/regress-mfs/fstest_aabba61fb172af45c0ac718c43d97b7e: write failed, file system is full
+
+/mnt/regress-mfs/fstest_a7b37dae5b12725a64880464f0786ceb: create/symlink failed, no inodes free
+
+/mnt/regress-mfs/fstest_bda0eff1f0229a5d398527a19def76f1: create/symlink failed, no inodes free
+
+/mnt/regress-mfs/fstest_b5ca6199a0285b5249d2d62f4bec8bd8: create/symlink failed, no inodes free
+
+/mnt/regress-mfs/fstest_d82e7232cdfea38d872318d01bceea0f: create/symlink failed, no inodes free
+UPC 23:08:20 PASS regress sys/ffs/mfs
+  vmstat <        3186 resident file cache pages
+  vmstat <          46 file pages charged to dirty budget
+  vmstat >       15616 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 file writeback errors
+  vmstat >           4 file writeback errors
+  vmstat <        1677 resident executable file pages
+  vmstat <        1509 resident other file pages
+  vmstat >       12843 resident executable file pages
+  vmstat >        2773 resident other file pages
+UPC 23:08:20 END rc=0
+starting local daemons: cron.
+Fri Dec 11 23:08:21 PST 2026
