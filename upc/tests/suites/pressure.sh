@@ -19,8 +19,18 @@ memhog -H -t $PR_T > /tmp/hog.out 2>&1 &
 hp=$!
 ( while :; do say "hb $(vmstat | tail -1)"; sleep 30; done ) &
 hb=$!
+if [ -n "$PR_PS" ]; then
+	# sampler: memhog and top-RSS processes, and each new kill, every 5 s
+	( n=0; while :; do
+		say "ps $(ps -axmo pid,rss,wchan,comm | awk 'NR>1 && (NR<=6 || /memhog|tail|vmstat|sleep/)' | tr -s ' ' | tr '\n' ';')"
+		k=$(dmesg | grep -c 'killed: out of swap')
+		[ $k -gt $n ] && { dmesg | grep 'killed: out of swap' | tail -$((k - n)) | while read l; do say "KILL $l"; done; n=$k; }
+		sleep 5
+	done ) &
+	ps_pid=$!
+fi
 run memhog-W memhog -W -t $PR_T -j $PR_J -z $PR_Z $M
-kill $hp $hb 2>/dev/null; wait $hp; say "hog: $(tail -1 /tmp/hog.out)"
+kill $hp $hb $ps_pid 2>/dev/null; wait $hp; say "hog: $(tail -1 /tmp/hog.out)"
 dmesg | grep -iE "out of memory|killed|oom|uvm_fault" | tail -5 | sed 's/^/  /'
 vmstat -s > /tmp/vmstat.after
 diff /tmp/vmstat.before /tmp/vmstat.after | grep -iE "file|dirty|writeback|free" | sed 's/^/  vmstat /'

@@ -95,7 +95,13 @@ HANG_CMDS = ["show panic", "ps", "show all locks", "show uvmexp", "show bcstats"
              "mach ddbcpu 3", "trace"]
 
 
-def boot_hang(bdir, timeout, markers, cpus=1):
+STALL_CMDS = ["ps", "show uvmexp", "trace", "mach ddbcpu 1", "trace",
+              "mach ddbcpu 2", "trace", "mach ddbcpu 3", "trace",
+              "mach ddbcpu 0"]
+HB_RE = re.compile(r"UPC \d\d:\d\d:\d\d (hb|ps) ")
+
+
+def boot_hang(bdir, timeout, markers, cpus=1, stall=0, stall_max=3):
     """vm.boot, but on a timeout break into ddb (cu ~#, needs
     ddb.console=1) and record ps, uvmexp and each CPU's trace first."""
     import pexpect
@@ -116,8 +122,34 @@ def boot_hang(bdir, timeout, markers, cpus=1):
             except (pexpect.TIMEOUT, pexpect.EOF):
                 break
     try:
-        i = child.expect([re.compile(markers), pexpect.TIMEOUT, pexpect.EOF],
-                         searchwindowsize=4096)
+        deadline = time.time() + timeout
+        seen_hb, stalls = False, 0
+        while True:
+            left = deadline - time.time()
+            wait = min(left, stall) if (stall and seen_hb) else left
+            i = child.expect([re.compile(markers), pexpect.TIMEOUT,
+                              pexpect.EOF, HB_RE],
+                             searchwindowsize=4096, timeout=max(wait, 1))
+            if i == 3:
+                text += [child.before, child.after]
+                seen_hb = True
+                continue
+            if (i == 1 and stall and seen_hb and time.time() < deadline
+                    and stalls < stall_max):
+                stalls += 1
+                text.append(child.before)
+                text.append("\n==== UPCRUN STALL %d: no hb/ps line in %ds, "
+                            "ddb then continue ====\n" % (stalls, stall))
+                child.send("\r~~#")
+                drain(10)
+                for c in STALL_CMDS:
+                    child.send(c + "\r")
+                    drain(15)
+                child.send("c\r")
+                drain(3)
+                text.append("\n==== UPCRUN STALL %d: continued ====\n" % stalls)
+                continue
+            break
         if i == 0:
             text += [child.before, child.after, child.buffer]
             child.buffer = ""
@@ -165,6 +197,7 @@ def main():
     ap.add_argument("--reuse-disk", action="store_true")
     ap.add_argument("--env", action="append", default=[])
     ap.add_argument("--timeout", type=int, default=3600)
+    ap.add_argument("--stall-ddb", type=int, default=0)
     ap.add_argument("--kill-on")
     ap.add_argument("--phase2")
     ap.add_argument("--no-fsck", action="store_true")
@@ -214,7 +247,7 @@ def main():
             if not vm.with_image(stage_script(suite, env)):
                 sys.exit("staging the guest image failed")
             markers = MARKERS if not kill else f"{kill}|panic:|Stopped at|ddb\\{{?\\d*\\}}?>"
-            out = boot_hang(kern, a.timeout, markers, cpus=a.cpus)
+            out = boot_hang(kern, a.timeout, markers, cpus=a.cpus, stall=a.stall_ddb)
             outs.append((suite, out))
             if kill and not re.search(kill, console.clean(out)):
                 break
