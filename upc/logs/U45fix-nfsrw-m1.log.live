@@ -82,4 +82,49 @@ Connected to /dev/ttyp5 (speed 115200)
 softraid0 at root
 scsibus4 at softraid0: 256 targets
 root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
-
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 12 09:25:53 kasan syslogd[14491]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 09:25:55 BEGIN nfsrw
+UPC 09:25:55 kernel OpenBSD 8.0-current (AF) #0: Sat Dec 12 09:21:57 PST 2026 (AF)
+UPC 09:25:55 ncpu 4 physmem 2130706432
+UPC 09:25:55 upc active 
+vfs.nfs.upcenable: 1 -> 1
+UPC 09:26:02 MODE 1
+UPC 09:26:02 mode 1: nfsrw ok
+  size     512 no-fsync n=50 ok=50
+  size     512 fsync    n=50 ok=50
+  size    4096 no-fsync n=50 ok=50
+  size    4096 fsync    n=50 ok=50
+  size   65536 no-fsync n=50 ok=50
+  size   65536 fsync    n=50 ok=50
+  size  262144 no-fsync n=50 ok=50
+  size  262144 fsync    n=50 ok=50
+  size 1048576 no-fsync n=50 ok=50
+  size 1048576 fsync    n=50 ok=50
+  plain                  n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-1st        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  same slot, one fd      reads=54404 writes=87925
+  other slot, one fd     reads=53386 writes=88900
+  same slot, two fds     reads=53652 writes=89345
+  open+fstat vs write    opens=3417 writes=13687
+UPC 09:26:39 mode 1: warmread rw -j 1: ok 
+UPC 09:26:44 mode 1: warmread rw -j 8: ok 
+  dmesg:     greg@rizzy.nest.cx:/home/greg/upck/build/AF
+UPC 09:26:44 END rc=0
+starting local daemons: cron.
+Sat Dec 12 09:26:45 PST 2026

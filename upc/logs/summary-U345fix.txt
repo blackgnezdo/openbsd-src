@@ -3,3 +3,4 @@
 18:25:08 U3fix-silly-1: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-1.log 
 18:25:27 U3fix-silly-2: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-2.log 
 18:25:47 U3fix-silly-3: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-3.log 
+18:26:48 U45fix-nfsrw-m1: UPCRUN STATUS: PASS kern=AF suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/U45fix-nfsrw-m1.log 
