@@ -5043,7 +5043,7 @@ nfs_revalidate_pages(struct vnode *vp, struct ucred *cred, struct proc *p, int f
 	struct uvm_pc_revalidate token;
 	struct vattr va;
 	u_long accepted;
-	int error, stale;
+	int error, stale, raced = 0;
 
 	KERNEL_ASSERT_LOCKED();
 	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
@@ -5056,13 +5056,20 @@ nfs_revalidate_pages(struct vnode *vp, struct ucred *cred, struct proc *p, int f
 	}
 
 	error = nfs_fetch_data_attrs(vp, cred, p, force, &va, &accepted);
-	if (error != 0) {
+	if (error == EAGAIN) {
+		/*
+		 * Replies to this client's own writeback kept revoking the
+		 * attributes. Revalidate in full: saving drains that output
+		 * before the next GETATTR.
+		 */
+		raced = 1;
+	} else if (error != 0) {
 		/* A failed forced retry cannot accept an older decoder's stamp. */
 		if (stale)
 			nfs_mark_fh_stale(np);
 		return (error);
-	}
-	if (nfs_match_data_attrs(np, &va) || nfs_match_write_attrs(vp, &va)) {
+	} else if (nfs_match_data_attrs(np, &va) ||
+	    nfs_match_write_attrs(vp, &va)) {
 		if (accepted != 0 && accepted == READ_ONCE(vp->v_attrseq))
 			nfs_attrcache_setexpiry(vp);
 		return (0);
@@ -5073,6 +5080,8 @@ nfs_revalidate_pages(struct vnode *vp, struct ucred *cred, struct proc *p, int f
 		return (error);
 	error = nfs_fetch_data_attrs(vp, cred, p, 1, &va, &accepted);
 	if (error != 0) {
+		if (raced && stale)
+			nfs_mark_fh_stale(np);
 		uvm_pc_revalidate_abort(vp, &token);
 		return (error);
 	}
