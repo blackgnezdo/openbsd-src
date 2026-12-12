@@ -1,1 +1,4 @@
 09:08:14 tree 53e83b2c79fca212df8933500023372f561541a3 = 902d0bc8e56 + 5510e2f3c + option UPC (6c714fd4503 not in tree)
+09:10:36 negtest: rc=0 == summary: 29 cases, 29 passed, 0 failed ==
+09:11:18 U2fix-repro-1: UPCRUN STATUS: PASS kern=AP suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2fix-repro-1.log 
+09:12:00 U2fix-repro-2: UPCRUN STATUS: PASS kern=AP suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2fix-repro-2.log 
