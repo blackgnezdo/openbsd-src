@@ -1,0 +1,5 @@
+11:45:35 U3-A-mode1: UPCRUN STATUS: FAIL kern=A suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-A-mode1.log panic: vref used where vget required
+11:45:47 U3-A-mode0: UPCRUN STATUS: FAIL kern=A suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-A-mode0.log panic: vref used where vget required
+11:45:57 U3-B-mode1: UPCRUN STATUS: PASS kern=B suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-B-mode1.log 
+11:46:08 U3-C-mode1: UPCRUN STATUS: PASS kern=C suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-C-mode1.log 
+U3 DONE

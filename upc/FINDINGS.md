@@ -91,9 +91,31 @@ says "A temporary reference keeps an existing object valid even if its
 reference count had reached zero", which vref cannot do. Minimal repro
 (suites/nfssilly.sh): on a loopback NFS mount with vfs.nfs.upcenable=1,
 open a file, write 256K, unlink it, close. Runs on A (mode 1 and 0), B, C:
-logs/summary-U3.txt (queued).
+logs/summary-U3.txt.
 
-## O4. NFS stress errors in both modes on A
+Repro on A, upcenable=1: panics in case 1 on the first try, at the shell's
+close of fd 3 (logs/U3-A-mode1.log):
+
+    exec 3>/mnt/n/silly1; dd if=/dev/zero bs=64k count=4 >&3
+    rm /mnt/n/silly1; exec 3>&-
+
+    panic: vref used where vget required
+    vref+0xa7 / uvm_pc_revalidate_begin+0x276 / nfs_invalidate_pages+0xf7 /
+    nfs_inactive+0x157 / VOP_INACTIVE+0x21c / vrele+0x499 / vn_close+0xa7 /
+    vn_closefile / fdrop / closef / syscall
+
+Attribution: A upcenable=1 panics (case 1); B (UPC patch, option off) and
+C (stock KASAN) pass both cases (logs/U3-{B,C}-mode1.log). The "mode 0" run
+on A also panicked, but it never left LOGICAL mode: the guest's sysctl(8)
+predates the UPC headers ("third level name upcenable ... is invalid"). The
+suites now set the mode with progs/nfsupc.c (sysctl(2)); a real mode 0 run
+on A is queued (logs/U3-A-mode0-real.log).
+
+## O4. NFS stress errors on A (LOGICAL mode only; see note)
+
+Note: as for U3, the "upcenable=0" half of logs/A-nfs.log was still LOGICAL
+mode, so both halves are LOGICAL. Real mode 0 and mode 1 reruns are queued
+(logs/A-nfs-mode{0,1}.log).
 
 With upcenable=1 and 0, all 4 fsx instances fail at once (read EIO; two die
 of SIGBUS), warmread pread/fstat get EAGAIN, redirty dies of SIGSEGV;

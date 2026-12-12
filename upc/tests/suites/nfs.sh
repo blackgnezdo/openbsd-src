@@ -17,7 +17,10 @@ mount | grep -q "$M .*NFS exported" || fail "export of $M"
 mkdir -p $N
 nmnt() { mount -t nfs -o tcp 127.0.0.1:$M $N || { fail "mount_nfs"; return 1; }; }
 for mode in $NFS_MODES; do
-	sysctl vfs.nfs.upcenable=$mode >/dev/null || fail "sysctl upcenable=$mode"
+	if ! nfsupc $mode; then
+		if [ $mode = 0 ]; then say "no vfs.nfs.upcenable: stock nfs (buffer cache)"
+		else fail "set vfs.nfs.upcenable=$mode"; continue; fi
+	fi
 	coh=nfs-buffer; [ $mode = 1 ] && coh=nfs-logical
 	say "MODE upcenable=$mode ($coh)"
 	nmnt || continue

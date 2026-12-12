@@ -1,0 +1,19 @@
+E2FS 02:43:49 BEGIN fsx N=20000 P=4 args='' fsstress N=5000 P=4 seed=1
+E2FS 02:44:08 fsx.0 ok
+E2FS 02:44:08 fsx.1 ok
+E2FS 02:44:09 fsx.2 ok
+E2FS 02:44:09 fsx.3 ok
+E2FS 02:44:24 fsstress ok
+E2FS 02:45:18 read-back     4840 entries
+E2FS 02:45:19 END rc=0
+
+== host e2fsck -fn ==
+e2fsck 1.47.3 (8-Jul-2025)
+Pass 1: Checking inodes, blocks, and sizes
+Pass 2: Checking directory structure
+Pass 3: Checking directory connectivity
+Pass 4: Checking reference counts
+Pass 5: Checking group summary information
+/home/greg/e2fstest/disks/test.raw: 4533/262144 files (28.1% non-contiguous), 261223/4194304 blocks
+
+E2RUN STATUS: PASS  suite rc=0 fsck=clean  log=/home/claude/upc-kasan/upc/logs/A-e2fstest-fsx.log

@@ -103,3 +103,7 @@ E2FS 02:44:08 fsx.1 ok
 E2FS 02:44:09 fsx.2 ok
 E2FS 02:44:09 fsx.3 ok
 E2FS 02:44:24 fsstress ok
+E2FS 02:45:18 read-back     4840 entries
+E2FS 02:45:19 END rc=0
+starting local daemons: cron.
+Sat Dec 12 02:45:19 PST 2026

@@ -9,7 +9,8 @@ mkfs1; mnt
 echo "$M -maproot=root 127.0.0.1" > /etc/exports
 rcctl -f start portmap >/dev/null; rcctl -f start mountd >/dev/null; rcctl -f start nfsd >/dev/null
 for i in $(jot 100); do mount | grep -q "$M .*NFS exported" && break; sleep .2; done
-sysctl vfs.nfs.upcenable=$NFS_MODE
+buildprogs
+nfsupc $NFS_MODE || fail "set vfs.nfs.upcenable=$NFS_MODE"
 mkdir -p $N; mount -t nfs -o tcp 127.0.0.1:$M $N || { fail mount_nfs; finish; exit 1; }
 say "case 1: write 256K, unlink while open, close"
 exec 3>$N/silly1

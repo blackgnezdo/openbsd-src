@@ -1,0 +1,63 @@
+== phase nfssilly
+  UPC 02:45:31 BEGIN nfssilly upcenable=1
+  UPC 02:45:31 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 02:45:31 ncpu 4 physmem 2130706432
+  UPC 02:45:31 upc active 
+  UPC 02:45:31 case 1: write 256K, unlink while open, close
+  FAULT: panic:
+== failure summary ==
+panic: vref used where vget required
+Stopped at      db_enter+0x9:   popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+*488029  35636      0    0x100003          0    3K sh
+db_enter() at db_enter+0x9
+panic(ffffffff840a9020) at panic+0x18f
+vref(ffff8000011e6d98) at vref+0xa7
+uvm_pc_revalidate_begin(ffff8000011e6d98,8,ffff80002a705ee0) at uvm_pc_revalidate_begin+0x276
+nfs_invalidate_pages(ffff8000011e6d98,0,ffff800000132680,ffff80002a69fd48) at nfs_invalidate_pages+0xf7
+nfs_inactive(ffff80002a706080) at nfs_inactive+0x157
+VOP_INACTIVE(ffff8000011e6d98,ffff80002a69fd48) at VOP_INACTIVE+0x21c
+vrele(ffff8000011e6d98) at vrele+0x499
+vn_close(ffff8000011e6d98,2,ffff800000132f08,ffff80002a69fd48) at vn_close+0xa7
+vn_closefile(ffff800000eaa360,ffff80002a69fd48) at vn_closefile+0x155
+fdrop(ffff800000eaa360,ffff80002a69fd48) at fdrop+0x151
+closef(ffff800000eaa360,ffff80002a69fd48) at closef+0x1ab
+syscall(ffff80002a706690) at syscall+0xb90
+Xsyscall() at Xsyscall+0x128
+end of kernel
+end trace frame: 0x718709879b20, count: 1
+
+== symbolized backtrace ==
+  db_enter+0x9                 /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:462
+  panic+0x18f                  /home/greg/upck/tree/A1/sys/kern/subr_prf.c:227
+  vref+0xa7                    /home/greg/upck/tree/A1/sys/kern/vfs_subr.c:2701
+  uvm_pc_revalidate_begin+0x276 /home/greg/upck/tree/A1/sys/uvm/uvm_pc.c:0
+  nfs_invalidate_pages+0xf7    /home/greg/upck/tree/A1/sys/nfs/nfs_vnops.c:5206
+  nfs_inactive+0x157           /home/greg/upck/tree/A1/sys/nfs/nfs_node.c:217
+  VOP_INACTIVE+0x21c           /home/greg/upck/tree/A1/sys/kern/vfs_vops.c:1734
+  vrele+0x499                  /home/greg/upck/tree/A1/sys/kern/vfs_subr.c:2924
+  vn_close+0xa7                /home/greg/upck/tree/A1/sys/kern/vfs_vnops.c:461
+  vn_closefile+0x155           /home/greg/upck/tree/A1/sys/kern/vfs_vnops.c:3686
+  fdrop+0x151                  /home/greg/upck/tree/A1/sys/kern/kern_descrip.c:1361
+  closef+0x1ab                 /home/greg/upck/tree/A1/sys/kern/kern_descrip.c:1345
+  syscall+0xb90                /home/greg/upck/tree/A1/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+
+== host fsck_ffs -fn ==
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+FREE BLK COUNT(S) WRONG IN SUPERBLK
+SALVAGE? no
+
+SUMMARY INFORMATION BAD
+SALVAGE? no
+
+BLK(S) MISSING IN BIT MAPS
+SALVAGE? no
+
+2 files, 137 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-A-mode1.log
