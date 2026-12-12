@@ -1,0 +1,1302 @@
+UVM Page Cache
+--------------
+
+historically 4.4BSD caches file data twice, in buffers for read/write
+and in VM pages for mmap, and has to keep the two in sync. under UPC,
+file data lives in one place: the pages of the vnode's VM object.
+UPC drops the buffer copy for file data
+
+UPC was built without the kernel lock from the start. its read and
+write path can run unlocked through uvm, ffs, vfs and the buffer
+layer, down through sd and scsi to the disk drivers and softraid
+
+reads of pages already in memory (warm reads) are usually lockless
+
+writes copy into the page and mark it dirty. dirty pages are charged
+to a per-provider (disk+driver) budget, so a slow disk throttles its
+own writers instead of filling memory. writebehind and the cleaner
+push dirty pages to disk in the background
+
+for writeback, the target is what a good raid controller with a
+battery-backed cache can provide: bursts land at memory speed,
+rewrites and neighbors get merged, and the disk drains in the
+background. UPC aims for that with softraid and nvme, with main
+memory as the cache
+
+an asynchronous write(2) returns when the bytes are in the page, and
+until writeback they are only in RAM. fsync returns when the i/o for the
+file's data and its metadata has completed. with vfs.ffs.fsync_flush=1
+it also asks the disk to flush its write cache, where the driver can
+(off by default, same as today)
+
+clean pages sit on the normal page queues and the pagedaemon reclaims
+them under VM pressure, not through bufcachepercent
+
+amd64 has received the most testing to date
+
+mechanics
+---------
+
+UPC has two i/o modes. PHYSICAL (ffs, mfs): the filesystem only maps
+pages to disk blocks and UPC does the disk i/o itself. it writes
+from the pages, or from a transfer image (a wired scratch copy) when
+the driver can't take a page list or the page should stay free to
+change. LOGICAL (nfs): UPC hands the filesystem a copy of the bytes
+and the filesystem does its own i/o
+
+pages are protected two ways. the object lock covers a page's
+identity (file and offset) and its flags. the BUSY flag covers its
+contents while the kernel changes them or they're in i/o (mmap
+stores don't take it). warm reads skip both: they find the page
+under SMR and take a frame claim, which pins the physical page for
+the copy. a claim doesn't stop writers, so the read checks v_ioseq
+before and after the copy and falls back to the locked path if a
+write got in (see lockless atomic reads). ffs reads this way, and so
+does the LOGICAL nfs client, which also checks that its cached
+attributes are current (see nfs)
+
+a cold read fills its own window (up to 64KB) and waits for it.
+sequential readers also get background read-ahead, 16KB doubling to
+64KB. the new pages get file offsets in ascending physical order, so
+later warm reads walk memory forwards (worth about a quarter on warm
+sequential 128KB reads on my amd64 test machine)
+
+UPC lets dirty pages build up to about a fifth of pageable memory.
+rewrites that land before a page is written cost no extra i/o,
+neighbors that are also adjacent on disk go out as one request, and
+writers are held back when the total or their disk's share of it is
+full
+
+pages can be redirtied during writeback. before a page goes out UPC
+unmaps it, then either keeps it BUSY for the i/o or writes from an
+immutable copy. a later mmap store has to fault first, and the fault
+requeues the page as dirty. i/o completion only marks the page clean
+if nothing requeued it, so an old write finishing can't cancel a
+newer one. failed writes leave the page dirty. (wired pages keep
+their mapping and stay dirty)
+
+fsync writes the pages that are dirty at the moment it takes the object
+lock, and waits for them and for writes already in flight. pages dirtied
+after that aren't added, so fsync returns even with writers still going.
+that cutoff fixes which pages are written, not their contents (a page
+can still change until it is written.) a synchronous msync does the
+same, then fsyncs the whole file (see msync(2)), and that fsync takes a
+later cutoff of its own
+
+how the patches are arranged
+----------------------------
+
+the patches come in nine stages, plus an optional tenth. stages 1-7
+change the existing kernel and are useful on their own: a kernel built
+without option UPC still gets extensive unlocking. stages 8 and 9 add
+UPC itself
+
+1: bug fixes. small bugs in the current tree found during this work,
+   such as an unterminated disklabel copy, dropped ffs write errors,
+   accepted short firmware reads and nfs server errors turned into EIO.
+   they are independent of the later UPC work. apply them in ORDER,
+   related fixes can depend on earlier entries in the stage
+
+2: disk request queues. the layers between filesystems and disk
+   drivers (bufq and the scsi midlayer) get their own locks, so
+   requests can be queued and dispatched without the kernel lock.
+   disk statistics are counted per CPU, and a port can say when its
+   DMA and interrupts are safe to use that way
+
+3: disk drivers. drivers get the locking to submit and complete i/o
+   without the kernel lock, with several hardware queues and an
+   interrupt for each where the controller has them, so different
+   CPUs can do i/o at the same time. error recovery and crash dumps
+   are reworked to fit
+
+4: old buffer cache. the buffer cache's lists, counters and memory use
+   get their own locks, so reading and writing cached blocks no longer
+   needs the kernel lock
+
+5: filesystem layer. path lookup can walk cached names with SMR (no
+   lock.) vnode and inode state get their own locks. write errors are
+   recorded per open file, so each open of the file sees them at fsync
+   (see writeback errors below)
+
+6: virtual memory. the page queues are split by memory node using the
+   ACPI SRAT table, each node with its own mutex, and page faults
+   retry instead of holding locks while they wait. rwlocks get a
+   queued variant with reader and writer turns
+
+7: removing the kernel lock. with stages 1-6 in place, pathname, file
+   descriptor and file metadata syscalls run without the kernel lock.
+   this stage also adds what UPC needs from each port and from ffs:
+   copying pages safely on several CPUs at once, one routine per port
+   that copies between file pages and a user buffer without taking a
+   fault (pmap_copy_pages), DMA directly from a list of pages, and a
+   lock per ffs cylinder group
+
+8: UPC. file data moves out of the buffer cache into the pages of each
+   file's vnode, so there is only one copy. read, write and mmap use
+   those pages directly, and background workers write dirty pages to
+   disk
+
+9: nfs. the same for nfs clients, plus grouping adjacent dirty pages
+   into larger WRITE rpcs. the nfs server no longer takes the kernel
+   lock for a whole request, only where a filesystem operation still
+   needs it
+
+10: hammer2. completely optional, and a work in progress. it takes
+    Tomohiro Kusumi's OpenBSD port of HAMMER2 and moves it onto UPC:
+    file data and symlinks in LOGICAL mode, metadata and device
+    blocks on the metadata backing. it is not part of
+    UPC-complete.diff and comes as its own diff,
+    HAMMER2-complete.diff. it needs option UPC
+
+the patches apply to cvs at -D '2026-12-10 18:00:00 UTC'. the ORDER
+file at the top of the package lists them in order. stage 1 is the
+place to start reviewing: fixes to stock code, independent of the
+later UPC work
+
+to create a separate checkout:
+
+  cvs -q checkout -P -D '2026-12-10 18:00:00 UTC' -d src-upc src
+  cd src-upc
+  patch -p0 < UPC-complete.diff
+
+to build a tool against its headers, from the same directory:
+
+  CPPFLAGS="-I$PWD/include -I$PWD/sys" make -C usr.bin/top
+
+compile the kernel with:
+
+option UPC
+
+systat, top, vmstat and pstat change with the kernel, so build them
+from the same tree. fsync(2), msync(2), write(2), truncate(2),
+mount(2) and sysctl(2) describe what a program can see. tests are
+under regress/sys/uvm/upc and regress/sys/kern/upc_bench
+
+at this point, you can compare three different kernels:
+
+1: stock
+2: this tree without option UPC
+3: option UPC
+
+for the counters below, add the separate debug patch and:
+option UPC_DEBUG
+
+option UPC and option NVME_MPSAFE are temporary. the idea is for both
+to become the default and the options to go away
+
+what moves to UPC
+-----------------
+
+regular file data is in UPC. ffs mounts on a page-i/o provider (not
+mfs) also cache cylinder group (cg) images in UPC pages, per mount
+within a memory/KVA budget
+
+the nfs client uses UPC too, in LOGICAL mode (see UPC modes)
+
+inode blocks, indirect blocks, directories and other filesystems
+stay in the old buffer cache for now, so do the superblock, the
+cylinder summary and long symlinks
+
+the old buffer cache was always under KERNEL_LOCK(). it now
+has its own locks (lookup claims, per-vnode and global buffer
+locks, KVA, queue and i/o accounting) and borrows KERNEL_LOCK()
+only for legacy services: submission to a device that isn't an MP
+provider, biowait outside the synchronous settle protocol, buffer KVA
+on ports without MP-safe kenter, and legacy biodone. brelse, the
+buffer cleaner and the syncer run unlocked. even though it's
+unlocked, little effort has been made to optimize its performance
+
+with the cg cached, warm direct-block allocation updates the cg bitmap
+without going through the buffer cache. loading a cg and writing its
+snapshot still use bread and getblk/bwrite. allocation holds one cg
+at a time under per-cg admission
+
+metadata backing (uvm_pc_backing) has one user today: ffs cylinder
+group images. it groups independently allocated pages into logical
+blocks up to 64KB (MAXBSIZE). inode blocks, indirect blocks and
+directories still use the buffer cache.
+
+as of yet, we have no general buffer coalescing
+
+the long term idea is to continue to move completely out of the
+buffer cache, but it's already unlocked so we can continue to unlock
+filesystems with or without porting them to UPC at the same time
+
+right now if one page gets reclaimed, the cg is marked incomplete and
+the next access re-reads only the missing pages. a view holds the
+backing object's write lock from get to put, the pages aren't BUSY.
+cleaning keeps the access bits (a write completion isn't a VM aging
+event)
+
+each cg backing keeps its managed KVA reservation until the backing
+is retired. the total for all mounts is limited to the minimum of
+RAM/64 or KVA/256. dirty cg pages stay wired under that budget,
+not the file-data dirty budget
+
+directories and inode blocks still have to move over onto that
+backing. indirect blocks also need a keying decision and a safe
+handoff when a freed block gets reused
+
+buffer cache coherence loss
+---------------------------
+
+filesystems still using the buffer cache (ext2fs, msdos, the
+buffer-cache nfs client) share the mechanism behind the stock ffs
+coherence bugs. here's two of those:
+
+1: uvm_vnp_uncache() can't drop pages while the vm object has another
+   reference, so a partial mmap write can write a whole page of stale
+   data over newer write(2) data.
+2: stores past EOF through a mapping can also become file data when
+   the file grows.
+
+there's probably more. these are two encountered during testing
+
+fuse and tmpfs are outside UPC too, but neither keeps file data in
+buffers (tmpfs keeps it in an anonymous object)
+
+UPC modes
+---------
+
+both modes keep file data in the same UPC pages, and read, write and
+mmap work on those pages the same way. the mode says who knows where
+the data lives on storage, and who does the i/o
+
+VNODE_PAGEIO_PHYSICAL
+	ffs, mfs included. the filesystem tells UPC which disk blocks
+	back a range of the file (vop_pagemap) and UPC does the disk
+	i/o itself. UPC can then merge neighbors that are adjacent on
+	disk and hand pages straight to the driver. the filesystem
+	keeps block allocation
+
+	needs vop_pageio, vop_pageprepare and vop_pagemap
+
+VNODE_PAGEIO_LOGICAL
+	for a filesystem that can't give UPC stable block addresses:
+	the data is remote, or its blocks move (copy on write,
+	compression). the filesystem does the i/o. to read, UPC asks
+	it to fill pages. to write, UPC hands it an immutable copy of
+	the dirty bytes and their file offset, and for nfs that
+	becomes a WRITE rpc. the filesystem keeps allocation, holes
+	and EOF
+
+	needs vop_pageio, vop_pageprepare, the vnode_pageout_ops and
+	a per-mount writeback domain (uvm_pc_domain_create)
+
+	the nfs client is the consumer today. HAMMER2 is a future one
+
+a filesystem declares its mode in vop_pageio_mode. vn_pageio_mode()
+checks the vector and anything that doesn't fit gets VNODE_PAGEIO_NONE,
+the old buffer cache client. only regular files have a mode
+
+the mode says nothing about locking. nfs vnode ops still run under
+the kernel lock
+
+nfs
+---
+
+nfs pays the most for two caches. it keeps file data in buffers and
+in VM pages like stock ffs, and it has to keep both in step with a
+third copy, the server's
+
+the buffer-cache nfs client does that by hand. it calls
+nfs_vinvalbuf, uvm_vnp_uncache and uvm_vnp_setsize from 18 places,
+in open, close, read, write, setattr, remove, inactive and the
+attribute cache. each one decides again whether buffers and pages
+are stale and what the file size is. the bugs under buffer cache
+coherence loss apply here too
+
+it also needs buffer state nothing else uses: B_NEEDCOMMIT and the
+valid and dirty byte ranges in struct buf (b_validoff, b_validend,
+b_dirtyoff, b_dirtyend). the buffer cache carries them for nfs, so
+work on the buffer cache has to keep them working
+
+in LOGICAL mode the pages are the only local copy, so there is
+nothing local to keep in step. the pages only have to track the file
+on the server. nfs_revalidate_pages compares the size, mtime and
+ctime the pages were cached under with current attributes. when they
+differ it saves dirty data, drops stale pages and their mappings and
+sets the new EOF, through uvm_pc_revalidate_begin/commit. open,
+getattr, read and write call it. the old nfs_vinvalbuf callers reach
+the same revalidation through nfs_invalidate_pages. the LOGICAL
+client never calls uvm_vnp_uncache or uvm_vnp_setsize
+
+UNSTABLE writes and COMMIT stop being buffer states. UPC hands nfs an
+immutable image of the dirty bytes, nfs keeps it in the mount's
+replay arena until COMMIT succeeds, and if the server's write
+verifier changes it writes the image again. fsync and msync wait in
+vu_sync
+
+the whole contract is vop_pageio to read, vop_pageprepare, and five
+vnode_pageout_ops: vu_write, vu_writev, vu_release, vu_sync and
+vu_discard. UPC does the rest: the cache, mmap, dirty tracking, write
+scheduling, truncate, reclaim and error reporting (v_wb_err). ffs and
+nfs share that code. a change in vfs or uvm is made once, not once
+for ffs and again for nfs, and the same tests cover both. HAMMER2 is
+meant to use the same contract
+
+vu_writev also lets nfs send adjacent dirty pages in one WRITE rpc
+
+a read of resident pages skips the locks the way ffs does. nfs
+publishes a generation and an expiry time for the attributes its
+pages were cached under, and the read checks that generation, with
+v_ioseq, before and after the copy. a read that misses shares the
+v_iolock while the attributes are current. when they have expired it
+takes the lock exclusive, refreshes them with GETATTR, and downgrades
+
+limits today: the buffer-cache nfs client is still in the tree, and
+vfs.nfs.upcenable=0 selects it. symlinks and swap on nfs still use
+buffers. nfs vnode ops run under the kernel lock
+
+memory policy
+-------------
+
+bufcachepercent only affects the old buffer cache. clean UPC file data
+is reclaimed under VM pressure. the pagedaemon tries a clean-UPC pass
+before the mixed scan.
+
+bufbackoff still runs before that pass, under the kernel lock, and
+keeps the buflowpages floor
+
+dirty file data has its own limit: a fifth of free, active and
+inactive memory, shared by all disks, with a quarter held back for
+disks that show up later. each disk with dirty pages gets an equal
+minimum plus a share proportional to what it wrote successfully in
+the last few seconds, so fast disks get more room than slow ones.
+writers sleep when their disk's share or the total is full. shared
+mappings only get a writable PTE once the page is charged, so mmap
+stores count like write(2). nfs mounts each have their own dirty
+limit, separate from the replay arena
+
+UPC wires transfer images, and how many depends on memory. the
+largest reserve is for block allocation: images of up to 64KB that a
+worker, the syncer or the pagedaemon can take without waiting.
+smaller reserves sit beside it: an image per worker, one-page images
+for i/o nested through vnd, and one for teardown
+
+with 1GB+ RAM all of it is wired at boot: six 64KB allocation images for
+each i/o worker, the syncer and the pagedaemon, 4.8MB in all on a
+uniprocessor kernel and 5.7MB on MP
+
+for systems with less than 1GB RAM, boot wires seven pages. the rest
+comes with the first ffs mount on each class of device (disk, mfs, vnd),
+sized by RAM and by the largest ffs block size mounted. at 64MB with one
+disk that's about 150KB and four threads with 16KB blocks, or 340KB with
+64KB blocks. with every class in use it's about 560KB or 1.7MB, and ten
+threads. unmount gives nothing back
+
+the core structures grow too. in bytes on GENERIC.MP, for stock, this
+tree without option UPC, and this tree with it:
+
+             amd64                  i386
+             stock  tree   UPC      stock  tree   UPC
+vm_page        128   128   128         76    76    80
+vnode          216   384   496        128   260   340
+uvm_vnode       80   112   320         52    76   232
+inode          256   272   272        196   204   204
+buf            272   432   432        164   276   276
+
+vm_page is per page of RAM. UPC adds nothing to it on amd64 and 4
+bytes a page on i386. every ffs vnode has a vnode and an inode, and a
+file with pages in the cache has a uvm_vnode as well
+
+on a 64-bit MP kernel with a 64-byte cache line, uvm_vnode is aligned
+to the cache line as a whole: 320 bytes, 16 of them padding. that
+keeps the fields a warm read samples on the object's last line, away
+from the next object in the pool. every other kernel keeps natural
+alignment (304 on a 64-bit uniprocessor kernel)
+
+the active and inactive queues are per memory node, each node with
+its own mutex, and a page changes queue right away under that mutex.
+the pagedaemon scans nodes weighted by size. amd64 and i386 take
+nodes from the ACPI SRAT, other ports have one node. a single-socket
+machine usually has one
+
+with swap full or absent, an anonymous fault that can't get a page is
+no longer killed right away. it retries while the pagedaemon can still
+reclaim something (at most twice without UPC, on reclaim progress
+with UPC).
+
+writeback errors
+----------------
+
+write errors are recorded on the vnode with a sequence number
+(v_wb_err). every open file (dup and fork share one) and every
+mapping has its own cursor, so fsync and msync report each error
+once per open file and once per mapping, even if it was someone
+else's writeback that failed. roughly: unseen errors merge into one,
+and a partial msync only counts for its range (see msync(2)).
+non-UPC kernels get this too (stages 5 and 6)
+
+this is similar to linux's errseq_t, but we keep the first error of
+an event nobody has seen yet, not the most recent one (the first is
+likely to be the most relevant.)
+
+v_wb_err allows msync to report errors back to the caller, instead
+of "changes to page may be lost!" on the console. it also keeps
+fsync from failing forever (even after data has been written
+successfully) when the file is kept open. since it keeps the errno,
+we can keep the real error. finally, we don't clear the error
+as soon as the vnode goes onto the freelist anymore. v_wb_err is
+only reset when the vnode is reused for a different file, so the
+error survives the last close for as long as the vnode stays cached
+
+in regular openbsd, brelse() marks a failed write buffer invalid,
+so the data is dropped. under UPC, failed pages stay dirty and are
+retried.
+
+lockless atomic reads
+---------------------
+
+warm reads are (usually) lockless. POSIX says a read sees all of a
+concurrent write (or truncate) or none of it. UPC keeps that two
+ways: v_iolock, a per-vnode lock shared for readers and exclusive
+for writers, and a seqlock (don't let that name fool you) so that a
+warm read doesn't take the v_iolock
+
+v_ioseq is odd while a writer holds the v_iolock exclusive. the
+reader samples it, copies, and compares. if it was odd or it moved,
+the read is redone under the v_iolock. one speculative try, no
+spinning. that read holds no v_iolock. a read that falls back takes
+it shared and can make writers wait. the cached file size is read
+the same way
+
+this orders read(2), write(2) and truncation. stores through a shared
+mapping do not change v_ioseq
+
+writes
+------
+
+a write into resident pages copies straight in. the pages go BUSY,
+the copy runs, they're charged and queued dirty. no kernel lock on
+ports with the unlocked frontend
+
+a write that grows the file is fed to ffs in pieces of up to 64KB
+that end on filesystem block boundaries. for new blocks at EOF ffs
+takes the pages for the whole piece, allocates each block and copies
+the user data into the new pages. there is no scratch image of the
+block and no zeroes are written first. only the allocation runs under
+the kernel lock. the copy and the bookkeeping for the new pages do not
+
+an append that fits in what is already allocated at EOF copies into
+the resident pages like a write in place
+
+a write of whole pages over blocks that already exist doesn't need
+the pages resident. ffs checks that every block is there, takes new
+pages without reading them and copies in, with no kernel lock around
+the copy
+
+the other writes take the kernel lock: into part of a page that isn't
+resident, into holes, with O_SYNC, and on a synchronous mount
+
+under UPC, a synchronous ffs write flushes its own range, then its
+indirect blocks leaf to root, then the inode
+
+the allocation at EOF can reach past EOF: a fragment in the direct
+blocks, a whole block after them. the pages past EOF stay zeroed in
+memory and are written with the rest, so the block reads zero past
+EOF on disk. stock ffs counts on that when it grows the file later
+
+a source fault follows the rule under copy paths. the new block is
+left zero-filled and dirty, the file size covers it, and the write
+goes on from where the copy stopped
+
+lockless path lookup
+--------------------
+
+lookups through cached directories are lockless too, and so is the
+unveil check on them. same trick: v_fpl_seq on each directory,
+ps_uvfast_seq on the process. if a directory changed during the walk
+(chmod, chown, rename, remove, a mount, vnode recycled) or the
+unveil list changed, the lookup is redone with locks. one try
+
+directory changes nest, so v_fpl_seq stays odd until the last one is
+done
+
+v_ioseq and v_fpl_seq survive vnode reuse, so a stale sample can't
+match. a counter that hits its max stays there, and that vnode or
+process uses the locked path from then on
+
+the other counters are plain generations, compared for equality with
+no odd state: v_attrseq (nfs attributes), v_iogen (vnode identity
+across a sleep on the v_iolock), i_bmapgen (block map cache) and
+v_wb_err (write errors)
+
+lookups that miss the fast path still share one name cache shard per
+directory
+
+storage
+-------
+
+with UPC && MP, MPSTORAGE is on. sd and the scsi midlayer submit and
+complete without the kernel lock, disk stats are per CPU. nvme spreads
+its i/o queues across CPUs as lanes, each with its own MSI-X vector.
+ahci and mfii run their interrupt handlers without the kernel lock. mpi,
+mpii, mfi, vioblk and vioscsi run mapped i/o without it. on Apple
+silicon, nvme at aplns does too, one data command at a time. mpath
+passes symmetric devices (sym) through without it when the adapters
+underneath are MP-safe. each softraid volume runs its data path
+(mapping, parity, member i/o and completion) on its own worker without
+the kernel lock, so separate volumes run on separate CPUs. crypto,
+volume control and members on locked drivers stay under the kernel lock.
+without UPC, option NVME_MPSAFE gives nvme and sd the same unlocked
+path, the other drivers and softraid stay locked. error recovery stays
+under the kernel lock everywhere (see below)
+
+a driver only runs its i/o without the kernel lock if two MD checks
+pass at attach:
+
+bus_dmatag_mpsafe(dmat, flags)
+	a BUS_DMA_NOWAIT bus_dmamap_load() of a wired kernel buffer,
+	bus_dmamap_sync() and bus_dmamap_unload() on a preallocated
+	map can run on any CPU without the kernel lock, and don't
+	allocate or sleep
+pci_intr_mpsafe(pc, ih)
+	an IPL_MPSAFE storage handler established at IPL_BIO on this
+	pci_intr_handle_t can run without the kernel lock on the
+	primary CPU. if pci_intr_mpsafe_affinity(pc, ih) is also
+	true, pci_intr_establish_cpu() can put it on another CPU.
+	fdt_intr_mpsafe(node, idx) is the same check for an fdt
+	interrupt
+
+if either fails the driver attaches as it does in stock, with its
+interrupt handler and its i/o under the kernel lock
+
+aplns is the exception on the DMA side. it asks arm64_dma_direct()
+itself, so it also runs unlocked on a tag that isn't marked coherent,
+and keeps its cache maintenance
+
+bus_dmatag_mpsafe() can return 1 on amd64, arm64, i386, powerpc64
+and riscv64. pci_intr_mpsafe() is defined to 1 on amd64 and arm64.
+on the other three it looks at the interrupt:
+
+i386		MSI, or an ioapic pin delivered to the primary CPU.
+		0 on the i8259
+powerpc64	MSI or MSI-X on a PowerNV phb
+riscv64		INTx through plic or stfpcie, or MSI through imsic
+		to the primary hart
+
+every storage driver that can run mpsafe calls pci_intr_mpsafe() on
+each interrupt it maps, per-queue MSI-X vectors included. vioblk and
+vioscsi don't map interrupts, so virtio_pci and virtio_mmio make the
+check before the child picks its handlers: pci_intr_mpsafe() in
+virtio_pci, fdt_intr_mpsafe() in virtio_mmio, which is 1 on arm64
+and 0 on riscv64 and armv7
+
+on the three ports where the check can fail, these can attach mpsafe
+besides nvme, ahci and mpii:
+
+i386		mpi, mfi, and vioblk and vioscsi at virtio_pci. not
+		mfii, which needs LP64
+riscv64		mfii, mpi, mfi, and vioblk and vioscsi at
+		virtio_pci. at virtio_mmio they stay locked
+powerpc64	none. mfii, mpi and mfi don't pass BUS_DMA_64BIT,
+		which bus_dmatag_mpsafe() needs
+
+copy paths
+----------
+
+copies of file data on read(2) and write(2), between the user buffer
+and the cache page. mmap access skips these copies. device i/o copies
+(transfer images, bounce pages) are separate, see capabilities
+
+every port has one routine for this, pmap_copy_pages(). it takes up
+to 32 pages and a user or kernel buffer and copies either way at
+IPL_VM, with no allocation and no sleep, and leaves no mapping
+behind. user faults aren't resolved: the copy stops and reports how
+far it got (ci_inatomic, checked in trap() on every CPU family)
+
+so reads and writes are one copy on every port. UPC holds the pages
+(frame claims for a read, BUSY for a write) and calls the routine. on
+a fault it drops the pages, faults the user page in with uvm_fault()
+and retries. user faults are never resolved with cache pages BUSY or
+claimed, or with the vnode locked
+
+the retry counts on uvm_fault() leaving the access enabled
+
+two cases double-copy through a kernel buffer: writes whose source
+is a mapping of the same file (growing the file can zero or expose
+bytes in that mapping before they're read), and user pages that
+fault twice at the same offset, on a write or a read, which go one
+piece at a time through a copy that may fault and sleep
+
+how the routine reaches the page:
+
+direct: a direct map, VA = PA or a physical access. ports whose
+    caches alias do their cache maintenance around the copy
+
+slots: PTEs reserved per CPU at boot. the pages are mapped there for
+    the copy and invalidated on that CPU only
+
+the routine returns EBUSY when the CPU's slots are already in use
+(or, on hppa, when the mapping mutex is contended). UPC backs off
+and retries
+
+alpha	direct (K0SEG)
+amd64	direct
+arm64	slots. with the direct map patch: direct
+armv7	slots, PTEs left in place and invalidated on next use
+hppa	slots: a window per CPU for every cache color, under the
+	mapping mutex
+i386	slots: a 32-page window per CPU, PTEs left in place and
+	invalidated on next use
+landisk	direct: P1. when the cache has virtual aliases, mappings of
+	the page at another cache color are flushed over the copied
+	range first, and the P1 range is written back and
+	invalidated after
+loongson	direct (XKPHYS)
+luna88k	direct, with CMMU cache sync after the copy
+macppc	direct
+octeon	direct (XKPHYS)
+powerpc64	slots (wired HPTEs)
+riscv64	slots. with the direct map patch: direct
+sparc64	direct (physical ASI). UltraSPARC I-IV+ flush the page's
+	dcache lines on the copying CPU around the copy. Fujitsu
+	SPARC64 V-VII and sun4v have no cache aliases and don't
+
+having the routine doesn't make the copy MP-safe. a port whose
+routine is MP-safe declares __HAVE_PMAP_MPSAFE_FRAME_CLAIM. alpha,
+amd64, arm64, hppa, i386, loongson, macppc, octeon, powerpc64 and
+riscv64 do. sparc64 and luna88k do and decide at boot:
+pmap_mpsafe_frame_claim() is true on the sparc64 CPUs whose caches
+don't alias and on an 88100 whose mappings are snooped globally.
+everywhere else UPC takes the kernel lock around the copy, and ffs
+read and write enter under it
+
+with the flag, warm reads run without the kernel lock, the vnode
+lock or the v_iolock (reader count on the vnode, v_ioseq check).
+misses take the v_iolock shared. cold fills take the vnode lock
+exclusive and the kernel lock
+
+writes need more from the pmap than reads: the page has to be
+write-protected and its modified bit tracked (MPSAFE_IO_COPY). frame
+claims plus MPSAFE_IO_COPY make the unlocked frontend. alpha, amd64,
+arm64, hppa, i386, loongson, macppc, octeon, powerpc64 and riscv64 have
+both, so copies into resident pages and faults on existing pages run
+without the kernel lock. alpha, amd64, loongson, macppc and octeon go
+through their direct maps, the other five through their slots. sparc64
+and luna88k decide both at boot, and sparc64's MPSAFE_IO_COPY waits on
+option PMAP_TLB_SYNC (see capabilities)
+
+where a port has a direct map, it's the best way to reach the page.
+every page already has a kernel address, so there's no PTE to write,
+no TLB entry to invalidate and no per-CPU slot to find busy. it's
+mapped with large pages or outside the TLB altogether, so long
+copies take few TLB misses. it's the same on every CPU and never
+changes, so it needs no locking. device i/o can use the address too,
+with no transfer image. the cost is enough kernel address space to
+map all of RAM, which i386 and armv7 don't have, and caches with
+virtual aliases have to be flushed around it
+
+no port needs a direct map for UPC. slots give a port the same single
+copy between the user buffer and the cache page on read(2) and write(2),
+and the whole unlocked frontend once its slots and pmap are audited for
+frame claims and MPSAFE_IO_COPY. what a port without a direct map does
+not get is on the device side: i/o through a driver that needs a kernel
+address takes one more copy, through a transfer image. writeback
+clusters up to 64KB on every port, in the background and in a flush
+that waits (fsync, msync, a synchronous write)
+
+capabilities
+------------
+
+option UPC
+	the cache, cg backing, writebehind, the cleaner, page daemon
+	reclaim. audited operations run without the kernel lock, the
+	rest take the locked path
+
+MPSTORAGE
+	defined with UPC && MULTIPROCESSOR, or by option MPSTORAGE.
+	per-CPU sd lanes, provider leases, per-CPU disk stats, unlocked
+	submission
+	(UP UPC keeps its separate reclaim, writebehind and provider
+	queues, just no storage lanes. storage stays locked unless
+	option MPSTORAGE is set)
+
+option NVME_MPSAFE (MULTIPROCESSOR, without UPC)
+	nvme and sd run mapped buffers without the kernel lock. does
+	not turn on MPSTORAGE, the other drivers and softraid stay
+	locked
+
+option PMAP_TLB_SYNC (sparc64, MULTIPROCESSOR, with or without UPC)
+	stock sends the demap IPI and doesn't wait, and a TLB miss on
+	another CPU can put a PTE it read before the change into the
+	TSB after the TSB was invalidated. with the option a remote
+	TLB demap is complete before the sender goes on, and TSB
+	fills are ordered against invalidation. off by default and
+	temporary (see next steps). sparc64's MPSAFE_IO_COPY is false
+	without it
+
+__HAVE_MPSTORAGE_CPU_TOPOLOGY (topology)
+	lanes placed by CPU topology (amd64, arm64, i386, powerpc64,
+	riscv64)
+
+pmap_copy_pages() (the copy routine)
+	on every port. copies between up to 32 file pages and a user or
+	kernel buffer at IPL_VM without resolving a fault (see copy
+	paths). having it doesn't make the copy MP-safe
+
+__HAVE_PMAP_COPY_MAPPED (COPY_MAPPED)
+	the port can copy a file page into a transfer image that has
+	its own wired kernel mapping, cache maintenance included. the
+	images are managed pages. mapped device i/o uses that on ports
+	without an alias-free direct map. read and write copies don't
+	use it
+
+__HAVE_PMAP_DIRECT (direct map)
+	when PMAP_PREFER_ALIGN() == 0, mapped device i/o reaches file
+	pages through the direct map, with no transfer image. that
+	includes a one-page cold fill on a driver that takes no list
+	of pages. read and write copies and the unlocked frontend
+	don't test for it
+
+__HAVE_PMAP_MPSAFE_IO_COPY (MPSAFE_IO_COPY)
+	pmap_copy_page(), pmap_page_protect() and pmap_clear_modify()
+	without the kernel lock: unlocked writeback prep and flush
+	batching, memory scopes
+
+__HAVE_PMAP_MPSAFE_FRAME_CLAIM (frame claims)
+	the port's pmap_copy_pages() is MP-safe: it runs without the
+	kernel lock, at IPL_VM, with no lock, allocation, fault or
+	callback. a direct map does it (alpha, amd64, loongson,
+	luna88k, macppc, octeon) and so do per-CPU slots (arm64, hppa,
+	i386, powerpc64, riscv64). hppa is the exception on locks:
+	its slots cover every cache color and it holds its mapping
+	mutex for each piece. gives warm reads of resident file pages
+	without the kernel lock, the vnode lock or the v_iolock, and
+	lets ffs set VOP_READ_MPSAFE.
+	UVM manages the claim.
+	a port can make it a boot-time decision with
+	pmap_mpsafe_frame_claim(), and MPSAFE_IO_COPY with
+	pmap_mpsafe_io_copy(). sparc64 and luna88k do, by CPU
+
+__HAVE_PMAP_MPSAFE_FRAME_CLAIM && __HAVE_PMAP_MPSAFE_IO_COPY
+	unlocked frontend: write(2) entry, the copy into resident pages
+	and windows, and existing-page faults (direct-block truncate
+	separate). also what lets ffs set VOP_WRITE_MPSAFE and
+	VOP_PAGE_MPSAFE. no direct map is needed
+
+__HAVE_PMAP_MPSAFE_KENTER (MP-safe kenter)
+	buffer cache KVA map and unmap without the kernel lock
+
+__HAVE_PMAP_MPSAFE_MANAGED_KVA (managed KVA)
+	managed KVA for read i/o without the kernel lock
+
+bus_dmatag_mpsafe() (MP-safe bus_dma)
+	the DMA half of the attach check (see storage). it covers the
+	bus_dma calls, not the driver: a driver that also passes
+	bus_dmatag_nobounce() and its own checks gets submit and
+	complete without the kernel lock
+
+pci_intr_mpsafe() (MP-safe interrupt)
+	the interrupt half of the attach check. the per-port answers
+	are in storage. pci_intr_mpsafe_affinity() is 1 when
+	pci_intr_establish_cpu() can put per-queue vectors on other
+	CPUs: amd64, powerpc64, and arm64 when the MSI controller is
+	the ITS or GICv2m. fdt_intr_mpsafe() is the same check for an
+	fdt interrupt. the rules are in the comment in pcivar.h
+
+bus_dmamap_load_pages() (page-list DMA)
+	DMA straight from cache pages, no KVA for i/o. amd64 and
+	i386. arm64 has it for a coherent tag that maps bus addresses
+	one to one, on a machine with no RAM above its DMA limit.
+	that leaves out sc8280xp, x1e80100, rk35xx and bcm2711 with
+	RAM above the limit, anything behind a DART or SMMU, and
+	aplns (not coherent). on other ports it's a stub and device
+	i/o is mapped, through the direct map or the transfer pool
+
+SCSI_IOPOOL_UNMAPPED, SCSI_IOPOOL_MPSAFE_SUBMIT
+	what a driver sets on its i/o pool: it takes page lists, and
+	it can be submitted to without the kernel lock. the two are
+	independent: i386 can be locked and unmapped, arm64 can be
+	unlocked and mapped. nvme, ahci and mfii set both. softraid,
+	mpi, mpii, mfi, vioblk, vioscsi and nvme at aplns are MP-safe
+	but mapped (SCSI_IOPOOL_MAPPED_BIO), so UPC supplies a kernel
+	virtual address for their i/o
+
+VOP_*_MPSAFE, VFS_*_MPSAFE
+	per-filesystem flags in the vops and vfsops. the vfs wrappers
+	skip the kernel lock only when the flag is set, everything
+	else keeps the locked path. ffs sets lookup, namespace, lock,
+	metadata, read_dir, read/write_pager, fsync, close, inactive,
+	reclaim and fpl_lookup, plus getattr with UPC, read with
+	frame claims, write, write_stage and page with the unlocked
+	frontend, fsync_lazy with UPC or NVME_MPSAFE.
+	VFS_ROOT/STATFS/SYNC_MPSAFE on ffs, STATFS/SYNC on mfs. no other
+	filesystem sets any
+
+VOP_CLOSE_MPSAFE
+	close without the kernel lock, last reference included (with
+	VOP_INACTIVE_MPSAFE and VOP_LOCK_MPSAFE). a file holding a flock
+	still takes it for the unlock. replaces __HAVE_VFS_MPSAFE_CLOSE
+
+per-arch UPC capabilities
+-------------------------
+
+port       frame    MPSAFE_   kenter,      page-list
+           claims   IO_COPY   managed KVA  DMA
+amd64      yes      yes       yes          yes
+i386       yes      yes       yes          yes
+arm64      yes      yes       no           (4)
+riscv64    yes      yes       no           no
+powerpc64  yes      yes       no           no
+octeon     yes      yes       no           no
+loongson   yes      yes       no           no
+alpha      yes      yes       no           no
+macppc     yes      yes       no           no
+hppa       yes      yes       no           no
+luna88k    (3)      (3)       no           no
+sparc64    (1)      (2)       no           no
+the rest   no       no        no           no
+
+(1) sun4v and Fujitsu SPARC64 V-VII
+(2) needs option PMAP_TLB_SYNC. sun4v and Fujitsu SPARC64 V-VII then
+    have the whole unlocked frontend. UltraSPARC I-IV+ get unlocked
+    writeback prep and flush batching only
+(3) decided at boot: an 88100 whose mappings are snooped globally
+(4) coherent one to one tags only (see capabilities)
+the rest: armv7 and landisk have pmap_copy_pages() and use it under
+the kernel lock
+
+the columns are __HAVE_PMAP_MPSAFE_FRAME_CLAIM,
+__HAVE_PMAP_MPSAFE_IO_COPY, __HAVE_PMAP_MPSAFE_KENTER with
+__HAVE_PMAP_MPSAFE_MANAGED_KVA, and bus_dmamap_load_pages() (see
+capabilities). what the table doesn't say, by port:
+
+alpha	direct map. storage stays locked
+amd64	direct map, unlocked storage. real DMA maps, controller
+	config and runtime can still pick fallbacks
+arm64	copy slots. unlocked mapped storage on coherent tags and on
+	aplns. with the direct map patch: the copy and mapped device
+	i/o through the direct map
+armv7	copy slots. uniprocessor, everything under the kernel lock
+hppa	copy slots for every cache color. the write entry and faults
+	test PMAP_PREFER_ALIGN() == 0, so its alias preference keeps
+	both under the kernel lock whatever the pmap declares. what
+	the two yes give it is warm reads without the kernel lock,
+	unlocked writeback prep and flush batching. device i/o goes
+	through transfer images. hardware page-table walking is off
+	on MP. storage stays locked
+i386	copy slots. unlocked storage with one i/o queue, except on
+	the i8259, where the drivers stay locked. page-list DMA on
+	coherent tags
+landisk	uniprocessor, everything under the kernel lock. device i/o
+	uses the direct map only when the cache has no virtual
+	aliases
+loongson	direct map, the same pmap as octeon. 3A is the one that
+	runs MP. storage stays locked
+luna88k	direct map. where (3) doesn't hold, the copy runs under the
+	kernel lock. storage stays locked
+macppc	direct map. storage stays locked
+octeon	direct map, the same pmap as loongson. storage stays locked
+powerpc64	copy slots. unlocked mapped storage with a vector per
+	CPU. the interrupts go through xive on POWER9 and xics on
+	POWER8, where pci_intr_mpsafe() is 0 until every CPU's xicp
+	is up. MP kernels on POWER8 send IPIs through xicp. stock's
+	xicp has no IPI
+riscv64	copy slots. unlocked mapped storage with one i/o queue,
+	completions on the primary hart. remote TLB flushes go
+	through the SBI firmware. with the direct map patch: the copy
+	and mapped device i/o through the direct map
+sparc64	device i/o through transfer images. UltraSPARC I-IV+ have
+	the alias preference too: they copy under the kernel lock
+	and keep the write entry and faults under it. see (1) and (2)
+
+next steps
+----------
+
+pmap_copy_pages() and the ci_inatomic checks in trap() are per-port
+code
+
+non-x86 ports need more stress testing on real hardware, MP where the
+port has it. on sparc64 that is each CPU class (UltraSPARC I-IV+,
+Fujitsu SPARC64 V-VII, sun4v), on UP and on MP
+
+amd64 and i386: done
+
+arm64 and riscv64: each needs a stress run on every supported SoC, not
+once per port. the cores differ in their caches, TLBs and errata. on
+riscv64 a remote TLB flush goes through the board's SBI firmware, which
+has to finish it before it returns. both ports need MP-safe kenter and
+managed KVA, which amd64 and i386 have: mapping and unmapping buffer
+cache KVA and the read i/o windows still take the kernel lock. the
+direct map patches are optional, and whether they go in is open. they
+would give the faster copy and mapped device i/o without the extra copy
+
+sparc64, option PMAP_TLB_SYNC (see capabilities): it changes the TLB
+miss and IPI handlers, and needs full validation and testing. then it
+becomes unconditional or is dropped. its cost has to be measured too: a
+wait for every CPU on each page unmapped, protected or entered
+
+unlocked storage: alpha, hppa, loongson, luna88k, macppc, octeon and
+sparc64 keep their drivers under the kernel lock and have no storage
+lanes. each needs its bus_dma tags and maps audited for load, sync and
+unload without the kernel lock (bounce and iommu paths included), its
+interrupts qualified for pci_intr_mpsafe(), and
+__HAVE_MPSTORAGE_CPU_TOPOLOGY, which a port declares when storage can
+rely on its CPU numbering, interrupt depth and ddb acknowledgements.
+powerpc64 has run its unlocked storage path on POWER8 with ahci (see
+status) and not on XIVE. powerpc64 and riscv64 had no crash dumps and
+get them here. no dump has been written and read back with savecore
+
+page-list DMA: armv7, hppa, landisk, powerpc64, riscv64 and sparc64
+put device i/o through a transfer image, one more copy. so does arm64
+wherever its page-list load doesn't apply. bus_dmamap_load_pages() on
+the port, or a direct map without an alias preference, takes it away
+
+cold reads: a fill takes the vnode lock exclusive and the kernel lock
+on every port, amd64 included
+
+qualification: concurrent unmount stress, a forced uncached mfs
+indirect-block truncate, nfs remount with pathconf/statfs, and
+measurements against stock on hardware
+
+WITNESS: vfs_assert_mount_read() is a no-op without WITNESS
+
+still locked
+------------
+
+ffs:
+  namespace: lookup, open, create, unlink, rename, link, symlink,
+    mkdir, rmdir and readdir are _unlocked_. what still borrows the
+    lock: uvm_vnp_uncache before unlink or rename over a file,
+    uvm_vnp_setsize when a directory is created or grows, checkpath
+    when the mount can't be busied, mknod alias retirement
+  inode metadata: ffs_update and timestamp updates that can't get the
+    mount policy lease, quotas when enabled, inode-block i/o that
+    falls back to the locked buffer cache paths. setattr (chmod,
+    chown, utimes) is unlocked, chmod takes the lock for
+    uvm_vnp_uncache when it clears S_ISTXT on a text vnode
+  block mapping: indirect block discovery runs in an unlocked bmap
+    scope. fragment allocation, promotion and the privileged reserve
+    have their own locks (cylinder group and summary). the kernel
+    lock comes back for the file system full and out of inodes
+    reports, uvm_vnp_uncache in realloccg and uvm_vnp_setsize in
+    balloc. a growing write(2) takes the kernel lock for each block it
+    allocates and copies into the new pages without it, with no image
+    (see writes). the other allocations (O_SYNC writes, synchronous
+    mounts, blocks smaller than a page, holes filled by a fault)
+    still go through ffs_balloc_busy_pages, which on direct-map
+    ports gets and puts a private transfer image. the image cache
+    has its own mutex, so there the lock comes back only to
+    allocate or free an image. previously discovered mappings can
+    use the extent cache
+  truncate: unlocked with a mount read lease. mapped and text files
+    take the lock for uvm_vnp_setsize and uvm_vnp_uncache
+  vnode lifecycle: getnewvnode, cold inode construction in ffs_vget,
+    the ihash reselect after an unlocked miss, ihash removal in
+    reclaim, recycle after inactive, final uvn_detach, plain vget()
+    from legacy callers, reviving an idle file or directory found by
+    the fast name walk. name cache hits use vget_prepare/finish,
+    unlocked with VOP_LOCK_MPSAFE. close, inactive and reclaim
+    themselves are unlocked. hold counts use the vnode interlock, and
+    the free lists are eight home queues, each with its own mutex
+  filesystem-wide: mount, unmount. statfs and sync are unlocked.
+    statfs returns a cached snapshot (possibly stale) when the mount
+    is busy for writing. sync takes the lock for quotas and for
+    providers without page i/o
+  sequential writebehind selection after a plain write, when the
+    filesystem block is smaller than a page
+
+syscall and vfs layer:
+  syscalls locked at entry: mount, unmount, revoke, execve, acct,
+    ktrace, quotactl, swapctl, getfh, fhopen, fhstat, fhstatfs,
+    unveil, obreak, mquery, mlockall, munlockall, mimmutable,
+    shmat, shmdt
+    (152 of 221 STD syscalls are NOLOCK, formerly 99/221)
+  every filesystem but ffs (and mfs statfs/sync) gets its vnode ops
+    under the kernel lock through the vfs wrappers
+  getattr (stat, fstat) of anything but a regular file, and of
+    regular files without UPC. stat no longer locks the leaf, so
+    VOP_GETATTR runs without the vnode lock on every filesystem, as
+    fstat always did
+  name cache: cache_purgevfs. cache_lookup and cache_enter take only
+    their shard. a cached regular file or cached absence as the last
+    component takes neither the parent lock nor the shard
+  vnode allocation: getnewvnode (allocation and recycling), plain vget()
+  advisory locks: lf_advlock (fcntl and flock are NOLOCK at entry,
+    VOP_ADVLOCK takes the lock)
+  kqueue and poll on vnodes: EVFILT_VNODE knotes (vn_knote), when
+    one is registered
+  lseek: SEEK_END, when the cached size can't be used
+  exec, coredumps, ktrace and acct, which do their file i/o through
+    plain vnode calls
+
+nfs server:
+  each request takes the lock wherever the same local operation
+    does (the entries above)
+  stable writes: every v2 write, v3 DATA_SYNC and FILE_SYNC
+  every read and write without UPC
+  every export but ffs: the export check and file handle conversion
+  adding a socket and closing one
+
+the old buffer cache:
+  bread and bwrite/bawrite to a device that isn't an MP provider,
+    getblk and buf_get when the buffer mapping isn't MP-safe, biowait
+    outside bio_sync_wait, and the legacy bufq
+  bufbackoff (from the pagedaemon)
+  legacy async completion (biodone outside page i/o). eligible
+    synchronous sd buffer successes already complete unlocked, the
+    waiter settles flags and accounting
+  the buffer cleaner (buf_daemon) and the syncer (syncer_thread) run
+    unlocked and take the lock for legacy writes and, in the syncer,
+    zero-reference vnodes. the syncer wheel has its own mutex
+
+upc's own remaining lock points:
+  flush scans take it to allocate a private image (one from the
+    image cache needs only the cache mutex) and for wired pages
+  legacy refill in the writeback workers
+  the read worker when the read has no page provider
+  cold read fills, with the vnode lock exclusive
+  write begin and end (VOP_WRITE_BEGIN, VOP_WRITE_END) for O_SYNC
+    writes, synchronous mounts, blocks smaller than a page, a write
+    that would pass the file size limit, and a failed or short
+    write that has to be trimmed. otherwise ffs can run them unlocked
+  a write inside the file to pages that aren't resident. the copy
+    into resident pages is unlocked on ports with the unlocked
+    frontend
+  read and write copies on ports without frame claims
+  page-daemon pageout of upc pages on ports whose pmap isn't MP-safe
+
+uvm:
+  mmap setup for vnodes. uvm_fault takes it only for pgo_fault
+    objects (device pagers)
+  mlockall/munlockall and mmap after mlockall(MCL_FUTURE). msync,
+    madvise, mlock and munlock are NOLOCK
+  some munmap/mprotect teardown paths (both are NOLOCK at entry)
+  uvm_vnp_setsize and uvm_vnp_uncache
+  uvn_get and uvn_put for vnodes that aren't on upc
+  swap i/o (uvm_swap, through bufs and the swap device)
+
+scsi midlayer and drivers:
+  error handling, retries, sense data, the polled and synchronous
+    scsi_xs paths, probe and attach, ioctls
+  device open and close: sdopen/sdclose through spec_open/spec_close
+  driver control paths: nvme admin and error recovery, ahci recovery
+    on systq, mfii management
+  softraid: volume control and metadata, crypto (one shared worker),
+    i/o to members on locked drivers
+  every other block driver: wd (non-ahci ata), cd, vnd, umass and
+    sdmmc. mpath too, except symmetric devices (sym) on MP-safe
+    adapters
+
+without option UPC
+------------------
+
+GENERIC and GENERIC.MP without option UPC build from the same tree.
+they carry everything from series 1-7 and use the same syscall
+table. series 8 changes nothing in such a kernel. series 9 changes
+only the nfs server. the class-based page reclaim (page classes,
+refault history, vm.anonmin, vm.vtextmin and vm.vnodemin) is UPC
+only. option NVME_MPSAFE still lets nvme and sd run mapped buffers
+without the kernel lock in a kernel without UPC
+
+status
+------
+
+amd64 and arm64 run this version on a real computer
+
+macppc has run UPC on a real G4
+
+riscv64, luna88k, octeon, alpha and hppa have run UPC kernels
+primarily under emulation
+
+loongson ran a uniprocessor UPC kernel under QEMU's Fuloong 2E
+machine
+
+i386 ran this version under QEMU with two CPUs, PAE and non-PAE (see
+next steps)
+
+sparc64 ran with UPC under emulation: sun4u (UltraSPARC IIi, one CPU,
+64 to 256MB, ffs on wd) and sun4v (UltraSPARC T1, two and four CPUs,
+ffs on a RAM disk) on a QEMU build with sun4v SMP. the first runs
+had option PMAP_TLB_SYNC off and the guest CPUs taking turns on one
+host thread. a four-CPU run on separate host threads then passed
+with the option on and with it off
+
+powerpc64 ran with UPC under QEMU's PowerNV machine: POWER8 with
+XICP and i have a real one i'm resurrecting
+
+the ffs regress suite passes on FFS and MFS, fsx extended stress matrix
+passes. UPC has also been my workstation daily driver, across laptops
+and desktops, for a month
+
+when reporting
+--------------
+vm.upc, the PATH_COUNTERS lines, upcstat and the other readers below
+need the debug patch and option UPC_DEBUG. without them, send
+vmstat -s from before and after the workload. it has resident, dirty
+and writeback file pages, as does systat iostat
+
+send dmesg
+
+send:
+
+sysctl vfs.ffs.fsync_flush vfs.nfs.upcenable
+
+send counters for the whole workload:
+
+upcstat -a -l -i 1000 > upcstat.txt 2>&1 &
+p=$!
+
+until grep -q '^# UPC perf ' upcstat.txt; do
+	kill -0 "$p" 2>/dev/null || exit 1
+	sleep 1
+done
+
+your-workload
+
+n=$(grep -c '^SAMPLE ' upcstat.txt)
+while [ "$(grep -c '^SAMPLE ' upcstat.txt)" -lt "$((n + 3))" ]; do
+	kill -0 "$p" 2>/dev/null || exit 1
+	sleep 1
+done
+
+kill -TERM "$p"
+wait "$p"
+
+upcstat -q -i 1000 only reads the page queue snapshot
+
+on nfs, send nfsstat -c from before and after the workload, and
+nfs-upcstats
+
+other readers: ncfast-stats (name cache fast path, -p for resident
+page lookup), syncer-stats (per pass syncer coverage). ncfast-stats
+reports the final-name positive and negative hit counts
+
+
+reading upcstat
+---------------
+
+upcstat prints a report per interval. the path counters are on
+PATH_COUNTERS lines, as name=value pairs counted over the interval.
+lanes and page queues have lines of their own
+
+question
+	where
+		what to look for
+
+per-CPU lanes on that disk?
+	LANE ... sd=N lane=x/y pageio=out/high
+		y > 1 means multiple lanes
+		out is PAGEIO outstanding, high is the admission limit
+		pageio=0/64 can be entirely idle, above 0 means UPC
+		i/o used the lane
+
+MP submission?
+	bio_sd_start_mp, bio_scsi_submit_mp
+		against bio_sd_start_locked and
+		bio_scsi_submit_locked. on NVMe, bio_nvme_submit_mp
+		should be above 0
+
+MP completion?
+	bio_scsi_done_mp, bio_iopool_put_mp
+		against bio_scsi_done_locked and
+		bio_iopool_refill_locked
+
+direct allocation
+	alloc_full_ready, alloc_partial_*, alloc_fault_*
+		ready against candidate
+
+other fast paths
+	flush_mp_*, close_mp_*, fault_io_*
+		hit against try or decline, plus flush_mp_wait_ns
+
+plain writes off the kernel lock?
+	write_ffs_*
+		resident against calls. unlocked only counts entry
+		without the kernel lock, and a write that allocates
+		takes it after that. fallback is the locked path,
+		refused counts chunks sent back to retry
+
+warm reads without the vnode lock?
+	read_cache_calls, read_cache_hits, read_cache_bytes
+		hits against calls, and the bytes copied
+
+reads that took the locked path
+	read_locked_calls, read_locked_bytes
+
+unlocked getattr?
+	getattr_*
+		hit against try. shared and held say how the vnode was
+		locked. register, vnode, policy and pending are the
+		refusals
+
+mount busy contention?
+	mount_busy_read_*, mount_busy_write_*
+		fast against slow and decline. write_drain and
+		write_wait are mount writers (unmount, update)
+
+kernel lock cost?
+	kernel_lock_acquires, kernel_lock_contended,
+	kernel_lock_wait_cycles, kernel_lock_hold_cycles
+		over the window. amd64 with UPC_DEBUG only (TSC cycles,
+		kernel_lock_clock=1 on the PATH_WINDOW line)
+
+page queue nodes
+	PAGEQ_TOPOLOGY, PAGEQ_NODE
+		nodes=1 on a single-node machine. per node active,
+		inactive and lock_acquires
+
+
+page-list DMA
+-------------
+
+counted with btrace
+
+btrace -l | grep -F 'kprobe:bus_dmamap_load_pages:entry'
+btrace -e 'kprobe:bus_dmamap_load_pages:entry { @pagelist = count(); }
+           kprobe:_bus_dmamap_load:entry    { @mapped = count(); }' \
+           > dma.txt 2>&1 &
+bt=$!
+
+your-workload
+kill -INT "$bt"
+wait "$bt"
+
+a non-zero @pagelist shows page-list DMA load attempts during the
+observation window
+
+
+write tuning
+------------
+
+the write side is a pipeline. a writer dirties pages, the budget decides
+when cleaning starts and when the writer sleeps, the cleaner picks
+batches, and a worker fixes the bytes in a transfer image, sends them
+and applies the result under the object lock
+
+three rules keep that cheap for the thread in write(2):
+
+a writer asks for background cleaning based on how much is dirty (not
+based on a free memory target.) a cache is meant to fill up, and what
+fills it is mostly clean pages, which can be dropped without writing
+anything. the pagedaemon can still write dirty pages when clean reclaim
+cannot meet a shortage. i tried asking for the cleaner whenever free
+memory was at its target. with memory full that was on every write, so
+pages went to disk as soon as they were dirtied, while the writer was
+still working on the file. the next change to those pages had to wait
+for the disk. a truncate (which should only drop pages from memory)
+slept until the disk had written data that was about to be thrown away.
+work that should run at memory speed ran at disk speed
+
+the writer only marks. in the usual asynchronous path, write(2)
+copies into the pages, marks them dirty and queues writebehind.
+workers do the writeback. the exceptions are small: under memory
+pressure a writer can reuse a clean page of the same file, it
+collects finished work before it waits for a busy page, and a
+synchronous write flushes its own range. in an experiment i had a
+sequential writer send and collect its own full batches instead.
+that cut the context switches and IPIs of a single stream
+significantly, but it was slower with a fresh cache and much slower
+with a full one
+
+a worker doesn't copy under the object lock. for (eligible) physical
+writebehind, a worker copies up to half a megabyte into private
+transfer images before issuing i/o, and the disk is sent the images.
+that leaves the pages free to change again while the i/o is in
+flight. the writer takes the file's object lock for each piece it
+writes, so if the worker held that lock while it copied, the writer
+would wait for the whole copy. the selected pages are already BUSY.
+the worker revokes their mappings under the object lock, drops it
+for the copy, then takes it again to release the live pages
