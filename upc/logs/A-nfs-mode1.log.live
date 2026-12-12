@@ -216,3 +216,34 @@ FAIL redirty verify: open model: No such file or directory
 UPC 04:17:03 RUN nfs1-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m1
   OK truncmap verify 4
 UPC 04:17:03 PASS nfs1-truncmap-R
+UPC 04:17:27 PASS nfs1 upc_bench
+
+/mnt/regress-nfs-client/fstest_4ff3093177dd75e99f2d5d408b482ec6: write failed, file system is full
+
+/mnt/regress-nfs-client/fstest_8f5fb4c74be39601e7df0ffce3a4d4e1: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_265a1e21c44c3488120595ccf9fea3bb: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_954eb95efa5265deedf75400483eba4b: create/symlink failed, no inodes free
+panic: vref used where vget required
+Stopped at      db_enter+0x9:   popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+*162077      1      0         0x2          0    2K init
+db_enter() at db_enter+0x9
+panic(ffffffff840a9020) at panic+0x18f
+vref(ffff8000016c71f0) at vref+0xa7
+uvm_pc_revalidate_begin(ffff8000016c71f0,8,ffff80002a369cc0) at uvm_pc_revalidate_begin+0x276
+nfs_invalidate_pages(ffff8000016c71f0,0,ffff800000132888,ffff80002a36cd38) at nfs_invalidate_pages+0xf7
+nfs_inactive(ffff80002a369e60) at nfs_inactive+0x157
+VOP_INACTIVE(ffff8000016c71f0,ffff80002a36cd38) at VOP_INACTIVE+0x21c
+vrele(ffff8000016c71f0) at vrele+0x499
+process_zap(ffff80002a712aa0) at process_zap+0x22e
+dowait6(ffff80002a36cd38,0,0,ffff80002a36a290,26,0,ffff80002a36a490,dfff908000000000) at dowait6+0xaf6
+sys_wait4(ffff80002a36cd38,ffff80002a36a490,ffff80002a36a400) at sys_wait4+0x1f3
+syscall(ffff80002a36a490) at syscall+0xb90
+Xsyscall() at Xsyscall+0x128
+end of kernel
+end trace frame: 0x76b54ec3e7e0, count: 2
+https://www.openbsd.org/ddb.html describes the minimum info required in bug
+reports.  Insufficient info makes it difficult to find and fix bugs.
+ddb{2}> 
