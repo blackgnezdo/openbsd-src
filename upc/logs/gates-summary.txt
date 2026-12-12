@@ -10,3 +10,4 @@ negtest B2 rc=0
 cycle A2 rc=0
 rebuilt A B rc=0
 negtest A3 (U2 fix) rc=0
+cycle A3 (U2 fix) rc=0
