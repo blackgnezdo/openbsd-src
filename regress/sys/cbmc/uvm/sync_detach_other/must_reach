@@ -1,0 +1,4 @@
+uvm_vnode.c:uvn_flush(&uvn->u_obj, 0, 0, PGO_CLEANIT|PGO_ALLPAGES|PGO_DOACTCLUST);
+uvm_vnode.c:uvn_free_clean(uobj, off, off + len);
+uvm_vnode.c:atomic_dec_int(&uvn->u_obj.uo_refs);
+uvm_vnode.c:result = vn_lock(vn, LK_EXCLUSIVE | LK_RECURSEFAIL | lkflags);

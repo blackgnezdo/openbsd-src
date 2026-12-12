@@ -1,0 +1,2 @@
+uvm_vnode.c:(void)uvn_flush(uobj, 0, 0,
+uvm_vnode.c:result = uvm_pager_put(uobj, pp, &ppsp, &npages,

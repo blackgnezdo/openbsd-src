@@ -1,0 +1,3 @@
+uvm_vnode.c:(void)uvn_flush(uobj, 0, 0,
+uvm_vnode.c:uvn_free_clean(uobj, off, off + len);
+uvm_vnode.c:result = vn_lock(vn, LK_EXCLUSIVE | LK_RECURSEFAIL | lkflags);

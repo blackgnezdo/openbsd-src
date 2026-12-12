@@ -1,0 +1,9 @@
+_atomic_add_int_nv:model_atomic_add_int_nv
+_atomic_sub_int_nv:model_atomic_sub_int_nv
+_atomic_inc_int:model_atomic_inc_int
+_atomic_dec_int:model_atomic_dec_int
+x86_atomic_setbits_u32:model_setbits
+x86_atomic_clearbits_u32:model_clearbits
+rrw_enter:model_rrw_enter
+__builtin_memset:model_memset
+memset:model_memset

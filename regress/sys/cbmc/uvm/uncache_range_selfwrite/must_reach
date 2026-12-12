@@ -1,0 +1,6 @@
+ffs_vnops.c:error = uiomove(bp->b_data + blkoffset, xfersize, uio);
+uvm_vnode.c:uvn_free_clean(uobj, off, off + len);
+uvm_vnode.c:uvm_pagefree(pp);
+uvm_vnode.c:result = uvn_io((struct uvm_vnode *) uobj, &ptmp, 1,
+uvm_vnode.c:result = vn_lock(vn, LK_EXCLUSIVE | LK_RECURSEFAIL | lkflags);
+ffs_vnops.c:memset(bp->b_data + blkoffset, 0, xfersize);
