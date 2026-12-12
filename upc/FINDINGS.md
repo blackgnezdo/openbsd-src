@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed), U4 (NFS LOGICAL hole read EIO), U5 (NFS LOGICAL open EAGAIN). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed at 768M and 2G), U4 (NFS LOGICAL hole read EIO), U5 (NFS LOGICAL open EAGAIN). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -284,3 +284,28 @@ Summary: logs/summary-U2fix.txt.
   Verdict: O3 is a UPC behaviour change (option UPC on A only): under
   anonymous memory exhaustion with no swap, A livelocks in
   uvm_reclaim_wait() where B and C kill the hog.
+  2G attribution (tests/queue3.sh, logs/summary-O3.txt, same suite with
+  default z=192M, 2400s timeout):
+  B: "UVM: pid 80922 (memhog), uid 0 killed: out of swap" about a minute
+  in, 20 heartbeats, memhog -W 507 passes, PASS (logs/B-pressure-2G.log).
+  C: killed "out of swap", 20 heartbeats, memhog -W 521 passes, PASS
+  (logs/C-pressure-2G.log).
+  A (kernel A, ddb capture): one heartbeat (1622M free) then nothing for
+  40 min; UPCRUN HANG, ddb entered (logs/A-pressure-2G-h.log). "the kernel
+  did not panic". show uvmexp: 62 free of 485244 pages, 214547 active +
+  213736 inactive, swpages=0, noram=38266253, pagedaemon freed=417100,
+  pageouts=172, and scans/anscans/deactivate have wrapped negative
+  (more than 2^31 each). show bcstats: no dirty buffers, no pending i/o.
+  ps: every user thread (memhog, sh, tail, vmstat, ntpd) sleeps on
+  "flt_noram" (ps truncates the wchan; the only UPC sleep with that
+  prefix reachable from an anon fault is uvmpd_reclaim_wait()'s 125ms
+  msleep with "flt_noram3", from uvm_fault_anon_retry()); pagedaemon is
+  the one running thread. CPU0 trace: uvm_pageout -> uvmpd_scan ->
+  uvmpd_scan_inactive; CPU1-3 idle. (show all locks: "No such command"
+  in this ddb.)
+  This matches the 768M capture: the pagedaemon keeps scanning and
+  freeing a trickle of pages, pdfreed keeps changing, so
+  uvmpd_reclaim_wait() counts that as progress, resets its phase each
+  time, never returns ENOMEM, and the faulting threads retry forever.
+  Verdict confirmed at both sizes: O3 is specific to option UPC (A);
+  B and C kill the hog and pass at 768M and 2G.

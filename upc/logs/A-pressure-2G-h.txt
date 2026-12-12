@@ -1,0 +1,46 @@
+== phase pressure
+  UPC 08:37:21 BEGIN pressure t=600 j=4 z=192M
+  UPC 08:37:21 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 08:37:21 ncpu 4 physmem 2130706432
+  UPC 08:37:21 upc active 
+  UPC 08:37:25 swap off /dev/sd0b
+  UPC 08:37:25 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 08:37:25 hb  3  60   35M   1622M 45746   0   0   0   0   0 3935   7 2977 68509 7809  4 12 84
+  FAULT: UPCRUN HANG
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x9                 /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x783                /home/greg/upck/tree/A1/sys/dev/ic/com.c:1086
+  intr_handler+0x108           /home/greg/upck/tree/A1/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  Xspllower+0x10               ??:0
+  mtx_leave+0x208              /home/greg/upck/tree/A1/sys/kern/kern_lock.c:534
+  uvmpd_scan_inactive+0x9d8    /home/greg/upck/tree/A1/sys/uvm/uvm_pdaemon.c:667
+  uvmpd_scan+0xbf3             /home/greg/upck/tree/A1/sys/uvm/uvm_pdaemon.c:1935
+  uvm_pageout+0x5fd            /home/greg/upck/tree/A1/sys/uvm/uvm_pdaemon.c:567
+  x86_ipi_db+0xb               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xce         /home/greg/upck/tree/A1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0xb               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xce         /home/greg/upck/tree/A1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0xb               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xce         /home/greg/upck/tree/A1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/A-pressure-2G-h.log

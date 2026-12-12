@@ -108,4 +108,141 @@ UPC 08:37:25 swap off /dev/sd0b
 UPC 08:37:25 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
 UPC 08:37:25 hb  3  60   35M   1622M 45746   0   0   0   0   0 3935   7 2977 68509 7809  4 12 84
 uvm_mapent_alloc: out of static map entries
-
+Stopped at      db_enter+0x9:   popq    %rbp
+ddb{0}> 
+ddb{0}> show panic
+the kernel did not panic
+ddb{0}> ps
+   PID     TID   PPID   UID  S      PRLAGS     PFLAGS WAIT      COMMAND
+ 37468  358686  77747     0  3    0x100000          0 flt_noram ntpd
+  4023  122221  77747     0  3    0x101004          0 flt_noram ntpd
+ 11515  241050  75073     0  3    0x100001          0 flt_noram sh
+ 10663  405528  77747     0  3    0x101004          0 flt_noram ntpd
+  4622  176759  75073     0  3    0x100001          0 flt_noram sh
+ 94230  362834  61581     0  3         0x3          0 flt_noram tail
+ 23142  220220  61581     0  3         0x3          0 flt_noram vmstat
+ 61581  271432  75073     0  3    0x100001       0x80 piperd    sh
+ 93146    9150  75073     0  3         0x3          0 flt_noram memhog
+ 23922  407415      0     0  3     0x14000      0x200 bored     ffscg
+ 75073  516872  51190     0  3    0x100003          0 flt_noram sh
+ 43056  305518  41953     0  3    0x100003       0x80 piperd    mail
+ 52484   79718  41953     0  3    0x100003       0x80 piperd    tee
+ 51190   48488  41953     0  3    0x100001       0x88 sigsusp   sh
+ 18387  111723      1     0  3           0       0x88 kqread    sshd
+ 77747  165642      1     0  3    0x100000          0 flt_noram ntpd
+ 75300  327252   9859    83  3    0x100012       0x80 kqread    ntpd
+  9859  254713      1    83  3   0x1100012          0 flt_noram ntpd
+ 54837  487758  67005    74  3   0x1100012       0x80 bpf       pflogd
+ 67005  422704      1     0  3           0       0x80 sbwait    pflogd
+ 14982  501196   1713    73  3   0x1100010       0x80 kqread    syslogd
+  1713  213115      1     0  3    0x100002       0x80 sbwait    syslogd-parent
+ 74193  106741      1     0  3    0x100000       0x80 kqread    resolvd
+ 18354  435008  24398    77  3    0x100012       0x80 kqread    dhcpleased
+ 39825  132959  24398    77  3    0x100012       0x80 kqread    dhcpleased
+ 24398  459441      1     0  3           0       0x80 kqread    dhcpleased
+ 41953  228523      1     0  3    0x100003       0x88 sigsusp   sh
+ 12345  225231      0     0  3     0x14000      0x200 bored     smr
+ 88247   92715      0     0  3     0x14000      0x200 pgzero    zerothread
+ 62035  186041      0     0  3     0x14000      0x200 aiodoned  aiodoned
+ 47421  439911      0     0  3     0x14000      0x200 syncer    update
+ 64126  310426      0     0  3     0x14000      0x200 cleaner   cleaner
+ 50362  325124      0     0  3     0x14000      0x200 reaper    reaper
+* 5939   11416      0     0  7     0x14000      0x200           pagedaemon
+ 24360  134122      0     0  3     0x14000      0x200 bored     ffscg
+ 51563  448818      0     0  3     0x14000      0x200 bored     bioreqmp
+ 85257  103493      0     0  3     0x14000      0x200 bored     bioreq
+ 53107  471909      0     0  3     0x14000 0x40000200 acpi0     acpi0
+ 81361   21365      0     0  7     0x14000 0x40000200           idle3
+ 12718   42208      0     0  7     0x14000 0x40000200           idle2
+ 24627   72221      0     0  7     0x14000 0x40000200           idle1
+ 80394  133931      0     0  3     0x14000      0x200 bored     softnet3
+ 35772  239669      0     0  3     0x14000      0x200 bored     softnet2
+ 22053  263085      0     0  3     0x14000      0x200 bored     softnet1
+ 60407  208608      0     0  3     0x14000      0x200 bored     softnet0
+ 72760  187160      0     0  3     0x14000      0x200 bored     systqmp
+ 75213   65434      0     0  3     0x14000      0x200 bored     systq
+ 21401  509016      0     0  3     0x14000      0x200 tmoslp    softclockmp
+ 87128  493875      0     0  3     0x14000 0x40000200 tmoslp    softclock
+ 82182  106141      0     0  3     0x14000 0x40000200           idle0
+ 83292  226645      0     0  3     0x14000      0x200 bored     upcread
+ 37227  150433      0     0  3     0x14000      0x200 bored     upcread
+ 77121  176818      0     0  3     0x14000      0x200 bored     upcclean
+ 81387  359357      0     0  3     0x14000      0x200 bored     upcfree
+ 37920  475889      0     0  3     0x14000      0x200 bored     upclogw
+ 59930  305719      0     0  3     0x14000      0x200 bored     upclogp
+ 24204  144542      0     0  3     0x14000      0x200 bored     upcvnd2w
+ 37143  415309      0     0  3     0x14000      0x200 bored     upcvnd2p
+ 96452  492706      0     0  3     0x14000      0x200 bored     upcvnd1w
+ 88112  338590      0     0  3     0x14000      0x200 bored     upcvnd1p
+ 29370  407968      0     0  3     0x14000      0x200 bored     upcmfsw
+ 66187  411465      0     0  3     0x14000      0x200 bored     upcmfsp
+ 66798  225961      0     0  3     0x14000      0x200 bored     upcphysw
+ 47649  273977      0     0  3     0x14000      0x200 bored     upcphysw
+ 36688  446272      0     0  3     0x14000      0x200 bored     upcphysp
+ 52330    7376      0     0  3     0x14000      0x200 bored     upcphysp
+     1  167159      0     0  3         0x2       0x80 wait      init
+     0       0     -1     0  3     0x10000      0x200 scheduler swapper
+ddb{0}> show all locks
+No such command
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  485244 VM pages: 214547 active, 213736 inactive, 1 wired, 62 free (456 zero)
+  freemin=16174, free-target=21565, inactive-target=142761, wired-max=161748
+  faults=840251, traps=896018, intrs=96422, ctxswitch=63220762 fpuswitch=0
+  softint=174820, syscalls=546895, kmapent=1133
+  fault counts:
+    noram=38266253, noanon=10, noamap=0, pgwait=0, pgrele=0
+    relocks=401(6), upgrades=40020(178) anget(retries)=16635894(0), amapcopy=39783
+    neighbor anon/obj pg=166278/194435, gets(lock/unlock)=5038663/407
+    cases: anon=1070811, anoncow=15565083, obj=350820, prcopy=5147, przero=486031
+  daemon and swap counts:
+    woke=2193, revs=2641601, scans=-1641107270, obscans=443859, anscans=-1743712394
+    busy=1966, freed=417100, reactivate=131797, deactivate=-1742947999
+    pageouts=172, pending=158, nswget=0
+    nswapdev=0, swpskip=0
+    swpages=0, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff85404e20
+ddb{0}> show bcstats
+Current Buffer Cache status:
+numbufs 206 busymapped 0, delwri 0
+kvaslots 6065 avail kva slots 6065
+bufpages 812, dirtypages 0
+pendingreads 0, pendingwrites 0
+ddb{0}> trace
+db_enter() at db_enter+0x9
+comintr(ffff80000016e000) at comintr+0x783
+intr_handler(ffff80002a5fb988,ffff80000016b900) at intr_handler+0x108
+Xintr_ioapic_edge16_untramp() at Xintr_ioapic_edge16_untramp+0x18f
+Xspllower() at Xspllower+0x10
+mtx_leave(ffffffff8537f8c0) at mtx_leave+0x208
+uvmpd_scan_inactive(ffffffff8537f8c0,547f,ffff80002a5fbf60) at uvmpd_scan_inactive+0x9d8
+uvmpd_scan(547f,34247) at uvmpd_scan+0xbf3
+uvm_pageout(ffff80002a490000) at uvm_pageout+0x5fd
+end trace frame: 0x0, count: -9
+ddb{0}> mach ddbcpu 1
+Stopped at      x86_ipi_db+0xb: leave
+ddb{1}> trace
+x86_ipi_db(ffff80002a332ff0) at x86_ipi_db+0xb
+x86_ipi_handler() at x86_ipi_handler+0xce
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{1}> mach ddbcpu 2
+Stopped at      x86_ipi_db+0xb: leave
+ddb{2}> trace
+x86_ipi_db(ffff80002a341ff0) at x86_ipi_db+0xb
+x86_ipi_handler() at x86_ipi_handler+0xce
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0xb: leave
+ddb{3}> trace
+x86_ipi_db(ffff80002a350ff0) at x86_ipi_db+0xb
+x86_ipi_handler() at x86_ipi_handler+0xce
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{3}> 
