@@ -1,0 +1,438 @@
+
+==== phase pressure ====
+Connected to /dev/ttyp5 (speed 115200)
+[ using 7023528 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (AO2) #0: Sat Dec 12 11:40:53 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/AO2
+real mem = 2130706432 (2032MB)
+avail mem = 1785892864 (1703MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:7c:7f
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 2048MB, 512 bytes/sector, 4194304 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 12 12:40:23 kasan syslogd[61187]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 12:40:26 BEGIN pressure t=600 j=4 z=192M swap=1
+UPC 12:40:26 kernel OpenBSD 8.0-current (AO2) #0: Sat Dec 12 11:40:53 PST 2026 (AO2)
+UPC 12:40:26 ncpu 4 physmem 2130706432
+UPC 12:40:26 upc active 
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+    b:          2097152         18454880    swap                    # none
+UPC 12:40:33 swap on /dev/sd0b
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+UPC 12:40:33 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+UPC 12:40:33 hb  7  61   28M   1571M 26549   0   0   0   0   0 2429   4 1328 37175 4464  2 20 77
+UPC 12:40:33 ps 61187 1656 kqread syslogd;58743 1072 kqread ntpd;78908 1224 sigsusp sh;91033 860 sigsusp sh;45052 1540 kqread sshd;12504 1084 - tail;10497 644 - memhog;13100 0 - vmstat;
+UPC 12:40:33 swap 0K used of 1048560K 
+UPC 12:40:38 ps 10497 498552 - memhog;82302 2080 nanoslp memhog;61187 1656 kqread syslogd;58743 1072 kqread ntpd;78908 1224 sigsusp sh;62259 136 nanoslp sleep;
+UPC 12:40:38 swap 0K used of 1048560K 
+UPC 12:40:43 ps 10497 650240 - memhog;82302 1124 nanoslp memhog;61187 896 kqread syslogd;58743 244 kqread ntpd;78908 396 sigsusp sh;62259 72 nanoslp sleep;
+UPC 12:40:44 swap 199748K used of 1048560K 
+UPC 12:40:49 ps 10497 739752 - memhog;82302 1404 nanoslp memhog;61187 896 kqread syslogd;58743 244 kqread ntpd;78908 396 sigsusp sh;62259 72 nanoslp sleep;
+UPC 12:40:50 swap 478120K used of 1048560K 
+UPC 12:40:55 ps 10497 512320 - memhog;82302 800 nanoslp memhog;61187 624 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;62259 20 nanoslp sleep;
+UPC 12:40:56 swap 777392K used of 1048560K 
+UPC 12:41:01 ps 10497 410240 - memhog;82302 904 nanoslp memhog;61187 528 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;62259 20 nanoslp sleep;
+UVM: pid 10497 (memhog), uid 0 killed: out of swap
+UPC 12:41:01 swap 1039160K used of 1048560K 
+UPC 12:41:02 KILL UVM: pid 10497 (memhog), uid 0 killed: out of swap
+UPC 12:41:03 hb  8  61 1376M    282M 19092 1942   5 801   0 20223 720 278 3791 14961 7217  4 66 29
+uvm_mapent_alloc: out of static map entries
+UPC 12:41:07 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;83635 144 nanoslp sleep;
+UPC 12:41:07 swap 10208K used of 1048560K 
+UPC 12:41:12 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;83635 144 nanoslp sleep;
+UPC 12:41:12 swap 10208K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:41:17 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;83635 144 nanoslp sleep;
+UPC 12:41:17 swap 10208K used of 1048560K 
+UPC 12:41:22 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;83635 144 nanoslp sleep;
+UPC 12:41:22 swap 10208K used of 1048560K 
+UPC 12:41:27 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;83635 144 nanoslp sleep;
+UPC 12:41:27 swap 10208K used of 1048560K 
+UPC 12:41:32 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;83635 144 nanoslp sleep;
+UPC 12:41:32 swap 10208K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:41:33 hb  2  64  782M    813M 11348 1133   3 467   0 11797 422 162 4467 12485 9220  5 65 30
+UPC 12:41:37 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;14395 136 nanoslp sleep;
+UPC 12:41:37 swap 10192K used of 1048560K 
+UPC 12:41:42 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;14395 136 nanoslp sleep;
+UPC 12:41:42 swap 10192K used of 1048560K 
+UPC 12:41:47 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;14395 136 nanoslp sleep;
+UPC 12:41:47 swap 10192K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:41:52 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;14395 136 nanoslp sleep;
+UPC 12:41:52 swap 10192K used of 1048560K 
+UPC 12:41:58 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;14395 136 nanoslp sleep;
+UPC 12:41:58 swap 10192K used of 1048560K 
+UPC 12:42:03 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;14395 136 nanoslp sleep;
+UPC 12:42:03 swap 10192K used of 1048560K 
+UPC 12:42:03 hb  3  65  782M    813M 8159 800   2 330   0 8327 298 115 4772 11451 10104  5 63 32
+UPC 12:42:08 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 4 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;95486 132 nanoslp sleep;
+UPC 12:42:08 swap 10180K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:42:13 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;95486 132 nanoslp sleep;
+UPC 12:42:13 swap 10180K used of 1048560K 
+UPC 12:42:18 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;95486 132 nanoslp sleep;
+UPC 12:42:18 swap 10180K used of 1048560K 
+UPC 12:42:23 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;95486 132 nanoslp sleep;
+UPC 12:42:23 swap 10180K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:42:28 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;95486 132 nanoslp sleep;
+UPC 12:42:28 swap 10180K used of 1048560K 
+UPC 12:42:33 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;95486 132 nanoslp sleep;
+UPC 12:42:33 hb  5  64  782M    813M 6410 618   2 255   0 6435 231  89 4946 10887 10677  6 61 33
+UPC 12:42:33 swap 10176K used of 1048560K 
+UPC 12:42:38 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;65824 132 nanoslp sleep;
+UPC 12:42:38 swap 10176K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:42:43 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;65824 132 nanoslp sleep;
+UPC 12:42:43 swap 10176K used of 1048560K 
+UPC 12:42:49 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;65824 132 nanoslp sleep;
+UPC 12:42:49 swap 10176K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:42:54 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;65824 132 nanoslp sleep;
+UPC 12:42:54 swap 10176K used of 1048560K 
+UPC 12:42:59 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;65824 132 nanoslp sleep;
+UPC 12:42:59 swap 10176K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:43:03 hb  7  61  782M    813M 5310 503   2 208   0 5243 189  72 5013 10450 10837  6 61 34
+UPC 12:43:04 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh; 39 136 nanoslp sleep;
+UPC 12:43:04 swap 10176K used of 1048560K 
+UPC 12:43:09 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh; 39 136 nanoslp sleep;
+UPC 12:43:09 swap 10176K used of 1048560K 
+UPC 12:43:14 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh; 39 136 nanoslp sleep;
+UPC 12:43:14 swap 10176K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:43:19 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh; 39 136 nanoslp sleep;
+UPC 12:43:19 swap 10176K used of 1048560K 
+UPC 12:43:24 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh; 39 136 nanoslp sleep;
+UPC 12:43:24 swap 10176K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:43:29 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh; 39 136 nanoslp sleep;
+UPC 12:43:29 swap 10176K used of 1048560K 
+UPC 12:43:33 hb  2  65  782M    814M 4559 425   2 175   0 4424 159  61 5102 10223 11021  6 61 34
+UPC 12:43:34 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;36204 136 nanoslp sleep;
+UPC 12:43:35 swap 10172K used of 1048560K 
+UPC 12:43:40 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;36204 136 nanoslp sleep;
+UPC 12:43:40 swap 10172K used of 1048560K 
+UPC 12:43:45 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;36204 136 nanoslp sleep;
+UPC 12:43:45 swap 10172K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:43:50 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;36204 136 nanoslp sleep;
+UPC 12:43:50 swap 10172K used of 1048560K 
+UPC 12:43:55 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;36204 136 nanoslp sleep;
+UPC 12:43:55 swap 10172K used of 1048560K 
+UPC 12:44:00 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;36204 136 nanoslp sleep;
+UPC 12:44:00 swap 10172K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:44:03 hb  1  65  782M    814M 4011 367   1 151   0 3826 138  53 5161 10064 11151  6 60 34
+UPC 12:44:05 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;90962 140 nanoslp sleep;
+UPC 12:44:05 swap 10172K used of 1048560K 
+UPC 12:44:10 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;90962 140 nanoslp sleep;
+UPC 12:44:10 swap 10172K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:44:15 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;90962 140 nanoslp sleep;
+UPC 12:44:15 swap 10172K used of 1048560K 
+UPC 12:44:20 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;90962 140 nanoslp sleep;
+UPC 12:44:20 swap 10172K used of 1048560K 
+UPC 12:44:25 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;90962 140 nanoslp sleep;
+UPC 12:44:25 swap 10172K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:44:31 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;90962 140 nanoslp sleep;
+UPC 12:44:31 swap 10172K used of 1048560K 
+UPC 12:44:33 hb  7  61  782M    814M 3593 324   1 133   0 3371 121  46 5207  9950 11297  6 60 34
+UPC 12:44:36 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;43210 132 nanoslp sleep;
+UPC 12:44:36 swap 10172K used of 1048560K 
+UPC 12:44:41 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;43210 132 nanoslp sleep;
+UPC 12:44:41 swap 10172K used of 1048560K 
+UPC 12:44:46 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;43210 132 nanoslp sleep;
+UPC 12:44:46 swap 10172K used of 1048560K 
+UPC 12:44:51 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;43210 132 nanoslp sleep;
+UPC 12:44:51 swap 10172K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:44:56 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;43210 132 nanoslp sleep;
+UPC 12:44:56 swap 10172K used of 1048560K 
+UPC 12:45:01 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;43210 132 nanoslp sleep;
+UPC 12:45:01 swap 10172K used of 1048560K 
+UPC 12:45:03 hb  5  63  782M    814M 3265 289   1 119   0 3012 108  41 5242  9849 11407  6 60 34
+UPC 12:45:06 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;96270 136 nanoslp sleep;
+UPC 12:45:06 swap 10152K used of 1048560K 
+UPC 12:45:11 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;96270 136 nanoslp sleep;
+UPC 12:45:11 swap 10152K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:45:16 ps 82302 1124 nanoslp memhog;61187 620 kqread syslogd;58743 560 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;96270 136 nanoslp sleep;
+UPC 12:45:16 swap 10152K used of 1048560K 
+UPC 12:45:21 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;96270 136 nanoslp sleep;
+UPC 12:45:22 swap 9956K used of 1048560K 
+UPC 12:45:27 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;96270 136 nanoslp sleep;
+UPC 12:45:27 swap 9956K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:45:32 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;96270 136 nanoslp sleep;
+UPC 12:45:32 swap 9956K used of 1048560K 
+UPC 12:45:34 hb  0  65  784M    811M 3043 261   2 108   0 2722 103  37 5284  9799 11573  6 59 35
+UPC 12:45:37 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;31836 136 nanoslp sleep;
+UPC 12:45:37 swap 9956K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:45:42 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;31836 136 nanoslp sleep;
+UPC 12:45:42 swap 9956K used of 1048560K 
+UPC 12:45:47 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;31836 136 nanoslp sleep;
+UPC 12:45:47 swap 9956K used of 1048560K 
+UPC 12:45:52 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;31836 136 nanoslp sleep;
+UPC 12:45:52 swap 9956K used of 1048560K 
+UPC 12:45:57 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;31836 136 nanoslp sleep;
+UPC 12:45:57 swap 9956K used of 1048560K 
+UPC 12:46:02 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;31836 136 nanoslp sleep;
+UPC 12:46:02 swap 9956K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:46:04 hb  4  64  784M    811M 2820 238   1  98   0 2484  94  34 5314  9733 11651  6 60 34
+UPC 12:46:08 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;32100 140 nanoslp sleep;
+UPC 12:46:08 swap 9956K used of 1048560K 
+UPC 12:46:13 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;32100 140 nanoslp sleep;
+UPC 12:46:13 swap 9956K used of 1048560K 
+UPC 12:46:18 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;32100 140 nanoslp sleep;
+UPC 12:46:18 swap 9956K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:46:23 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;32100 140 nanoslp sleep;
+UPC 12:46:23 swap 9956K used of 1048560K 
+UPC 12:46:28 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;32100 140 nanoslp sleep;
+UPC 12:46:28 swap 9956K used of 1048560K 
+UPC 12:46:33 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;32100 140 nanoslp sleep;
+UPC 12:46:33 swap 9956K used of 1048560K 
+UPC 12:46:34 hb  4  64  784M    812M 2633 219   1  90   0 2283  86  31 5341  9676 11740  6 60 34
+uvm_mapent_alloc: out of static map entries
+UPC 12:46:38 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;88226 136 nanoslp sleep;
+UPC 12:46:38 swap 9948K used of 1048560K 
+UPC 12:46:43 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;88226 136 nanoslp sleep;
+UPC 12:46:43 swap 9948K used of 1048560K 
+UPC 12:46:48 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;88226 136 nanoslp sleep;
+UPC 12:46:48 swap 9948K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:46:53 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;88226 136 nanoslp sleep;
+UPC 12:46:53 swap 9948K used of 1048560K 
+UPC 12:46:59 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;88226 136 nanoslp sleep;
+UPC 12:46:59 swap 9948K used of 1048560K 
+UPC 12:47:04 hb 10  59  784M    811M 2469 203   1  84   0 2113  80  29 5354  9618 11802  6 59 35
+UPC 12:47:04 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;64114 964 - tail; 7197 912 - vmstat;
+UPC 12:47:04 swap 9948K used of 1048560K 
+UPC 12:47:09 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;85596 136 nanoslp sleep;
+UPC 12:47:09 swap 9948K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:47:14 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;85596 136 nanoslp sleep;
+UPC 12:47:14 swap 9948K used of 1048560K 
+UPC 12:47:19 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;85596 136 nanoslp sleep;
+UPC 12:47:19 swap 9948K used of 1048560K 
+UPC 12:47:24 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;85596 136 nanoslp sleep;
+UPC 12:47:24 swap 9948K used of 1048560K 
+UPC 12:47:29 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;85596 136 nanoslp sleep;
+UPC 12:47:29 swap 9948K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:47:34 hb  1  65  784M    812M 2332 189   1  78   0 1966  74  27 5369  9563 11852  6 60 34
+UPC 12:47:34 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;70368 136 nanoslp sleep;
+UPC 12:47:34 swap 9948K used of 1048560K 
+UPC 12:47:39 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;70368 136 nanoslp sleep;
+UPC 12:47:39 swap 9948K used of 1048560K 
+UPC 12:47:44 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;70368 136 nanoslp sleep;
+UPC 12:47:44 swap 9948K used of 1048560K 
+uvm_mapent_alloc: out of static map entries
+UPC 12:47:50 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;70368 136 nanoslp sleep;
+UPC 12:47:50 swap 9948K used of 1048560K 
+UPC 12:47:55 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;70368 136 nanoslp sleep;
+UPC 12:47:55 swap 9948K used of 1048560K 
+UPC 12:48:00 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;70368 136 nanoslp sleep;
+UPC 12:48:00 swap 9948K used of 1048560K 
+UPC 12:48:04 hb  1  65  784M    812M 2213 177   1  73   0 1838  69  25 5384  9535 11897  6 59 34
+UPC 12:48:05 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;66216 140 nanoslp sleep;
+UPC 12:48:05 swap 9944K used of 1048560K 
+UPC 12:48:10 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;66216 140 nanoslp sleep;
+UPC 12:48:10 swap 9944K used of 1048560K 
+UPC 12:48:15 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;66216 140 nanoslp sleep;
+UPC 12:48:15 swap 9944K used of 1048560K 
+UPC 12:48:20 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;66216 140 nanoslp sleep;
+UPC 12:48:20 swap 9944K used of 1048560K 
+UPC 12:48:25 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;66216 140 nanoslp sleep;
+UPC 12:48:25 swap 9944K used of 1048560K 
+UPC 12:48:30 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;66216 140 nanoslp sleep;
+UPC 12:48:30 swap 9944K used of 1048560K 
+UPC 12:48:34 hb  8  60  784M    812M 2109 166   1  68   0 1726  65  24 5396  9506 11933  6 59 35
+UPC 12:48:36 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;51492 132 nanoslp sleep;
+UPC 12:48:36 swap 9940K used of 1048560K 
+UPC 12:48:41 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;51492 132 nanoslp sleep;
+UPC 12:48:41 swap 9940K used of 1048560K 
+UPC 12:48:46 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;51492 132 nanoslp sleep;
+UPC 12:48:46 swap 9940K used of 1048560K 
+UPC 12:48:51 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;51492 132 nanoslp sleep;
+UPC 12:48:51 swap 9940K used of 1048560K 
+UPC 12:48:56 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;51492 132 nanoslp sleep;
+UPC 12:48:56 swap 9940K used of 1048560K 
+UPC 12:49:01 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;51492 132 nanoslp sleep;
+UPC 12:49:01 swap 9940K used of 1048560K 
+UPC 12:49:04 hb  3  65  784M    812M 2017 156   1  64   0 1627  61  22 5408  9475 11981  6 59 35
+UPC 12:49:06 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;84809 140 nanoslp sleep;
+UPC 12:49:06 swap 9940K used of 1048560K 
+UPC 12:49:11 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;84809 140 nanoslp sleep;
+UPC 12:49:11 swap 9940K used of 1048560K 
+UPC 12:49:16 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;84809 140 nanoslp sleep;
+UPC 12:49:16 swap 9940K used of 1048560K 
+UPC 12:49:21 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;84809 140 nanoslp sleep;
+UPC 12:49:22 swap 9940K used of 1048560K 
+UPC 12:49:27 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;84809 140 nanoslp sleep;
+UPC 12:49:27 swap 9940K used of 1048560K 
+UPC 12:49:32 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;84809 140 nanoslp sleep;
+UPC 12:49:32 swap 9940K used of 1048560K 
+UPC 12:49:34 hb  0  65  784M    812M 1935 148   1  61   0 1539  58  21 5417  9445 12007  6 59 35
+UPC 12:49:37 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;97065 132 nanoslp sleep;
+UPC 12:49:37 swap 9940K used of 1048560K 
+UPC 12:49:42 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;97065 132 nanoslp sleep;
+UPC 12:49:42 swap 9940K used of 1048560K 
+UPC 12:49:47 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;97065 132 nanoslp sleep;
+UPC 12:49:47 swap 9940K used of 1048560K 
+UPC 12:49:52 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;97065 132 nanoslp sleep;
+UPC 12:49:52 swap 9940K used of 1048560K 
+UPC 12:49:57 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;97065 132 nanoslp sleep;
+UPC 12:49:57 swap 9940K used of 1048560K 
+UPC 12:50:02 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;97065 132 nanoslp sleep;
+UPC 12:50:02 swap 9940K used of 1048560K 
+UPC 12:50:04 hb  6  62  784M    812M 1861 140   1  58   0 1459  55  20 5428  9429 12076  6 59 34
+UPC 12:50:07 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;98322 132 nanoslp sleep;
+UPC 12:50:07 swap 9940K used of 1048560K 
+UPC 12:50:13 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;98322 132 nanoslp sleep;
+UPC 12:50:13 swap 9940K used of 1048560K 
+UPC 12:50:18 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;98322 132 nanoslp sleep;
+UPC 12:50:18 swap 9940K used of 1048560K 
+UPC 12:50:23 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;98322 132 nanoslp sleep;
+UPC 12:50:23 swap 9940K used of 1048560K 
+UPC 12:50:28 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;98322 132 nanoslp sleep;
+UPC 12:50:28 swap 9940K used of 1048560K 
+UPC 12:50:33 ps 82302 1124 nanoslp memhog;61187 664 kqread syslogd;58743 880 kqread ntpd;78908 20 sigsusp sh;91033 4 sigsusp sh;98322 132 nanoslp sleep;
+UPC 12:50:33 swap 9940K used of 1048560K 
+UPC 12:50:34 hb  1  65  624M    973M 1795 133   1  55   0 1388  52  19 5436  9411 12100  6 59 34
+uvm_mapent_alloc: out of static map entries
+  OK memhog W 833 passes
+UPC 12:50:35 PASS memhog-W
+Killed 
+UPC 12:50:35 hog: MEMHOG 1412
+  UVM: pid 10497 (memhog), uid 0 killed: out of swap
+  vmstat <      402887 pages free
+  vmstat >      405054 pages free
+  vmstat <       14668 resident file cache pages
+  vmstat <          24 file pages charged to dirty budget
+  vmstat >        1218 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12561 resident executable file pages
+  vmstat <        2107 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >    15541438 waits for file dirty budget
+  vmstat >       64505 clean file pages reclaimed
+  vmstat >         385 resident executable file pages
+  vmstat >         833 resident other file pages
+  vmstat >       27010 file pages read back within 30 seconds
+  vmstat >       64505 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >        1095 number of times the pagedaemon scanned for free pages
+  vmstat >      333472 pages freed by pagedaemon
+UPC 12:50:35 END rc=0
+
+==== host fsck_ffs -fn ====
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
