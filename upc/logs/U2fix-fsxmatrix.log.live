@@ -116,3 +116,16 @@ UPC 00:23:51 PASS fsx ffs4k/nommap ops: 20000 20000 20000 20000
 UPC 00:23:59 PASS fsx ffs4k/flush ops: 20000 20000 20000 20000 
 UPC 00:24:05 PASS fsx ffs4k/sync ops: 20000 20000 20000 20000 
 UPC 00:24:13 PASS fsx ffs4k/reopen ops: 20000 20000 20000 20000 
+UPC 00:24:36 PASS fsx ffs4k/big ops: 20000 20000 20000 20000 
+UPC 00:24:44 PASS fsstress ffs4k
+UPC 00:24:58 read-back ffs4k     4055 entries
+UPC 00:25:06 PASS fsx mfs/default ops: 20000 20000 20000 20000 
+UPC 00:25:09 PASS fsx mfs/nommap ops: 20000 20000 20000 20000 
+UPC 00:25:15 PASS fsx mfs/flush ops: 20000 20000 20000 20000 
+UPC 00:25:21 PASS fsx mfs/sync ops: 20000 20000 20000 20000 
+UPC 00:25:28 PASS fsx mfs/reopen ops: 20000 20000 20000 20000 
+UPC 00:25:47 PASS fsx mfs/big ops: 20000 20000 20000 20000 
+UPC 00:25:55 PASS fsstress mfs
+UPC 00:26:04 END rc=0
+starting local daemons: cron.
+Sat Dec 12 00:26:04 PST 2026

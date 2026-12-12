@@ -86,3 +86,21 @@ KASAN port needed to run UPC, still being verified by the runtime tests.
   (REGRESS_LOG implies REGRESS_FAIL_EARLY=no); fault regex matching the word
   KASAN in a commit subject; fsx -c needs /proc/sys/vm/drop_caches; crash
   journal in /var/tmp, which is /tmp and cleared by rc at boot.
+
+## U2 proposed fix 5510e2f3c (claude/project-thread-ocrp5s): PASS
+
+Tree 53e83b2c79f = 902d0bc8e56 (KASAN on UPC, without 6c714fd4503) +
+5510e2f3c + option UPC; kernel AP = KASAN_SYZKALLER (KASAN + WITNESS + kcov).
+Code identical to 6c714fd4503 apart from the two comment lines.
+Summary: logs/summary-U2fix.txt.
+
+- negtest (KASAN_GATE of the same commit): 29/29 (logs/U2fix-negtest.txt)
+- U2 repro, fsxmatrix ffs16k/flush (4x fsx -f, 20000 ops), fresh boot each:
+  3/3 PASS, no "Flags: 0x2" (logs/U2fix-repro-{1,2,3}.log). Unfixed A0: 3/3 panic.
+- regress/sys/uvm/upc: 5/6, only U1 indirect/run-order (link failure)
+  (logs/U2fix-regress.log)
+- stress: all pass except growwrite partialsrc = O1, same as fixed A
+  (logs/U2fix-stress.log)
+- full fsx matrix ffs16k/ffs4k/mfs x 6 cells incl. reopen, fsstress,
+  read-back: PASS (logs/U2fix-fsxmatrix.log)
+- no KASAN report, no witness warning, host fsck clean on every run.
