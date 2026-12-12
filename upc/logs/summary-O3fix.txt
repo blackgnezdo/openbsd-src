@@ -2,3 +2,4 @@
 19:22:45 negtest: rc=0 == summary: 29 cases, 29 passed, 0 failed == STATUS: PASS 
 19:33:06 O3fix-pressure-768M: UPCRUN STATUS: PASS kern=AO suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-pressure-768M.log hog: MEMHOG 444 killed: out of swap killed: out of swap 
 19:43:55 O3fix-pressure-2G: UPCRUN STATUS: PASS kern=AO suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-pressure-2G.log killed: out of swap killed: out of swap 
+19:54:17 O3fix-swap-768M: UPCRUN STATUS: PASS kern=AO suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-swap-768M.log 
