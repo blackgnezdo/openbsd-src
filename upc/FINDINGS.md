@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive; fix d5184fc21 passes), O3 (no-swap livelock; attributed at 768M and 2G), U4 (NFS LOGICAL hole read EIO; fix 5131f64b8 passes), U5 (NFS LOGICAL open EAGAIN; fix b22ac6ca2 passes). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive; fix d5184fc21 passes), O3 (no-swap livelock; attributed at 768M and 2G; fix 4a13c4cfd bounds it but kills the wrong process), U4 (NFS LOGICAL hole read EIO; fix 5131f64b8 passes), U5 (NFS LOGICAL open EAGAIN; fix b22ac6ca2 passes). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -349,3 +349,45 @@ Summary: logs/summary-U2fix.txt.
 - No KASAN report, witness warning or panic in any run; host fsck clean
   after every run.
 - O4 is resolved by U3 + U4 + U5 fixes.
+
+## O3 proposed fix (fix.diff of 4a13c4cfd): bounds the livelock, wrong victim
+
+- Tree ea520be89c3 (home ~/upck/src, branch upck/kasan-upc-o3) = AF tree
+  63e8b8ae9be + regress/sys/cbmc/uvm/reclaim_wait/fix.diff from 4a13c4cfd
+  (claude/project-thread-mqs1lu). The diff has a/ b/ prefixes, so it
+  applies with patch -p1 (-p0 fails); all hunks applied clean. Every
+  struct uvm_reclaim_state is zeroed (memset in uvm_fault, = { 0 } in
+  vfs_vnops.c), so the new resets field starts at 0. Kernel AO =
+  KASAN_SYZKALLER (KASAN + WITNESS + option UPC); it compiles with
+  -Werror. Driver tests/fixtest-O3.sh, summary logs/summary-O3fix.txt.
+- KASAN gate: negtest 29/29 PASS (logs/O3fix-negtest.txt).
+- Pressure, no swap, 768M (logs/O3fix-pressure-768M.log): the run ends,
+  memhog -W 561 passes, suite PASS. But heartbeats stop for about 5 min
+  (10:23:01 -> 10:28:12), the first kill is a bystander ("pid 2775
+  (tail) killed: out of swap", from the heartbeat), then memhog. After
+  that avm stays at about 390M with about 42M free until the end. B and
+  C kill memhog within 30 s, kill nothing else, and drop to 12M avm /
+  370M free (logs/{B,C}-pressure-768M.log).
+- Pressure, no swap, 2G (logs/O3fix-pressure-2G.log): suite PASS, but
+  memhog -H is never killed: it holds 1604 MB to the end of its 600 s
+  ("OK memhog H held 1604 MB"). The only kill is a bystander ("pid 94142
+  (vmstat) killed: out of swap"). Heartbeats stop for 9 min (10:34:28 ->
+  10:43:49, when the hog's timer ends) and memhog -W manages 12 passes
+  (B 507, C 521). Unfixed A never recovered (40 min, ddb).
+- Verdict: the fix bounds uvmpd_reclaim_wait() so the fault path returns
+  ENOMEM again, and the system no longer hangs indefinitely. But the
+  ENOMEM lands on whichever small process faults next, not on the hog,
+  after stalls of minutes. Stock behaviour (B, C) kills the hog at once.
+  Not equivalent to stock yet.
+- Swap-on controls (new PR_SWAP=1 in suites/pressure.sh: swapctl -a
+  /dev/sd0b, 1G): AO 768M (logs/O3fix-swap-768M.log): nothing killed, hog
+  held 676 MB through 11 generations, 20 heartbeats, memhog -W 778
+  passes. AO 2G (logs/O3fix-swap-2G.log): nothing killed, hog held
+  1828 MB (gen 1), 20 heartbeats, memhog -W 692 passes. Stock C 2G
+  (logs/O3ctl-swap-2G-C.log): nothing killed, hog 1828 MB, 20 heartbeats,
+  memhog -W 446 passes. No early kills with swap on.
+- fsx matrix (logs/O3fix-fsxmatrix.log): 20/20 cells PASS, as for the U2
+  fix run.
+- stress (logs/O3fix-stress.log): PASS except growwrite partialsrc and
+  its -R verify, the same as U2fix-stress (O1, stock behaviour).
+- No KASAN report, witness warning or panic in any run; host fsck clean.

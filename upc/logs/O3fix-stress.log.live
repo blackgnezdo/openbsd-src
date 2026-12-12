@@ -103,3 +103,54 @@ UPC 11:19:30 kernel OpenBSD 8.0-current (AO) #0: Sat Dec 12 10:19:30 PST 2026 (A
 UPC 11:19:30 ncpu 4 physmem 2130706432
 UPC 11:19:30 upc active 
 UPC 11:19:38 RUN warmread: warmread -t 120 -j 8 -s 1 /mnt/t/warmread
+  OK warmread rw 1309616
+  OK warmread rw_mmapread 1651458
+  OK warmread rw_proc 1331069
+  OK warmread trunc 4326517
+UPC 11:21:38 PASS warmread
+UPC 11:21:38 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite
+  OK growwrite append 10655
+  OK growwrite holes 2106
+  OK growwrite selfsrc 7900
+  FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+UPC 11:22:44 FAIL growwrite exit 1
+OK growwrite append 10655
+OK growwrite holes 2106
+OK growwrite selfsrc 7900
+partialsrc: old 0 off 0 write returned r=-1 (errno 14)
+partialsrc: old 117155 off 53718 write returned r=-1 (errno 14)
+FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+UPC 11:22:44 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/growwrite
+  OK growwrite append reverify
+  OK growwrite holes reverify
+  OK growwrite selfsrc reverify
+  FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 11:22:47 FAIL growwrite-R exit 1
+OK growwrite append reverify
+OK growwrite holes reverify
+OK growwrite selfsrc reverify
+FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 11:22:47 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  OK redirty run 16145230
+UPC 11:24:48 PASS redirty
+UPC 11:24:48 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  OK redirty verify 1048576
+UPC 11:24:48 PASS redirty-R
+UPC 11:24:48 RUN redirty_x: redirty -t 120 -j 4 -s 1 -x -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  OK redirty run 15160851
+UPC 11:26:49 PASS redirty_x
+UPC 11:26:49 RUN redirty_x-R: redirty -R -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  OK redirty verify 1048576
+UPC 11:26:49 PASS redirty_x-R
+UPC 11:26:49 RUN truncmap: truncmap -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/truncmap
+  OK truncmap sigbus 1
+  OK truncmap shrinkgrow 69548
+  OK truncmap pasteof 4
+  OK truncmap racemap 358589
+UPC 11:28:49 PASS truncmap
+UPC 11:28:49 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
+  OK truncmap verify 4
+UPC 11:28:49 PASS truncmap-R
+UPC 11:28:49 END rc=1
+starting local daemons: cron.
+Sat Dec 12 11:28:49 PST 2026
