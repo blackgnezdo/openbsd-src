@@ -6,3 +6,5 @@
 18:26:48 U45fix-nfsrw-m1: UPCRUN STATUS: PASS kern=AF suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/U45fix-nfsrw-m1.log 
 18:27:53 U45fix-nfsrw-m0: UPCRUN STATUS: PASS kern=AF suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/U45fix-nfsrw-m0.log 
 18:42:07 U345fix-nfs-m1: UPCRUN STATUS: PASS kern=AF suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/U345fix-nfs-m1.log 
+18:55:07 U345fix-nfs-m0: UPCRUN STATUS: FAIL kern=AF suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/U345fix-nfs-m0.log 
+18:55:07 U345fix DONE

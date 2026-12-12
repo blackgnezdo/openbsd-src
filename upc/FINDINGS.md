@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed at 768M and 2G), U4 (NFS LOGICAL hole read EIO), U5 (NFS LOGICAL open EAGAIN). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive; fix d5184fc21 passes), O3 (no-swap livelock; attributed at 768M and 2G), U4 (NFS LOGICAL hole read EIO; fix 5131f64b8 passes), U5 (NFS LOGICAL open EAGAIN; fix b22ac6ca2 passes). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -309,3 +309,37 @@ Summary: logs/summary-U2fix.txt.
   time, never returns ENOMEM, and the faulting threads retry forever.
   Verdict confirmed at both sizes: O3 is specific to option UPC (A);
   B and C kill the hog and pass at 768M and 2G.
+
+## U3, U4, U5 proposed fixes d5184fc21, b22ac6ca2, 5131f64b8: PASS
+
+- Tree 63e8b8ae9be (home ~/upck/src, branch upck/kasan-upc-f345) =
+  53e83b2c79f (KASAN UPC tree + U2 fix 5510e2f3c + option UPC) with
+  d5184fc2140 (U3), b22ac6ca2fc (U5), 5131f64b89f (U4) cherry-picked from
+  claude/project-thread-ocrp5s in that order, all clean. Kernel AF =
+  KASAN_SYZKALLER (KASAN + WITNESS + option UPC). Driver
+  tests/fixtest-U345.sh, summary logs/summary-U345fix.txt.
+- KASAN gate: negtest of the tree 29/29 PASS (logs/U345fix-negtest.txt).
+- U3: nfssilly, upcenable=1, 3 fresh boots: PASS 3/3, both cases (write
+  256K + unlink while open + close; read + unlink while open + close)
+  survive. No "vref used where vget required" (unfixed A panicked every
+  time). logs/U3fix-silly-{1,2,3}.log.
+- U4: nfshole, 100 files per variant, mode 1: plain, fsync-after-1st,
+  fsync-after-2nd all ok=100 EIO=0 wrong-data=0 (unfixed: EIO in 85-94,
+  100 and 0 of 100). Mode 0 control: all 100/100.
+  logs/U45fix-nfsrw-m{1,0}.log.
+- U5: nfsopen, 50 files per size (512, 4K, 64K, 256K, 1M), with and without
+  fsync, mode 1: all ok=50, no EAGAIN (unfixed: 46-49/50 EAGAIN at >= 64K).
+  warmread rw -j 1 and -j 8 in mode 1 now pass too (the pread/fstat EAGAIN
+  path is gone). Mode 0 control: all ok.
+- O4 NFS stress (suite nfs: fsx x4, warmread, warmread-trunc, redirty,
+  truncmap, remount verifies, upc_bench, regress/sys/ffs/nfs):
+  mode 1: every item PASS (logs/U345fix-nfs-m1.log); unfixed A mode 1
+  failed fsx x4, warmread, warmread-trunc, redirty (SIGSEGV), redirty-R and
+  then panicked (U3) (logs/A-nfs-mode1.log).
+  mode 0 control: FAIL only truncmap (shrinkgrow), redirty-R and
+  truncmap-R (no model, since truncmap failed): the same three as B, C
+  and unfixed A in mode 0 (stock buffer-cache NFS coherence, not UPC).
+  regress sys/ffs/nfs PASS in both modes. (logs/U345fix-nfs-m0.log)
+- No KASAN report, witness warning or panic in any run; host fsck clean
+  after every run.
+- O4 is resolved by U3 + U4 + U5 fixes.
