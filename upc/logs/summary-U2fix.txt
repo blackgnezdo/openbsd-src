@@ -4,3 +4,4 @@
 09:12:00 U2fix-repro-2: UPCRUN STATUS: PASS kern=AP suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2fix-repro-2.log 
 09:12:41 U2fix-repro-3: UPCRUN STATUS: PASS kern=AP suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2fix-repro-3.log 
 09:13:04 U2fix-regress: UPCRUN STATUS: FAIL kern=AP suite=regress fsck=clean log=/home/claude/upc-kasan/upc/logs/U2fix-regress.log 
+09:22:33 U2fix-stress: UPCRUN STATUS: FAIL kern=AP suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/U2fix-stress.log 
