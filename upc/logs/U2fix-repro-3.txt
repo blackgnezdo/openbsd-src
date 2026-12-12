@@ -1,0 +1,22 @@
+== phase fsxmatrix
+  UPC 00:12:08 BEGIN fsxmatrix fs='ffs16k' cells='flush' N=20000 P=4
+  UPC 00:12:08 kernel OpenBSD 8.0-current (AP) #0: Sat Dec 12 00:07:46 PST 2026 (AP)
+  UPC 00:12:08 ncpu 4 physmem 2130706432
+  UPC 00:12:08 upc active 
+  UPC 00:12:15 PASS fsx ffs16k/flush ops: 20000 20000 20000 20000 
+  UPC 00:12:22 PASS fsstress ffs16k
+  UPC 00:12:34 read-back ffs16k     3934 entries
+  UPC 00:12:37 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+3673 files, 176885 used, 835834 free (26 frags, 104476 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=AP suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/U2fix-repro-3.log

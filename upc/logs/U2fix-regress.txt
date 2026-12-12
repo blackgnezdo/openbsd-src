@@ -1,0 +1,28 @@
+== phase regress
+  UPC 00:12:50 BEGIN regress sys/uvm/upc
+  UPC 00:12:50 kernel OpenBSD 8.0-current (AP) #0: Sat Dec 12 00:07:46 PST 2026 (AP)
+  UPC 00:12:50 ncpu 4 physmem 2130706432
+  UPC 00:12:50 upc active 
+  UPC 00:12:50 REGRESS sys/uvm/upc
+    FAIL sys/uvm/upc/indirect/run-order
+  UPC 00:13:01 FAIL regress sys/uvm/upc exit 0, 1 failed
+  FAILED
+  UPC initial resident=14482 dirty=2 writeback=0 errors=4 waits=0 reclaimed=0
+  UPC wired-dirty resident=14498 dirty=16 writeback=0 errors=4 waits=0 reclaimed=0
+  UPC wired-synced resident=14498 dirty=17 writeback=0 errors=4 waits=0 reclaimed=0
+  UPC unwired-synced resident=14498 dirty=0 writeback=0 errors=4 waits=0 reclaimed=0
+  UPC observation check passed
+  UPC 00:13:01 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=AP suite=regress fsck=clean log=/home/claude/upc-kasan/upc/logs/U2fix-regress.log

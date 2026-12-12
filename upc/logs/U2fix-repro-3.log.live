@@ -103,3 +103,9 @@ UPC 00:12:08 ncpu 4 physmem 2130706432
 UPC 00:12:08 upc active 
 UPC 00:12:15 PASS fsx ffs16k/flush ops: 20000 20000 20000 20000 
 UPC 00:12:22 PASS fsstress ffs16k
+UPC 00:12:34 read-back ffs16k     3934 entries
+UPC 00:12:37 END rc=0
+starting local daemons:uvm_mapent_alloc: out of static map entries
+ cronsmr: dispatch took 2.000037s
+.
+Sat Dec 12 00:12:37 PST 2026
