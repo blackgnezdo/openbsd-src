@@ -87,3 +87,31 @@ Connected to /dev/ttyp5 (speed 115200)
 pf enabled
 ddb.console: 0 -> 1
 clearing /tmp
+starting network
+starting early daemons: syslogdDec 12 09:58:01 kasan syslogd[54346]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 09:58:03 BEGIN nfssilly upcenable=0
+UPC 09:58:03 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+UPC 09:58:03 ncpu 4 physmem 2130706432
+UPC 09:58:03 upc active 
+vfs.nfs.upcenable: 1 -> 0
+UPC 09:58:07 case 1: write 256K, unlink while open, close
+  .nfsDB122818763242AE
+UPC 09:58:07 case 1 survived
+UPC 09:58:07 case 2: existing file, read, unlink while open, close
+UPC 09:58:07 case 2 survived
+UPC 09:58:07 END rc=0
+starting local daemons: cron.
+Sat Dec 12 09:58:07 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 

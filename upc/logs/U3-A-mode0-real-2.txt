@@ -1,0 +1,22 @@
+== phase nfssilly
+  UPC 09:58:03 BEGIN nfssilly upcenable=0
+  UPC 09:58:03 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 09:58:03 ncpu 4 physmem 2130706432
+  UPC 09:58:03 upc active 
+  UPC 09:58:07 case 1: write 256K, unlink while open, close
+  UPC 09:58:07 case 1 survived
+  UPC 09:58:07 case 2: existing file, read, unlink while open, close
+  UPC 09:58:07 case 2 survived
+  UPC 09:58:07 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=A suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-A-mode0-real-2.log

@@ -340,6 +340,12 @@ Summary: logs/summary-U2fix.txt.
   truncmap-R (no model, since truncmap failed): the same three as B, C
   and unfixed A in mode 0 (stock buffer-cache NFS coherence, not UPC).
   regress sys/ffs/nfs PASS in both modes. (logs/U345fix-nfs-m0.log)
+- upcenable=0 controls for every UPC-kernel item: U3 nfssilly mode 0 on
+  AF, 3 fresh boots: PASS 3/3 (logs/U3fix-silly-m0-{1,2,3}.log); on
+  unfixed A, 3 boots: PASS 3/3 (logs/U3-A-mode0-real{,-2,-3}.log): the
+  U3 panic needs LOGICAL mode. Every run logs "vfs.nfs.upcenable: 1 -> 0".
+  U4/U5 and the stress mode 0 controls are above (AF) and in
+  logs/O4-A-nfsopen.log, logs/A-nfs-mode0.log (unfixed A).
 - No KASAN report, witness warning or panic in any run; host fsck clean
   after every run.
 - O4 is resolved by U3 + U4 + U5 fixes.

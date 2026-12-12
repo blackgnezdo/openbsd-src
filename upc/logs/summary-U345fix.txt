@@ -11,3 +11,6 @@
 18:57:07 U3fix-silly-m0-1: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-m0-1.log upcenable: 1 -> 0 
 18:57:28 U3fix-silly-m0-2: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-m0-2.log upcenable: 1 -> 0 
 18:57:55 U3fix-silly-m0-3: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-m0-3.log upcenable: 1 -> 0 
+18:58:14 U3-A-mode0-real-2: UPCRUN STATUS: PASS kern=A suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-A-mode0-real-2.log upcenable: 1 -> 0 
+18:58:32 U3-A-mode0-real-3: UPCRUN STATUS: PASS kern=A suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-A-mode0-real-3.log upcenable: 1 -> 0 
+18:58:32 CTL-MODE0 DONE
