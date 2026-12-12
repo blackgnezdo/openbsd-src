@@ -4910,7 +4910,19 @@ nfs_pageio(void *v)
 	if (error == ESTALE)
 		nfs_mark_fh_stale(np);
 
-	/* A concurrent remote shrink is not a complete in-file page image. */
+	/*
+	 * The caller asks only for bytes below this client's EOF. A short
+	 * read there, after this client wrote, is a hole before data it has
+	 * not pushed to the server yet: zero it, as nfs_doio() does.
+	 * Without local writes it is a concurrent remote shrink, not a
+	 * complete in-file page image.
+	 */
+	if (error == 0 && uio.uio_resid != 0 && (np->n_flag & NMODIFIED) &&
+	    uio.uio_offset < np->n_size &&
+	    (u_quad_t)(np->n_size - uio.uio_offset) >= uio.uio_resid) {
+		memset(uio.uio_iov->iov_base, 0, uio.uio_resid);
+		uio.uio_resid = 0;
+	}
 	if (error == 0 && uio.uio_resid != 0)
 		error = EIO;
 	return (error);
