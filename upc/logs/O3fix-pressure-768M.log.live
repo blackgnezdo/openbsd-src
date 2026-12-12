@@ -107,3 +107,45 @@ UPC 10:22:54 upc active
 UPC 10:23:01 swap off /dev/sd0b
 UPC 10:23:01 RUN memhog-W: memhog -W -t 600 -j 4 -z 96 /mnt/t
 UPC 10:23:01 hb  2  52   35M    385M 26563   0   0   0   0   0 2284   4 2020 40157 4823  3 19 79
+UVM: pid 2775 (tail), uid 0 killed: out of swap
+UVM: pid 84020 (memhog), uid 0 killed: out of swap
+Killed 
+UPC 10:28:12 hb 
+UPC 10:28:42 hb  6  52  389M     41M 1430  34   0   0   0 164542 116  82  492  1942 14265  0 46 54
+UPC 10:29:12 hb  0  55  389M     41M 1320  31   0   0   0 151687 107  76  767  2268 14023  1 45 54
+UPC 10:29:42 hb  1  55  390M     41M 1226  29   0   0   0 140695 100  70  991  2535 13808  1 45 54
+UPC 10:30:12 hb  0  55  390M     41M 1145  27   0   0   0 131189  93  65 1195  2779 13601  1 45 54
+UPC 10:30:42 hb  3  55  390M     42M 1074  25   0   0   0 122886  87  61 1370  2995 13462  1 45 54
+UPC 10:31:12 hb  1  54  390M     42M 1011  24   0   0   0 115571  82  58 1520  3177 13337  1 45 54
+UPC 10:31:42 hb  1  55  390M     42M  956  23   0   0   0 109078  77  54 1633  3283 13107  1 44 54
+UPC 10:32:12 hb  6  52  390M     42M  906  21   0   0   0 103276  73  52 1756  3425 12997  1 44 54
+UPC 10:32:43 hb  4  54  390M     43M  862  20   0   0   0 98060  69  49 1863  3558 12882  2 44 54
+  OK memhog W 561 passes
+UPC 10:33:02 PASS memhog-W
+Killed 
+UPC 10:33:02 hog: MEMHOG 444
+  UVM: pid 2775 (tail), uid 0 killed: out of swap
+  UVM: pid 84020 (memhog), uid 0 killed: out of swap
+  vmstat <      100132 pages free
+  vmstat >      109742 pages free
+  vmstat <       15753 resident file cache pages
+  vmstat <           7 file pages charged to dirty budget
+  vmstat >        1051 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12596 resident executable file pages
+  vmstat <        3157 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >     7831954 waits for file dirty budget
+  vmstat >      193351 clean file pages reclaimed
+  vmstat >         239 resident executable file pages
+  vmstat >         812 resident other file pages
+  vmstat >        9711 file pages read back within 30 seconds
+  vmstat >      193351 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >       99527 number of times the pagedaemon scanned for free pages
+  vmstat >      152904 pages freed by pagedaemon
+UPC 10:33:02 END rc=0
