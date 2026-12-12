@@ -34,6 +34,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, "/home/claude/kasan-triage")
 from kasan import console, kernel, remote, vm  # noqa: E402
@@ -45,7 +46,7 @@ DISK = HOME_DIR + "/disks/test.raw"
 DISK2 = HOME_DIR + "/disks/test2.raw"
 END = re.compile(r"UPC (?:\S+ )?END rc=(\S+)")
 MARKERS = r"UPC \S* ?END rc=\S+|panic:|Stopped at|ddb\{?\d*\}?>|login:"
-FAULT_RE = re.compile(r"Stopped at|ddb\{|uvm_fault\(|KASAN: |panic:|witness:|lock order reversal")
+FAULT_RE = re.compile(r"UPCRUN HANG|Stopped at|ddb\{|uvm_fault\(|KASAN: |panic:|witness:|lock order reversal")
 
 
 def sync_tree():
@@ -85,7 +86,56 @@ doas cp {HOME_DIR}/t/suites/*.sh /mnt/root/upc/
 doas cp -R {HOME_DIR}/t/progs /mnt/root/upc/progs
 printf '%s' {shlex.quote(env)} | doas tee /mnt/root/upc/env >/dev/null
 echo 'sh /root/upc/{suite}.sh' | doas tee /mnt/etc/rc.firsttime >/dev/null
+doas grep -q '^ddb.console=1' /mnt/etc/sysctl.conf 2>/dev/null || echo ddb.console=1 | doas tee -a /mnt/etc/sysctl.conf >/dev/null
 """
+
+
+HANG_CMDS = ["show panic", "ps", "show uvmexp", "show bcstats", "trace",
+             "mach ddbcpu 1", "trace", "mach ddbcpu 2", "trace",
+             "mach ddbcpu 3", "trace"]
+
+
+def boot_hang(bdir, timeout, markers, cpus=1):
+    """vm.boot, but on a timeout break into ddb (cu ~#, needs
+    ddb.console=1) and record ps, uvmexp and each CPU's trace first."""
+    import pexpect
+    vm.with_image()
+    argv = remote.ssh_argv(vm._start(bdir, cpus), tty=True)
+    child = vm._spawn_class()(argv[0], argv[1:], encoding="utf-8",
+                              codec_errors="replace", timeout=timeout)
+    text = []
+
+    def drain(secs):
+        deadline, pages = time.time() + secs, 0
+        while time.time() < deadline:
+            if text and "--db_more--" in text[-1] and pages < 200:
+                child.send(" ")
+                pages += 1
+            try:
+                text.append(child.read_nonblocking(65536, timeout=3))
+            except (pexpect.TIMEOUT, pexpect.EOF):
+                break
+    try:
+        i = child.expect([re.compile(markers), pexpect.TIMEOUT, pexpect.EOF],
+                         searchwindowsize=4096)
+        if i == 0:
+            text += [child.before, child.after, child.buffer]
+            child.buffer = ""
+            drain(30)
+        else:
+            text.append(child.before)
+            if i == 1:
+                text.append("\n==== UPCRUN HANG: no marker in %ds, "
+                            "breaking into ddb ====\n" % timeout)
+                child.send("\r~#")
+                drain(10)
+                for c in HANG_CMDS:
+                    child.send(c + "\r")
+                    drain(20)
+    finally:
+        remote.run(f"vmctl stop -f -w {vm.VM} >/dev/null 2>&1", check=False)
+        child.close(force=True)
+    return "".join(text)
 
 
 def host_fsck():
@@ -164,7 +214,7 @@ def main():
             if not vm.with_image(stage_script(suite, env)):
                 sys.exit("staging the guest image failed")
             markers = MARKERS if not kill else f"{kill}|panic:|Stopped at|ddb\\{{?\\d*\\}}?>"
-            out = vm.boot(kern, a.timeout, markers, cpus=a.cpus)
+            out = boot_hang(kern, a.timeout, markers, cpus=a.cpus)
             outs.append((suite, out))
             if kill and not re.search(kill, console.clean(out)):
                 break

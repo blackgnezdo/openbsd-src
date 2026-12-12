@@ -104,3 +104,13 @@ Summary: logs/summary-U2fix.txt.
 - full fsx matrix ffs16k/ffs4k/mfs x 6 cells incl. reopen, fsstress,
   read-back: PASS (logs/U2fix-fsxmatrix.log)
 - no KASAN report, no witness warning, host fsck clean on every run.
+- O3. Memory pressure, 768M guest, no swap, on A (KASAN + UPC, kernel A1):
+  memhog -H plus memhog -W (4 dirty writers, 96M each) started 00:26:18
+  guest time with t=600, and never finished. 30+ minutes later the guest
+  answered ping, but TCP connections to sshd timed out (no SYN-ACK), the
+  console was silent, and vmd was using about 1.3 host CPUs. No panic, no
+  KASAN report. ddb could not be entered (ddb.console was 0, and is
+  read-only after securelevel 1). The runner now sets ddb.console=1 and on
+  a timeout breaks into ddb for ps, uvmexp and every CPU's trace; the
+  pressure suite prints a vmstat heartbeat every 30s. Reruns on A, B, C:
+  logs/{A-pressure-768M-h,B-pressure-768M,C-pressure-768M}.log (queued).
