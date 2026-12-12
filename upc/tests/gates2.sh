@@ -3,9 +3,9 @@
 L=/home/claude/upc-kasan/upc/logs
 G=$L/gates-summary.txt
 cd ~/kasan-triage
-NOFIX=ae4fc239f0dd30d5830a87e11dbe0cdc6ff79cb5
-A=60e610de09248708e7b8698eb4808d39d8b5dab8
-B=342908c323f9408effc44c919bdf3b8f81695cd1
+NOFIX=bcb6d39042b6e9edc4eb78921bb19b2a6285c461
+A=cefd63df567f408b91278c9643f3aaed650b71e3
+B=902d0bc8e5620253cca9732866993db9de66b9f6
 bin/kasan negtest $NOFIX > $L/negtest-A-nofix.txt 2>&1; echo "negtest A-nofix rc=$? (expect 3: upc_image_clean false positive)" >> $G
 bin/kasan negtest $A > $L/negtest-A2.txt 2>&1; echo "negtest A2 rc=$?" >> $G
 bin/kasan negtest $B > $L/negtest-B2.txt 2>&1; echo "negtest B2 rc=$?" >> $G
