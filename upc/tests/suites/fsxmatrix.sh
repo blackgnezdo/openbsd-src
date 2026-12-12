@@ -7,6 +7,9 @@
 : ${FSX_CELLS:="default nommap flush sync reopen big"}
 say "BEGIN fsxmatrix fs='$FSX_FS' cells='$FSX_CELLS' N=$FSX_N P=$FSX_P"
 info
+# fsx -c runs "echo 3 > /proc/sys/vm/drop_caches" (Linux): give it a file to
+# write so the close/open itself runs; OpenBSD has no cache-drop knob.
+mkdir -p /proc/sys/vm
 cellargs() {
 	case $1 in
 	default) echo "" ;;

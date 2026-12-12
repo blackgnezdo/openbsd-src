@@ -104,3 +104,935 @@ UPC 23:28:00 upc active
 UPC 23:28:02 PASS fsx ffs16k/default ops: 20000 20000 20000 20000 
 UPC 23:28:03 PASS fsx ffs16k/nommap ops: 20000 20000 20000 20000 
 UPC 23:28:07 PASS fsx ffs16k/flush ops: 20000 20000 20000 20000 
+UPC 23:28:10 PASS fsx ffs16k/sync ops: 20000 20000 20000 20000 
+UPC 23:28:10 FAIL fsx ffs16k/reopen.0 (args '-c 50')
+22( 22 mod 256): SKIPPED (no operation)
+23( 23 mod 256): SKIPPED (no operation)
+24( 24 mod 256): TRUNCATE UP	from 0x22f5a to 0x39211
+25( 25 mod 256): SKIPPED (no operation)
+26( 26 mod 256): SKIPPED (no operation)
+27( 27 mod 256): TRUNCATE DOWN	from 0x39211 to 0x30730
+28( 28 mod 256): SKIPPED (no operation)
+29( 29 mod 256): TRUNCATE DOWN	from 0x30730 to 0x2b5de
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): READ     0x146c8 thru 0x19274	(0x4bad bytes)
+32( 32 mod 256): SKIPPED (no operation)
+33( 33 mod 256): SKIPPED (no operation)
+34( 34 mod 256): READ     0xc07b thru 0x183c0	(0xc346 bytes)
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): SKIPPED (no operation)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): READ     0xffb6 thru 0x1bd80	(0xbdcb bytes)
+40( 40 mod 256): SKIPPED (no operation)
+41( 41 mod 256): WRITE    0x337ab thru 0x35bd8	(0x242e bytes) HOLE
+42( 42 mod 256): SKIPPED (no operation)
+43( 43 mod 256): SKIPPED (no operation)
+44( 44 mod 256): SKIPPED (no operation)
+45( 45 mod 256): SKIPPED (no operation)
+46( 46 mod 256): WRITE    0xd474 thru 0x17dd9	(0xa966 bytes)
+47( 47 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+==> /tmp/fsx.0/fsx.default.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.flush.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.nommap.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.reopen.0.fsxlog <==
+12( 12 mod 256): TRUNCATE UP	from 0x1393e to 0x22f5a
+13( 13 mod 256): SKIPPED (no operation)
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): SKIPPED (no operation)
+16( 16 mod 256): SKIPPED (no operation)
+17( 17 mod 256): READ     0x10593 thru 0x1e567	(0xdfd5 bytes)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): SKIPPED (no operation)
+20( 20 mod 256): SKIPPED (no operation)
+21( 21 mod 256): SKIPPED (no operation)
+22( 22 mod 256): SKIPPED (no operation)
+23( 23 mod 256): SKIPPED (no operation)
+24( 24 mod 256): TRUNCATE UP	from 0x22f5a to 0x39211
+25( 25 mod 256): SKIPPED (no operation)
+26( 26 mod 256): SKIPPED (no operation)
+27( 27 mod 256): TRUNCATE DOWN	from 0x39211 to 0x30730
+28( 28 mod 256): SKIPPED (no operation)
+29( 29 mod 256): TRUNCATE DOWN	from 0x30730 to 0x2b5de
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): READ     0x146c8 thru 0x19274	(0x4bad bytes)
+32( 32 mod 256): SKIPPED (no operation)
+33( 33 mod 256): SKIPPED (no operation)
+34( 34 mod 256): READ     0xc07b thru 0x183c0	(0xc346 bytes)
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): SKIPPED (no operation)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): READ     0xffb6 thru 0x1bd80	(0xbdcb bytes)
+40( 40 mod 256): SKIPPED (no operation)
+41( 41 mod 256): WRITE    0x337ab thru 0x35bd8	(0x242e bytes) HOLE
+42( 42 mod 256): SKIPPED (no operation)
+43( 43 mod 256): SKIPPED (no operation)
+44( 44 mod 256): SKIPPED (no operation)
+45( 45 mod 256): SKIPPED (no operation)
+46( 46 mod 256): WRITE    0xd474 thru 0x17dd9	(0xa966 bytes)
+47( 47 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+
+==> /tmp/fsx.0/fsx.sync.0.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:28:10 FAIL fsx ffs16k/reopen.1 (args '-c 50')
+43( 43 mod 256): READ     0x6288 thru 0x8275	(0x1fee bytes)
+44( 44 mod 256): MAPREAD  0xa9a8 thru 0xe8bd	(0x3f16 bytes)
+45( 45 mod 256): SKIPPED (no operation)
+46( 46 mod 256): READ     0xd4f0 thru 0x14736	(0x7247 bytes)
+47( 47 mod 256): READ     0x58ea thru 0x6af2	(0x1209 bytes)
+48( 48 mod 256): SKIPPED (no operation)
+49( 49 mod 256): READ     0x13bab thru 0x14736	(0xb8c bytes)
+50( 50 mod 256): SKIPPED (no operation)
+51( 51 mod 256): WRITE    0x2541c thru 0x26629	(0x120e bytes) HOLE
+52( 52 mod 256): READ     0x1b4cc thru 0x24bb2	(0x96e7 bytes)
+53( 53 mod 256): TRUNCATE UP	from 0x2662a to 0x3bfdd
+54( 54 mod 256): SKIPPED (no operation)
+55( 55 mod 256): WRITE    0x2abea thru 0x34456	(0x986d bytes)
+56( 56 mod 256): MAPWRITE 0x193a0 thru 0x1d8a4	(0x4505 bytes)
+57( 57 mod 256): SKIPPED (no operation)
+58( 58 mod 256): SKIPPED (no operation)
+59( 59 mod 256): TRUNCATE DOWN	from 0x3bfdd to 0x18324
+60( 60 mod 256): TRUNCATE DOWN	from 0x18324 to 0x8486
+61( 61 mod 256): SKIPPED (no operation)
+62( 62 mod 256): READ     0x1802 thru 0x36de	(0x1edd bytes)
+63( 63 mod 256): SKIPPED (no operation)
+64( 64 mod 256): READ     0x81b2 thru 0x8485	(0x2d4 bytes)
+65( 65 mod 256): TRUNCATE UP	from 0x8486 to 0x2199b
+66( 66 mod 256): READ     0x1fde1 thru 0x2199a	(0x1bba bytes)
+67( 67 mod 256): SKIPPED (no operation)
+68( 68 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+==> /tmp/fsx.1/fsx.default.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.flush.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.nommap.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.reopen.1.fsxlog <==
+33( 33 mod 256): SKIPPED (no operation)
+34( 34 mod 256): SKIPPED (no operation)
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): SKIPPED (no operation)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): SKIPPED (no operation)
+40( 40 mod 256): SKIPPED (no operation)
+41( 41 mod 256): TRUNCATE DOWN	from 0x40000 to 0x14737
+42( 42 mod 256): SKIPPED (no operation)
+43( 43 mod 256): READ     0x6288 thru 0x8275	(0x1fee bytes)
+44( 44 mod 256): MAPREAD  0xa9a8 thru 0xe8bd	(0x3f16 bytes)
+45( 45 mod 256): SKIPPED (no operation)
+46( 46 mod 256): READ     0xd4f0 thru 0x14736	(0x7247 bytes)
+47( 47 mod 256): READ     0x58ea thru 0x6af2	(0x1209 bytes)
+48( 48 mod 256): SKIPPED (no operation)
+49( 49 mod 256): READ     0x13bab thru 0x14736	(0xb8c bytes)
+50( 50 mod 256): SKIPPED (no operation)
+51( 51 mod 256): WRITE    0x2541c thru 0x26629	(0x120e bytes) HOLE
+52( 52 mod 256): READ     0x1b4cc thru 0x24bb2	(0x96e7 bytes)
+53( 53 mod 256): TRUNCATE UP	from 0x2662a to 0x3bfdd
+54( 54 mod 256): SKIPPED (no operation)
+55( 55 mod 256): WRITE    0x2abea thru 0x34456	(0x986d bytes)
+56( 56 mod 256): MAPWRITE 0x193a0 thru 0x1d8a4	(0x4505 bytes)
+57( 57 mod 256): SKIPPED (no operation)
+58( 58 mod 256): SKIPPED (no operation)
+59( 59 mod 256): TRUNCATE DOWN	from 0x3bfdd to 0x18324
+60( 60 mod 256): TRUNCATE DOWN	from 0x18324 to 0x8486
+61( 61 mod 256): SKIPPED (no operation)
+62( 62 mod 256): READ     0x1802 thru 0x36de	(0x1edd bytes)
+63( 63 mod 256): SKIPPED (no operation)
+64( 64 mod 256): READ     0x81b2 thru 0x8485	(0x2d4 bytes)
+65( 65 mod 256): TRUNCATE UP	from 0x8486 to 0x2199b
+66( 66 mod 256): READ     0x1fde1 thru 0x2199a	(0x1bba bytes)
+67( 67 mod 256): SKIPPED (no operation)
+68( 68 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+
+==> /tmp/fsx.1/fsx.sync.1.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:28:10 FAIL fsx ffs16k/reopen.2 (args '-c 50')
+70( 70 mod 256): SKIPPED (no operation)
+71( 71 mod 256): WRITE    0x1b847 thru 0x24cfc	(0x94b6 bytes)
+72( 72 mod 256): SKIPPED (no operation)
+73( 73 mod 256): SKIPPED (no operation)
+74( 74 mod 256): SKIPPED (no operation)
+75( 75 mod 256): SKIPPED (no operation)
+76( 76 mod 256): SKIPPED (no operation)
+77( 77 mod 256): SKIPPED (no operation)
+78( 78 mod 256): SKIPPED (no operation)
+79( 79 mod 256): TRUNCATE DOWN	from 0x2e2ba to 0x2828c
+80( 80 mod 256): SKIPPED (no operation)
+81( 81 mod 256): SKIPPED (no operation)
+82( 82 mod 256): SKIPPED (no operation)
+83( 83 mod 256): READ     0x58cf thru 0xfe49	(0xa57b bytes)
+84( 84 mod 256): MAPWRITE 0x855d thru 0xeca4	(0x6748 bytes)
+85( 85 mod 256): SKIPPED (no operation)
+86( 86 mod 256): SKIPPED (no operation)
+87( 87 mod 256): READ     0x218e6 thru 0x2828b	(0x69a6 bytes)
+88( 88 mod 256): SKIPPED (no operation)
+89( 89 mod 256): READ     0x176f0 thru 0x18470	(0xd81 bytes)
+90( 90 mod 256): SKIPPED (no operation)
+91( 91 mod 256): SKIPPED (no operation)
+92( 92 mod 256): READ     0x1a76f thru 0x1ccf2	(0x2584 bytes)
+93( 93 mod 256): SKIPPED (no operation)
+94( 94 mod 256): SKIPPED (no operation)
+95( 95 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+==> /tmp/fsx.2/fsx.default.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.flush.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.nommap.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.reopen.2.fsxlog <==
+60( 60 mod 256): READ     0x2d66c thru 0x2e2b9	(0xc4e bytes)
+61( 61 mod 256): READ     0x2b1d0 thru 0x2c5c4	(0x13f5 bytes)
+62( 62 mod 256): SKIPPED (no operation)
+63( 63 mod 256): SKIPPED (no operation)
+64( 64 mod 256): SKIPPED (no operation)
+65( 65 mod 256): READ     0x6169 thru 0x912d	(0x2fc5 bytes)
+66( 66 mod 256): SKIPPED (no operation)
+67( 67 mod 256): MAPREAD  0x1897 thru 0x3701	(0x1e6b bytes)
+68( 68 mod 256): READ     0x29f0d thru 0x2e2b9	(0x43ad bytes)
+69( 69 mod 256): SKIPPED (no operation)
+70( 70 mod 256): SKIPPED (no operation)
+71( 71 mod 256): WRITE    0x1b847 thru 0x24cfc	(0x94b6 bytes)
+72( 72 mod 256): SKIPPED (no operation)
+73( 73 mod 256): SKIPPED (no operation)
+74( 74 mod 256): SKIPPED (no operation)
+75( 75 mod 256): SKIPPED (no operation)
+76( 76 mod 256): SKIPPED (no operation)
+77( 77 mod 256): SKIPPED (no operation)
+78( 78 mod 256): SKIPPED (no operation)
+79( 79 mod 256): TRUNCATE DOWN	from 0x2e2ba to 0x2828c
+80( 80 mod 256): SKIPPED (no operation)
+81( 81 mod 256): SKIPPED (no operation)
+82( 82 mod 256): SKIPPED (no operation)
+83( 83 mod 256): READ     0x58cf thru 0xfe49	(0xa57b bytes)
+84( 84 mod 256): MAPWRITE 0x855d thru 0xeca4	(0x6748 bytes)
+85( 85 mod 256): SKIPPED (no operation)
+86( 86 mod 256): SKIPPED (no operation)
+87( 87 mod 256): READ     0x218e6 thru 0x2828b	(0x69a6 bytes)
+88( 88 mod 256): SKIPPED (no operation)
+89( 89 mod 256): READ     0x176f0 thru 0x18470	(0xd81 bytes)
+90( 90 mod 256): SKIPPED (no operation)
+91( 91 mod 256): SKIPPED (no operation)
+92( 92 mod 256): READ     0x1a76f thru 0x1ccf2	(0x2584 bytes)
+93( 93 mod 256): SKIPPED (no operation)
+94( 94 mod 256): SKIPPED (no operation)
+95( 95 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+
+==> /tmp/fsx.2/fsx.sync.2.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:28:10 FAIL fsx ffs16k/reopen.3 (args '-c 50')
+sh: cannot create /proc/sys/vm/drop_caches: No such file or directory
+docloseopen: drop_caches: Operation not supported
+LOG DUMP (2 total operations):
+1(  1 mod 256): SKIPPED (no operation)
+2(  2 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+==> /tmp/fsx.3/fsx.default.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.flush.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.nommap.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.reopen.3.fsxlog <==
+docloseopen: drop_caches: Operation not supported
+LOG DUMP (2 total operations):
+1(  1 mod 256): SKIPPED (no operation)
+2(  2 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+
+==> /tmp/fsx.3/fsx.sync.3.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:28:18 PASS fsx ffs16k/big ops: 20000 20000 20000 20000 
+UPC 23:28:22 PASS fsstress ffs16k
+UPC 23:28:29 read-back ffs16k     3925 entries
+uvm_mapent_alloc: out of static map entries
+UPC 23:28:32 PASS fsx ffs4k/default ops: 20000 20000 20000 20000 
+UPC 23:28:33 PASS fsx ffs4k/nommap ops: 20000 20000 20000 20000 
+UPC 23:28:37 PASS fsx ffs4k/flush ops: 20000 20000 20000 20000 
+UPC 23:28:40 PASS fsx ffs4k/sync ops: 20000 20000 20000 20000 
+UPC 23:28:40 FAIL fsx ffs4k/reopen.0 (args '-c 50')
+37( 37 mod 256): MAPREAD  0x34bc thru 0x3561	(0xa6 bytes)
+38( 38 mod 256): WRITE    0x153c8 thru 0x212c4	(0xbefd bytes)
+39( 39 mod 256): SKIPPED (no operation)
+40( 40 mod 256): WRITE    0x2dc22 thru 0x3a62e	(0xca0d bytes)
+41( 41 mod 256): SKIPPED (no operation)
+42( 42 mod 256): SKIPPED (no operation)
+43( 43 mod 256): WRITE    0x1db52 thru 0x22ef6	(0x53a5 bytes)
+44( 44 mod 256): TRUNCATE DOWN	from 0x40000 to 0xf841
+45( 45 mod 256): WRITE    0x322fb thru 0x37f42	(0x5c48 bytes) HOLE
+46( 46 mod 256): SKIPPED (no operation)
+47( 47 mod 256): SKIPPED (no operation)
+48( 48 mod 256): SKIPPED (no operation)
+49( 49 mod 256): WRITE    0x36ce0 thru 0x3ede7	(0x8108 bytes) EXTEND
+50( 50 mod 256): SKIPPED (no operation)
+51( 51 mod 256): SKIPPED (no operation)
+52( 52 mod 256): SKIPPED (no operation)
+53( 53 mod 256): WRITE    0x2d185 thru 0x33a05	(0x6881 bytes)
+54( 54 mod 256): SKIPPED (no operation)
+55( 55 mod 256): SKIPPED (no operation)
+56( 56 mod 256): WRITE    0x37a9f thru 0x3c458	(0x49ba bytes)
+57( 57 mod 256): SKIPPED (no operation)
+58( 58 mod 256): WRITE    0x3a5b2 thru 0x3ffff	(0x5a4e bytes) EXTEND
+59( 59 mod 256): TRUNCATE DOWN	from 0x40000 to 0xb54
+60( 60 mod 256): TRUNCATE UP	from 0xb54 to 0x13585
+61( 61 mod 256): TRUNCATE DOWN	from 0x13585 to 0x8cd5
+62( 62 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+==> /tmp/fsx.0/fsx.big.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.default.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.flush.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.nommap.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.reopen.0.fsxlog <==
+27( 27 mod 256): MAPWRITE 0x386b4 thru 0x38e93	(0x7e0 bytes)
+28( 28 mod 256): SKIPPED (no operation)
+29( 29 mod 256): SKIPPED (no operation)
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): SKIPPED (no operation)
+32( 32 mod 256): SKIPPED (no operation)
+33( 33 mod 256): READ     0x1ed7 thru 0x5b1b	(0x3c45 bytes)
+34( 34 mod 256): WRITE    0x1e261 thru 0x2a577	(0xc317 bytes)
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): READ     0x38e1c thru 0x3e0f1	(0x52d6 bytes)
+37( 37 mod 256): MAPREAD  0x34bc thru 0x3561	(0xa6 bytes)
+38( 38 mod 256): WRITE    0x153c8 thru 0x212c4	(0xbefd bytes)
+39( 39 mod 256): SKIPPED (no operation)
+40( 40 mod 256): WRITE    0x2dc22 thru 0x3a62e	(0xca0d bytes)
+41( 41 mod 256): SKIPPED (no operation)
+42( 42 mod 256): SKIPPED (no operation)
+43( 43 mod 256): WRITE    0x1db52 thru 0x22ef6	(0x53a5 bytes)
+44( 44 mod 256): TRUNCATE DOWN	from 0x40000 to 0xf841
+45( 45 mod 256): WRITE    0x322fb thru 0x37f42	(0x5c48 bytes) HOLE
+46( 46 mod 256): SKIPPED (no operation)
+47( 47 mod 256): SKIPPED (no operation)
+48( 48 mod 256): SKIPPED (no operation)
+49( 49 mod 256): WRITE    0x36ce0 thru 0x3ede7	(0x8108 bytes) EXTEND
+50( 50 mod 256): SKIPPED (no operation)
+51( 51 mod 256): SKIPPED (no operation)
+52( 52 mod 256): SKIPPED (no operation)
+53( 53 mod 256): WRITE    0x2d185 thru 0x33a05	(0x6881 bytes)
+54( 54 mod 256): SKIPPED (no operation)
+55( 55 mod 256): SKIPPED (no operation)
+56( 56 mod 256): WRITE    0x37a9f thru 0x3c458	(0x49ba bytes)
+57( 57 mod 256): SKIPPED (no operation)
+58( 58 mod 256): WRITE    0x3a5b2 thru 0x3ffff	(0x5a4e bytes) EXTEND
+59( 59 mod 256): TRUNCATE DOWN	from 0x40000 to 0xb54
+60( 60 mod 256): TRUNCATE UP	from 0xb54 to 0x13585
+61( 61 mod 256): TRUNCATE DOWN	from 0x13585 to 0x8cd5
+62( 62 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+
+==> /tmp/fsx.0/fsx.sync.0.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:28:40 FAIL fsx ffs4k/reopen.1 (args '-c 50')
+sh: cannot create /proc/sys/vm/drop_caches: No such file or directory
+docloseopen: drop_caches: Operation not supported
+LOG DUMP (21 total operations):
+1(  1 mod 256): MAPWRITE 0x56a2 thru 0xe514	(0x8e73 bytes)
+2(  2 mod 256): MAPREAD  0x84d thru 0x8f1	(0xa5 bytes)
+3(  3 mod 256): SKIPPED (no operation)
+4(  4 mod 256): WRITE    0x236eb thru 0x2c332	(0x8c48 bytes) HOLE
+5(  5 mod 256): WRITE    0x22f21 thru 0x2f89a	(0xc97a bytes) EXTEND
+6(  6 mod 256): SKIPPED (no operation)
+7(  7 mod 256): MAPWRITE 0x3e153 thru 0x3ffff	(0x1ead bytes)
+8(  8 mod 256): SKIPPED (no operation)
+9(  9 mod 256): SKIPPED (no operation)
+10( 10 mod 256): SKIPPED (no operation)
+11( 11 mod 256): SKIPPED (no operation)
+12( 12 mod 256): SKIPPED (no operation)
+13( 13 mod 256): SKIPPED (no operation)
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): WRITE    0x2170b thru 0x28ad4	(0x73ca bytes)
+16( 16 mod 256): SKIPPED (no operation)
+17( 17 mod 256): READ     0x2bb04 thru 0x35c24	(0xa121 bytes)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): READ     0x3d194 thru 0x3ffff	(0x2e6c bytes)
+20( 20 mod 256): SKIPPED (no operation)
+21( 21 mod 256): MAPWRITE 0x9c30 thru 0x10f6c	(0x733d bytes)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+==> /tmp/fsx.1/fsx.big.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.default.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.flush.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.nommap.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.reopen.1.fsxlog <==
+docloseopen: drop_caches: Operation not supported
+LOG DUMP (21 total operations):
+1(  1 mod 256): MAPWRITE 0x56a2 thru 0xe514	(0x8e73 bytes)
+2(  2 mod 256): MAPREAD  0x84d thru 0x8f1	(0xa5 bytes)
+3(  3 mod 256): SKIPPED (no operation)
+4(  4 mod 256): WRITE    0x236eb thru 0x2c332	(0x8c48 bytes) HOLE
+5(  5 mod 256): WRITE    0x22f21 thru 0x2f89a	(0xc97a bytes) EXTEND
+6(  6 mod 256): SKIPPED (no operation)
+7(  7 mod 256): MAPWRITE 0x3e153 thru 0x3ffff	(0x1ead bytes)
+8(  8 mod 256): SKIPPED (no operation)
+9(  9 mod 256): SKIPPED (no operation)
+10( 10 mod 256): SKIPPED (no operation)
+11( 11 mod 256): SKIPPED (no operation)
+12( 12 mod 256): SKIPPED (no operation)
+13( 13 mod 256): SKIPPED (no operation)
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): WRITE    0x2170b thru 0x28ad4	(0x73ca bytes)
+16( 16 mod 256): SKIPPED (no operation)
+17( 17 mod 256): READ     0x2bb04 thru 0x35c24	(0xa121 bytes)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): READ     0x3d194 thru 0x3ffff	(0x2e6c bytes)
+20( 20 mod 256): SKIPPED (no operation)
+21( 21 mod 256): MAPWRITE 0x9c30 thru 0x10f6c	(0x733d bytes)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+
+==> /tmp/fsx.1/fsx.sync.1.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:28:40 FAIL fsx ffs4k/reopen.2 (args '-c 50')
+sh: cannot create /proc/sys/vm/drop_caches: No such file or directory
+docloseopen: drop_caches: Operation not supported
+LOG DUMP (9 total operations):
+1(  1 mod 256): SKIPPED (no operation)
+2(  2 mod 256): SKIPPED (no operation)
+3(  3 mod 256): WRITE    0x32b03 thru 0x38309	(0x5807 bytes) HOLE
+4(  4 mod 256): SKIPPED (no operation)
+5(  5 mod 256): SKIPPED (no operation)
+6(  6 mod 256): SKIPPED (no operation)
+7(  7 mod 256): SKIPPED (no operation)
+8(  8 mod 256): SKIPPED (no operation)
+9(  9 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+==> /tmp/fsx.2/fsx.big.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.default.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.flush.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.nommap.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.reopen.2.fsxlog <==
+docloseopen: drop_caches: Operation not supported
+LOG DUMP (9 total operations):
+1(  1 mod 256): SKIPPED (no operation)
+2(  2 mod 256): SKIPPED (no operation)
+3(  3 mod 256): WRITE    0x32b03 thru 0x38309	(0x5807 bytes) HOLE
+4(  4 mod 256): SKIPPED (no operation)
+5(  5 mod 256): SKIPPED (no operation)
+6(  6 mod 256): SKIPPED (no operation)
+7(  7 mod 256): SKIPPED (no operation)
+8(  8 mod 256): SKIPPED (no operation)
+9(  9 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+
+==> /tmp/fsx.2/fsx.sync.2.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:28:40 FAIL fsx ffs4k/reopen.3 (args '-c 50')
+17( 17 mod 256): SKIPPED (no operation)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): READ     0xbd83 thru 0x1187f	(0x5afd bytes)
+20( 20 mod 256): READ     0x22a4 thru 0xe401	(0xc15e bytes)
+21( 21 mod 256): WRITE    0x35c08 thru 0x3d95b	(0x7d54 bytes)
+22( 22 mod 256): READ     0x1bf07 thru 0x20d05	(0x4dff bytes)
+23( 23 mod 256): SKIPPED (no operation)
+24( 24 mod 256): WRITE    0x2c511 thru 0x3783a	(0xb32a bytes)
+25( 25 mod 256): READ     0x113ab thru 0x1c280	(0xaed6 bytes)
+26( 26 mod 256): SKIPPED (no operation)
+27( 27 mod 256): WRITE    0x2e06d thru 0x35f6a	(0x7efe bytes)
+28( 28 mod 256): READ     0x2e845 thru 0x32566	(0x3d22 bytes)
+29( 29 mod 256): SKIPPED (no operation)
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): READ     0x309fe thru 0x3e530	(0xdb33 bytes)
+32( 32 mod 256): SKIPPED (no operation)
+33( 33 mod 256): SKIPPED (no operation)
+34( 34 mod 256): TRUNCATE DOWN	from 0x40000 to 0x136e9
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): READ     0x5472 thru 0x136e8	(0xe277 bytes)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): SKIPPED (no operation)
+40( 40 mod 256): WRITE    0x14da0 thru 0x225ae	(0xd80f bytes) HOLE
+41( 41 mod 256): READ     0x4e79 thru 0x91d4	(0x435c bytes)
+42( 42 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+==> /tmp/fsx.3/fsx.big.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.default.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.flush.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.nommap.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.reopen.3.fsxlog <==
+7(  7 mod 256): READ     0x1e00b thru 0x2668d	(0x8683 bytes)
+8(  8 mod 256): READ     0x2b794 thru 0x35c5f	(0xa4cc bytes)
+9(  9 mod 256): SKIPPED (no operation)
+10( 10 mod 256): SKIPPED (no operation)
+11( 11 mod 256): SKIPPED (no operation)
+12( 12 mod 256): READ     0x50e6 thru 0x1462e	(0xf549 bytes)
+13( 13 mod 256): SKIPPED (no operation)
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): WRITE    0x347f3 thru 0x3c693	(0x7ea1 bytes)
+16( 16 mod 256): WRITE    0x1e2af thru 0x2ddf7	(0xfb49 bytes)
+17( 17 mod 256): SKIPPED (no operation)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): READ     0xbd83 thru 0x1187f	(0x5afd bytes)
+20( 20 mod 256): READ     0x22a4 thru 0xe401	(0xc15e bytes)
+21( 21 mod 256): WRITE    0x35c08 thru 0x3d95b	(0x7d54 bytes)
+22( 22 mod 256): READ     0x1bf07 thru 0x20d05	(0x4dff bytes)
+23( 23 mod 256): SKIPPED (no operation)
+24( 24 mod 256): WRITE    0x2c511 thru 0x3783a	(0xb32a bytes)
+25( 25 mod 256): READ     0x113ab thru 0x1c280	(0xaed6 bytes)
+26( 26 mod 256): SKIPPED (no operation)
+27( 27 mod 256): WRITE    0x2e06d thru 0x35f6a	(0x7efe bytes)
+28( 28 mod 256): READ     0x2e845 thru 0x32566	(0x3d22 bytes)
+29( 29 mod 256): SKIPPED (no operation)
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): READ     0x309fe thru 0x3e530	(0xdb33 bytes)
+32( 32 mod 256): SKIPPED (no operation)
+33( 33 mod 256): SKIPPED (no operation)
+34( 34 mod 256): TRUNCATE DOWN	from 0x40000 to 0x136e9
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): READ     0x5472 thru 0x136e8	(0xe277 bytes)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): SKIPPED (no operation)
+40( 40 mod 256): WRITE    0x14da0 thru 0x225ae	(0xd80f bytes) HOLE
+41( 41 mod 256): READ     0x4e79 thru 0x91d4	(0x435c bytes)
+42( 42 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+
+==> /tmp/fsx.3/fsx.sync.3.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:28:49 PASS fsx ffs4k/big ops: 20000 20000 20000 20000 
+UPC 23:28:52 PASS fsstress ffs4k
+UPC 23:28:59 read-back ffs4k     4145 entries
+uvm_mapent_alloc: out of static map entries
+UPC 23:29:02 PASS fsx mfs/default ops: 20000 20000 20000 20000 
+UPC 23:29:03 PASS fsx mfs/nommap ops: 20000 20000 20000 20000 
+UPC 23:29:06 PASS fsx mfs/flush ops: 20000 20000 20000 20000 
+UPC 23:29:08 PASS fsx mfs/sync ops: 20000 20000 20000 20000 
+UPC 23:29:08 FAIL fsx mfs/reopen.0 (args '-c 50')
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): SKIPPED (no operation)
+16( 16 mod 256): SKIPPED (no operation)
+17( 17 mod 256): SKIPPED (no operation)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): SKIPPED (no operation)
+20( 20 mod 256): SKIPPED (no operation)
+21( 21 mod 256): WRITE    0x27351 thru 0x2c210	(0x4ec0 bytes)
+22( 22 mod 256): SKIPPED (no operation)
+23( 23 mod 256): TRUNCATE DOWN	from 0x32004 to 0x1753b
+24( 24 mod 256): SKIPPED (no operation)
+25( 25 mod 256): SKIPPED (no operation)
+26( 26 mod 256): MAPWRITE 0xa584 thru 0xc68d	(0x210a bytes)
+27( 27 mod 256): SKIPPED (no operation)
+28( 28 mod 256): WRITE    0x1ea4 thru 0xf7a3	(0xd900 bytes)
+29( 29 mod 256): READ     0x14358 thru 0x1753a	(0x31e3 bytes)
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): MAPWRITE 0x2506c thru 0x2d307	(0x829c bytes)
+32( 32 mod 256): READ     0xa8d8 thru 0x1a101	(0xf82a bytes)
+33( 33 mod 256): TRUNCATE DOWN	from 0x2d308 to 0x111e5
+34( 34 mod 256): SKIPPED (no operation)
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): READ     0xa342 thru 0x111e4	(0x6ea3 bytes)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): TRUNCATE UP	from 0x111e5 to 0x1e31a
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+==> /tmp/fsx.0/fsx.big.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.default.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.flush.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.nommap.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.reopen.0.fsxlog <==
+4(  4 mod 256): SKIPPED (no operation)
+5(  5 mod 256): SKIPPED (no operation)
+6(  6 mod 256): SKIPPED (no operation)
+7(  7 mod 256): SKIPPED (no operation)
+8(  8 mod 256): WRITE    0x28286 thru 0x32003	(0x9d7e bytes) HOLE
+9(  9 mod 256): SKIPPED (no operation)
+10( 10 mod 256): READ     0x18233 thru 0x18d11	(0xadf bytes)
+11( 11 mod 256): SKIPPED (no operation)
+12( 12 mod 256): SKIPPED (no operation)
+13( 13 mod 256): SKIPPED (no operation)
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): SKIPPED (no operation)
+16( 16 mod 256): SKIPPED (no operation)
+17( 17 mod 256): SKIPPED (no operation)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): SKIPPED (no operation)
+20( 20 mod 256): SKIPPED (no operation)
+21( 21 mod 256): WRITE    0x27351 thru 0x2c210	(0x4ec0 bytes)
+22( 22 mod 256): SKIPPED (no operation)
+23( 23 mod 256): TRUNCATE DOWN	from 0x32004 to 0x1753b
+24( 24 mod 256): SKIPPED (no operation)
+25( 25 mod 256): SKIPPED (no operation)
+26( 26 mod 256): MAPWRITE 0xa584 thru 0xc68d	(0x210a bytes)
+27( 27 mod 256): SKIPPED (no operation)
+28( 28 mod 256): WRITE    0x1ea4 thru 0xf7a3	(0xd900 bytes)
+29( 29 mod 256): READ     0x14358 thru 0x1753a	(0x31e3 bytes)
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): MAPWRITE 0x2506c thru 0x2d307	(0x829c bytes)
+32( 32 mod 256): READ     0xa8d8 thru 0x1a101	(0xf82a bytes)
+33( 33 mod 256): TRUNCATE DOWN	from 0x2d308 to 0x111e5
+34( 34 mod 256): SKIPPED (no operation)
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): READ     0xa342 thru 0x111e4	(0x6ea3 bytes)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): TRUNCATE UP	from 0x111e5 to 0x1e31a
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+
+==> /tmp/fsx.0/fsx.sync.0.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:29:08 FAIL fsx mfs/reopen.1 (args '-c 50')
+26( 26 mod 256): READ     0x2bcfc thru 0x2e43e	(0x2743 bytes)
+27( 27 mod 256): SKIPPED (no operation)
+28( 28 mod 256): SKIPPED (no operation)
+29( 29 mod 256): TRUNCATE DOWN	from 0x2e43f to 0x2dea4
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): SKIPPED (no operation)
+32( 32 mod 256): SKIPPED (no operation)
+33( 33 mod 256): WRITE    0x20826 thru 0x26052	(0x582d bytes)
+34( 34 mod 256): SKIPPED (no operation)
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): MAPWRITE 0x2b282 thru 0x2c94b	(0x16ca bytes)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): TRUNCATE DOWN	from 0x2dea4 to 0xa9ba
+40( 40 mod 256): WRITE    0x2a2c5 thru 0x2e2d1	(0x400d bytes) HOLE
+41( 41 mod 256): WRITE    0x3e9dd thru 0x3ffff	(0x1623 bytes) HOLE
+42( 42 mod 256): SKIPPED (no operation)
+43( 43 mod 256): SKIPPED (no operation)
+44( 44 mod 256): WRITE    0x1f8d2 thru 0x2a0a0	(0xa7cf bytes)
+45( 45 mod 256): SKIPPED (no operation)
+46( 46 mod 256): WRITE    0x39e0e thru 0x3ffff	(0x61f2 bytes)
+47( 47 mod 256): WRITE    0x11cc1 thru 0x1c504	(0xa844 bytes)
+48( 48 mod 256): SKIPPED (no operation)
+49( 49 mod 256): SKIPPED (no operation)
+50( 50 mod 256): MAPREAD  0x3a7d1 thru 0x3ffff	(0x582f bytes)
+51( 51 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+==> /tmp/fsx.1/fsx.big.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.default.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.flush.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.nommap.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.reopen.1.fsxlog <==
+16( 16 mod 256): SKIPPED (no operation)
+17( 17 mod 256): WRITE    0x39db2 thru 0x3ffff	(0x624e bytes) HOLE
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): WRITE    0x10c3f thru 0x1417a	(0x353c bytes)
+20( 20 mod 256): SKIPPED (no operation)
+21( 21 mod 256): SKIPPED (no operation)
+22( 22 mod 256): SKIPPED (no operation)
+23( 23 mod 256): SKIPPED (no operation)
+24( 24 mod 256): TRUNCATE DOWN	from 0x40000 to 0x2e43f
+25( 25 mod 256): WRITE    0x1e5cd thru 0x2278b	(0x41bf bytes)
+26( 26 mod 256): READ     0x2bcfc thru 0x2e43e	(0x2743 bytes)
+27( 27 mod 256): SKIPPED (no operation)
+28( 28 mod 256): SKIPPED (no operation)
+29( 29 mod 256): TRUNCATE DOWN	from 0x2e43f to 0x2dea4
+30( 30 mod 256): SKIPPED (no operation)
+31( 31 mod 256): SKIPPED (no operation)
+32( 32 mod 256): SKIPPED (no operation)
+33( 33 mod 256): WRITE    0x20826 thru 0x26052	(0x582d bytes)
+34( 34 mod 256): SKIPPED (no operation)
+35( 35 mod 256): SKIPPED (no operation)
+36( 36 mod 256): MAPWRITE 0x2b282 thru 0x2c94b	(0x16ca bytes)
+37( 37 mod 256): SKIPPED (no operation)
+38( 38 mod 256): SKIPPED (no operation)
+39( 39 mod 256): TRUNCATE DOWN	from 0x2dea4 to 0xa9ba
+40( 40 mod 256): WRITE    0x2a2c5 thru 0x2e2d1	(0x400d bytes) HOLE
+41( 41 mod 256): WRITE    0x3e9dd thru 0x3ffff	(0x1623 bytes) HOLE
+42( 42 mod 256): SKIPPED (no operation)
+43( 43 mod 256): SKIPPED (no operation)
+44( 44 mod 256): WRITE    0x1f8d2 thru 0x2a0a0	(0xa7cf bytes)
+45( 45 mod 256): SKIPPED (no operation)
+46( 46 mod 256): WRITE    0x39e0e thru 0x3ffff	(0x61f2 bytes)
+47( 47 mod 256): WRITE    0x11cc1 thru 0x1c504	(0xa844 bytes)
+48( 48 mod 256): SKIPPED (no operation)
+49( 49 mod 256): SKIPPED (no operation)
+50( 50 mod 256): MAPREAD  0x3a7d1 thru 0x3ffff	(0x582f bytes)
+51( 51 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+
+==> /tmp/fsx.1/fsx.sync.1.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:29:08 FAIL fsx mfs/reopen.2 (args '-c 50')
+sh: cannot create /proc/sys/vm/drop_caches: No such file or directory
+docloseopen: drop_caches: Operation not supported
+LOG DUMP (21 total operations):
+1(  1 mod 256): SKIPPED (no operation)
+2(  2 mod 256): SKIPPED (no operation)
+3(  3 mod 256): SKIPPED (no operation)
+4(  4 mod 256): SKIPPED (no operation)
+5(  5 mod 256): SKIPPED (no operation)
+6(  6 mod 256): MAPWRITE 0xa95d thru 0x17bfd	(0xd2a1 bytes)
+7(  7 mod 256): SKIPPED (no operation)
+8(  8 mod 256): SKIPPED (no operation)
+9(  9 mod 256): SKIPPED (no operation)
+10( 10 mod 256): MAPWRITE 0x1b01 thru 0x10d9d	(0xf29d bytes)
+11( 11 mod 256): READ     0x7b17 thru 0x1256d	(0xaa57 bytes)
+12( 12 mod 256): MAPREAD  0x572e thru 0xdd10	(0x85e3 bytes)
+13( 13 mod 256): SKIPPED (no operation)
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): SKIPPED (no operation)
+16( 16 mod 256): MAPREAD  0x11aca thru 0x14b2e	(0x3065 bytes)
+17( 17 mod 256): SKIPPED (no operation)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): SKIPPED (no operation)
+20( 20 mod 256): TRUNCATE UP	from 0x17bfe to 0x346b7
+21( 21 mod 256): MAPREAD  0x85d7 thru 0xa646	(0x2070 bytes)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+==> /tmp/fsx.2/fsx.big.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.default.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.flush.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.nommap.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.reopen.2.fsxlog <==
+docloseopen: drop_caches: Operation not supported
+LOG DUMP (21 total operations):
+1(  1 mod 256): SKIPPED (no operation)
+2(  2 mod 256): SKIPPED (no operation)
+3(  3 mod 256): SKIPPED (no operation)
+4(  4 mod 256): SKIPPED (no operation)
+5(  5 mod 256): SKIPPED (no operation)
+6(  6 mod 256): MAPWRITE 0xa95d thru 0x17bfd	(0xd2a1 bytes)
+7(  7 mod 256): SKIPPED (no operation)
+8(  8 mod 256): SKIPPED (no operation)
+9(  9 mod 256): SKIPPED (no operation)
+10( 10 mod 256): MAPWRITE 0x1b01 thru 0x10d9d	(0xf29d bytes)
+11( 11 mod 256): READ     0x7b17 thru 0x1256d	(0xaa57 bytes)
+12( 12 mod 256): MAPREAD  0x572e thru 0xdd10	(0x85e3 bytes)
+13( 13 mod 256): SKIPPED (no operation)
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): SKIPPED (no operation)
+16( 16 mod 256): MAPREAD  0x11aca thru 0x14b2e	(0x3065 bytes)
+17( 17 mod 256): SKIPPED (no operation)
+18( 18 mod 256): SKIPPED (no operation)
+19( 19 mod 256): SKIPPED (no operation)
+20( 20 mod 256): TRUNCATE UP	from 0x17bfe to 0x346b7
+21( 21 mod 256): MAPREAD  0x85d7 thru 0xa646	(0x2070 bytes)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+
+==> /tmp/fsx.2/fsx.sync.2.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:29:08 FAIL fsx mfs/reopen.3 (args '-c 50')
+58( 58 mod 256): SKIPPED (no operation)
+59( 59 mod 256): SKIPPED (no operation)
+60( 60 mod 256): SKIPPED (no operation)
+61( 61 mod 256): SKIPPED (no operation)
+62( 62 mod 256): SKIPPED (no operation)
+63( 63 mod 256): WRITE    0xcbb4 thru 0xe778	(0x1bc5 bytes)
+64( 64 mod 256): SKIPPED (no operation)
+65( 65 mod 256): SKIPPED (no operation)
+66( 66 mod 256): SKIPPED (no operation)
+67( 67 mod 256): SKIPPED (no operation)
+68( 68 mod 256): SKIPPED (no operation)
+69( 69 mod 256): SKIPPED (no operation)
+70( 70 mod 256): SKIPPED (no operation)
+71( 71 mod 256): SKIPPED (no operation)
+72( 72 mod 256): WRITE    0x27773 thru 0x33c33	(0xc4c1 bytes)
+73( 73 mod 256): SKIPPED (no operation)
+74( 74 mod 256): SKIPPED (no operation)
+75( 75 mod 256): SKIPPED (no operation)
+76( 76 mod 256): READ     0x1a2a1 thru 0x27606	(0xd366 bytes)
+77( 77 mod 256): READ     0x19191 thru 0x1bf7d	(0x2ded bytes)
+78( 78 mod 256): SKIPPED (no operation)
+79( 79 mod 256): READ     0x16ea1 thru 0x255af	(0xe70f bytes)
+80( 80 mod 256): SKIPPED (no operation)
+81( 81 mod 256): READ     0xde5e thru 0x159d7	(0x7b7a bytes)
+82( 82 mod 256): SKIPPED (no operation)
+83( 83 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+==> /tmp/fsx.3/fsx.big.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.default.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.flush.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.nommap.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.reopen.3.fsxlog <==
+48( 48 mod 256): SKIPPED (no operation)
+49( 49 mod 256): WRITE    0x2c676 thru 0x37e2e	(0xb7b9 bytes) EXTEND
+50( 50 mod 256): READ     0x32287 thru 0x37e2e	(0x5ba8 bytes)
+51( 51 mod 256): SKIPPED (no operation)
+52( 52 mod 256): SKIPPED (no operation)
+53( 53 mod 256): READ     0xe62f thru 0x13496	(0x4e68 bytes)
+54( 54 mod 256): READ     0x29af8 thru 0x31b6b	(0x8074 bytes)
+55( 55 mod 256): SKIPPED (no operation)
+56( 56 mod 256): SKIPPED (no operation)
+57( 57 mod 256): SKIPPED (no operation)
+58( 58 mod 256): SKIPPED (no operation)
+59( 59 mod 256): SKIPPED (no operation)
+60( 60 mod 256): SKIPPED (no operation)
+61( 61 mod 256): SKIPPED (no operation)
+62( 62 mod 256): SKIPPED (no operation)
+63( 63 mod 256): WRITE    0xcbb4 thru 0xe778	(0x1bc5 bytes)
+64( 64 mod 256): SKIPPED (no operation)
+65( 65 mod 256): SKIPPED (no operation)
+66( 66 mod 256): SKIPPED (no operation)
+67( 67 mod 256): SKIPPED (no operation)
+68( 68 mod 256): SKIPPED (no operation)
+69( 69 mod 256): SKIPPED (no operation)
+70( 70 mod 256): SKIPPED (no operation)
+71( 71 mod 256): SKIPPED (no operation)
+72( 72 mod 256): WRITE    0x27773 thru 0x33c33	(0xc4c1 bytes)
+73( 73 mod 256): SKIPPED (no operation)
+74( 74 mod 256): SKIPPED (no operation)
+75( 75 mod 256): SKIPPED (no operation)
+76( 76 mod 256): READ     0x1a2a1 thru 0x27606	(0xd366 bytes)
+77( 77 mod 256): READ     0x19191 thru 0x1bf7d	(0x2ded bytes)
+78( 78 mod 256): SKIPPED (no operation)
+79( 79 mod 256): READ     0x16ea1 thru 0x255af	(0xe70f bytes)
+80( 80 mod 256): SKIPPED (no operation)
+81( 81 mod 256): READ     0xde5e thru 0x159d7	(0x7b7a bytes)
+82( 82 mod 256): SKIPPED (no operation)
+83( 83 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+
+==> /tmp/fsx.3/fsx.sync.3.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 23:29:16 PASS fsx mfs/big ops: 20000 20000 20000 20000 
+UPC 23:29:19 PASS fsstress mfs
+UPC 23:29:23 END rc=1
+starting local daemons: cron.
+Fri Dec 11 23:29:23 PST 2026

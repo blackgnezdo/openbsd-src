@@ -1,0 +1,51 @@
+== phase fsxmatrix
+  UPC 23:27:59 BEGIN fsxmatrix fs='ffs16k ffs4k mfs' cells='default nommap flush sync reopen big' N=20000 P=4
+  UPC 23:27:59 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 23:28:00 ncpu 4 physmem 2130706432
+  UPC 23:28:00 upc active 
+  UPC 23:28:02 PASS fsx ffs16k/default ops: 20000 20000 20000 20000 
+  UPC 23:28:03 PASS fsx ffs16k/nommap ops: 20000 20000 20000 20000 
+  UPC 23:28:07 PASS fsx ffs16k/flush ops: 20000 20000 20000 20000 
+  UPC 23:28:10 PASS fsx ffs16k/sync ops: 20000 20000 20000 20000 
+  UPC 23:28:10 FAIL fsx ffs16k/reopen.0 (args '-c 50')
+  UPC 23:28:10 FAIL fsx ffs16k/reopen.1 (args '-c 50')
+  UPC 23:28:10 FAIL fsx ffs16k/reopen.2 (args '-c 50')
+  UPC 23:28:10 FAIL fsx ffs16k/reopen.3 (args '-c 50')
+  UPC 23:28:18 PASS fsx ffs16k/big ops: 20000 20000 20000 20000 
+  UPC 23:28:22 PASS fsstress ffs16k
+  UPC 23:28:29 read-back ffs16k     3925 entries
+  UPC 23:28:32 PASS fsx ffs4k/default ops: 20000 20000 20000 20000 
+  UPC 23:28:33 PASS fsx ffs4k/nommap ops: 20000 20000 20000 20000 
+  UPC 23:28:37 PASS fsx ffs4k/flush ops: 20000 20000 20000 20000 
+  UPC 23:28:40 PASS fsx ffs4k/sync ops: 20000 20000 20000 20000 
+  UPC 23:28:40 FAIL fsx ffs4k/reopen.0 (args '-c 50')
+  UPC 23:28:40 FAIL fsx ffs4k/reopen.1 (args '-c 50')
+  UPC 23:28:40 FAIL fsx ffs4k/reopen.2 (args '-c 50')
+  UPC 23:28:40 FAIL fsx ffs4k/reopen.3 (args '-c 50')
+  UPC 23:28:49 PASS fsx ffs4k/big ops: 20000 20000 20000 20000 
+  UPC 23:28:52 PASS fsstress ffs4k
+  UPC 23:28:59 read-back ffs4k     4145 entries
+  UPC 23:29:02 PASS fsx mfs/default ops: 20000 20000 20000 20000 
+  UPC 23:29:03 PASS fsx mfs/nommap ops: 20000 20000 20000 20000 
+  UPC 23:29:06 PASS fsx mfs/flush ops: 20000 20000 20000 20000 
+  UPC 23:29:08 PASS fsx mfs/sync ops: 20000 20000 20000 20000 
+  UPC 23:29:08 FAIL fsx mfs/reopen.0 (args '-c 50')
+  UPC 23:29:08 FAIL fsx mfs/reopen.1 (args '-c 50')
+  UPC 23:29:08 FAIL fsx mfs/reopen.2 (args '-c 50')
+  UPC 23:29:08 FAIL fsx mfs/reopen.3 (args '-c 50')
+  UPC 23:29:16 PASS fsx mfs/big ops: 20000 20000 20000 20000 
+  UPC 23:29:19 PASS fsstress mfs
+  UPC 23:29:23 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+3876 files, 643100 used, 6686753 free (73 frags, 835835 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/A-fsxmatrix.log
