@@ -2,8 +2,8 @@
 # Emit verdict lines from summaries and FAIL/panic/END lines from the newest
 # live console log, switching as runs change.
 cd /home/claude/upc-kasan/upc/logs
-touch summary-A.txt
-tail -n 0 -F summary-A.txt gates-summary.txt 2>/dev/null | grep --line-buffered -vE "^==>|^$" &
+touch summary-A.txt summary-U2.txt
+tail -n 0 -F summary-A.txt summary-U2.txt gates-summary.txt 2>/dev/null | grep --line-buffered -vE "^==>|^$" &
 cur=; tp=
 while :; do
 	n=$(ls -t *.log.live 2>/dev/null | head -1)

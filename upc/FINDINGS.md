@@ -38,3 +38,27 @@ KASAN port needed to run UPC, still being verified by the runtime tests.
 - Kernel-independent: a test harness out of sync with the code it extracts.
   Fix belongs in order.c (a recording stub returning `end`, or extract the real
   function from ffs_pageio.c).
+
+## U2 (UPC bug). Read-ahead cancel frees a page with PG_WANTED set: DIAGNOSTIC panic
+
+- Test: fsxmatrix on A (KASAN + option UPC), FFS 16k/2k, cell `flush`
+  (fsx -f, 4 instances in parallel), right after cells `default` and
+  `nommap` passed. Log: logs/A-fsxmatrix.log.
+- Panic (no KASAN report before it):
+  `Flags: 0x2, will panic now.`
+  `panic: kernel diagnostic assertion "(pg[i].pg_flags & PQ_FREE) == 0 && VALID_FLAGS(pg[i].pg_flags)" failed: file "uvm/uvm_pmemrange.c", line 1321`
+  trace: uvm_pmr_freepages <- uvm_page_ref_drop <- uvm_pagefree <-
+  uvm_pc_read_finish <- uvm_pc_read_worker <- taskq_thread (thread upcread,
+  three fsx processes on the other CPUs).
+- Cause: flags 0x2 is PG_WANTED. uvm_pc_read_finish(), when a read-ahead job
+  is cancelled (ECANCELED from uvm_pc_read_valid) or a page is PG_RELEASED,
+  does `if (PG_WANTED) wakeup(pg); uvm_pagefree(pg);`. uvm_pageclean() never
+  clears PG_WANTED (not in stock either); uvm_page_unbusy() clears it itself
+  before uvm_pagefree() (uvm_page.c:1784). uvm_pc_free() (uvm_pc.c ~410) has
+  the same wakeup-then-free sequence.
+- Effect: DIAGNOSTIC kernels panic; without DIAGNOSTIC, a page goes onto the
+  free list with a stale PG_WANTED.
+- Test fix (upck/kasan-upc 6c714fd4503, labelled UPC TEST FIX): clear
+  PG_WANTED after the wakeup at both sites.
+- Attribution: the read worker exists only with option UPC. Repro: 3x on
+  unfixed A0, 3x on fixed A1, 1x on B: logs/summary-U2.txt (pending).
