@@ -5,3 +5,4 @@
 19:54:17 O3fix-swap-768M: UPCRUN STATUS: PASS kern=AO suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-swap-768M.log 
 20:04:42 O3fix-swap-2G: UPCRUN STATUS: PASS kern=AO suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-swap-2G.log 
 20:14:59 O3ctl-swap-2G-C: UPCRUN STATUS: PASS kern=C suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3ctl-swap-2G-C.log hog: MEMHOG 1828 
+20:19:21 O3fix-fsxmatrix: UPCRUN STATUS: PASS kern=AO suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix-fsxmatrix.log 
