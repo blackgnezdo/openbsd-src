@@ -35,6 +35,8 @@ file	arch/powerpc64/powerpc64/vm_machdep.c
 
 file	arch/powerpc64/dev/pci_machdep.c
 
+file	kern/subr_diskdump.c
+
 file	netinet/in_cksum.c
 file	netinet/in4_cksum.c
 

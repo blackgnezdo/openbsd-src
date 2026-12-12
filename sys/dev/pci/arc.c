@@ -843,12 +843,14 @@ unmap_pci:
 int
 arc_activate(struct device *self, int act)
 {
+	struct arc_softc *sc = (struct arc_softc *)self;
 	int rv = 0;
 
 	switch (act) {
 	case DVACT_POWERDOWN:
 		rv = config_activate_children(self, act);
-		arc_detach(self, 0);
+		arc_stop_bgrb_proc(sc);
+		arc_flush_cache(sc);
 		break;
 	default:
 		rv = config_activate_children(self, act);
@@ -861,6 +863,12 @@ int
 arc_detach(struct device *self, int flags)
 {
 	struct arc_softc		*sc = (struct arc_softc *)self;
+	int rv;
+
+	if ((rv = config_detach_children(self, flags)) != 0)
+		return (rv);
+	if (timeout_initialized(&sc->sc_iopool.retry_tmo))
+		scsi_iopool_destroy(&sc->sc_iopool);
 
 	arc_stop_bgrb_proc(sc);
 	arc_flush_cache(sc);

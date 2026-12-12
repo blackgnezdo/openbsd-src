@@ -193,6 +193,7 @@ was interrupted by the delivery of a signal
 before any data could be written.
 .It Bq Er EIO
 An I/O error occurred while reading from or writing to the file system.
+On FFS this includes a failed synchronous data write.
 .It Bq Er EFAULT
 Part of
 .Fa buf

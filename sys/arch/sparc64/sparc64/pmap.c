@@ -62,12 +62,19 @@
 
 paddr_t cpu0paddr;/* XXXXXXXXXXXXXXXX */
 
+/* Conservative until bootstrap selects the system-wide cache class. */
+vsize_t pmap_prefer_align = VA_ALIAS_ALIGN;
+int pmap_mpsafe_frame;
+int pmap_mpsafe_io;
+static int pmap_dcache_us3;
+
 /* These routines are in assembly to allow access thru physical mappings */
 extern int64_t pseg_get(struct pmap*, vaddr_t addr);
 extern int pseg_set(struct pmap*, vaddr_t addr, int64_t tte, paddr_t spare);
 
 extern void pmap_zero_phys(paddr_t pa);
 extern void pmap_copy_phys(paddr_t src, paddr_t dst);
+extern int pmap_copy_phys_buffer(paddr_t, void *, size_t, int, int);
 
 /*
  * Diatribe on ref/mod counting:
@@ -198,6 +205,70 @@ static int memh = 0, vmemh = 0;	/* Handles to OBP devices */
 
 static int ptelookup_va(vaddr_t va); /* sun4u */
 
+#ifdef PMAP_TLB_SYNC
+static __inline void
+tsb_invalidate_one(pte_t *tte, u_int64_t tag)
+{
+	u_int64_t old;
+
+	for (;;) {
+		old = READ_ONCE(tte->tag);
+		if (old & TSB_TAG_LOCKED) {
+			CPU_BUSY_CYCLE();
+			continue;
+		}
+		if (old != tag)
+			return;
+		if (atomic_cas_ulong((volatile unsigned long *)&tte->tag,
+		    tag, TSB_TAG_INVALID) == tag)
+			return;
+	}
+}
+
+static __inline void
+tsb_invalidate(int ctx, vaddr_t va)
+{
+	int i;
+	int64_t tag;
+
+	/*
+	 * Store the PTE before checking the TSB.  A miss locks its TSB
+	 * entry before reading the PTE and unlocks after filling it.
+	 */
+	membar_sync();
+	i = ptelookup_va(va);
+	tag = TSB_TAG(0, ctx, va);
+	tsb_invalidate_one(&tsb_dmmu[i], tag);
+	tsb_invalidate_one(&tsb_immu[i], tag);
+}
+
+#ifdef SUN4V
+void
+sun4v_tlb_flush_pte(vaddr_t va, uint64_t ctx)
+{
+	int error;
+
+	membar_sync();
+	error = hv_mmu_demap_page(va, ctx, MAP_ITLB|MAP_DTLB);
+	if (error != H_EOK)
+		panic("TLB page demap failed: %d", error);
+	membar_sync();
+}
+
+void
+sun4v_tlb_flush_ctx(uint64_t ctx)
+{
+	int error;
+
+	membar_sync();
+	error = hv_mmu_demap_ctx(ctx, MAP_ITLB|MAP_DTLB);
+	if (error != H_EOK)
+		panic("TLB context demap failed: %d", error);
+	membar_sync();
+}
+#endif
+
+#else
 static __inline void
 tsb_invalidate(int ctx, vaddr_t va)
 {
@@ -214,6 +285,7 @@ tsb_invalidate(int ctx, vaddr_t va)
 		    tag, TSB_TAG_INVALID);
 }
 
+#endif
 struct prom_map *prom_map;
 int prom_map_size;
 
@@ -1207,9 +1279,72 @@ remap_data:
 void sun4u_bootstrap_cpu(paddr_t);
 void sun4v_bootstrap_cpu(paddr_t);
 
+static int
+pmap_cpu_noalias(int impl)
+{
+	return CPU_ISSUN4V || (impl >= IMPL_ZEUS && impl <= IMPL_JUPITER);
+}
+
+static int
+pmap_cpu_io_copy(int impl)
+{
+#ifdef PMAP_TLB_SYNC
+	if (pmap_cpu_noalias(impl))
+		return 1;
+
+	switch (impl) {
+	case IMPL_SPITFIRE:
+	case IMPL_BLACKBIRD:
+	case IMPL_SABRE:
+	case IMPL_HUMMINGBIRD:
+	case IMPL_CHEETAH:
+	case IMPL_CHEETAH_PLUS:
+	case IMPL_JALAPENO:
+	case IMPL_JAGUAR:
+	case IMPL_PANTHER:
+	case IMPL_SERRANO:
+		return 1;
+	default:
+		return 0;
+	}
+#else
+	return 0;
+#endif
+
+}
+
+/* Called before pmap_bootstrap(), from the cache-flush selection in bootstrap. */
+int
+pmap_bootstrap_cache(int impl)
+{
+	int noalias = pmap_cpu_noalias(impl);
+
+	pmap_prefer_align = noalias ? 0 : VA_ALIAS_ALIGN;
+	pmap_mpsafe_frame = noalias;
+	pmap_mpsafe_io = pmap_cpu_io_copy(impl);
+	pmap_dcache_us3 = impl >= IMPL_CHEETAH;
+	return noalias;
+}
+
 void
 pmap_bootstrap_cpu(paddr_t intstack)
 {
+	int impl;
+
+	/*
+	 * Cache functions and alignment are fixed at boot.  Reject a secondary
+	 * with different cache requirements before it uses kernel mappings.
+	 */
+	if (!CPU_ISSUN4V) {
+		impl = (getver() & VER_IMPL) >> VER_IMPL_SHIFT;
+		if (pmap_cpu_noalias(impl) != (pmap_prefer_align == 0) ||
+		    (pmap_mpsafe_io && !pmap_cpu_io_copy(impl)) ||
+		    (pmap_prefer_align != 0 &&
+		    (impl >= IMPL_CHEETAH) != pmap_dcache_us3)) {
+			prom_printf("pmap_bootstrap_cpu: incompatible cache class\n");
+			OF_exit();
+		}
+	}
 	if (CPU_ISSUN4V)
 		sun4v_bootstrap_cpu(intstack);
 	else
@@ -1547,6 +1682,140 @@ pmap_copy_page(struct vm_page *srcpg, struct vm_page *dstpg)
 	paddr_t dst = VM_PAGE_TO_PHYS(dstpg);
 
 	pmap_copy_phys(src, dst);
+}
+
+/*
+ * The physical ASI uses the same access as pmap_copy_phys().  The assembly
+ * helper addresses the other side through the kernel or user ASI without
+ * a scratch page.  User faults return to its local error handler.
+ *
+ * A transfer image is accessed through its permanent kernel VA.  Flush
+ * the file page before physical accesses and after physical stores.
+ * I/II use us_dcache_flush_page() to scan local tags.  See the
+ * UltraSPARC User's Manual (I/II), 3.1.1.2, 5.2.1 and 7.6.
+ *
+ * III/IV/IV+/IIIi use us3_dcache_flush_page() to invalidate by PA:
+ * - UltraSPARC-III JPS1 Supplement, M.1-M.3 and V.6.5.
+ * - UltraSPARC IV JPS2 Supplement, D, F and H, which refer to the
+ *   III Cu supplement and JPS2 common specification.
+ * - UltraSPARC PANTHER (IV+) Supplement, M and 10.7.5.
+ * - UltraSPARC IIIi Processor User's Manual, 8.3.1, 9.1.2 and 9.2.
+ *
+ * These flushes affect only the copying CPU.  A driver accessing the
+ * image on another CPU relies on hardware interprocessor cache
+ * coherence.  Fujitsu SPARC64 V-VII and sun4v need no local flush.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	struct pcb *pcb = NULL;
+	caddr_t onfault = NULL;
+	vaddr_t addr = (vaddr_t)buffer;
+	vsize_t copied = 0, pos, piece, n;
+	paddr_t pa, page;
+	u_int i;
+	int error = 0, io_source, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if (flags & PMAP_COPY_USER) {
+		if (addr >= VM_MAXUSER_ADDRESS || curproc == NULL)
+			return EFAULT;
+	} else if (buffer != NULL && len > (vaddr_t)-1 - addr)
+		return EINVAL;
+
+	npages = atop(round_page(off + len));
+	io_source = (flags & (PMAP_COPY_USER | PMAP_COPY_TO_PAGE)) == 0 &&
+	    !pmap_mpsafe_frame_claim() && pmap_mpsafe_io_copy();
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+		if (io_source && ((pages[i]->pg_flags & PG_BUSY) == 0 ||
+		    pages[i]->wire_count != 0))
+			io_source = 0;
+	}
+
+	/* The caller removed the busy I/O source pages' mappings. */
+	if ((flags & PMAP_COPY_TO_PAGE) ? !pmap_mpsafe_io_copy() :
+	    (!pmap_mpsafe_frame_claim() &&
+	    !(io_source && pmap_mpsafe_io_copy())))
+		KERNEL_ASSERT_LOCKED();
+
+	s = splvm();
+	ci = curcpu();
+	if (flags & PMAP_COPY_USER) {
+		pcb = ci->ci_cpcb;
+		onfault = pcb->pcb_onfault;
+		ci->ci_inatomic++;
+	}
+
+	while (copied < len) {
+		pos = off + copied;
+		piece = MIN(len - copied, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr + copied >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			piece = MIN(piece, PAGE_SIZE -
+			    ((addr + copied) & PAGE_MASK));
+			piece = MIN(piece, VM_MAXUSER_ADDRESS - (addr + copied));
+			if ((flags & PMAP_COPY_TO_PAGE) && PMAP_CHECK_COPYIN) {
+				error = copyin_check(curproc,
+				    (void *)(addr + copied), piece);
+				if (error != 0)
+					break;
+			}
+		}
+
+		page = VM_PAGE_TO_PHYS(pages[atop(pos)]);
+		pa = page + (pos & PAGE_MASK);
+		dcache_flush_page(page);
+		if (buffer == NULL && flags == PMAP_COPY_TO_PAGE) {
+			for (n = 0; n < piece;) {
+				if ((pa & 7) == 0 && piece - n >= 8) {
+					stxa(pa, ASI_PHYS_CACHED, 0);
+					pa += 8;
+					n += 8;
+				} else {
+					stba(pa, ASI_PHYS_CACHED, 0);
+					pa++;
+					n++;
+				}
+			}
+			membar_sync();
+		} else
+			error = pmap_copy_phys_buffer(pa,
+			    (void *)(addr + copied), piece,
+			    (flags & PMAP_COPY_TO_PAGE) != 0,
+			    (flags & PMAP_COPY_USER) != 0);
+
+		/* Include the stores made by an incomplete copyin piece. */
+		if (flags & PMAP_COPY_TO_PAGE)
+			dcache_flush_page(page);
+
+		if (error != 0)
+			break;
+		copied += piece;
+		*done = copied;
+	}
+
+	if (flags & PMAP_COPY_USER) {
+		pcb->pcb_onfault = onfault;
+		ci->ci_inatomic--;
+	}
+	splx(s);
+	return error;
 }
 
 /*
@@ -2608,6 +2877,32 @@ ctx_free(struct pmap *pm)
 		       (void *)(u_long)pm->pm_physaddr);
 		db_enter();
 	}
+#ifdef PMAP_TLB_SYNC
+	for (i = 0; i < TSBENTS; i++) {
+		tag = READ_ONCE(tsb_dmmu[i].tag);
+		if ((tag & TSB_TAG_LOCKED) == 0 &&
+		    TSB_TAG_CTX(tag) == oldctx) {
+			data = READ_ONCE(tsb_dmmu[i].data);
+			atomic_cas_ulong((unsigned long *)&tsb_dmmu[i].tag,
+			    tag, TSB_TAG_INVALID);
+			printf("%s: context %d still active in DMMU TSB\n",
+			    __func__, oldctx);
+			printf("%s: tag 0x%016llx data 0x%016llx\n",
+			    __func__, tag, data);
+		}
+		tag = READ_ONCE(tsb_immu[i].tag);
+		if ((tag & TSB_TAG_LOCKED) == 0 &&
+		    TSB_TAG_CTX(tag) == oldctx) {
+			data = READ_ONCE(tsb_immu[i].data);
+			atomic_cas_ulong((unsigned long *)&tsb_immu[i].tag,
+			    tag, TSB_TAG_INVALID);
+			printf("%s: context %d still active in IMMU TSB\n",
+			    __func__, oldctx);
+			printf("%s: tag 0x%016llx data 0x%016llx\n",
+			    __func__, tag, data);
+		}
+	}
+#else
 	for (i = 0; i < TSBENTS; i++) {
 		tag = READ_ONCE(tsb_dmmu[i].tag);
                 if (TSB_TAG_CTX(tag) == oldctx) {
@@ -2630,6 +2925,8 @@ ctx_free(struct pmap *pm)
 			    __func__, tag, data);
 		}
 	}
+#endif
+
 #endif
 	/* We should verify it has not been stolen and reallocated... */
 	mtx_enter(&ctxmtx);

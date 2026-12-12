@@ -141,7 +141,8 @@ check_exec(struct proc *p, struct exec_package *epp)
 
 	ndp = epp->ep_ndp;
 	ndp->ni_cnd.cn_nameiop = LOOKUP;
-	ndp->ni_cnd.cn_flags = FOLLOW | LOCKLEAF | SAVENAME | EXECPATH;
+	ndp->ni_cnd.cn_flags = FOLLOW | LOCKLEAF | SAVENAME | EXECPATH |
+	    CN_MOUNTWAIT;
 	if (epp->ep_flags & EXEC_INDIR)
 		ndp->ni_cnd.cn_flags |= BYPASSUNVEIL;
 
@@ -154,6 +155,7 @@ check_exec(struct proc *p, struct exec_package *epp)
 	if (ndp->ni_dirp[0] != '\0' && ndp->ni_dirp[0] != '/') {
 		int cwdlen = MAXPATHLEN * 4; /* for vfs_getcwd_common */
 		char *cwdbuf, *bp;
+		struct vnode *cwd;
 
 		cwdbuf = malloc(cwdlen, M_TEMP, M_WAITOK);
 
@@ -162,8 +164,10 @@ check_exec(struct proc *p, struct exec_package *epp)
 		*bp = '\0';
 
 		KERNEL_LOCK();
-		error = vfs_getcwd_common(p->p_fd->fd_cdir, NULL, &bp, cwdbuf,
-		    cwdlen/2, GETCWD_CHECK_ACCESS, p);
+		cwd = fd_dirref(p->p_fd, 0);
+		error = vfs_getcwd_common(cwd, NULL, &bp, cwdbuf,
+		    cwdlen/2, GETCWD_CHECK_ACCESS | CN_MOUNTWAIT, p);
+		vrele(cwd);
 		KERNEL_UNLOCK();
 
 		if (error || strlcpy(ndp->ni_cnd.cn_rpbuf, bp, MAXPATHLEN)
@@ -223,6 +227,13 @@ check_exec(struct proc *p, struct exec_package *epp)
 	if ((error = VOP_OPEN(vp, FREAD, p->p_ucred, p)) != 0)
 		goto bad1;
 
+	/* The exec reference spans recursive interpreter lookup. */
+	if ((error = vn_exec_hold(vp)) != 0) {
+		VOP_CLOSE(vp, FREAD, p->p_ucred, p);
+		goto bad1;
+	}
+	vref(vp);
+
 	/* unlock vp, we need it unlocked from here */
 	VOP_UNLOCK(vp);
 
@@ -248,7 +259,7 @@ check_exec(struct proc *p, struct exec_package *epp)
 		if (!newerror || error == ENOEXEC)
 			error = newerror;
 		if (epp->ep_flags & EXEC_DESTR && error != 0)
-			return (error);
+			goto textout;
 	}
 	if (!error) {
 		/* check that entry point is sane */
@@ -262,7 +273,7 @@ check_exec(struct proc *p, struct exec_package *epp)
 			error = ENOMEM;
 
 		if (!error)
-			return (0);
+			goto textout;
 	}
 
 	/*
@@ -276,8 +287,12 @@ bad2:
 	/*
 	 * close the vnode, free the pathname buf, and punt.
 	 */
-	vn_close(vp, FREAD, p->p_ucred, p);
+	/* A successful interpreter lookup may have replaced ep_vp. */
+	vn_close(epp->ep_vp, FREAD, p->p_ucred, p);
 	pool_put(&namei_pool, ndp->ni_cnd.cn_pnbuf);
+textout:
+	vn_exec_rele(vp);
+	vrele(vp);
 	return (error);
 
 bad1:
@@ -725,7 +740,7 @@ sys_execve(struct proc *p, void *v, register_t *retval)
 					break;
 				}
 				if (flags & FWRITE)
-					vp->v_writecount++;
+					vwritecount_inc(vp);
 				fp->f_flag = flags;
 				fp->f_type = DTYPE_VNODE;
 				fp->f_ops = &vnops;

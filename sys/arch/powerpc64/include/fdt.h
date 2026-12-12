@@ -36,4 +36,6 @@ struct fdt_attach_args {
 extern int stdout_node;
 extern int stdout_speed;
 
+#define fdt_intr_mpsafe(node, idx)	0
+
 #endif /* _MACHINE_FDT_H_ */

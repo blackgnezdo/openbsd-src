@@ -59,6 +59,7 @@ file	dev/pv/if_vio.c			vio
 
 device	vioblk: scsi
 attach	vioblk at virtio
+file	dev/pv/vioxfer.c		vioblk | vioscsi
 file	dev/pv/vioblk.c			vioblk
 
 device	viocon

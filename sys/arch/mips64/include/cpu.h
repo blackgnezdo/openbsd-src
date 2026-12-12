@@ -186,6 +186,8 @@ struct cpu_info {
 
 	struct pmap	*ci_curpmap;
 	uint		ci_idepth;		/* interrupt depth */
+	/* [o] current CPU, nonfaulting user copy */
+	int		ci_inatomic;
 	volatile u_long	ci_flags;		/* flags; see below */
 	volatile int    ci_ddb;
 #define	CI_DDB_RUNNING		0

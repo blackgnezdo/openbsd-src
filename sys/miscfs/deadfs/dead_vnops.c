@@ -257,12 +257,12 @@ chkvnlock(struct vnode *vp)
 {
 	int locked = 0;
 
-	mtx_enter(&vnode_mtx);
+	vnode_interlock_enter(vp);
 	while (vp->v_lflag & VXLOCK) {
 		vp->v_lflag |= VXWANT;
-		msleep_nsec(vp, &vnode_mtx, PINOD, "chkvnlock", INFSLP);
+		msleep_nsec(vp, &vp->v_interlock, PINOD, "chkvnlock", INFSLP);
 		locked = 1;
 	}
-	mtx_leave(&vnode_mtx);
+	mtx_leave(&vp->v_interlock);
 	return (locked);
 }

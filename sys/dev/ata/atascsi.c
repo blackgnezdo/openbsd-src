@@ -19,6 +19,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/malloc.h>
 #include <sys/device.h>
@@ -65,6 +66,11 @@ struct atascsi {
  * for this entry are both 0.
  */
 
+/*
+ * Locks used to protect struct members in struct atascsi_host_port:
+ *	C	set during configuration and stable while in use
+ *	K	kernel lock
+ */
 struct atascsi_host_port {
 	struct scsi_iopool	ahp_iopool;
 	struct atascsi		*ahp_as;
@@ -72,6 +78,13 @@ struct atascsi_host_port {
 	int			ahp_nports;
 
 	struct atascsi_port	**ahp_ports;
+#ifdef MPSTORAGE
+	struct scsi_xfer	*ahp_xs;	/* [C] */
+	/* ahp_nxs, [K] ahp_paused */
+	int			ahp_nxs, ahp_paused;	/* [C] */
+	struct ata_xfer	**ahp_hidden;		/* [C] */
+	int			ahp_nhidden;	/* [C] */
+#endif
 };
 
 struct atascsi_port {
@@ -148,6 +161,11 @@ u_int		ata_identify_block_logical_align(struct ata_identify *);
 
 void		*atascsi_io_get(void *);
 void		atascsi_io_put(void *, void *);
+#ifdef MPSTORAGE
+struct scsi_xfer *atascsi_io_xs(void *, void *);
+int		atascsi_dump(struct scsi_link *, uint64_t, caddr_t,
+		    size_t, uint32_t);
+#endif
 struct atascsi_port * atascsi_lookup_port(struct scsi_link *);
 
 int		atascsi_port_identify(struct atascsi_port *,
@@ -218,7 +236,7 @@ atascsi_lookup_port(struct scsi_link *link)
 		return (NULL);
 
 	ahp = as->as_host_ports[link->target];
-	if (link->lun >= ahp->ahp_nports)
+	if (ahp == NULL || link->lun >= ahp->ahp_nports)
 		return (NULL);
 
 	return (ahp->ahp_ports[link->lun]);
@@ -244,7 +262,8 @@ atascsi_probe(struct scsi_link *link)
 
 	/* if this is a PMP port, check it's valid */
 	if (link->lun > 0) {
-		if (link->lun >= as->as_host_ports[port]->ahp_nports)
+		if (as->as_host_ports[port] == NULL ||
+		    link->lun >= as->as_host_ports[port]->ahp_nports)
 			return (ENXIO);
 	}
 
@@ -278,6 +297,9 @@ atascsi_probe(struct scsi_link *link)
 
 		scsi_iopool_init(&ahp->ahp_iopool, ahp, atascsi_io_get,
 		    atascsi_io_put);
+#ifdef UPC
+		SET(ahp->ahp_iopool.flags, SCSI_IOPOOL_LEAF);
+#endif
 
 		as->as_host_ports[port] = ahp;
 
@@ -371,6 +393,31 @@ atascsi_probe(struct scsi_link *link)
 			 * that have tag numbers higher than what the device supports.
 			 */
 			if (link->lun == 0) {
+#ifdef MPSTORAGE
+				struct ata_xfer **held;
+				int nheld = 0, n;
+
+				/*
+				 * Each slot is examined once so a low tag
+				 * cannot be reused during the scan.
+				 */
+				held = mallocarray(as->as_ncqdepth, sizeof(*held),
+				    M_DEVBUF, M_WAITOK | M_ZERO);
+				ahp->ahp_hidden = mallocarray(as->as_ncqdepth,
+				    sizeof(*ahp->ahp_hidden), M_DEVBUF, M_WAITOK | M_ZERO);
+				while (nheld < as->as_ncqdepth &&
+				    (xa = scsi_io_get(&ahp->ahp_iopool, SCSI_NOSLEEP)) != NULL)
+					held[nheld++] = xa;
+				for (n = 0; n < nheld; n++) {
+					xa = held[n];
+					if (xa->tag < link->openings) {
+						xa->state = ATA_S_COMPLETE;
+						scsi_io_put(&ahp->ahp_iopool, xa);
+					} else
+						ahp->ahp_hidden[ahp->ahp_nhidden++] = xa;
+				}
+				free(held, M_DEVBUF, as->as_ncqdepth * sizeof(*held));
+#else
 				while (qdepth--) {
 					xa = scsi_io_get(&ahp->ahp_iopool, SCSI_NOSLEEP);
 					if (xa->tag < link->openings) {
@@ -378,6 +425,7 @@ atascsi_probe(struct scsi_link *link)
 						scsi_io_put(&ahp->ahp_iopool, xa);
 					}
 				}
+#endif
 			}
 		}
 	}
@@ -420,6 +468,37 @@ atascsi_probe(struct scsi_link *link)
 	ata_exec(as, xa);
 	ata_polled(xa); /* we don't care if it doesn't work */
 
+#ifdef MPSTORAGE
+	/*
+	 * Link capabilities become known after the identify and control
+	 * commands finish.
+	 */
+	if (link->lun == 0 && ahp->ahp_nports == 1 &&
+	    ISSET(ap->ap_features, ATA_PORT_F_NCQ) &&
+	    as->as_methods->ata_mpsafe != NULL &&
+	    as->as_methods->ata_mpsafe(as->as_cookie, port, &ap->ap_identify)) {
+		ahp->ahp_nxs = as->as_ncqdepth;
+		ahp->ahp_xs = mallocarray(ahp->ahp_nxs, sizeof(*ahp->ahp_xs),
+		    M_DEVBUF, M_WAITOK | M_ZERO);
+		scsi_iopool_init_mpsafe(&ahp->ahp_iopool, ahp,
+		    atascsi_io_get, atascsi_io_put);
+		ahp->ahp_iopool.flags |= SCSI_IOPOOL_MPSAFE_SUBMIT;
+		ahp->ahp_iopool.io_xs = atascsi_io_xs;
+		ahp->ahp_iopool.io_dump = atascsi_dump;
+	}
+#endif
+#ifdef UPC
+	/*
+	 * Reinitializing the I/O pool must preserve the disk's leaf capability.
+	 */
+	SET(ahp->ahp_iopool.flags, SCSI_IOPOOL_LEAF);
+	/* Locked NCQ commands can also load page arrays on i386. */
+	if (link->lun == 0 && ahp->ahp_nports == 1 &&
+	    ISSET(ap->ap_features, ATA_PORT_F_NCQ) &&
+	    as->as_methods->ata_unmapped != NULL &&
+	    as->as_methods->ata_unmapped(as->as_cookie, port))
+		SET(ahp->ahp_iopool.flags, SCSI_IOPOOL_UNMAPPED);
+#endif
 	return (0);
 error:
 	free(ap, M_DEVBUF, sizeof(*ap));
@@ -448,20 +527,49 @@ atascsi_free(struct scsi_link *link)
 	if (link->lun >= ahp->ahp_nports)
 		return;
 
+	/*
+	 * The last link has drained. Its storage outlives pool destruction.
+	 */
+	if (link->lun == ahp->ahp_nports - 1)
+		scsi_iopool_destroy(&ahp->ahp_iopool);
+
 	ap = ahp->ahp_ports[link->lun];
 	free(ap, M_DEVBUF, sizeof(*ap));
 	ahp->ahp_ports[link->lun] = NULL;
 
+#ifndef MPSTORAGE
 	as->as_methods->ata_free(as->as_cookie, port, link->lun);
+#endif
 
 	if (link->lun == ahp->ahp_nports - 1) {
 		/* we've already freed all of ahp->ahp_ports, now
 		 * free ahp itself.  this relies on the order luns are
 		 * detached in scsi_detach_target().
 		 */
+#ifdef MPSTORAGE
+		if (ahp->ahp_hidden != NULL) {
+			int n;
+
+			for (n = 0; n < ahp->ahp_nhidden; n++) {
+				ahp->ahp_hidden[n]->state = ATA_S_COMPLETE;
+				as->as_methods->ata_put_xfer(ahp->ahp_hidden[n]);
+			}
+			free(ahp->ahp_hidden, M_DEVBUF,
+			    as->as_ncqdepth * sizeof(*ahp->ahp_hidden));
+		}
+		if (ahp->ahp_xs != NULL)
+			free(ahp->ahp_xs, M_DEVBUF,
+			    ahp->ahp_nxs * sizeof(*ahp->ahp_xs));
+#endif
+		free(ahp->ahp_ports, M_DEVBUF,
+		    ahp->ahp_nports * sizeof(*ahp->ahp_ports));
 		free(ahp, M_DEVBUF, sizeof(*ahp));
 		as->as_host_ports[port] = NULL;
 	}
+#ifdef MPSTORAGE
+	as->as_methods->ata_free(as->as_cookie, port, link->lun);
+#endif
+
 }
 
 void
@@ -470,6 +578,32 @@ atascsi_cmd(struct scsi_xfer *xs)
 	struct scsi_link	*link = xs->sc_link;
 	struct atascsi_port	*ap;
 
+#ifdef UPC
+	if (xs->data_pages != NULL) {
+		switch (xs->cmd.opcode) {
+		case READ_COMMAND: case READ_10: case READ_12: case READ_16:
+		case WRITE_COMMAND: case WRITE_10: case WRITE_12: case WRITE_16:
+			break;
+		default:
+			atascsi_done(xs, XS_DRIVER_STUFFUP);
+			return;
+		}
+	}
+#endif
+
+#ifdef MPSTORAGE
+	if (ISSET(xs->flags, SCSI_MPSAFE_SUBMIT)) {
+		KASSERT((xs->flags & (SCSI_NOSLEEP | SCSI_POLL |
+		    SCSI_MPSAFE_DONE)) == (SCSI_NOSLEEP | SCSI_MPSAFE_DONE));
+		switch (xs->cmd.opcode) {
+		case READ_COMMAND: case READ_10: case READ_12: case READ_16:
+		case WRITE_COMMAND: case WRITE_10: case WRITE_12: case WRITE_16:
+			break;
+		default:
+			panic("atascsi: non-data MP submission");
+		}
+	}
+#endif
 	ap = atascsi_lookup_port(link);
 	if (ap == NULL) {
 		atascsi_done(xs, XS_DRIVER_STUFFUP);
@@ -568,6 +702,11 @@ atascsi_disk_cmd(struct scsi_xfer *xs)
 	}
 
 	xa->flags = flags;
+#ifdef MPSTORAGE
+	if (ISSET(xs->flags, SCSI_NOSLEEP))
+		xa->flags |= ATA_F_NOWAIT;
+
+#endif
 	scsi_cmd_rw_decode(&xs->cmd, &lba, &sector_count);
 	if ((lba >> 48) != 0 || (sector_count >> 16) != 0) {
 		atascsi_done(xs, XS_DRIVER_STUFFUP);
@@ -586,6 +725,10 @@ atascsi_disk_cmd(struct scsi_xfer *xs)
 	    !(xs->flags & SCSI_POLL)) {
 		/* Use NCQ */
 		xa->flags |= ATA_F_NCQ;
+#ifdef MPSTORAGE
+		if (ISSET(xs->flags, SCSI_MPSAFE_DONE))
+			xa->flags |= ATA_F_MPSAFE;
+#endif
 		fis->command = (xa->flags & ATA_F_WRITE) ?
 		    ATA_C_WRITE_FPDMA : ATA_C_READ_FPDMA;
 		fis->device = ATA_H2D_DEVICE_LBA;
@@ -613,6 +756,23 @@ atascsi_disk_cmd(struct scsi_xfer *xs)
 		fis->sector_count = sector_count & 0xff;
 	}
 
+#ifdef MPSTORAGE
+	KASSERT(!ISSET(xs->flags, SCSI_MPSAFE_SUBMIT) ||
+	    (xa->flags & (ATA_F_NCQ | ATA_F_MPSAFE)) ==
+	    (ATA_F_NCQ | ATA_F_MPSAFE));
+#endif
+#ifdef UPC
+	if (xs->data_pages != NULL) {
+		if (!ISSET(xa->flags, ATA_F_NCQ)) {
+			atascsi_done(xs, XS_DRIVER_STUFFUP);
+			return;
+		}
+		xa->data_pages = xs->data_pages;
+		xa->data_npages = xs->data_npages;
+		xa->data_offset = xs->data_offset;
+		SET(xa->flags, ATA_F_UNMAPPED);
+	}
+#endif
 	xa->data = xs->data;
 	xa->datalen = xs->datalen;
 	xa->complete = atascsi_disk_cmd_done;
@@ -1883,3 +2043,72 @@ atascsi_port_set_features(struct atascsi_port *ap, int subcommand, int arg)
 	ata_exec(as, xa);
 	return (ata_polled(xa));
 }
+
+#ifdef MPSTORAGE
+/* The link reference keeps the port geometry and reserved commands valid. */
+struct scsi_xfer *
+atascsi_io_xs(void *cookie, void *io)
+{
+	struct atascsi_host_port *ahp = cookie;
+	struct ata_xfer *xa = io;
+
+	KASSERT(xa->tag < ahp->ahp_nxs);
+	return (&ahp->ahp_xs[xa->tag]);
+}
+
+int
+atascsi_dump(struct scsi_link *link, uint64_t lba, caddr_t data,
+    size_t len, uint32_t secsize)
+{
+	struct atascsi *as = link->bus->sb_adapter_softc;
+
+	if (as->as_methods->ata_dump == NULL || link->lun != 0)
+		return (ENXIO);
+	return (as->as_methods->ata_dump(as->as_cookie, link->target,
+	    lba, data, len, secsize));
+}
+
+void
+atascsi_port_pause(struct atascsi *as, int port)
+{
+	struct atascsi_host_port *ahp;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (as == NULL || (ahp = as->as_host_ports[port]) == NULL ||
+	    ahp->ahp_paused ||
+	    !ISSET(ahp->ahp_iopool.flags, SCSI_IOPOOL_MPSAFE))
+		return;
+	ahp->ahp_paused = 1;
+	scsi_iopool_pause(&ahp->ahp_iopool);
+}
+
+void
+atascsi_port_resume(struct atascsi *as, int port)
+{
+	struct atascsi_host_port *ahp;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (as == NULL || (ahp = as->as_host_ports[port]) == NULL ||
+	    !ahp->ahp_paused)
+		return;
+	ahp->ahp_paused = 0;
+	scsi_iopool_resume(&ahp->ahp_iopool);
+}
+
+int
+atascsi_port_change(struct atascsi *as, int port, int present)
+{
+	int error;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (as == NULL)
+		return (0);
+	error = scsi_detach_target(as->as_scsibus, port, DETACH_FORCE);
+	if (error == 0 && present)
+		scsi_probe_target(as->as_scsibus, port);
+	return (error);
+}
+#endif

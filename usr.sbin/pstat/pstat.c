@@ -504,7 +504,7 @@ vnode_print(struct vnode *avnode, struct vnode *vp)
 		*fp++ = 'L';
 	if (flag & VXWANT)
 		*fp++ = 'W';
-	if (vp->v_bioflag & VBIOWAIT)
+	if (vp->v_iowait != 0)
 		*fp++ = 'B';
 	if (flag & VALIASED)
 		*fp++ = 'A';
@@ -543,7 +543,7 @@ ufs_print(struct vnode *vp)
 	    "vnode's dinode");
 
 	inode.i_din1 = &di1;
-	flag = ip->i_flag;
+	flag = vp->v_attrflags;
 #if 0
 	if (flag & IN_LOCKED)
 		*flags++ = 'L';
@@ -568,7 +568,7 @@ ufs_print(struct vnode *vp)
 		*flags++ = 'S';
 	if (flag & IN_EXLOCK)
 		*flags++ = 'E';
-	if (flag == 0)
+	if (flags == flagbuf)
 		*flags++ = '-';
 	*flags = '\0';
 
@@ -605,7 +605,7 @@ ext2fs_print(struct vnode *vp)
 	    "vnode's dinode");
 
 	inode.i_e2din = &di;
-	flag = ip->i_flag;
+	flag = vp->v_attrflags;
 
 #if 0
 	if (flag & IN_LOCKED)
@@ -629,7 +629,7 @@ ext2fs_print(struct vnode *vp)
 		*flags++ = 'S';
 	if (flag & IN_EXLOCK)
 		*flags++ = 'E';
-	if (flag == 0)
+	if (flags == flagbuf)
 		*flags++ = '-';
 	*flags = '\0';
 

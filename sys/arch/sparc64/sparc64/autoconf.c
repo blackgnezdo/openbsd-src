@@ -354,7 +354,7 @@ bootstrap(int nctx)
 		sp_tlb_flush_ctx = us3_tlb_flush_ctx;
 	}
 
-	if ((impl >= IMPL_ZEUS && impl <= IMPL_JUPITER) || CPU_ISSUN4V) {
+	if (pmap_bootstrap_cache(impl)) {
 		extern vaddr_t dlflush_start;
 		vaddr_t *pva;
 

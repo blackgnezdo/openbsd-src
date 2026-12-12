@@ -117,9 +117,9 @@ msdosfs_mount(struct mount *mp, const char *path, void *data,
 		error = 0;
 		if (!(pmp->pm_flags & MSDOSFSMNT_RONLY) &&
 		    (mp->mnt_flag & MNT_RDONLY)) {
-			mp->mnt_flag &= ~MNT_RDONLY;
+			atomic_clearbits_int(&mp->mnt_flag, MNT_RDONLY);
 			VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
-			mp->mnt_flag |= MNT_RDONLY;
+			atomic_setbits_int(&mp->mnt_flag, MNT_RDONLY);
 
 			flags = WRITECLOSE;
 			if (mp->mnt_flag & MNT_FORCE)
@@ -203,6 +203,7 @@ msdosfs_mount(struct mount *mp, const char *path, void *data,
 	    (MSDOSFSMNT_SHORTNAME | MSDOSFSMNT_LONGNAME)))
 	        pmp->pm_flags |= MSDOSFSMNT_LONGNAME;
 
+	mtx_enter(&mp->mnt_mtx);
 	if (pmp->pm_flags & MSDOSFSMNT_LONGNAME)
 		mp->mnt_stat.f_namemax = WIN_MAXLEN;
 	else
@@ -215,6 +216,7 @@ msdosfs_mount(struct mount *mp, const char *path, void *data,
 	bzero(mp->mnt_stat.f_mntfromspec, MNAMELEN);
 	strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 	bcopy(args, &mp->mnt_stat.mount_info.msdosfs_args, sizeof(*args));
+	mtx_leave(&mp->mnt_mtx);
 
 #ifdef MSDOSFS_DEBUG
 	printf("msdosfs_mount(): mp %p, pmp %p, inusemap %p\n", mp,
@@ -587,7 +589,7 @@ msdosfs_unmount(struct mount *mp, int mntflags,struct proc *p)
 	free(pmp->pm_inusemap, M_MSDOSFSFAT, 0);
 	free(pmp, M_MSDOSFSMNT, 0);
 	mp->mnt_data = NULL;
-	mp->mnt_flag &= ~MNT_LOCAL;
+	atomic_clearbits_int(&mp->mnt_flag, MNT_LOCAL);
 	return (0);
 }
 
@@ -648,7 +650,7 @@ msdosfs_sync_vnode(struct vnode *vp, void *arg)
 	s = splbio();
 	if (vp->v_type == VNON ||
 	    ((dep->de_flag & (DE_ACCESS | DE_CREATE | DE_UPDATE | DE_MODIFIED)) == 0
-	      && LIST_EMPTY(&vp->v_dirtyblkhd)) ||
+	      && buf_vlist_empty(vp, BUF_VLIST_DIRTY)) ||
 	    msa->waitfor == MNT_LAZY) {
 		skip = 1;
 	}
@@ -762,6 +764,12 @@ msdosfs_check_export(struct mount *mp, struct mbuf *nam, int *exflagsp,
 	return (0);
 }
 
+static int
+msdosfs_iopending(struct mount *mp)
+{
+	return (bio_device_iopending(VFSTOMSDOSFS(mp)->pm_devvp));
+}
+
 const struct vfsops msdosfs_vfsops = {
 	.vfs_mount	= msdosfs_mount,
 	.vfs_start	= msdosfs_start,
@@ -770,6 +778,7 @@ const struct vfsops msdosfs_vfsops = {
 	.vfs_quotactl	= (void *)eopnotsupp,
 	.vfs_statfs	= msdosfs_statfs,
 	.vfs_sync	= msdosfs_sync,
+	.vfs_iopending	= msdosfs_iopending,
 	.vfs_vget	= (void *)eopnotsupp,
 	.vfs_fhtovp	= msdosfs_fhtovp,
 	.vfs_vptofh	= msdosfs_vptofh,

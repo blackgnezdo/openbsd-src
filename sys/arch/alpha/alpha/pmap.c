@@ -315,8 +315,10 @@ struct pmap_asn_info pmap_asn_info[ALPHA_MAXPROCS];
  *	* pm_mtx (per-pmap) - This lock protects all of the members
  *	  of the pmap structure itself.
  *
- *	* pvh_mtx (per-page) - This locks protects the list of mappings
- *	  of a (managed) physical page.
+ *	* pvh_mtx (per-page) - This lock protects the list of mappings,
+ *	  PTEs and reference/modify flags of a managed physical page.
+ *	  Take pm_mtx before pvh_mtx when both are needed. PV entries
+ *	  remain linked until TLB invalidation has completed.
  *
  *	* pmap_all_pmaps_mtx - This lock protects the global list of
  *	  all pmaps.  Note that a pm_mtx must never be held while this
@@ -331,9 +333,9 @@ struct pmap_asn_info pmap_asn_info[ALPHA_MAXPROCS];
  *		pmap_growkernel_mtx -> pmap_all_pmaps_mtx ->
  *		    pmap->pm_mtx
  *
- *	Address space number management (global ASN counters and per-pmap
- *	ASN state) are not locked; they use arrays of values indexed
- *	per-processor.
+ *	Each processor changes only its own ASN counters and per-pmap ASN
+ *	state. pm_asnflush marks processors that must allocate a new ASN
+ *	when they next activate the pmap.
  *
  *	All internal functions which operate on a pmap are called
  *	with the pmap already locked by the caller (which will be
@@ -349,17 +351,18 @@ struct mutex pmap_growkernel_mtx;
 /*
  * TLB Shootdown:
  *
- * When a mapping is changed in a pmap, the TLB entry corresponding to
- * the virtual address must be invalidated on all processors.  In order
- * to accomplish this on systems with multiple processors, messages are
- * sent from the processor which performs the mapping change to all
- * processors on which the pmap is active.  For other processors, the
- * ASN generation numbers for that processor is invalidated, so that
- * the next time the pmap is activated on that processor, a new ASN
- * will be allocated (which implicitly invalidates all TLB entries).
+ * Mark the ASNs stale before reading the active CPU mask. Activation
+ * sets the active bit before checking for a stale ASN. Full barriers
+ * ensure that either activation sees the stale bit or the sender sees
+ * the active bit. Only active CPUs need an interrupt for user mappings.
  *
- * Note, we can use the pool allocator to allocate job entries
- * since pool pages are mapped with K0SEG, not with the TLB.
+ * Jobs invalidate individual addresses. If a CPU switches pmaps before
+ * processing a job, its old ASN cannot be reused without checking the
+ * stale bit. Queue overflow requires a full flush.
+ *
+ * Each CPU counts requests and completed requests. A request follows all
+ * of its queue writes. The interrupt handler reads the request count
+ * before processing the queue and completes that count after the flush.
  */
 struct pmap_tlb_shootdown_job {
 	unsigned int pj_state;
@@ -367,15 +370,15 @@ struct pmap_tlb_shootdown_job {
 #define PJ_S_PENDING		1
 #define PJ_S_VALID		2
 	vaddr_t pj_va;			/* virtual address */
-	pmap_t pj_pmap;			/* the pmap which maps the address */
-	pt_entry_t pj_pte;		/* the PTE bits */
 } __aligned(64);
 
 /* If we have more pending jobs than this, we just nail the whole TLB. */
 #define	PMAP_TLB_SHOOTDOWN_MAXJOBS	8
 
 struct pmap_tlb_shootdown_q {
-	unsigned long pq_pte;		/* pending global flush */
+	unsigned long pq_pte;		/* pending TLB flush */
+	unsigned long pq_request;	/* requested flushes */
+	unsigned long pq_done;		/* completed flushes */
 	uint64_t pq_globals;
 	uint64_t pq_jobruns;
 	struct pmap_tlb_shootdown_job pq_jobs[PMAP_TLB_SHOOTDOWN_MAXJOBS];
@@ -400,7 +403,7 @@ void	pmap_changebit(struct vm_page *, pt_entry_t, pt_entry_t, cpuid_t);
 int	pmap_lev1map_create(pmap_t, cpuid_t);
 void	pmap_lev1map_destroy(pmap_t);
 int	pmap_ptpage_alloc(pmap_t, pt_entry_t *, int);
-void	pmap_ptpage_free(pmap_t, pt_entry_t *);
+void	pmap_ptpage_free(pmap_t, pt_entry_t *, vaddr_t, cpuid_t);
 void	pmap_l3pt_delref(pmap_t, vaddr_t, pt_entry_t *, cpuid_t);
 void	pmap_l2pt_delref(pmap_t, pt_entry_t *, pt_entry_t *);
 void	pmap_l1pt_delref(pmap_t, pt_entry_t *);
@@ -611,6 +614,8 @@ do {									\
  *		(1) The pmap references the global kernel_lev1map.
  *
  *		(2) The pmap is not active on the current processor.
+ *
+ *		(3) pmap_activate() is about to load a new ASN.
  */
 #define	PMAP_INVALIDATE_ASN(pmap, cpu_id)				\
 do {									\
@@ -624,6 +629,7 @@ do {									\
  */
 #define	PMAP_INVALIDATE_TLB(pmap, va, hadasm, isactive, cpu_id)		\
 do {									\
+	membar_producer();						\
 	if ((hadasm) || (isactive)) {					\
 		/*							\
 		 * Simply invalidating the TLB entry and I-cache	\
@@ -1307,17 +1313,16 @@ pmap_page_protect(struct vm_page *pg, vm_prot_t prot)
 	case PROT_READ:
 		mtx_enter(&pg->mdpage.pvh_mtx);
 		for (pv = pg->mdpage.pvh_list; pv != NULL; pv = pv->pv_next) {
-			if (*pv->pv_pte & (PG_KWE | PG_UWE)) {
-				*pv->pv_pte &= ~(PG_KWE | PG_UWE);
-				PMAP_INVALIDATE_TLB(pv->pv_pmap, pv->pv_va,
-				    pmap_pte_asm(pv->pv_pte),
-				    PMAP_ISACTIVE(pv->pv_pmap, cpu_id), cpu_id);
-				PMAP_TLB_SHOOTDOWN(pv->pv_pmap, pv->pv_va,
-				    pmap_pte_asm(pv->pv_pte));
-			}
+			/* A range operation may still have a pending flush. */
+			*pv->pv_pte &= ~(PG_KWE | PG_UWE);
+			PMAP_INVALIDATE_TLB(pv->pv_pmap, pv->pv_va,
+			    pmap_pte_asm(pv->pv_pte),
+			    PMAP_ISACTIVE(pv->pv_pmap, cpu_id), cpu_id);
+			PMAP_TLB_SHOOTDOWN(pv->pv_pmap, pv->pv_va,
+			    pmap_pte_asm(pv->pv_pte));
 		}
-		mtx_leave(&pg->mdpage.pvh_mtx);
 		PMAP_TLB_SHOOTNOW();
+		mtx_leave(&pg->mdpage.pvh_mtx);
 		return;
 
 	/* remove_all */
@@ -1384,7 +1389,8 @@ pmap_page_protect(struct vm_page *pg, vm_prot_t prot)
 void
 pmap_protect(pmap_t pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 {
-	pt_entry_t *l1pte, *l2pte, *l3pte, bits;
+	pt_entry_t *l1pte, *l2pte, *l3pte, bits, nbits;
+	struct vm_page *pg;
 	boolean_t isactive;
 	boolean_t hadasm;
 	vaddr_t l1eva, l2eva;
@@ -1425,14 +1431,26 @@ pmap_protect(pmap_t pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 				if (!pmap_pte_v(l3pte))
 					continue;
 
-				if (pmap_pte_prot_chg(l3pte, bits)) {
+				pg = NULL;
+				nbits = bits;
+				if (pmap_pte_pv(l3pte)) {
+					pg = PHYS_TO_VM_PAGE(
+					    pmap_pte_pa(l3pte));
+					KASSERT(pg != NULL);
+					mtx_enter(&pg->mdpage.pvh_mtx);
+					if ((pg->pg_flags & PG_PMAP_REF) == 0)
+						nbits |= PG_FOE;
+				}
+				if (pmap_pte_prot_chg(l3pte, nbits)) {
 					hadasm = (pmap_pte_asm(l3pte) != 0);
-					pmap_pte_set_prot(l3pte, bits);
+					pmap_pte_set_prot(l3pte, nbits);
 					PMAP_INVALIDATE_TLB(pmap, sva, hadasm,
 					   isactive, cpu_id);
 					PMAP_TLB_SHOOTDOWN(pmap, sva,
 					   hadasm ? PG_ASM : 0);
 				}
+				if (pg != NULL)
+					mtx_leave(&pg->mdpage.pvh_mtx);
 			}
 		}
 	}
@@ -1612,6 +1630,9 @@ pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	hadasm = (pmap_pte_asm(pte) != 0);
 
 	if (opa == pa) {
+		if (pg != NULL)
+			mtx_enter(&pg->mdpage.pvh_mtx);
+		opte = *pte;
 		/*
 		 * Mapping has not changed; must be a protection or
 		 * wiring change.
@@ -1661,9 +1682,12 @@ pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	 * Enter the mapping into the pv_table if appropriate.
 	 */
 	if (pg != NULL) {
-		error = pmap_pv_enter(pmap, pg, va, pte, TRUE);
+		mtx_enter(&pg->mdpage.pvh_mtx);
+		error = pmap_pv_enter(pmap, pg, va, pte, FALSE);
 		if (error) {
-			pmap_l3pt_delref(pmap, va, pte, cpu_id);
+			mtx_leave(&pg->mdpage.pvh_mtx);
+			if (pmap != pmap_kernel())
+				pmap_l3pt_delref(pmap, va, pte, cpu_id);
 			if (flags & PMAP_CANFAIL)
 				goto out;
 			panic("pmap_enter: unable to enter mapping in PV "
@@ -1738,6 +1762,8 @@ pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 		PMAP_TLB_SHOOTDOWN(pmap, va, hadasm ? PG_ASM : 0);
 		PMAP_TLB_SHOOTNOW();
 	}
+	if (pg != NULL)
+		mtx_leave(&pg->mdpage.pvh_mtx);
 	if (setisync)
 		PMAP_SET_NEEDISYNC(pmap);
 	if (needisync)
@@ -1884,6 +1910,7 @@ void
 pmap_unwire(pmap_t pmap, vaddr_t va)
 {
 	pt_entry_t *pte;
+	struct vm_page *pg = NULL;
 
 #ifdef DEBUG
 	if (pmapdebug & PDB_FOLLOW)
@@ -1897,6 +1924,11 @@ pmap_unwire(pmap_t pmap, vaddr_t va)
 	if (pte == NULL || pmap_pte_v(pte) == 0)
 		panic("pmap_unwire");
 #endif
+	if (pmap_pte_pv(pte)) {
+		pg = PHYS_TO_VM_PAGE(pmap_pte_pa(pte));
+		KASSERT(pg != NULL);
+		mtx_enter(&pg->mdpage.pvh_mtx);
+	}
 
 	/*
 	 * If wiring actually changed (always?) clear the wire bit and
@@ -1914,6 +1946,8 @@ pmap_unwire(pmap_t pmap, vaddr_t va)
 	}
 #endif
 
+	if (pg != NULL)
+		mtx_leave(&pg->mdpage.pvh_mtx);
 	PMAP_UNLOCK(pmap);
 }
 
@@ -1999,19 +2033,42 @@ pmap_activate(struct proc *p)
 {
 	struct pmap *pmap = p->p_vmspace->vm_map.pmap;
 	cpuid_t cpu_id = cpu_number();
+#ifdef MULTIPROCESSOR
+	u_long s;
+#endif
 
 #ifdef DEBUG
 	if (pmapdebug & PDB_FOLLOW)
 		printf("pmap_activate(%p)\n", p);
 #endif
 
+#ifdef MULTIPROCESSOR
+	/* Do not process a TLB interrupt before loading the new ASN. */
+	if (p != curproc)
+		splassert(IPL_SCHED);
+	s = intr_disable();
+#endif
 	/* Mark the pmap in use by this processor. */
 	atomic_setbits_ulong(&pmap->pm_cpus, (1UL << cpu_id));
+
+#ifdef MULTIPROCESSOR
+	/* Pair with the barrier before reading pm_cpus in a shootdown. */
+	membar_sync();
+	if (atomic_load_long(&pmap->pm_asnflush) & (1UL << cpu_id)) {
+		atomic_clearbits_ulong(&pmap->pm_asnflush, (1UL << cpu_id));
+		membar_sync();
+		PMAP_INVALIDATE_ASN(pmap, cpu_id);
+	}
+#endif
 
 	/* Allocate an ASN. */
 	pmap_asn_alloc(pmap, cpu_id);
 
 	PMAP_ACTIVATE(pmap, p, cpu_id);
+#ifdef MULTIPROCESSOR
+	/* cpu_switchto() keeps IPIs masked until after the context switch. */
+	intr_restore(s);
+#endif
 }
 
 /*
@@ -2021,8 +2078,7 @@ pmap_activate(struct proc *p)
  *	in use by the processor.
  *
  *	The comment above pmap_activate() wrt. locking applies here,
- *	as well.  Note that we use only a single `atomic' operation,
- *	so no locking is necessary.
+ *	as well. No lock is needed to clear this processor's bit.
  */
 void
 pmap_deactivate(struct proc *p)
@@ -2037,6 +2093,10 @@ pmap_deactivate(struct proc *p)
 	/*
 	 * Mark the pmap no longer in use by this processor.
 	 */
+#ifdef MULTIPROCESSOR
+	/* Complete accesses before another CPU can omit the flush. */
+	membar_sync();
+#endif
 	atomic_clearbits_ulong(&pmap->pm_cpus, (1UL << cpu_number()));
 }
 
@@ -2123,6 +2183,95 @@ pmap_copy_page(struct vm_page *srcpg, struct vm_page *dstpg)
 }
 
 /*
+ * K0SEG mappings need no per-copy mapping or cache operation.  Preserve the
+ * caller's fault handler: the assembly user-copy routines clear pcb_onfault.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	struct pcb *pcb = NULL;
+	u_long onfault = 0;
+	vaddr_t addr = (vaddr_t)buffer, va;
+	vsize_t copied = 0, pos, n;
+	u_int i;
+	int error = 0, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if ((flags & PMAP_COPY_USER) == 0 && buffer != NULL &&
+	    len > (vaddr_t)-1 - addr)
+		return EINVAL;
+	if ((flags & PMAP_COPY_USER) &&
+	    (curproc == NULL || addr >= VM_MAXUSER_ADDRESS))
+		return EFAULT;
+
+	npages = atop(round_page(off + len));
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	s = splvm();
+	ci = curcpu();
+	if (flags & PMAP_COPY_USER) {
+		pcb = &curproc->p_addr->u_pcb;
+		onfault = pcb->pcb_onfault;
+		ci->ci_inatomic++;
+	}
+
+	while (copied < len) {
+		pos = off + copied;
+		n = MIN(len - copied, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr + copied >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			n = MIN(n, PAGE_SIZE - ((addr + copied) & PAGE_MASK));
+			n = MIN(n, VM_MAXUSER_ADDRESS - (addr + copied));
+		}
+
+		va = pmap_map_direct(pages[atop(pos)]) + (pos & PAGE_MASK);
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((void *)(addr + copied),
+				    (void *)va, n);
+			else
+				error = copyout((void *)va,
+				    (void *)(addr + copied), n);
+			if (error != 0)
+				break;
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, n);
+			else
+				memcpy((void *)va, (void *)(addr + copied), n);
+		} else
+			memcpy((void *)(addr + copied), (void *)va, n);
+
+		copied += n;
+		*done = copied;
+	}
+
+	if (flags & PMAP_COPY_USER) {
+		pcb->pcb_onfault = onfault;
+		ci->ci_inatomic--;
+	}
+	splx(s);
+	return error;
+}
+
+/*
  * pmap_clear_modify:		[ INTERFACE ]
  *
  *	Clear the modify bits on the specified physical page.
@@ -2187,7 +2336,7 @@ pmap_is_referenced(struct vm_page *pg)
 {
 	boolean_t rv;
 
-	rv = ((pg->pg_flags & PG_PMAP_REF) != 0);
+	rv = ((atomic_load_int(&pg->pg_flags) & PG_PMAP_REF) != 0);
 #ifdef DEBUG
 	if (pmapdebug & PDB_FOLLOW) {
 		printf("pmap_is_referenced(%p) -> %c\n", pg, "FT"[rv]);
@@ -2207,7 +2356,7 @@ pmap_is_modified(struct vm_page *pg)
 {
 	boolean_t rv;
 
-	rv = ((pg->pg_flags & PG_PMAP_MOD) != 0);
+	rv = ((atomic_load_int(&pg->pg_flags) & PG_PMAP_MOD) != 0);
 #ifdef DEBUG
 	if (pmapdebug & PDB_FOLLOW) {
 		printf("pmap_is_modified(%p) -> %c\n", pg, "FT"[rv]);
@@ -2279,7 +2428,7 @@ pmap_remove_mapping(pmap_t pmap, vaddr_t va, pt_entry_t *pte,
     boolean_t dolock, cpuid_t cpu_id)
 {
 	paddr_t pa;
-	struct vm_page *pg;
+	struct vm_page *pg = NULL;
 	boolean_t onpv;
 	boolean_t hadasm;
 	boolean_t isactive;
@@ -2304,13 +2453,11 @@ pmap_remove_mapping(pmap_t pmap, vaddr_t va, pt_entry_t *pte,
 	pa = pmap_pte_pa(pte);
 	onpv = (pmap_pte_pv(pte) != 0);
 	if (onpv) {
-		/*
-		 * Remove it from the PV table such that nobody will
-		 * attempt to modify the PTE behind our back.
-		 */
 		pg = PHYS_TO_VM_PAGE(pa);
 		KASSERT(pg != NULL);
-		pmap_pv_remove(pmap, pg, va, dolock);
+		if (dolock)
+			mtx_enter(&pg->mdpage.pvh_mtx);
+		MUTEX_ASSERT_LOCKED(&pg->mdpage.pvh_mtx);
 	}
 
 	hadasm = (pmap_pte_asm(pte) != 0);
@@ -2350,6 +2497,12 @@ pmap_remove_mapping(pmap_t pmap, vaddr_t va, pt_entry_t *pte,
 	PMAP_INVALIDATE_TLB(pmap, va, hadasm, isactive, cpu_id);
 	PMAP_TLB_SHOOTDOWN(pmap, va, hadasm ? PG_ASM : 0);
 	PMAP_TLB_SHOOTNOW();
+
+	if (onpv) {
+		pmap_pv_remove(pmap, pg, va, FALSE);
+		if (dolock)
+			mtx_leave(&pg->mdpage.pvh_mtx);
+	}
 
 	/*
 	 * If we're removing a user mapping, check to see if we
@@ -2402,12 +2555,19 @@ pmap_changebit(struct vm_page *pg, u_long set, u_long mask, cpuid_t cpu_id)
 
 		pte = pv->pv_pte;
 		npte = (*pte | set) & mask;
+		if ((npte & PG_EXEC) == 0)
+			npte |= PG_FOE;
 		if (*pte != npte) {
 			hadasm = (pmap_pte_asm(pte) != 0);
 			isactive = PMAP_ISACTIVE(pv->pv_pmap, cpu_id);
 			PMAP_SET_PTE(pte, npte);
 			PMAP_INVALIDATE_TLB(pv->pv_pmap, va, hadasm, isactive,
 			    cpu_id);
+#ifdef MULTIPROCESSOR
+			/* A stale entry faults again on the other CPU. */
+			if (set == 0)
+				continue;
+#endif
 			PMAP_TLB_SHOOTDOWN(pv->pv_pmap, va,
 			    hadasm ? PG_ASM : 0);
 		}
@@ -2428,11 +2588,11 @@ pmap_emulate_reference(struct proc *p, vaddr_t v, int user, int type)
 {
 	struct pmap *pmap;
 	pt_entry_t faultoff, *pte;
-	struct vm_page *pg;
+	struct vm_page *pg = NULL;
 	paddr_t pa;
-	boolean_t didlock = FALSE;
 	boolean_t exec = FALSE;
 	cpuid_t cpu_id = cpu_number();
+	int rv = 0;
 
 #ifdef DEBUG
 	if (pmapdebug & PDB_FOLLOW)
@@ -2446,10 +2606,7 @@ pmap_emulate_reference(struct proc *p, vaddr_t v, int user, int type)
 	if (v >= VM_MIN_KERNEL_ADDRESS) {
 		if (user)
 			panic("pmap_emulate_reference: user ref to kernel");
-		/*
-		 * No need to lock here; kernel PT pages never go away.
-		 */
-		pte = PMAP_KERNEL_PTE(v);
+		pmap = pmap_kernel();
 	} else {
 #ifdef DIAGNOSTIC
 		if (p == NULL)
@@ -2458,24 +2615,31 @@ pmap_emulate_reference(struct proc *p, vaddr_t v, int user, int type)
 			panic("pmap_emulate_reference: bad p_vmspace");
 #endif
 		pmap = p->p_vmspace->vm_map.pmap;
-		PMAP_LOCK(pmap);
-		didlock = TRUE;
-		pte = pmap_l3pte(pmap, v, NULL);
-		/*
-		 * We'll unlock below where we're done with the PTE.
-		 */
 	}
-	if (pte == NULL || !pmap_pte_v(pte)) {
-		if (didlock)
-			PMAP_UNLOCK(pmap);
-		return (0);
+	PMAP_LOCK(pmap);
+	pte = pmap_l3pte(pmap, v, NULL);
+	if (pte == NULL || !pmap_pte_v(pte))
+		goto out;
+	if (!pmap_pte_pv(pte)) {
+		rv = !pmap_pte_exec(pte) && type == ALPHA_MMCSR_FOE;
+		goto out;
 	}
+	pa = pmap_pte_pa(pte);
+	pg = PHYS_TO_VM_PAGE(pa);
+	KASSERT(pg != NULL);
+	mtx_enter(&pg->mdpage.pvh_mtx);
+
 	exec = pmap_pte_exec(pte);
 	if (!exec && type == ALPHA_MMCSR_FOE) {
-		if (didlock)
-			PMAP_UNLOCK(pmap);
-		return (1);
+		rv = 1;
+		goto out;
 	}
+	/* The mapping may have been protected since the fault. */
+	if (type == ALPHA_MMCSR_FOW) {
+		if (!(*pte & (user ? PG_UWE : PG_UWE | PG_KWE)))
+			goto out;
+	} else if (!(*pte & (user ? PG_URE : PG_URE | PG_KRE)))
+		goto out;
 #ifdef DEBUG
 	if (pmapdebug & PDB_FOLLOW) {
 		printf("\tpte = %p, ", pte);
@@ -2528,28 +2692,9 @@ pmap_emulate_reference(struct proc *p, vaddr_t v, int user, int type)
 #endif /* MULTIPROCESSOR */
 	/* Other diagnostics? */
 #endif
-	pa = pmap_pte_pa(pte);
-
-	/*
-	 * We're now done with the PTE.  If it was a user pmap, unlock
-	 * it now.
-	 */
-	if (didlock)
-		PMAP_UNLOCK(pmap);
-
 #ifdef DEBUG
 	if (pmapdebug & PDB_FOLLOW)
 		printf("\tpa = 0x%lx\n", pa);
-#endif
-
-	pg = PHYS_TO_VM_PAGE(pa);
-
-#ifdef DIAGNOSTIC
-	if (pg == NULL) {
-		panic("pmap_emulate_reference(%p, 0x%lx, %d, %d): "
-		    "pa 0x%lx (pte %p 0x%08lx) not managed",
-		    p, v, user, type, pa, pte, *pte);
-	}
 #endif
 
 	/*
@@ -2561,7 +2706,6 @@ pmap_emulate_reference(struct proc *p, vaddr_t v, int user, int type)
 	 *	(2) if it was a write fault, mark page as modified.
 	 */
 
-	mtx_enter(&pg->mdpage.pvh_mtx);
 	if (type == ALPHA_MMCSR_FOW) {
 		atomic_setbits_int(&pg->pg_flags, PG_PMAP_REF | PG_PMAP_MOD);
 		faultoff = PG_FOR | PG_FOW;
@@ -2573,9 +2717,16 @@ pmap_emulate_reference(struct proc *p, vaddr_t v, int user, int type)
 		}
 	}
 	pmap_changebit(pg, 0, ~faultoff, cpu_id);
-	mtx_leave(&pg->mdpage.pvh_mtx);
+#ifdef MULTIPROCESSOR
+	/* Another CPU may have cleared the PTE's fault bits already. */
+	ALPHA_TBIS(v);
+#endif
 
-	return (0);
+out:
+	if (pg != NULL)
+		mtx_leave(&pg->mdpage.pvh_mtx);
+	PMAP_UNLOCK(pmap);
+	return (rv);
 }
 
 #ifdef DEBUG
@@ -3111,14 +3262,15 @@ pmap_ptpage_alloc(pmap_t pmap, pt_entry_t *pte, int usage)
  * pmap_ptpage_free:
  *
  *	Free the level 2 or level 3 page table page referenced
- *	be the provided PTE.
+ *	by the provided PTE. va is its virtual page table address.
  *
  *	Note: the pmap must already be locked.
  */
 void
-pmap_ptpage_free(pmap_t pmap, pt_entry_t *pte)
+pmap_ptpage_free(pmap_t pmap, pt_entry_t *pte, vaddr_t va, cpuid_t cpu_id)
 {
 	paddr_t ptpa;
+	PMAP_TLB_SHOOTDOWN_CPUSET_DECL
 
 	/*
 	 * Extract the physical address of the page from the PTE
@@ -3126,6 +3278,16 @@ pmap_ptpage_free(pmap_t pmap, pt_entry_t *pte)
 	 */
 	ptpa = pmap_pte_pa(pte);
 	PMAP_SET_PTE(pte, PG_NV);
+
+	/*
+	 * Invalidate the TLB entry for this page in the virtual page table
+	 * before freeing it. Otherwise the PALcode can use a stale VPT
+	 * translation to fetch a PTE when servicing a TLB miss.
+	 */
+	PMAP_INVALIDATE_TLB(pmap, va, FALSE,
+	    PMAP_ISACTIVE(pmap, cpu_id), cpu_id);
+	PMAP_TLB_SHOOTDOWN(pmap, va, 0);
+	PMAP_TLB_SHOOTNOW();
 
 #ifdef DEBUG
 	pmap_zero_page(PHYS_TO_VM_PAGE(ptpa));
@@ -3145,7 +3307,6 @@ void
 pmap_l3pt_delref(pmap_t pmap, vaddr_t va, pt_entry_t *l3pte, cpuid_t cpu_id)
 {
 	pt_entry_t *l1pte, *l2pte;
-	PMAP_TLB_SHOOTDOWN_CPUSET_DECL
 
 	l1pte = pmap_l1pte(pmap, va);
 	l2pte = pmap_l2pte(pmap, va, l1pte);
@@ -3164,22 +3325,8 @@ pmap_l3pt_delref(pmap_t pmap, vaddr_t va, pt_entry_t *l3pte, cpuid_t cpu_id)
 			printf("pmap_l3pt_delref: freeing level 3 table at "
 			    "0x%lx\n", pmap_pte_pa(l2pte));
 #endif
-		pmap_ptpage_free(pmap, l2pte);
-
-		/*
-		 * We've freed a level 3 table, so we must
-		 * invalidate the TLB entry for that PT page
-		 * in the Virtual Page Table VA range, because
-		 * otherwise the PALcode will service a TLB
-		 * miss using the stale VPT TLB entry it entered
-		 * behind our back to shortcut to the VA's PTE.
-		 */
-		PMAP_INVALIDATE_TLB(pmap,
-		    (vaddr_t)(&VPT[VPT_INDEX(va)]), FALSE,
-		    PMAP_ISACTIVE(pmap, cpu_id), cpu_id);
-		PMAP_TLB_SHOOTDOWN(pmap,
-		    (vaddr_t)(&VPT[VPT_INDEX(va)]), 0);
-		PMAP_TLB_SHOOTNOW();
+		pmap_ptpage_free(pmap, l2pte,
+		    (vaddr_t)&VPT[VPT_INDEX(va)], cpu_id);
 
 		/*
 		 * We've freed a level 3 table, so delete the reference
@@ -3200,6 +3347,8 @@ pmap_l3pt_delref(pmap_t pmap, vaddr_t va, pt_entry_t *l3pte, cpuid_t cpu_id)
 void
 pmap_l2pt_delref(pmap_t pmap, pt_entry_t *l1pte, pt_entry_t *l2pte)
 {
+	vaddr_t va;
+
 	KASSERT(pmap != pmap_kernel());
 	if (pmap_physpage_delref(l2pte) == 0) {
 		/*
@@ -3211,7 +3360,10 @@ pmap_l2pt_delref(pmap_t pmap, pt_entry_t *l1pte, pt_entry_t *l2pte)
 			printf("pmap_l2pt_delref: freeing level 2 table at "
 			    "0x%lx\n", pmap_pte_pa(l1pte));
 #endif
-		pmap_ptpage_free(pmap, l1pte);
+		va = (vaddr_t)(l1pte - pmap->pm_lev1map) * ALPHA_L1SEG_SIZE;
+		va = (vaddr_t)&VPT[VPT_INDEX(va)];
+		va = (vaddr_t)&VPT[VPT_INDEX(va)];
+		pmap_ptpage_free(pmap, l1pte, va, cpu_number());
 
 		/*
 		 * We've freed a level 2 table, so delete the reference
@@ -3243,9 +3395,8 @@ pmap_l1pt_delref(pmap_t pmap, pt_entry_t *l1pte)
  *
  *	Allocate and assign an ASN to the specified pmap.
  *
- *	Note: the pmap must already be locked.  This may be called from
- *	an interprocessor interrupt, and in that case, the sender of
- *	the IPI has the pmap lock.
+ *	Only the current processor changes its ASN state. pmap_activate()
+ *	keeps TLB interrupts masked until the new context is loaded.
  */
 void
 pmap_asn_alloc(pmap_t pmap, cpuid_t cpu_id)
@@ -3398,19 +3549,21 @@ pmap_asn_alloc(pmap_t pmap, cpuid_t cpu_id)
  *
  *	Cause the TLB entry for pmap/va to be shot down.
  *
- *	NOTE: The pmap must be locked here.
+ *	The caller holds the pmap or PV lock for managed mappings.
  */
 static void
 pmap_tlb_shootdown_job(struct pmap_tlb_shootdown_q *pq,
-    pmap_t pmap, vaddr_t va, pt_entry_t pte)
+    vaddr_t va, pt_entry_t pte)
 {
 	unsigned int i;
+
+	membar_producer();
 
 	/*
 	 * If a global flush is already pending, we
 	 * don't really have to do anything else.
 	 */
-	if (pq->pq_pte == 0) {
+	if ((atomic_load_long(&pq->pq_pte) & PG_ASM) == 0) {
 		for (i = 0; i < nitems(pq->pq_jobs); i++) {
 			struct pmap_tlb_shootdown_job *pj = &pq->pq_jobs[i];
 
@@ -3418,16 +3571,15 @@ pmap_tlb_shootdown_job(struct pmap_tlb_shootdown_q *pq,
 			    PJ_S_IDLE, PJ_S_PENDING) != PJ_S_IDLE)
 				continue;
 
-			pj->pj_pmap = pmap;
+			membar_enter_after_atomic();
 			pj->pj_va = va;
-			pj->pj_pte = pte;
 
 			membar_producer();
-			pj->pj_state = PJ_S_VALID;
+			atomic_store_int(&pj->pj_state, PJ_S_VALID);
 			return;
 		}
 
-		/* No spare slot, do a global flush */
+		/* No spare slot, do a full flush. */
 	}
 
 	atomic_setbits_ulong(&pq->pq_pte, (1UL << 32) | pte);
@@ -3438,40 +3590,29 @@ pmap_tlb_shootdown(pmap_t pmap, vaddr_t va, pt_entry_t pte, u_long *cpumaskp)
 {
 	struct pmap_tlb_shootdown_q *pq;
 	struct cpu_info *ci, *self = curcpu();
-	u_long cpumask = 0;
+	u_long cpumask;
 	CPU_INFO_ITERATOR cii;
 
+	if (pmap != pmap_kernel()) {
+		/* PTE stores must precede the stale ASN bits. */
+		membar_producer();
+		atomic_setbits_ulong(&pmap->pm_asnflush,
+		    ~(1UL << self->ci_cpuid));
+		membar_sync();
+		cpumask = atomic_load_long(&pmap->pm_cpus);
+		membar_consumer();
+	} else
+		cpumask = ~0UL;
+	cpumask &= atomic_load_long(&cpus_running) &
+	    ~(1UL << self->ci_cpuid);
+
 	CPU_INFO_FOREACH(cii, ci) {
-		if (ci == self)
+		if ((cpumask & (1UL << ci->ci_cpuid)) == 0)
 			continue;
-
-		/*
-		 * The pmap must be locked (unless its the kernel
-		 * pmap, in which case it is okay for it to be
-		 * unlocked), which prevents it from  becoming
-		 * active on any additional processors.  This makes
-		 * it safe to check for activeness.  If it's not
-		 * active on the processor in question, then just
-		 * mark it as needing a new ASN the next time it
-		 * does, saving the IPI.  We always have to send
-		 * the IPI for the kernel pmap.
-		 *
-		 * Note if it's marked active now, and it becomes
-		 * inactive by the time the processor receives
-		 * the IPI, that's okay, because it does the right
-		 * thing with it later.
-		 */
-		if (pmap != pmap_kernel() &&
-		    PMAP_ISACTIVE(pmap, ci->ci_cpuid) == 0) {
-			PMAP_INVALIDATE_ASN(pmap, ci->ci_cpuid);
-			continue;
-		}
-
-		cpumask |= 1UL << ci->ci_cpuid;
 
 		pq = &pmap_tlb_shootdown_q[ci->ci_cpuid];
 
-		pmap_tlb_shootdown_job(pq, pmap, va, pte);
+		pmap_tlb_shootdown_job(pq, va, pte);
 	}
 
 	*cpumaskp |= cpumask;
@@ -3486,8 +3627,47 @@ pmap_tlb_shootdown(pmap_t pmap, vaddr_t va, pt_entry_t pte, u_long *cpumaskp)
 void
 pmap_tlb_shootnow(u_long cpumask)
 {
+	struct pmap_tlb_shootdown_q *pq, *selfq;
+	struct cpu_info *ci;
+	u_long request[ALPHA_MAXPROCS];
+	cpuid_t cpu_id;
+	int s, t;
+
+	if (cpumask == 0)
+		return;
+	s = splvm();
+	ci = curcpu();
+	selfq = &pmap_tlb_shootdown_q[ci->ci_cpuid];
+	cpumask &= atomic_load_long(&cpus_running) &
+	    ~(1UL << ci->ci_cpuid);
+
+	/* Count each request after its queue entries are visible. */
+	membar_producer();
+	for (cpu_id = 0; cpu_id < ALPHA_MAXPROCS; cpu_id++) {
+		if ((cpumask & (1UL << cpu_id)) == 0)
+			continue;
+		pq = &pmap_tlb_shootdown_q[cpu_id];
+		request[cpu_id] = atomic_inc_long_nv(&pq->pq_request);
+	}
 
 	alpha_multicast_ipi(cpumask, ALPHA_IPI_SHOOTDOWN);
+	for (cpu_id = 0; cpu_id < ALPHA_MAXPROCS; cpu_id++) {
+		if ((cpumask & (1UL << cpu_id)) == 0)
+			continue;
+		pq = &pmap_tlb_shootdown_q[cpu_id];
+		while ((long)(atomic_load_long(&pq->pq_done) -
+		    request[cpu_id]) < 0) {
+			/* Also make progress with interrupts disabled. */
+			t = splipi();
+			if (atomic_load_long(&selfq->pq_request) !=
+			    atomic_load_long(&selfq->pq_done))
+				pmap_do_tlb_shootdown(ci, NULL);
+			splx(t);
+			CPU_BUSY_CYCLE();
+		}
+	}
+	membar_consumer();
+	splx(s);
 }
 
 /*
@@ -3499,45 +3679,49 @@ void
 pmap_do_tlb_shootdown(struct cpu_info *ci, struct trapframe *framep)
 {
 	u_long cpu_id = ci->ci_cpuid;
-	u_long cpu_mask = (1UL << cpu_id);
 	struct pmap_tlb_shootdown_q *pq = &pmap_tlb_shootdown_q[cpu_id];
 	unsigned int i;
-	unsigned long pte;
+	unsigned long pte, request;
 
+	request = atomic_load_long(&pq->pq_request);
+	membar_consumer();
 	pte = atomic_swap_ulong(&pq->pq_pte, 0);
-	if (pte != 0) {
+	membar_consumer();
+	if (pte & PG_ASM) {
 		for (i = 0; i < nitems(pq->pq_jobs); i++) {
 			struct pmap_tlb_shootdown_job *pj = &pq->pq_jobs[i];
 
-			if (pj->pj_state != PJ_S_VALID)
+			if (atomic_load_int(&pj->pj_state) != PJ_S_VALID)
 				continue;
 
-			pj->pj_state = PJ_S_IDLE;
+			membar_exit();
+			atomic_store_int(&pj->pj_state, PJ_S_IDLE);
 		}
 
-		if (pte & PG_ASM)
-			ALPHA_TBIA();
-		else
-			ALPHA_TBIAP();
-
+		ALPHA_TBIA();
 		pq->pq_globals++;
 	} else {
+		if (pte != 0) {
+			ALPHA_TBIAP();
+			pq->pq_globals++;
+		}
 		for (i = 0; i < nitems(pq->pq_jobs); i++) {
 			struct pmap_tlb_shootdown_job *pj = &pq->pq_jobs[i];
 
-			if (pj->pj_state != PJ_S_VALID)
+			if (atomic_load_int(&pj->pj_state) != PJ_S_VALID)
 				continue;
 
 			membar_consumer();
 
-			PMAP_INVALIDATE_TLB(pj->pj_pmap, pj->pj_va,
-			    pj->pj_pte & PG_ASM,
-			    pj->pj_pmap->pm_cpus & cpu_mask, cpu_id);
+			ALPHA_TBIS(pj->pj_va);
 
-			pj->pj_state = PJ_S_IDLE;
+			membar_exit();
+			atomic_store_int(&pj->pj_state, PJ_S_IDLE);
 
 			pq->pq_jobruns++;
 		}
 	}
+	alpha_mb();
+	atomic_store_long(&pq->pq_done, request);
 }
 #endif /* MULTIPROCESSOR */

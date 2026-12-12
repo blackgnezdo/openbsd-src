@@ -40,6 +40,7 @@
 
 #ifdef _KERNEL
 struct proc;
+extern int kthread_create_now;
 int	kthread_create(void (*)(void *), void *, struct proc **,
 	    const char *);
 void	kthread_create_deferred(void (*)(void *), void *);

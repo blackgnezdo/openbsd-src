@@ -152,6 +152,14 @@ struct vm_map_entry {
 		struct vm_map	*sub_map;	/* belongs to another map */
 	} object;				/* object I point to */
 	voff_t			offset;		/* offset into object */
+	/* [v] serial identifying this vnode mapping */
+	uint64_t		wb_id;
+	/* [v] last write error seen by this mapping */
+	u_int			wb_cursor;
+#ifdef UPC
+	/* [v] credential held for logical page I/O */
+	struct ucred		*write_cred;
+#endif
 	struct vm_aref		aref;		/* anonymous overlay */
 	int			etype;		/* entry type */
 	vm_prot_t		protection;	/* protection code */
@@ -251,6 +259,8 @@ RBT_PROTOTYPE(uvm_map_addr, vm_map_entry, daddrs.addr_entry,
 struct vm_map {
 	struct pmap		*pmap;		/* [I] Physical map */
 	u_long			sserial;	/* [v] # stack changes */
+	/* [v] serial for the next vnode mapping */
+	uint64_t		wb_serial;
 
 	struct uvm_map_addr	addr;		/* [v] Entry tree, by addr */
 

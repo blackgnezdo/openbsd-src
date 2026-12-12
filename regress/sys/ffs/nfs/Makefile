@@ -55,7 +55,7 @@ ${.OBJDIR}/../fstest:
 REGRESS_TARGETS+=	run-$t
 run-$t:
 	cd /mnt/regress-nfs-client && env FSTEST=${.OBJDIR}/../fstest \
-	    CHFLAGS=no \
+	    CHFLAGS=no CHMOD_STICKY_FILE_ERRNO=EINVAL \
 	    /bin/sh ${.CURDIR}/../run ${.CURDIR}/../tests/$t/*.t
 .endfor
 

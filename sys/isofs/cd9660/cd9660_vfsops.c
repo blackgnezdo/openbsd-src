@@ -60,6 +60,12 @@
 #include <isofs/cd9660/iso_rrip.h>
 #include <isofs/cd9660/cd9660_node.h>
 
+static int
+cd9660_iopending(struct mount *mp)
+{
+	return (bio_device_iopending(VFSTOISOFS(mp)->im_devvp));
+}
+
 const struct vfsops cd9660_vfsops = {
 	.vfs_mount	= cd9660_mount,
 	.vfs_start	= cd9660_start,
@@ -68,6 +74,7 @@ const struct vfsops cd9660_vfsops = {
 	.vfs_quotactl	= cd9660_quotactl,
 	.vfs_statfs	= cd9660_statfs,
 	.vfs_sync	= cd9660_sync,
+	.vfs_iopending	= cd9660_iopending,
 	.vfs_vget	= cd9660_vget,
 	.vfs_fhtovp	= cd9660_fhtovp,
 	.vfs_vptofh	= cd9660_vptofh,
@@ -112,8 +119,9 @@ cd9660_mountroot(void)
                 return (error);
         }
 
-        TAILQ_INSERT_TAIL(&mountlist, mp, mnt_list);
-        (void)cd9660_statfs(mp, &mp->mnt_stat, p);
+        vfs_mount_insert(mp);
+        (void)vfs_statfs_refresh(mp, p);
+	vfs_mount_read_publish(mp);
 	vfs_unbusy(mp);
 	inittodr(0);
 
@@ -192,7 +200,7 @@ cd9660_mount(struct mount *mp, const char *path, void *data,
 	strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 	bcopy(args, &mp->mnt_stat.mount_info.iso_args, sizeof(*args));
 
-	cd9660_statfs(mp, &mp->mnt_stat, p);
+	vfs_statfs_refresh(mp, p);
 
 	return (0);
 }
@@ -359,7 +367,7 @@ iso_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p,
 	mp->mnt_stat.f_fsid.val[0] = (long)dev;
 	mp->mnt_stat.f_fsid.val[1] = mp->mnt_vfc->vfc_typenum;
 	mp->mnt_stat.f_namemax = NAME_MAX;
-	mp->mnt_flag |= MNT_LOCAL;
+	atomic_setbits_int(&mp->mnt_flag, MNT_LOCAL);
 	isomp->im_mountp = mp;
 	isomp->im_dev = dev;
 	isomp->im_devvp = devvp;
@@ -555,7 +563,7 @@ cd9660_unmount(struct mount *mp, int mntflags, struct proc *p)
 	vput(isomp->im_devvp);
 	free((caddr_t)isomp, M_ISOFSMNT, 0);
 	mp->mnt_data = NULL;
-	mp->mnt_flag &= ~MNT_LOCAL;
+	atomic_clearbits_int(&mp->mnt_flag, MNT_LOCAL);
 	return (0);
 }
 

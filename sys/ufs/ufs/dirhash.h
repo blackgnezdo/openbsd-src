@@ -83,7 +83,7 @@
     ((dh)->dh_hash[(slot) >> DH_BLKOFFSHIFT][(slot) & DH_BLKOFFMASK])
 
 struct dirhash {
-	struct rwlock dh_mtx;	/* protects all fields except dh_list */
+	struct rwlock dh_mtx;	/* hash arrays, free space and sequence hints */
 	doff_t	**dh_hash;	/* the hash array (2-level) */
 	int	dh_narrays;	/* number of entries in dh_hash */
 	int	dh_hlen;	/* total slots in the 2-level hash array */
@@ -98,7 +98,7 @@ struct dirhash {
 	int	dh_seqopt;	/* sequential access optimisation enabled */
 	doff_t	dh_seqoff;	/* sequential access optimisation offset */
 
-	int	dh_score;	/* access count for this dirhash */
+	int	dh_score;	/* access score under the dirhash list mutex */
 
 	int	dh_onlist;	/* true if on the ufsdirhash_list chain */
 

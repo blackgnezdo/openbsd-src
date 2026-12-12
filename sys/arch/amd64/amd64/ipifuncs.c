@@ -37,6 +37,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/device.h>
 #include <sys/memrange.h>
 #include <sys/systm.h>
@@ -120,6 +121,9 @@ x86_64_ipi_nop(struct cpu_info *ci)
 void
 x86_64_ipi_halt(struct cpu_info *ci)
 {
+#ifdef __HAVE_CPU_DUMP_PARK
+	cpu_dump_park_check();
+#endif
 	SCHED_ASSERT_UNLOCKED();
 	KERNEL_ASSERT_UNLOCKED();
 

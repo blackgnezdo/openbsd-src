@@ -187,6 +187,11 @@ struct cpu_info {
 
 	int		ci_inatomic;		/* [o] */
 
+/* Storage can use CPU numbering, interrupt depth and DDB acknowledgements. */
+#define __HAVE_CPU_DUMP_IPI
+#define __HAVE_MPSTORAGE_CPU_TOPOLOGY
+#define MPSTORAGE_CPU_INFO(i)	cpu_info[(i)]
+#define MPSTORAGE_PRIMARY_CPU	(&cpu_info_primary)
 #define __HAVE_CPU_TOPOLOGY
 	u_int32_t	ci_cputype;		/* [I] */
 	u_int32_t	ci_smt_id;		/* [I] */

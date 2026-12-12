@@ -34,6 +34,7 @@
  * Interface to new debugger.
  */
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/proc.h>
 
@@ -369,8 +370,12 @@ db_enter_ddb(void)
 
 		/* Busy wait without locking, we'll confirm with lock later */
 		while (ddb_active_cpu != cpu_number() &&
-		    curcpu()->ci_ddb_paused != CI_DDB_RUNNING)
+		    curcpu()->ci_ddb_paused != CI_DDB_RUNNING) {
+#ifdef __HAVE_CPU_DUMP_PARK
+			cpu_dump_park_check();
+#endif
 			CPU_BUSY_CYCLE();
+		}
 
 		db_mtx_enter(&ddb_mp_mutex);
 	}

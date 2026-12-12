@@ -125,6 +125,27 @@ struct ucred;
 struct ufsmount;
 struct vnode;
 __BEGIN_DECLS
+/*
+ * A new FFS inode is charged before its CG bitmap is changed. The parent
+ * stays exclusively locked until these references are attached or cancelled.
+ * No reservation operation runs under a cylinder-group, summary or inode
+ * metadata lock.
+ */
+/*
+ * Locks used to protect struct members in struct ufs_quota_reservation:
+ *	p	private to the allocating thread holding the parent inode lock
+ */
+struct ufs_quota_reservation {
+	/* [p] dquot references held until attach or cancel */
+	struct dquot	*qr_dquot[MAXQUOTAS];
+	u_int		qr_charged;	/* [p] charged quota types */
+};
+
+int	ufs_quota_inode_reserve(struct inode *, uid_t, gid_t, struct ucred *,
+	    struct ufs_quota_reservation *);
+void	ufs_quota_inode_attach(struct inode *, struct ufs_quota_reservation *);
+void	ufs_quota_inode_cancel(struct inode *, struct ufs_quota_reservation *);
+
 #define ufs_quota_alloc_blocks(i, c, cr) ufs_quota_alloc_blocks2(i, c, cr, 0)
 #define ufs_quota_free_blocks(i, c, cr) ufs_quota_free_blocks2(i, c, cr, 0)
 #define ufs_quota_alloc_inode(i, cr) ufs_quota_alloc_inode2(i, cr, 0)

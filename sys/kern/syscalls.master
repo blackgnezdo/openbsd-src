@@ -58,16 +58,16 @@
 7	STD NOLOCK	{ int sys_getentropy(void *buf, size_t nbyte); }
 8	STD		{ int sys___tfork(const struct __tfork *param, \
 			    size_t psize); }
-9	STD		{ int sys_link(const char *path, const char *link); }
-10	STD		{ int sys_unlink(const char *path); }
+9	STD NOLOCK	{ int sys_link(const char *path, const char *link); }
+10	STD NOLOCK	{ int sys_unlink(const char *path); }
 11	STD		{ pid_t sys_wait4(pid_t pid, int *status, \
 			    int options, struct rusage *rusage); }
-12	STD		{ int sys_chdir(const char *path); }
-13	STD		{ int sys_fchdir(int fd); }
-14	STD		{ int sys_mknod(const char *path, mode_t mode, \
+12	STD NOLOCK	{ int sys_chdir(const char *path); }
+13	STD NOLOCK	{ int sys_fchdir(int fd); }
+14	STD NOLOCK	{ int sys_mknod(const char *path, mode_t mode, \
 			    dev_t dev); }
-15	STD		{ int sys_chmod(const char *path, mode_t mode); }
-16	STD		{ int sys_chown(const char *path, uid_t uid, \
+15	STD NOLOCK	{ int sys_chmod(const char *path, mode_t mode); }
+16	STD NOLOCK	{ int sys_chown(const char *path, uid_t uid, \
 			    gid_t gid); }
 17	STD		{ int sys_obreak(char *nsize); } break
 18	STD NOLOCK	{ int sys_getdtablecount(void); }
@@ -99,10 +99,10 @@
 			    socklen_t *alen); }
 32	STD NOLOCK	{ int sys_getsockname(int fdes, struct sockaddr *asa, \
 			    socklen_t *alen); }
-33	STD		{ int sys_access(const char *path, int amode); }
-34	STD		{ int sys_chflags(const char *path, u_int flags); }
-35	STD		{ int sys_fchflags(int fd, u_int flags); }
-36	STD		{ void sys_sync(void); }
+33	STD NOLOCK	{ int sys_access(const char *path, int amode); }
+34	STD NOLOCK	{ int sys_chflags(const char *path, u_int flags); }
+35	STD NOLOCK	{ int sys_fchflags(int fd, u_int flags); }
+36	STD NOLOCK	{ void sys_sync(void); }
 37	OBSOL		msyscall
 38	STD NOLOCK	{ int sys_stat(const char *path, struct stat *ub); }
 39	STD NOLOCK	{ pid_t sys_getppid(void); }
@@ -137,19 +137,19 @@
 			    u_long com, ... void *data); }
 55	STD		{ int sys_reboot(int opt); }
 56	STD		{ int sys_revoke(const char *path); }
-57	STD		{ int sys_symlink(const char *path, \
+57	STD NOLOCK	{ int sys_symlink(const char *path, \
 			    const char *link); }
-58	STD		{ ssize_t sys_readlink(const char *path, \
+58	STD NOLOCK	{ ssize_t sys_readlink(const char *path, \
 			    char *buf, size_t count); }
 59	STD		{ int sys_execve(const char *path, \
 			    char * const *argp, char * const *envp); }
 60	STD NOLOCK	{ mode_t sys_umask(mode_t newmask); }
-61	STD		{ int sys_chroot(const char *path); }
-62	STD		{ int sys_getfsstat(struct statfs *buf, size_t bufsize, \
+61	STD NOLOCK	{ int sys_chroot(const char *path); }
+62	STD NOLOCK	{ int sys_getfsstat(struct statfs *buf, size_t bufsize, \
 			    int flags); }
-63	STD		{ int sys_statfs(const char *path, \
+63	STD NOLOCK	{ int sys_statfs(const char *path, \
 			    struct statfs *buf); }
-64	STD		{ int sys_fstatfs(int fd, struct statfs *buf); }
+64	STD NOLOCK	{ int sys_fstatfs(int fd, struct statfs *buf); }
 65	STD		{ int sys_fhstatfs(const fhandle_t *fhp, \
 			    struct statfs *buf); }
 66	STD		{ int sys_vfork(void); }
@@ -171,11 +171,11 @@
 73	STD NOLOCK	{ int sys_munmap(void *addr, size_t len); }
 74	STD NOLOCK	{ int sys_mprotect(void *addr, size_t len, \
 			    int prot); }
-75	STD		{ int sys_madvise(void *addr, size_t len, \
+75	STD NOLOCK	{ int sys_madvise(void *addr, size_t len, \
 			    int behav); }
-76	STD		{ int sys_utimes(const char *path, \
+76	STD NOLOCK	{ int sys_utimes(const char *path, \
 			    const struct timeval *tptr); }
-77	STD		{ int sys_futimes(int fd, \
+77	STD NOLOCK	{ int sys_futimes(int fd, \
 			    const struct timeval *tptr); }
 78	STD		{ void *sys_mquery(void *addr, size_t len, int prot, \
 			    int flags, int fd, off_t pos); }
@@ -187,9 +187,9 @@
 82	STD		{ int sys_setpgid(pid_t pid, pid_t pgid); }
 83	STD NOLOCK	{ int sys_futex(uint32_t *f, int op, int val, \
 			    const struct timespec *timeout, uint32_t *g); }
-84	STD		{ int sys_utimensat(int fd, const char *path, \
+84	STD NOLOCK	{ int sys_utimensat(int fd, const char *path, \
 			    const struct timespec *times, int flag); }
-85	STD		{ int sys_futimens(int fd, \
+85	STD NOLOCK	{ int sys_futimens(int fd, \
 			    const struct timespec *times); }
 86	STD NOLOCK	{ int sys_kbind(const struct __kbind *param, \
 			    size_t psize, int64_t proc_cookie); }
@@ -208,12 +208,12 @@
 94	STD NOLOCK	{ int sys___thrsleep(const volatile void *ident, \
 			    clockid_t clock_id, const struct timespec *tp, \
 			    void *lock, const int *abort); }
-95	STD		{ int sys_fsync(int fd); }
+95	STD NOLOCK	{ int sys_fsync(int fd); }
 96	STD		{ int sys_setpriority(int which, id_t who, int prio); }
 97	STD NOLOCK	{ int sys_socket(int domain, int type, int protocol); }
 98	STD NOLOCK	{ int sys_connect(int s, const struct sockaddr *name, \
 			    socklen_t namelen); }
-99	STD		{ int sys_getdents(int fd, void *buf, size_t buflen); }
+99	STD NOLOCK	{ int sys_getdents(int fd, void *buf, size_t buflen); }
 100	STD		{ int sys_getpriority(int which, id_t who); }
 101	STD NOLOCK	{ int sys_pipe2(int *fdp, int flags); }
 102	STD NOLOCK	{ int sys_dup3(int from, int to, int flags); }
@@ -223,7 +223,7 @@
 105	STD NOLOCK	{ int sys_setsockopt(int s, int level, int name, \
 			    const void *val, socklen_t valsize); }
 106	STD NOLOCK	{ int sys_listen(int s, int backlog); }
-107	STD		{ int sys_chflagsat(int fd, const char *path, \
+107	STD NOLOCK	{ int sys_chflagsat(int fd, const char *path, \
 			    u_int flags, int atflags); }
 108	STD NOLOCK	{ int sys_pledge(const char *promises, \
 			    const char *execpromises); }
@@ -254,25 +254,25 @@
 121	STD NOLOCK	{ ssize_t sys_writev(int fd, \
 			    const struct iovec *iovp, int iovcnt); }
 122	STD		{ int sys_kill(int pid, int signum); }
-123	STD		{ int sys_fchown(int fd, uid_t uid, gid_t gid); }
-124	STD		{ int sys_fchmod(int fd, mode_t mode); }
+123	STD NOLOCK	{ int sys_fchown(int fd, uid_t uid, gid_t gid); }
+124	STD NOLOCK	{ int sys_fchmod(int fd, mode_t mode); }
 125	STD NOLOCK	{ int sys___pledge_open(const char *path, \
 			    int flags, ... mode_t mode); }
 126	STD		{ int sys_setreuid(uid_t ruid, uid_t euid); }
 127	STD		{ int sys_setregid(gid_t rgid, gid_t egid); }
-128	STD		{ int sys_rename(const char *from, const char *to); }
+128	STD NOLOCK	{ int sys_rename(const char *from, const char *to); }
 129	OBSOL		otruncate
 130	OBSOL		oftruncate
 131	STD NOLOCK	{ int sys_flock(int fd, int how); }
-132	STD		{ int sys_mkfifo(const char *path, mode_t mode); }
+132	STD NOLOCK	{ int sys_mkfifo(const char *path, mode_t mode); }
 133	STD NOLOCK	{ ssize_t sys_sendto(int s, const void *buf, \
 			    size_t len, int flags, const struct sockaddr *to, \
 			    socklen_t tolen); }
 134	STD NOLOCK	{ int sys_shutdown(int s, int how); }
 135	STD NOLOCK	{ int sys_socketpair(int domain, int type, \
 			    int protocol, int *rsv); }
-136	STD		{ int sys_mkdir(const char *path, mode_t mode); }
-137	STD		{ int sys_rmdir(const char *path); }
+136	STD NOLOCK	{ int sys_mkdir(const char *path, mode_t mode); }
+137	STD NOLOCK	{ int sys_rmdir(const char *path); }
 138	OBSOL		t32_utimes
 139	OBSOL		4.2 sigreturn
 140	STD NOLOCK	{ int sys_adjtime(const struct timeval *delta, \
@@ -298,7 +298,7 @@
 153	UNIMPL
 154	UNIMPL
 #if defined(NFSCLIENT) || defined(NFSSERVER)
-155	STD		{ int sys_nfssvc(int flag, void *argp); }
+155	STD NOLOCK	{ int sys_nfssvc(int flag, void *argp); }
 #else
 155	UNIMPL
 #endif
@@ -315,8 +315,8 @@
 164	OBSOL		__tmpfd
 165	STD		{ int sys_sysarch(int op, void *parms); }
 166	STD NOLOCK	{ off_t sys_lseek(int fd, off_t offset, int whence); }
-167	STD		{ int sys_truncate(const char *path, off_t length); }
-168	STD		{ int sys_ftruncate(int fd, off_t length); }
+167	STD NOLOCK	{ int sys_truncate(const char *path, off_t length); }
+168	STD NOLOCK	{ int sys_ftruncate(int fd, off_t length); }
 169	STD NOLOCK	{ ssize_t sys_pread(int fd, void *buf, \
 			    size_t nbyte, off_t offset); }
 170	STD NOLOCK	{ ssize_t sys_pwrite(int fd, const void *buf, \
@@ -348,10 +348,10 @@
 187	OBSOL		lfs_segwait
 188	OBSOL		stat35
 189	OBSOL		fstat35
-190	STD		{ long sys_pathconfat(int fd, const char *path, \
+190	STD NOLOCK	{ long sys_pathconfat(int fd, const char *path, \
 			    int name, int flag); }
-191	STD		{ long sys_pathconf(const char *path, int name); }
-192	STD		{ long sys_fpathconf(int fd, int name); }
+191	STD NOLOCK	{ long sys_pathconf(const char *path, int name); }
+192	STD NOLOCK	{ long sys_fpathconf(int fd, int name); }
 193	STD		{ int sys_swapctl(int cmd, const void *arg, int misc); }
 194	STD NOLOCK	{ int sys_getrlimit(int which, \
 			    struct rlimit *rlp); }
@@ -366,8 +366,8 @@
 202	STD NOLOCK	{ int sys_sysctl(const int *name, u_int namelen, \
 			    void *old, size_t *oldlenp, void *new, \
 			    size_t newlen); }
-203	STD		{ int sys_mlock(const void *addr, size_t len); }
-204	STD		{ int sys_munlock(const void *addr, size_t len); }
+203	STD NOLOCK	{ int sys_mlock(const void *addr, size_t len); }
+204	STD NOLOCK	{ int sys_munlock(const void *addr, size_t len); }
 205	UNIMPL		sys_undelete
 206	OBSOL		t32_futimes
 207	STD		{ pid_t sys_getpgid(pid_t pid); }
@@ -448,9 +448,9 @@
 252	STD NOLOCK	{ int sys_poll(struct pollfd *fds, \
 			    u_int nfds, int timeout); }
 253	STD NOLOCK	{ int sys_issetugid(void); }
-254	STD		{ int sys_lchown(const char *path, uid_t uid, gid_t gid); }
+254	STD NOLOCK	{ int sys_lchown(const char *path, uid_t uid, gid_t gid); }
 255	STD		{ pid_t sys_getsid(pid_t pid); }
-256	STD		{ int sys_msync(void *addr, size_t len, int flags); }
+256	STD NOLOCK	{ int sys_msync(void *addr, size_t len, int flags); }
 257	OBSOL		semctl35
 258	OBSOL		shmctl35
 259	OBSOL		msgctl35
@@ -530,7 +530,7 @@
 302	STD		{ void sys___threxit(pid_t *notdead); }
 303	STD NOLOCK	{ int sys___thrsigdivert(sigset_t sigmask, \
 			    siginfo_t *info, const struct timespec *timeout); }
-304	STD		{ int sys___getcwd(char *buf, size_t len); }
+304	STD NOLOCK	{ int sys___getcwd(char *buf, size_t len); }
 305	STD NOLOCK	{ int sys_adjfreq(const int64_t *freq, \
 			    int64_t *oldfreq); }
 306	OBSOL		getfsstat53
@@ -540,30 +540,30 @@
 310	STD NOLOCK	{ int sys_setrtable(int rtableid); }
 311	STD NOLOCK	{ int sys_getrtable(void); }
 312	OBSOL		t32_getdirentries
-313	STD		{ int sys_faccessat(int fd, const char *path, \
+313	STD NOLOCK	{ int sys_faccessat(int fd, const char *path, \
 			    int amode, int flag); }
-314	STD		{ int sys_fchmodat(int fd, const char *path, \
+314	STD NOLOCK	{ int sys_fchmodat(int fd, const char *path, \
 			    mode_t mode, int flag); }
-315	STD		{ int sys_fchownat(int fd, const char *path, \
+315	STD NOLOCK	{ int sys_fchownat(int fd, const char *path, \
 			    uid_t uid, gid_t gid, int flag); }
 316	OBSOL		t32_fstatat
-317	STD		{ int sys_linkat(int fd1, const char *path1, int fd2, \
+317	STD NOLOCK	{ int sys_linkat(int fd1, const char *path1, int fd2, \
 			    const char *path2, int flag); }
-318	STD		{ int sys_mkdirat(int fd, const char *path, \
+318	STD NOLOCK	{ int sys_mkdirat(int fd, const char *path, \
 			    mode_t mode); }
-319	STD		{ int sys_mkfifoat(int fd, const char *path, \
+319	STD NOLOCK	{ int sys_mkfifoat(int fd, const char *path, \
 			    mode_t mode); }
-320	STD		{ int sys_mknodat(int fd, const char *path, \
+320	STD NOLOCK	{ int sys_mknodat(int fd, const char *path, \
 			    mode_t mode, dev_t dev); }
 321	STD NOLOCK	{ int sys_openat(int fd, const char *path, int flags, \
 			    ... mode_t mode); }
-322	STD		{ ssize_t sys_readlinkat(int fd, const char *path, \
+322	STD NOLOCK	{ ssize_t sys_readlinkat(int fd, const char *path, \
 			    char *buf, size_t count); }
-323	STD		{ int sys_renameat(int fromfd, const char *from, \
+323	STD NOLOCK	{ int sys_renameat(int fromfd, const char *from, \
 			    int tofd, const char *to); }
-324	STD		{ int sys_symlinkat(const char *path, int fd, \
+324	STD NOLOCK	{ int sys_symlinkat(const char *path, int fd, \
 			    const char *link); }
-325	STD		{ int sys_unlinkat(int fd, const char *path, \
+325	STD NOLOCK	{ int sys_unlinkat(int fd, const char *path, \
 			    int flag); }
 326	OBSOL		t32_utimensat
 327	OBSOL		t32_futimens

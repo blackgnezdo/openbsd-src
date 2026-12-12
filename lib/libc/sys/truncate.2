@@ -55,6 +55,8 @@ bytes in size.
 If the file was larger than this size, the extra data is lost.
 If the file was smaller than this size, it will be extended as if by
 writing bytes with the value zero.
+On FFS, a failed block allocation does not change the mapped extent
+to the requested length.
 With
 .Fn ftruncate ,
 the file must be open for writing.
@@ -76,7 +78,7 @@ The
 exceeds the process's file size limit or the maximum file size
 of the underlying filesystem.
 .It Bq Er EIO
-An I/O error occurred updating the inode.
+An I/O error occurred writing file data or metadata.
 .El
 .Pp
 In addition,

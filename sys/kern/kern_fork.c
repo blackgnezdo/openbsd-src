@@ -201,6 +201,7 @@ process_initialize(struct process *pr, struct proc *p)
 	LIST_INIT(&pr->ps_sigiolst);
 
 	rw_init(&pr->ps_lock, "pslock");
+	rw_init(&pr->ps_uvlock, "uvpolicy");
 	mtx_init(&pr->ps_mtx, IPL_HIGH);
 	klist_init_mutex(&pr->ps_klist, &pr->ps_mtx);
 
@@ -271,10 +272,6 @@ process_new(struct proc *p, struct process *parent, int flags)
 	 * Duplicate sub-structures as needed.
 	 * Increase reference counts on shared objects.
 	 */
-	if (flags & FORK_SHAREFILES)
-		pr->ps_fd = fdshare(parent);
-	else
-		pr->ps_fd = fdcopy(parent);
 	pr->ps_sigacts = sigactsinit(parent);
 	if (flags & FORK_SHAREVM)
 		pr->ps_vmspace = uvmspace_share(parent);
@@ -292,6 +289,15 @@ process_new(struct proc *p, struct process *parent, int flags)
 
 	/* mark as embryo to protect against others */
 	pr->ps_flags |= PS_EMBRYO;
+
+	/*
+	 * The child's directory references must be in ps_fd when it enters
+	 * allprocess, so checkdirs can find and update them.
+	 */
+	if (flags & FORK_SHAREFILES)
+		pr->ps_fd = fdshare(parent);
+	else
+		pr->ps_fd = fdcopy(parent);
 
 	/* Force visibility of all of the above changes */
 	membar_producer();

@@ -33,7 +33,43 @@
 #ifndef	_MACHINE_PMAP_H_
 #define	_MACHINE_PMAP_H_
 
+/*
+ * pmap_copy_page() handles a private wired kernel mapping of either page and
+ * performs cache maintenance. The caller keeps the source stable and has
+ * exclusive access to the destination. User mappings must be revoked before
+ * a cached destination is written. CPU-local mappings stay at IPL_VM.
+ */
+#define __HAVE_PMAP_COPY_MAPPED
+
+/*
+ * Kernel mappings in reserved VA ranges do not require the kernel lock.
+ * Callers exclude other writers to the same PTE and keep the pages stable
+ * through removal and completed TLB invalidation. Object pages remain busy
+ * and private pages remain private. The kernel map controls VA allocation
+ * and page table growth. PV lists and kernel statistics are synchronized.
+ */
+#define __HAVE_PMAP_MPSAFE_KENTER
+#define __HAVE_PMAP_MPSAFE_MANAGED_KVA
+
+/*
+ * Copy, zero and managed-page attribute operations do not require the kernel
+ * lock. Object or anon locks protect page lifetime and exclude new mappings
+ * during revocation. Cached destinations must be busy, unwired and unmapped.
+ * Per-CPU windows and completed shootdowns provide the MD synchronization.
+ */
+#define __HAVE_PMAP_MPSAFE_IO_COPY
+
+/*
+ * Replacing a frame invalidates old translations before installing the new PTE.
+ */
+#define __HAVE_PMAP_MPSAFE_ENTER_COW
+
+/* pmap_copy_pages uses private CPU slots for its bounded nonfaulting copy. */
+#define __HAVE_PMAP_MPSAFE_FRAME_CLAIM
+
+
 #ifdef _KERNEL
+#include <sys/atomic.h>
 #include <machine/cpufunc.h>
 #include <machine/segments.h>
 #endif
@@ -88,12 +124,22 @@ LIST_HEAD(pmap_head, pmap); /* struct pmap_head: head of a pmap list */
  * page list, and number of PTPs within the pmap.
  */
 
+/*
+ * Locks used to protect struct pmap members:
+ *	a	atomic operations on the kernel pmap
+ *	e	pm_exec_mtx for non-PAE segment state
+ *	m	pm_mtx for user pmaps
+ *
+ * PAE segment state is initialized before concurrent use or during exec,
+ * with the other threads stopped.
+ */
 struct pmap {
 	uint64_t pm_pdidx[4];		/* PDIEs for PAE mode */
 	uint64_t pm_pdidx_intel[4];	/* PDIEs for PAE mode U-K */
 
 	struct mutex pm_mtx;
 	struct mutex pm_apte_mtx;
+	struct mutex pm_exec_mtx;
 
 	/*
 	 * pm_pdir		: VA of PD when executing in privileged mode
@@ -111,28 +157,34 @@ struct pmap {
 	struct uvm_object pm_obj;	/* object (lck by object lock) */
 	LIST_ENTRY(pmap) pm_list;	/* list (lck by pm_list lock) */
 	struct vm_page *pm_ptphint;	/* pointer to a PTP in our pmap */
-	struct pmap_statistics pm_stats;  /* pmap stats (lck by object lock) */
+	struct pmap_statistics pm_stats;	/* [m|a] pmap stats */
 
-	vaddr_t pm_hiexec;		/* highest executable mapping */
+	vaddr_t pm_hiexec;		/* [e] highest executable mapping */
 	int pm_flags;			/* see below */
 
-	struct segment_descriptor pm_codeseg;	/* cs descriptor for process */
+	struct segment_descriptor pm_codeseg;	/* [e] code segment */
 };
 
 /*
- * For each managed physical page we maintain a list of <PMAP,VA>s
- * which it is mapped at.  The list is headed by a pv_head structure.
- * there is one pv_head per managed phys page (allocated at boot time).
- * The pv_head structure points to a list of pv_entry structures (each
- * describes one mapping).
+ * Each managed physical page has a list of its mappings.
+ *	I	immutable while on the list
+ *	p	mdpage.pv_mtx
+ *
+ * After a PTE is cleared, pv_remove_pg and pv_nextremove stay fixed until
+ * the operation that cleared it releases the entry.
  */
-
-struct pv_entry {			/* locked by its list's pvh_lock */
-	struct pv_entry *pv_next;	/* next entry */
-	struct pmap *pv_pmap;		/* the pmap */
-	vaddr_t pv_va;			/* the virtual address */
-	struct vm_page *pv_ptp;		/* the vm_page of the PTP */
+struct pv_entry {
+	struct pv_entry *pv_next;	/* [p] next mapping of the page */
+	struct pmap *pv_pmap;		/* [I] pmap */
+	vaddr_t pv_va;			/* [I] virtual address */
+	union {
+		/* [p] page table, NULL for kernel */
+		struct vm_page *pv_ptp;
+		struct pv_entry *pv_nextremove;	/* [p] cleared mappings */
+	};
+	struct vm_page *pv_remove_pg;	/* [p] page awaiting invalidation */
 };
+
 /*
  * MD flags to pmap_enter:
  */
@@ -237,7 +289,7 @@ void pmap_kenter_pa(vaddr_t, paddr_t, vm_prot_t);
 void pmap_kremove(vaddr_t, vsize_t);
 void pmap_zero_page(struct vm_page *);
 void pmap_copy_page(struct vm_page *, struct vm_page *);
-void pmap_enter_pv(struct vm_page *, struct pv_entry *,
+void pmap_enter_pv_locked(struct vm_page *, struct pv_entry *,
     struct pmap *, vaddr_t, struct vm_page *);
 int pmap_clear_attrs(struct vm_page *, int);
 static void pmap_page_protect(struct vm_page *, vm_prot_t);
@@ -250,9 +302,13 @@ void pmap_write_protect(struct pmap *, vaddr_t,
     vaddr_t, vm_prot_t);
 int pmap_exec_fixup(struct vm_map *, struct trapframe *,
     vaddr_t, struct pcb *);
-void pmap_exec_account(struct pmap *, vaddr_t, u_int32_t,
+int pmap_exec_account(struct pmap *, vaddr_t, u_int32_t,
     u_int32_t);
-struct pv_entry *pmap_remove_pv(struct vm_page *, struct pmap *, vaddr_t);
+void pmap_stats_add(struct pmap *, long, long);
+void pmap_defer_pv(struct vm_page *, struct pmap *, vaddr_t,
+    struct pv_entry **);
+void pmap_unlink_pv(struct vm_page *, struct pv_entry *);
+void pmap_free_pvs(struct pv_entry *);
 void pmap_apte_flush(void);
 void pmap_switch(struct proc *, struct proc *);
 vaddr_t reserve_dumppages(vaddr_t); /* XXX: not a pmap fn */
@@ -294,6 +350,7 @@ void pmap_write_protect_pae(struct pmap *, vaddr_t, vaddr_t, vm_prot_t);
 void pmap_pinit_pd_pae(pmap_t);
 void pmap_zero_phys_pae(paddr_t);
 void pmap_copy_page_pae(struct vm_page *, struct vm_page *);
+void pmap_copy_map_pae(vaddr_t, struct vm_page **, u_int, int);
 
 #define	pmap_pte_set		(*pmap_pte_set_p)
 #define	pmap_pte_setbits	(*pmap_pte_setbits_p)
@@ -326,14 +383,14 @@ void pmap_write_protect_86(struct pmap *, vaddr_t, vaddr_t, vm_prot_t);
 void pmap_pinit_pd_86(pmap_t);
 void pmap_zero_phys_86(paddr_t);
 void pmap_copy_page_86(struct vm_page *, struct vm_page *);
-void pmap_tlb_shootpage(struct pmap *, vaddr_t);
-void pmap_tlb_shootrange(struct pmap *, vaddr_t, vaddr_t);
-void pmap_tlb_shoottlb(void);
+int pmap_tlb_shootpage(struct pmap *, vaddr_t);
+int pmap_tlb_shootrange(struct pmap *, vaddr_t, vaddr_t);
+int pmap_tlb_shoottlb(struct pmap *);
 #ifdef MULTIPROCESSOR
 void pmap_tlb_droppmap(struct pmap *);
-void pmap_tlb_shootwait(void);
+void pmap_tlb_shootwait(int);
 #else
-#define pmap_tlb_shootwait()
+#define pmap_tlb_shootwait(cpu) ((void)(cpu))
 #endif
 
 void pmap_prealloc_lowmem_ptp(void);
@@ -455,7 +512,7 @@ pmap_extract(struct pmap *pmap, vaddr_t va, paddr_t *pa)
 static __inline int
 pmap_is_active(struct pmap *pmap, struct cpu_info *ci)
 {
-	return (pmap == pmap_kernel() || ci->ci_curpmap == pmap);
+	return (pmap == pmap_kernel() || READ_ONCE(ci->ci_curpmap) == pmap);
 }
 
 static __inline int

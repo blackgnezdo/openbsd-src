@@ -227,6 +227,19 @@ itsa(struct trapframe *trapframe, struct cpu_info *ci, struct proc *p,
 	union sigval sv;
 	struct pcb *pcb;
 
+	/* Bypass pmap and VM fault resolution for a pinned user copy. */
+	if (ci->ci_inatomic != 0 && trapframe->badvaddr >= 0 &&
+	    (type == T_TLB_MOD || type == T_TLB_LD_MISS ||
+	    type == T_TLB_ST_MISS)) {
+		pcb = &p->p_addr->u_pcb;
+		onfault = pcb->pcb_onfault;
+		if (onfault == 0)
+			goto err;
+		pcb->pcb_onfault = 0;
+		trapframe->pc = onfault_table[onfault];
+		return;
+	}
+
 	switch (type) {
 	case T_TLB_MOD:
 		/* check for kernel address */
@@ -344,7 +357,8 @@ fault_common_no_miss:
 
 		onfault = pcb->pcb_onfault;
 		pcb->pcb_onfault = 0;
-		rv = uvm_fault(map, va, 0, access_type);
+		rv = uvm_fault(map, va,
+		    (type & T_USER) ? VM_FAULT_USER : 0, access_type);
 		pcb->pcb_onfault = onfault;
 
 		/*

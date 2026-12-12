@@ -20,11 +20,19 @@
 #define _SCSI_MPATHVAR_H
 
 struct mpath_group;
+struct mpath_dev;
 
+/*
+ * Locks used to protect struct members in struct mpath_ops:
+ *	I	immutable after initialization
+ */
 struct mpath_ops {
 	char	op_name[16];
 	int	(*op_checksense)(struct scsi_xfer *);
 	void	(*op_status)(struct scsi_link *);
+	/* [I] supported callbacks and path types */
+	u_int op_flags;
+#define MPATH_OPS_MP_SYMMETRIC 0x01 /* checksense never requests failover */
 };
 
 #define MPATH_SENSE_DECLINED	0 /* path driver declined to interpret sense */
@@ -34,6 +42,11 @@ struct mpath_ops {
 #define MPATH_S_ACTIVE		0
 #define MPATH_S_PASSIVE		1
 
+/*
+ * Locks used to protect struct members in struct mpath_path:
+ *	C	set during configuration and stable while in use
+ *	d	p_dev->d_mtx
+ */
 struct mpath_path {
 	/* the path driver must set these */
 	struct scsi_xshandler	 p_xsh;
@@ -44,6 +57,9 @@ struct mpath_path {
 	TAILQ_ENTRY(mpath_path)	 p_entry;
 	struct mpath_group	*p_group;
 	int			 p_state;
+	/* valid until path references drain */
+	struct mpath_dev	*p_dev;	/* [C] */
+	u_int p_closed, p_leases, p_waiters;	/* [d] */
 };
 
 int			 mpath_path_probe(struct scsi_link *);
@@ -51,6 +67,7 @@ int			 mpath_path_attach(struct mpath_path *, u_int,
 			    const struct mpath_ops *);
 void			 mpath_path_status(struct mpath_path *, int);
 int			 mpath_path_detach(struct mpath_path *);
+void			 mpath_path_join(struct mpath_path *);
 
 void			 mpath_start(struct mpath_path *, struct scsi_xfer *);
 

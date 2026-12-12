@@ -28,7 +28,7 @@
 .Os
 .Sh NAME
 .Nm vwaitforio
-.Nd wait for all outstanding asynchronous writes
+.Nd wait for all registered writes on a vnode
 .Sh SYNOPSIS
 .In sys/types.h
 .In sys/vnode.h
@@ -42,9 +42,10 @@
 .Sh DESCRIPTION
 The
 .Fn vwaitforio
-call sleeps until all asynchronous writes associated with the vnode
+call sleeps until all registered writes associated with the vnode
 .Fa vp
-finish.
+retire through
+.Xr vwakeup 9 .
 This is used by functions that need to make sure
 that the writes they initiated have completed.
 .Pp
@@ -59,16 +60,23 @@ The
 and
 .Fa slptimeo
 arguments indicate flags to be passed to
-.Xr tsleep_nsec 9 .
+.Xr msleep_nsec 9 .
 .Pp
-This function must be called at
-.Xr splbio 9 .
+The vnode's output mutex interlocks the count check with sleep and wakeup.
+The function provides its own interrupt protection and does not require
+the kernel lock.
+The caller must keep the vnode identity alive until the function returns.
 .Pp
-It may be important to ensure that no other process submits asynchronous
-writes while a process is waiting for I/O on this vnode.
+It may be important to ensure that no other process registers writes
+while a process is waiting for I/O on this vnode.
 Otherwise,
 .Fn vwaitforio
 may never return.
+.Pp
+A zero return means that no registered output remained when the count
+was checked.
+It does not prevent later output or replace the filesystem and VM ownership
+needed to settle cached pages.
 .Sh RETURN VALUES
 The
 .Fn vwaitforio
@@ -77,5 +85,7 @@ See
 .Xr tsleep 9
 for possible error returns.
 .Sh SEE ALSO
+.Xr mutex 9 ,
 .Xr tsleep 9 ,
-.Xr vnode 9
+.Xr vnode 9 ,
+.Xr vwakeup 9

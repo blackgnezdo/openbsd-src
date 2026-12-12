@@ -102,6 +102,9 @@ struct pmap {
 	struct mutex		pm_mtx;		/* lock on pmap */
 	struct pmap_statistics	pm_stats;	/* pmap statistics */
 	unsigned long		pm_cpus;	/* mask of CPUs using pmap */
+#ifdef MULTIPROCESSOR
+	unsigned long		pm_asnflush;	/* CPUs needing a new ASN */
+#endif
 	unsigned long		pm_needisync;	/* mask of CPUs needing isync */
 	struct pmap_asn_info	pm_asni[1];	/* ASN information */
 			/*	variable length		*/
@@ -175,6 +178,9 @@ extern	pt_entry_t *VPT;		/* Virtual Page Table */
 #define	pmap_map_direct(pg)	ALPHA_PHYS_TO_K0SEG(VM_PAGE_TO_PHYS(pg))
 #define	pmap_unmap_direct(va)	PHYS_TO_VM_PAGE(ALPHA_K0SEG_TO_PHYS((va)))
 #define	__HAVE_PMAP_DIRECT
+
+#define	__HAVE_PMAP_MPSAFE_FRAME_CLAIM
+#define	__HAVE_PMAP_MPSAFE_IO_COPY
 
 paddr_t vtophys(vaddr_t);
 

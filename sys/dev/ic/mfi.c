@@ -29,6 +29,8 @@
 #include <sys/pool.h>
 
 #include <machine/bus.h>
+#include <sys/bus_dma.h>
+#include <sys/atomic.h>
 
 #include <scsi/scsi_all.h>
 #include <scsi/scsi_disk.h>
@@ -70,6 +72,11 @@ const struct scsi_adapter mfi_pd_switch = {
 	mfi_pd_scsi_cmd, NULL, mfi_pd_scsi_probe, NULL, mfi_scsi_ioctl
 };
 
+#ifdef MPSTORAGE
+static void	mfi_mp_init(struct mfi_softc *);
+static int	mfi_dump(struct scsi_link *, uint64_t, caddr_t, size_t,
+		    u_int32_t);
+#endif
 void *		mfi_get_ccb(void *);
 void		mfi_put_ccb(void *, void *);
 void		mfi_scrub_ccb(struct mfi_ccb *);
@@ -193,9 +200,10 @@ mfi_get_ccb(void *cookie)
 {
 	struct mfi_softc	*sc = cookie;
 	struct mfi_ccb		*ccb;
+	int locked = !ISSET(sc->sc_iopool.flags, SCSI_IOPOOL_MPSAFE);
 
-	KERNEL_UNLOCK();
-
+	if (locked)
+		KERNEL_UNLOCK();
 	mtx_enter(&sc->sc_ccb_mtx);
 	ccb = SLIST_FIRST(&sc->sc_ccb_freeq);
 	if (ccb != NULL) {
@@ -203,9 +211,10 @@ mfi_get_ccb(void *cookie)
 		ccb->ccb_state = MFI_CCB_READY;
 	}
 	mtx_leave(&sc->sc_ccb_mtx);
+	if (locked)
+		KERNEL_LOCK();
 
 	DNPRINTF(MFI_D_CCB, "%s: mfi_get_ccb: %p\n", DEVNAME(sc), ccb);
-	KERNEL_LOCK();
 
 	return (ccb);
 }
@@ -215,20 +224,28 @@ mfi_put_ccb(void *cookie, void *io)
 {
 	struct mfi_softc	*sc = cookie;
 	struct mfi_ccb		*ccb = io;
+	int locked = !ISSET(sc->sc_iopool.flags, SCSI_IOPOOL_MPSAFE);
 
 	DNPRINTF(MFI_D_CCB, "%s: mfi_put_ccb: %p\n", DEVNAME(sc), ccb);
 
-	KERNEL_UNLOCK();
+	/* A polled timeout does not stop firmware access to the frame. */
+	if (ISSET(ccb->ccb_flags, MFI_CCB_F_TIMEOUT))
+		return;
+	if (locked)
+		KERNEL_UNLOCK();
 	mtx_enter(&sc->sc_ccb_mtx);
 	SLIST_INSERT_HEAD(&sc->sc_ccb_freeq, ccb, ccb_link);
 	mtx_leave(&sc->sc_ccb_mtx);
-	KERNEL_LOCK();
+	if (locked)
+		KERNEL_LOCK();
 }
 
 void
 mfi_scrub_ccb(struct mfi_ccb *ccb)
 {
 	struct mfi_frame_header	*hdr = &ccb->ccb_frame->mfr_header;
+
+	KASSERT(ccb->ccb_pollbuf == NULL);
 
 	hdr->mfh_cmd_status = 0x0;
 	hdr->mfh_flags = 0x0;
@@ -771,12 +788,22 @@ mfi_attach(struct mfi_softc *sc, enum mfi_iop iop)
 	for (i = 0; i < sc->sc_ld_cnt; i++)
 		sc->sc_ld[i].ld_present = 1;
 
+#ifdef MPSTORAGE
+	/* SKINNY posts through two registers and also shares its pool with PDs. */
+	if (sc->sc_intr_mpsafe && iop != MFI_IOP_SKINNY)
+		mfi_mp_init(sc);
+#endif
+
 	saa.saa_adapter = &mfi_switch;
 	saa.saa_adapter_softc = sc;
 	saa.saa_adapter_buswidth = sc->sc_info.mci_max_lds;
 	saa.saa_adapter_target = SDEV_NO_ADAPTER_TARGET;
 	saa.saa_luns = 1;
 	saa.saa_openings = sc->sc_max_cmds - 1;
+#ifdef MPSTORAGE
+	if (sc->sc_dump != NULL)
+		saa.saa_openings--;
+#endif
 	saa.saa_pool = &sc->sc_iopool;
 	saa.saa_quirks = saa.saa_flags = 0;
 	saa.saa_wwpn = saa.saa_wwnn = 0;
@@ -812,6 +839,155 @@ noframe:
 nopcq:
 	return (1);
 }
+
+#ifdef MPSTORAGE
+static struct scsi_xfer *
+mfi_io_xs(void *cookie, void *io)
+{
+	struct mfi_softc *sc = cookie;
+	struct mfi_ccb *ccb = io;
+
+	return &sc->sc_xs[ccb - sc->sc_ccb];
+}
+
+/*
+ * Keep the controller's last credit and a directly addressable frame for
+ * crash dumps. No allocation or access to the reply queue is then needed
+ * when another CPU has stopped in the SCSI pool.
+ */
+static void
+mfi_mp_init(struct mfi_softc *sc)
+{
+	struct mfi_mem *mm;
+	bus_addr_t addr;
+	int i;
+
+	if (sc->sc_max_cmds < 3 || !bus_dmatag_mpsafe(sc->sc_dmat, 0))
+		return;
+	for (i = 0; i < sc->sc_max_cmds; i++) {
+		if (!bus_dmamap_mpsafe(sc->sc_dmat, sc->sc_ccb[i].ccb_dmamap))
+			return;
+	}
+
+	/* Frame, sense and reply memory have permanent DMA mappings. */
+	if (!bus_dmamap_mpsafe_direct(sc->sc_dmat, MFIMEM_MAP(sc->sc_frames)) ||
+	    !bus_dmamap_mpsafe_direct(sc->sc_dmat, MFIMEM_MAP(sc->sc_sense)) ||
+	    !bus_dmamap_mpsafe_direct(sc->sc_dmat, MFIMEM_MAP(sc->sc_pcq)))
+		return;
+
+	mm = mfi_allocmem(sc, PAGE_SIZE + MAXPHYS);
+	if (mm == NULL)
+		return;
+	addr = MFIMEM_DVA(mm);
+	if ((addr & (MFI_FRAME_SIZE - 1)) != 0 ||
+	    addr > UINT32_MAX - (PAGE_SIZE + MAXPHYS - 1) ||
+	    !bus_dmamap_mpsafe_direct(sc->sc_dmat, MFIMEM_MAP(mm))) {
+		mfi_freemem(sc, mm);
+		return;
+	}
+
+	sc->sc_xs = mallocarray(sc->sc_max_cmds, sizeof(*sc->sc_xs),
+	    M_DEVBUF, M_NOWAIT);
+	if (sc->sc_xs == NULL) {
+		mfi_freemem(sc, mm);
+		return;
+	}
+
+	sc->sc_dump_ccb = mfi_get_ccb(sc);
+	if (sc->sc_dump_ccb == NULL) {
+		free(sc->sc_xs, M_DEVBUF, sc->sc_max_cmds * sizeof(*sc->sc_xs));
+		sc->sc_xs = NULL;
+		mfi_freemem(sc, mm);
+		return;
+	}
+
+	sc->sc_dump = mm;
+	sc->sc_iopool.io_dump = mfi_dump;
+	sc->sc_iopool.io_xs = mfi_io_xs;
+	sc->sc_iopool.flags |= SCSI_IOPOOL_MPSAFE | SCSI_IOPOOL_MPSAFE_SUBMIT |
+	    SCSI_IOPOOL_LEAF | SCSI_IOPOOL_MAPPED_BIO;
+}
+
+static int
+mfi_dump(struct scsi_link *link, uint64_t lba, caddr_t va, size_t size,
+    u_int32_t sectorsize)
+{
+	struct mfi_softc *sc = link->bus->sb_adapter_softc;
+	struct mfi_mem *mm = sc->sc_dump;
+	struct mfi_io_frame *io = MFIMEM_KVA(mm);
+	struct mfi_frame_header *hdr = &io->mif_header;
+	bus_addr_t addr = MFIMEM_DVA(mm);
+	struct mfi_ccb *ccb = sc->sc_dump_ccb;
+	size_t n;
+	int t, error = 0;
+
+	if (link->bus->sb_adapter != &mfi_switch || link->lun != 0 ||
+	    link->target >= nitems(sc->sc_ld) ||
+	    !sc->sc_ld[link->target].ld_present)
+		return ENXIO;
+	if (sectorsize == 0 || sectorsize > MAXPHYS ||
+	    MAXPHYS % sectorsize || size % sectorsize ||
+	    (size != 0 && (size / sectorsize - 1) > UINT64_MAX - lba))
+		return EINVAL;
+
+	if (atomic_cas_uint(&sc->sc_dump_busy, 0, 1) != 0)
+		return EBUSY;
+
+	while (size != 0) {
+		n = MIN(size, MAXPHYS);
+		memset(io, 0, MFI_FRAME_SIZE);
+		hdr->mfh_cmd = MFI_CMD_LD_WRITE;
+		hdr->mfh_target_id = link->target;
+		hdr->mfh_cmd_status = 0xff;
+		hdr->mfh_context = ccb->ccb_frame->mfr_header.mfh_context;
+		hdr->mfh_flags = htole16(MFI_FRAME_DONT_POST_IN_REPLY_QUEUE |
+		    MFI_FRAME_DIR_WRITE | MFI_FRAME_SGL32);
+		hdr->mfh_sg_count = 1;
+		hdr->mfh_sense_len = MFI_SENSE_SIZE;
+		hdr->mfh_data_len = htole32(n / sectorsize);
+		io->mif_sense_addr = htole64(addr + MFI_FRAME_SIZE);
+		io->mif_lba = htole64(lba);
+		io->mif_sgl.sg32[0].addr = htole32(addr + PAGE_SIZE);
+		io->mif_sgl.sg32[0].len = htole32(n);
+
+		memcpy((caddr_t)io + PAGE_SIZE, va, n);
+		bus_dmamap_sync(sc->sc_dmat, MFIMEM_MAP(mm), PAGE_SIZE, n,
+		    BUS_DMASYNC_PREWRITE);
+		ccb->ccb_pframe = addr;
+		ccb->ccb_extra_frames = 0;
+		bus_dmamap_sync(sc->sc_dmat, MFIMEM_MAP(mm), 0, PAGE_SIZE,
+		    BUS_DMASYNC_PREREAD | BUS_DMASYNC_PREWRITE);
+		/* These controllers post one complete frame address in one store. */
+		mfi_post(sc, ccb);
+
+		for (t = 0; t < 5000; t++) {
+			delay(1000);
+			bus_dmamap_sync(sc->sc_dmat, MFIMEM_MAP(mm), 0,
+			    PAGE_SIZE, BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
+			if (READ_ONCE(hdr->mfh_cmd_status) != 0xff)
+				break;
+			bus_dmamap_sync(sc->sc_dmat, MFIMEM_MAP(mm), 0,
+			    PAGE_SIZE, BUS_DMASYNC_PREREAD | BUS_DMASYNC_PREWRITE);
+		}
+		/* Firmware may still read the frame after a timeout. */
+		if (t == 5000)
+			return ETIMEDOUT;
+		bus_dmamap_sync(sc->sc_dmat, MFIMEM_MAP(mm), PAGE_SIZE, n,
+		    BUS_DMASYNC_POSTWRITE);
+		if (hdr->mfh_cmd_status != MFI_STAT_OK) {
+			error = EIO;
+			break;
+		}
+
+		va += n;
+		size -= n;
+		lba += n / sectorsize;
+	}
+
+	atomic_swap_uint(&sc->sc_dump_busy, 0);
+	return error;
+}
+#endif
 
 int
 mfi_syspd(struct mfi_softc *sc)
@@ -878,7 +1054,7 @@ void
 mfi_poll(struct mfi_softc *sc, struct mfi_ccb *ccb)
 {
 	struct mfi_frame_header *hdr;
-	int to = 0;
+	int to = 5000;
 
 	DNPRINTF(MFI_D_CMD, "%s: mfi_poll\n", DEVNAME(sc));
 
@@ -895,13 +1071,22 @@ mfi_poll(struct mfi_softc *sc, struct mfi_ccb *ccb)
 		    ccb->ccb_pframe_offset, sc->sc_frames_size,
 		    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
 
-		if (hdr->mfh_cmd_status != 0xff)
+		if (READ_ONCE(hdr->mfh_cmd_status) != 0xff)
 			break;
 
-		if (to++ > 5000) {
+		if (to > 0 && --to == 0) {
 			printf("%s: timeout on ccb %d\n", DEVNAME(sc),
 			    hdr->mfh_context);
 			ccb->ccb_flags |= MFI_CCB_F_ERR;
+			if (ISSET(sc->sc_iopool.flags, SCSI_IOPOOL_MPSAFE)) {
+				/*
+				 * No reply will be posted. Keep the frame and data
+				 * until reboot.
+				 */
+				ccb->ccb_flags |= MFI_CCB_F_TIMEOUT;
+				ccb->ccb_done(sc, ccb);
+				return;
+			}
 			break;
 		}
 
@@ -1042,7 +1227,7 @@ mfi_scsi_io(struct mfi_softc *sc, struct mfi_ccb *ccb,
 	ccb->ccb_cookie = xs;
 	ccb->ccb_frame_size = MFI_IO_FRAME_SIZE;
 	ccb->ccb_sgl = &io->mif_sgl;
-	ccb->ccb_data = xs->data;
+	ccb->ccb_data = ccb->ccb_pollbuf != NULL ? ccb->ccb_pollbuf : xs->data;
 	ccb->ccb_len = xs->datalen;
 
 	if (mfi_create_sgl(sc, ccb, (xs->flags & SCSI_NOSLEEP) ?
@@ -1060,6 +1245,14 @@ mfi_scsi_xs_done(struct mfi_softc *sc, struct mfi_ccb *ccb)
 
 	DNPRINTF(MFI_D_INTR, "%s: mfi_scsi_xs_done %p %p\n",
 	    DEVNAME(sc), ccb, ccb->ccb_frame);
+
+	if (ISSET(ccb->ccb_flags, MFI_CCB_F_TIMEOUT)) {
+		/* Firmware may still execute the command. Do not retry it. */
+		xs->error = XS_DRIVER_STUFFUP;
+		xs->resid = xs->datalen;
+		scsi_done(xs);
+		return;
+	}
 
 	switch (hdr->mfh_cmd_status) {
 	case MFI_STAT_OK:
@@ -1096,9 +1289,14 @@ mfi_scsi_xs_done(struct mfi_softc *sc, struct mfi_ccb *ccb)
 		break;
 	}
 
-	KERNEL_LOCK();
+	if (ccb->ccb_pollbuf != NULL) {
+		if (ISSET(xs->flags, SCSI_DATA_IN) &&
+		    (xs->error == XS_NOERROR || xs->error == XS_SENSE))
+			memcpy(xs->data, ccb->ccb_pollbuf, xs->datalen - xs->resid);
+		dma_free(ccb->ccb_pollbuf, xs->datalen);
+		ccb->ccb_pollbuf = NULL;
+	}
 	scsi_done(xs);
-	KERNEL_UNLOCK();
 }
 
 int
@@ -1136,7 +1334,8 @@ mfi_scsi_ld(struct mfi_softc *sc, struct mfi_ccb *ccb, struct scsi_xfer *xs)
 		ccb->ccb_direction = MFI_DATA_NONE;
 
 	if (xs->data) {
-		ccb->ccb_data = xs->data;
+		ccb->ccb_data = ccb->ccb_pollbuf != NULL ?
+		    ccb->ccb_pollbuf : xs->data;
 		ccb->ccb_len = xs->datalen;
 
 		if (mfi_create_sgl(sc, ccb, (xs->flags & SCSI_NOSLEEP) ?
@@ -1160,11 +1359,13 @@ mfi_scsi_cmd(struct scsi_xfer *xs)
 	uint32_t		blockcnt;
 	uint8_t			target = link->target;
 	union mfi_mbox		mbox;
+	int			locked = !ISSET(xs->flags, SCSI_MPSAFE_SUBMIT);
 
 	DNPRINTF(MFI_D_CMD, "%s: mfi_scsi_cmd opcode: %#x\n",
 	    DEVNAME(sc), xs->cmd.opcode);
 
-	KERNEL_UNLOCK();
+	if (locked)
+		KERNEL_UNLOCK();
 
 	if (!sc->sc_ld[target].ld_present) {
 		DNPRINTF(MFI_D_CMD, "%s: invalid target %d\n",
@@ -1175,6 +1376,18 @@ mfi_scsi_cmd(struct scsi_xfer *xs)
 	mfi_scrub_ccb(ccb);
 
 	xs->error = XS_NOERROR;
+	if (xs->cmd.opcode == SYNCHRONIZE_CACHE && xs->datalen != 0)
+		goto stuffup;
+	if (ISSET(sc->sc_iopool.flags, SCSI_IOPOOL_MPSAFE) &&
+	    ISSET(xs->flags, SCSI_POLL) && xs->datalen != 0) {
+		ccb->ccb_pollbuf = dma_alloc(xs->datalen, PR_NOWAIT | PR_ZERO);
+		if (ccb->ccb_pollbuf == NULL) {
+			xs->error = XS_BUSY;
+			goto complete;
+		}
+		if (ISSET(xs->flags, SCSI_DATA_OUT))
+			memcpy(ccb->ccb_pollbuf, xs->data, xs->datalen);
+	}
 
 	switch (xs->cmd.opcode) {
 	/* IO path */
@@ -1228,13 +1441,21 @@ mfi_scsi_cmd(struct scsi_xfer *xs)
 	else
 		mfi_start(sc, ccb);
 
-	KERNEL_LOCK();
+	if (locked)
+		KERNEL_LOCK();
 	return;
 
 stuffup:
+	if (ccb->ccb_pollbuf != NULL) {
+		dma_free(ccb->ccb_pollbuf, xs->datalen);
+		ccb->ccb_pollbuf = NULL;
+	}
 	xs->error = XS_DRIVER_STUFFUP;
 complete:
-	KERNEL_LOCK();
+	if (xs->error != XS_NOERROR)
+		xs->resid = xs->datalen;
+	if (locked)
+		KERNEL_LOCK();
 	scsi_done(xs);
 }
 
@@ -1382,6 +1603,13 @@ mfi_do_mgmt(struct mfi_softc *sc, struct mfi_ccb *ccb, uint32_t opc,
 		mfi_poll(sc, ccb);
 	} else
 		mfi_exec(sc, ccb);
+
+	if (ISSET(ccb->ccb_flags, MFI_CCB_F_TIMEOUT)) {
+		/* Firmware still has the frame and its private DMA buffer. */
+		dma_buf = NULL;
+		rv = ETIMEDOUT;
+		goto done;
+	}
 
 	if (dcmd->mdf_header.mfh_cmd_status != MFI_STAT_OK) {
 		if (dcmd->mdf_header.mfh_cmd_status == MFI_STAT_WRONG_STATE)

@@ -130,8 +130,18 @@ mfi_pci_attach(struct device *parent, struct device *self, void *aux)
 	}
 	printf(": %s\n", pci_intr_string(pa->pa_pc, ih));
 
-	sc->sc_ih = pci_intr_establish(pa->pa_pc, ih, IPL_BIO | IPL_MPSAFE,
-	    mfi_intr, sc, sc->sc_dev.dv_xname);
+#ifdef MPSTORAGE
+	if (pci_intr_mpsafe(pa->pa_pc, ih)) {
+		sc->sc_ih = pci_intr_establish(pa->pa_pc, ih,
+		    IPL_BIO | IPL_MPSAFE | IPL_STORAGE, mfi_intr, sc,
+		    sc->sc_dev.dv_xname);
+		if (sc->sc_ih != NULL)
+			sc->sc_intr_mpsafe = 1;
+	}
+#endif
+	if (sc->sc_ih == NULL)
+		sc->sc_ih = pci_intr_establish(pa->pa_pc, ih,
+		    IPL_BIO | IPL_MPSAFE, mfi_intr, sc, sc->sc_dev.dv_xname);
 	if (!sc->sc_ih) {
 		printf("%s: can't establish interrupt\n", DEVNAME(sc));
 		goto unmap;

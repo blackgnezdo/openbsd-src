@@ -29,6 +29,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/atomic.h>
 #include <sys/systm.h>
 #include <sys/lock.h>
 #include <sys/malloc.h>
@@ -82,7 +83,7 @@ struct pool		ufsdirhash_pool;
 /* Dirhash list; recently-used entries are near the tail. */
 TAILQ_HEAD(, dirhash) ufsdirhash_list = TAILQ_HEAD_INITIALIZER(ufsdirhash_list);
 
-/* Protects: ufsdirhash_list, `dh_list' field, ufs_dirhashmem. */
+/* The dirhash list lock protects list membership, scores and memory use. */
 struct rwlock		ufsdirhash_mtx;
 
 /*
@@ -111,17 +112,24 @@ ufsdirhash_build(struct inode *ip)
 
 	/* Check if we can/should use dirhash. */
 	if (ip->i_dirhash == NULL) {
-		if (DIP(ip, size) < ufs_mindirhashsize)
+		if (DIP(ip, size) < atomic_load_int(&ufs_mindirhashsize))
 			return (-1);
 	} else {
 		/* Hash exists, but sysctls could have changed. */
-		if (DIP(ip, size) < ufs_mindirhashsize ||
-		    ufs_dirhashmem > ufs_dirhashmaxmem) {
+		if (DIP(ip, size) < atomic_load_int(&ufs_mindirhashsize) ||
+		    atomic_load_int(&ufs_dirhashmem) >
+		    atomic_load_int(&ufs_dirhashmaxmem)) {
 			ufsdirhash_free(ip);
 			return (-1);
 		}
-		/* Check if hash exists and is intact (note: unlocked read). */
-		if (ip->i_dirhash->dh_hash != NULL)
+		/*
+		 * The inode lock protects the descriptor. The hash lock
+		 * excludes recycling.
+		 */
+		DIRHASH_LOCK(ip->i_dirhash);
+		i = ip->i_dirhash->dh_hash != NULL;
+		DIRHASH_UNLOCK(ip->i_dirhash);
+		if (i)
 			return (0);
 		/* Free the old, recycled hash and build a new one. */
 		ufsdirhash_free(ip);
@@ -145,9 +153,10 @@ ufsdirhash_build(struct inode *ip)
 	    narrays * DH_NBLKOFF * sizeof(**dh->dh_hash) +
 	    nblocks * sizeof(*dh->dh_blkfree);
 	DIRHASHLIST_LOCK();
-	if (memreqd + ufs_dirhashmem > ufs_dirhashmaxmem) {
+	if (memreqd > (int)atomic_load_int(&ufs_dirhashmaxmem) -
+	    ufs_dirhashmem) {
 		DIRHASHLIST_UNLOCK();
-		if (memreqd > ufs_dirhashmaxmem / 2)
+		if (memreqd > (int)atomic_load_int(&ufs_dirhashmaxmem) / 2)
 			return (-1);
 
 		/* Try to free some space. */
@@ -155,7 +164,7 @@ ufsdirhash_build(struct inode *ip)
 			return (-1);
 		/* Enough was freed, and list has been locked. */
 	}
-	ufs_dirhashmem += memreqd;
+	atomic_store_int(&ufs_dirhashmem, ufs_dirhashmem + memreqd);
 	DIRHASHLIST_UNLOCK();
 
 	/*
@@ -165,7 +174,7 @@ ufsdirhash_build(struct inode *ip)
 	dh = malloc(sizeof(*dh), M_DIRHASH, M_NOWAIT|M_ZERO);
 	if (dh == NULL) {
 		DIRHASHLIST_LOCK();
-		ufs_dirhashmem -= memreqd;
+		atomic_store_int(&ufs_dirhashmem, ufs_dirhashmem - memreqd);
 		DIRHASHLIST_UNLOCK();
 		return (-1);
 	}
@@ -250,7 +259,7 @@ fail:
 	free(dh, M_DIRHASH, sizeof(*dh));
 	ip->i_dirhash = NULL;
 	DIRHASHLIST_LOCK();
-	ufs_dirhashmem -= memreqd;
+	atomic_store_int(&ufs_dirhashmem, ufs_dirhashmem - memreqd);
 	DIRHASHLIST_UNLOCK();
 	return (-1);
 }
@@ -291,7 +300,7 @@ ufsdirhash_free(struct inode *ip)
 	ip->i_dirhash = NULL;
 
 	DIRHASHLIST_LOCK();
-	ufs_dirhashmem -= mem;
+	atomic_store_int(&ufs_dirhashmem, ufs_dirhashmem - mem);
 	DIRHASHLIST_UNLOCK();
 }
 
@@ -320,44 +329,28 @@ ufsdirhash_lookup(struct inode *ip, char *name, int namelen, doff_t *offp,
 	if ((dh = ip->i_dirhash) == NULL)
 		return (EJUSTRETURN);
 	/*
-	 * Move this dirhash towards the end of the list if it has a
-	 * score higher than the next entry, and acquire the dh_mtx.
-	 * Optimise the case where it's already the last by performing
-	 * an unlocked read of the TAILQ_NEXT pointer.
-	 *
-	 * In both cases, end up holding just dh_mtx.
+	 * Move this dirhash one place towards the tail of the list if
+	 * its new score will exceed that of the next entry. Take the
+	 * list lock before the hash lock and keep only the hash lock
+	 * for the lookup.
 	 */
-	if (TAILQ_NEXT(dh, dh_list) != NULL) {
-		DIRHASHLIST_LOCK();
-		DIRHASH_LOCK(dh);
-		/*
-		 * If the new score will be greater than that of the next
-		 * entry, then move this entry past it. With both mutexes
-		 * held, dh_next won't go away, but its dh_score could
-		 * change; that's not important since it is just a hint.
-		 */
-		if (dh->dh_hash != NULL &&
-		    (dh_next = TAILQ_NEXT(dh, dh_list)) != NULL &&
-		    dh->dh_score >= dh_next->dh_score) {
-			DIRHASH_ASSERT(dh->dh_onlist, ("dirhash: not on list"));
-			TAILQ_REMOVE(&ufsdirhash_list, dh, dh_list);
-			TAILQ_INSERT_AFTER(&ufsdirhash_list, dh_next, dh,
-			    dh_list);
-		}
-		DIRHASHLIST_UNLOCK();
-	} else {
-		/* Already the last, though that could change as we wait. */
-		DIRHASH_LOCK(dh);
+	DIRHASHLIST_LOCK();
+	DIRHASH_LOCK(dh);
+	if (dh->dh_hash != NULL &&
+	    (dh_next = TAILQ_NEXT(dh, dh_list)) != NULL &&
+	    dh->dh_score >= dh_next->dh_score) {
+		DIRHASH_ASSERT(dh->dh_onlist, ("dirhash: not on list"));
+		TAILQ_REMOVE(&ufsdirhash_list, dh, dh_list);
+		TAILQ_INSERT_AFTER(&ufsdirhash_list, dh_next, dh, dh_list);
 	}
+	if (dh->dh_hash != NULL && dh->dh_score < DH_SCOREMAX)
+		dh->dh_score++;
+	DIRHASHLIST_UNLOCK();
 	if (dh->dh_hash == NULL) {
 		DIRHASH_UNLOCK(dh);
 		ufsdirhash_free(ip);
 		return (EJUSTRETURN);
 	}
-
-	/* Update the score. */
-	if (dh->dh_score < DH_SCOREMAX)
-		dh->dh_score++;
 
 	vp = ip->i_vnode;
 	bmask = VFSTOUFS(vp->v_mount)->um_mountp->mnt_stat.f_iosize - 1;
@@ -426,10 +419,15 @@ restart:
 				*prevoffp = prevoff;
 			}
 
-			/* Check for sequential access, and update offset. */
+			/*
+			 * The inode retains the descriptor
+			 * across the buffer read.
+			 */
+			DIRHASH_LOCK(dh);
 			if (dh->dh_seqopt == 0 && dh->dh_seqoff == offset)
 				dh->dh_seqopt = 1;
 			dh->dh_seqoff = offset + DIRSIZ(dp);
+			DIRHASH_UNLOCK(dh);
 
 			*bpp = bp;
 			*offp = offset;
@@ -795,7 +793,7 @@ ufsdirhash_checkblock(struct inode *ip, char *buf, doff_t offset)
 	struct direct *dp;
 	int block, ffslot, i, nfree;
 
-	if (!ufs_dirhashcheck)
+	if (!READ_ONCE(ufs_dirhashcheck))
 		return;
 	if ((dh = ip->i_dirhash) == NULL)
 		return;
@@ -998,7 +996,8 @@ ufsdirhash_recycle(int wanted)
 	int i, mem, narrays, nblk;
 
 	DIRHASHLIST_LOCK();
-	while (wanted + ufs_dirhashmem > ufs_dirhashmaxmem) {
+	while (wanted > (int)atomic_load_int(&ufs_dirhashmaxmem) -
+	    ufs_dirhashmem) {
 		/* Find a dirhash, and lock it. */
 		if ((dh = TAILQ_FIRST(&ufsdirhash_list)) == NULL) {
 			DIRHASHLIST_UNLOCK();
@@ -1037,7 +1036,7 @@ ufsdirhash_recycle(int wanted)
 
 		/* Account for the returned memory, and repeat if necessary. */
 		DIRHASHLIST_LOCK();
-		ufs_dirhashmem -= mem;
+		atomic_store_int(&ufs_dirhashmem, ufs_dirhashmem - mem);
 	}
 	/* Success; return with list locked. */
 	return (0);

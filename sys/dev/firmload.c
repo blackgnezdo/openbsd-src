@@ -37,6 +37,9 @@ loadfirmware(const char *name, u_char **bufp, size_t *buflen)
 	struct uio uio;
 	struct vattr va;
 	int error;
+#ifdef UPC
+	struct vn_io_guard guard = { 0 };
+#endif
 
 	if (!rootvp || !vcount(rootvp))
 		return (EIO);
@@ -72,6 +75,11 @@ loadfirmware(const char *name, u_char **bufp, size_t *buflen)
 #endif
 	if (error)
 		goto err;
+#ifdef UPC
+	/* The vnode I/O lock spans the size check and the firmware read. */
+	if ((error = vn_io_enter(nid.ni_vp, 1, &guard)) != 0)
+		goto fail;
+#endif
 	error = VOP_GETATTR(nid.ni_vp, &va, p->p_ucred, p);
 	if (error)
 		goto fail;
@@ -100,6 +108,8 @@ loadfirmware(const char *name, u_char **bufp, size_t *buflen)
 	uio.uio_procp = p;
 
 	error = VOP_READ(nid.ni_vp, &uio, 0, p->p_ucred);
+	if (error == 0 && uio.uio_resid != 0)
+		error = EIO;
 
 	if (error == 0) {
 		*bufp = ptr;
@@ -108,6 +118,9 @@ loadfirmware(const char *name, u_char **bufp, size_t *buflen)
 		free(ptr, M_DEVBUF, va.va_size);
 
 fail:
+#ifdef UPC
+	vn_io_leave(&guard);
+#endif
 	vput(nid.ni_vp);
 err:
 	free(path, M_TEMP, MAXPATHLEN);

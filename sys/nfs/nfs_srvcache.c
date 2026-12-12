@@ -47,6 +47,7 @@
 #include <sys/malloc.h>
 #include <sys/socket.h>
 #include <sys/queue.h>
+#include <sys/rwlock.h>
 
 #include <crypto/siphash.h>
 
@@ -56,23 +57,20 @@
 #include <nfs/nfsrvcache.h>
 #include <nfs/nfs_var.h>
 
-extern struct nfsstats nfsstats;
 extern const int nfsv2_procid[NFS_NPROCS];
-long numnfsrvcache, desirednfsrvcache = NFSRVCACHESIZ;
+/* The lock protects both lists and all entries, including saved replies. */
+static struct rwlock nfsrv_cache_lock = RWLOCK_INITIALIZER("nfsrc");
+static long numnfsrvcache, desirednfsrvcache = NFSRVCACHESIZ;
 
-struct nfsrvcache	*nfsrv_lookupcache(struct nfsrv_descript *);
-void			 nfsrv_cleanentry(struct nfsrvcache *);
+static struct nfsrvcache *nfsrv_lookupcache(struct nfsrv_descript *);
 
-LIST_HEAD(nfsrvhash, nfsrvcache) *nfsrvhashtbl;
-SIPHASH_KEY nfsrvhashkey;
-TAILQ_HEAD(nfsrvlru, nfsrvcache) nfsrvlruhead =
+static LIST_HEAD(nfsrvhash, nfsrvcache) *nfsrvhashtbl;
+static SIPHASH_KEY nfsrvhashkey;
+static TAILQ_HEAD(nfsrvlru, nfsrvcache) nfsrvlruhead =
     TAILQ_HEAD_INITIALIZER(nfsrvlruhead);
-u_long nfsrvhash;
+static u_long nfsrvhash;
 #define	NFSRCHASH(xid) \
     (&nfsrvhashtbl[SipHash24(&nfsrvhashkey, &(xid), sizeof(xid)) & nfsrvhash])
-
-#define	NETFAMILY(rp)	\
-	(((rp)->rc_flag & RC_INETADDR) ? AF_INET : AF_UNSPEC)
 
 /* Array that defines which nfs rpc's are nonidempotent */
 static const int nonidempotent[NFS_NPROCS] = {
@@ -88,16 +86,13 @@ static const int nfsv2_repstat[NFS_NPROCS] = {
 	0, 0
 };
 
-void
+static void
 nfsrv_cleanentry(struct nfsrvcache *rp)
 {
-	if ((rp->rc_flag & RC_REPMBUF) != 0)
+	rw_assert_wrlock(&nfsrv_cache_lock);
+	if (rp->rc_flag & RC_REPMBUF)
 		m_freem(rp->rc_reply);
-
-	if ((rp->rc_flag & RC_NAM) != 0)
-		m_free(rp->rc_nam);
-
-	rp->rc_flag &= ~(RC_REPSTATUS|RC_REPMBUF);
+	rp->rc_flag = 0;
 }
 
 /* Initialize the server request cache list */
@@ -110,187 +105,155 @@ nfsrv_initcache(void)
 }
 
 /*
- * Look for the request in the cache
- * If found then
- *    return action and optionally reply
- * else
- *    insert it in the cache
+ * Look for the request in the cache. Do not cache requests on reliable
+ * transports. Move a matching entry to the end of the LRU list.
  *
- * The rules are as follows:
- * - if in progress, return DROP request
- * - if completed within DELAY of the current time, return DROP it
- * - if completed a longer time ago return REPLY if the reply was cached or
- *   return DOIT
- * Update/add new request at end of lru list
+ * Return RC_DROPIT if the request is in progress. If it has completed,
+ * return RC_REPLY with the saved reply or RC_DOIT to run it again when
+ * no reply was saved.
+ *
+ * On a miss, allocate an entry or reuse the oldest completed entry.
+ * Mark the entry in progress before returning RC_DOIT for a datagram.
+ * If all entries are busy, return RC_DROPIT and let the client retransmit
+ * instead of waiting for another RPC while holding the cache lock.
  */
 int
 nfsrv_getcache(struct nfsrv_descript *nd, struct nfssvc_sock *slp,
     struct mbuf **repp)
 {
-	struct nfsrvhash *hash;
 	struct nfsrvcache *rp;
-	struct mbuf *mb;
-	struct sockaddr_in *saddr;
-	int ret;
+	struct sockaddr_in *sin;
+	int ret, status;
 
-	/*
-	 * Don't cache recent requests for reliable transport protocols.
-	 * (Maybe we should for the case of a reconnect, but..)
-	 */
-	if (!nd->nd_nam2)
-		return (RC_DOIT);
+	if (nd->nd_nam2 == NULL)
+		return RC_DOIT;
 
+	rw_enter_write(&nfsrv_cache_lock);
 	rp = nfsrv_lookupcache(nd);
-	if (rp) {
-		/* If not at end of LRU chain, move it there */
-		if (TAILQ_NEXT(rp, rc_lru)) {
-			TAILQ_REMOVE(&nfsrvlruhead, rp, rc_lru);
-			TAILQ_INSERT_TAIL(&nfsrvlruhead, rp, rc_lru);
-		}
-		if (rp->rc_state == RC_UNUSED)
-			panic("nfsrv cache");
+	if (rp != NULL) {
+		TAILQ_REMOVE(&nfsrvlruhead, rp, rc_lru);
+		TAILQ_INSERT_TAIL(&nfsrvlruhead, rp, rc_lru);
 		if (rp->rc_state == RC_INPROG) {
-			nfsstats.srvcache_inproghits++;
+			NFSSTAT_INC(srvcache_inproghits);
 			ret = RC_DROPIT;
 		} else if (rp->rc_flag & RC_REPSTATUS) {
-			nfsstats.srvcache_nonidemdonehits++;
-			nfs_rephead(0, nd, slp, rp->rc_status, repp, &mb);
-			ret = RC_REPLY;
+			NFSSTAT_INC(srvcache_nonidemdonehits);
+			status = rp->rc_status;
+			rw_exit_write(&nfsrv_cache_lock);
+			nfs_rephead(0, nd, slp, status, repp, NULL);
+			return RC_REPLY;
 		} else if (rp->rc_flag & RC_REPMBUF) {
-			nfsstats.srvcache_nonidemdonehits++;
+			NFSSTAT_INC(srvcache_nonidemdonehits);
 			*repp = m_copym(rp->rc_reply, 0, M_COPYALL, M_WAIT);
 			ret = RC_REPLY;
 		} else {
-			nfsstats.srvcache_idemdonehits++;
+			NFSSTAT_INC(srvcache_idemdonehits);
 			rp->rc_state = RC_INPROG;
 			ret = RC_DOIT;
 		}
-		rp->rc_flag &= ~RC_LOCKED;
-		if (rp->rc_flag & RC_WANTED) {
-			rp->rc_flag &= ~RC_WANTED;
-			wakeup(rp);
-		}
-		return (ret);
+		rw_exit_write(&nfsrv_cache_lock);
+		return ret;
 	}
 
-	nfsstats.srvcache_misses++;
+	NFSSTAT_INC(srvcache_misses);
 	if (numnfsrvcache < desirednfsrvcache) {
-		rp = malloc(sizeof(*rp), M_NFSD, M_WAITOK|M_ZERO);
+		rp = malloc(sizeof(*rp), M_NFSD, M_WAITOK | M_ZERO);
 		numnfsrvcache++;
-		rp->rc_flag = RC_LOCKED;
 	} else {
-		rp = TAILQ_FIRST(&nfsrvlruhead);
-		while ((rp->rc_flag & RC_LOCKED) != 0) {
-			rp->rc_flag |= RC_WANTED;
-			tsleep_nsec(rp, PZERO-1, "nfsrc", INFSLP);
-			rp = TAILQ_FIRST(&nfsrvlruhead);
+		TAILQ_FOREACH(rp, &nfsrvlruhead, rc_lru) {
+			if (rp->rc_state == RC_DONE)
+				break;
 		}
-		rp->rc_flag |= RC_LOCKED;
+		if (rp == NULL) {
+			rw_exit_write(&nfsrv_cache_lock);
+			return RC_DROPIT;
+		}
 		LIST_REMOVE(rp, rc_hash);
 		TAILQ_REMOVE(&nfsrvlruhead, rp, rc_lru);
 		nfsrv_cleanentry(rp);
-		rp->rc_flag &= (RC_LOCKED | RC_WANTED);
 	}
-	TAILQ_INSERT_TAIL(&nfsrvlruhead, rp, rc_lru);
+
+	/* The server accepts only IPv4 datagram sockets. */
+	sin = mtod(nd->nd_nam, struct sockaddr_in *);
+	rp->rc_inetaddr = sin->sin_addr.s_addr;
 	rp->rc_state = RC_INPROG;
 	rp->rc_xid = nd->nd_retxid;
-	saddr = mtod(nd->nd_nam, struct sockaddr_in *);
-	switch (saddr->sin_family) {
-	case AF_INET:
-		rp->rc_flag |= RC_INETADDR;
-		rp->rc_inetaddr = saddr->sin_addr.s_addr;
-		break;
-	default:
-		rp->rc_flag |= RC_NAM;
-		rp->rc_nam = m_copym(nd->nd_nam, 0, M_COPYALL, M_WAIT);
-		break;
-	}
 	rp->rc_proc = nd->nd_procnum;
-	hash = NFSRCHASH(nd->nd_retxid);
-	LIST_INSERT_HEAD(hash, rp, rc_hash);
-	rp->rc_flag &= ~RC_LOCKED;
-	if (rp->rc_flag & RC_WANTED) {
-		rp->rc_flag &= ~RC_WANTED;
-		wakeup(rp);
-	}
-	return (RC_DOIT);
+	TAILQ_INSERT_TAIL(&nfsrvlruhead, rp, rc_lru);
+	LIST_INSERT_HEAD(NFSRCHASH(nd->nd_retxid), rp, rc_hash);
+	rw_exit_write(&nfsrv_cache_lock);
+	return RC_DOIT;
 }
 
-/* Update a request cache entry after the rpc has been done */
+/*
+ * Save a valid reply for a non-idempotent RPC before marking the
+ * request complete. Some NFSv2 replies need only the status. For
+ * the others, make a private copy of the reply before taking the lock.
+ */
 void
 nfsrv_updatecache(struct nfsrv_descript *nd, int repvalid,
     struct mbuf *repmbuf)
 {
 	struct nfsrvcache *rp;
+	struct mbuf *reply = NULL;
+	int status = 0;
 
-	if (!nd->nd_nam2)
+	if (nd->nd_nam2 == NULL)
 		return;
 
-	rp = nfsrv_lookupcache(nd);
-	if (rp) {
-		nfsrv_cleanentry(rp);
-		rp->rc_state = RC_DONE;
-		/*
-		 * If we have a valid reply update status and save
-		 * the reply for non-idempotent rpc's.
-		 */
-		if (repvalid && nonidempotent[nd->nd_procnum]) {
-			if ((nd->nd_flag & ND_NFSV3) == 0 &&
-			  nfsv2_repstat[nfsv2_procid[nd->nd_procnum]]) {
-				rp->rc_status = nd->nd_repstat;
-				rp->rc_flag |= RC_REPSTATUS;
-			} else {
-				rp->rc_reply = m_copym(repmbuf, 0, M_COPYALL,
-				    M_WAIT);
-				rp->rc_flag |= RC_REPMBUF;
-			}
-		}
-		rp->rc_flag &= ~RC_LOCKED;
-		if (rp->rc_flag & RC_WANTED) {
-			rp->rc_flag &= ~RC_WANTED;
-			wakeup(rp);
-		}
-		return;
+	if (repvalid && nonidempotent[nd->nd_procnum]) {
+		if (!(nd->nd_flag & ND_NFSV3) &&
+		    nfsv2_repstat[nfsv2_procid[nd->nd_procnum]])
+			status = 1;
+		else
+			reply = m_copym(repmbuf, 0, M_COPYALL, M_WAIT);
 	}
+
+	rw_enter_write(&nfsrv_cache_lock);
+	rp = nfsrv_lookupcache(nd);
+	KASSERT(rp != NULL && rp->rc_state == RC_INPROG);
+	if (status) {
+		rp->rc_status = nd->nd_repstat;
+		rp->rc_flag = RC_REPSTATUS;
+	} else if (reply != NULL) {
+		rp->rc_reply = reply;
+		rp->rc_flag = RC_REPMBUF;
+	}
+	rp->rc_state = RC_DONE;
+	rw_exit_write(&nfsrv_cache_lock);
 }
 
-/* Clean out the cache. Called when the last nfsd terminates. */
+/* The last worker drains the cache before a new server can start. */
 void
 nfsrv_cleancache(void)
 {
-	struct nfsrvcache *rp, *nextrp;
+	struct nfsrvcache *rp;
 
-	for (rp = TAILQ_FIRST(&nfsrvlruhead); rp != NULL; rp = nextrp) {
-		nextrp = TAILQ_NEXT(rp, rc_lru);
+	rw_enter_write(&nfsrv_cache_lock);
+	while ((rp = TAILQ_FIRST(&nfsrvlruhead)) != NULL) {
+		KASSERT(rp->rc_state == RC_DONE);
 		LIST_REMOVE(rp, rc_hash);
 		TAILQ_REMOVE(&nfsrvlruhead, rp, rc_lru);
 		nfsrv_cleanentry(rp);
 		free(rp, M_NFSD, sizeof(*rp));
 	}
 	numnfsrvcache = 0;
+	rw_exit_write(&nfsrv_cache_lock);
 }
 
-struct nfsrvcache *
+static struct nfsrvcache *
 nfsrv_lookupcache(struct nfsrv_descript *nd)
 {
-	struct nfsrvhash	*hash;
-	struct nfsrvcache	*rp;
+	struct nfsrvcache *rp;
+	struct sockaddr_in *sin;
 
-	hash = NFSRCHASH(nd->nd_retxid);
-loop:
-	LIST_FOREACH(rp, hash, rc_hash) {
+	rw_assert_wrlock(&nfsrv_cache_lock);
+	sin = mtod(nd->nd_nam, struct sockaddr_in *);
+	LIST_FOREACH(rp, NFSRCHASH(nd->nd_retxid), rc_hash) {
 		if (nd->nd_retxid == rp->rc_xid &&
 		    nd->nd_procnum == rp->rc_proc &&
-		    netaddr_match(NETFAMILY(rp), &rp->rc_haddr, nd->nd_nam)) {
-			if ((rp->rc_flag & RC_LOCKED)) {
-				rp->rc_flag |= RC_WANTED;
-				tsleep_nsec(rp, PZERO - 1, "nfsrc", INFSLP);
-				goto loop;
-			}
-			rp->rc_flag |= RC_LOCKED;
-			return (rp);
-		}
+		    sin->sin_addr.s_addr == rp->rc_inetaddr)
+			return rp;
 	}
-
-	return (NULL);
+	return NULL;
 }

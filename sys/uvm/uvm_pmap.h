@@ -128,6 +128,77 @@ boolean_t	 pmap_clear_reference(struct vm_page *);
 #if !defined(pmap_copy_page)
 void		 pmap_copy_page(struct vm_page *, struct vm_page *);
 #endif
+
+#define PMAP_COPY_MAXPAGES	32
+#define PMAP_COPY_TO_PAGE	0x01
+#define PMAP_COPY_USER		0x02
+
+/*
+ * __HAVE_PMAP_COPY_MAPPED lets UPC allocate private transfer-image pages
+ * with managed, wired kernel mappings. UPC uses pmap_copy_pages() between
+ * busy file pages and the image's permanent kernel VA. The port handles
+ * cache aliases in both directions. This capability applies only to UPC
+ * images. It does not change pmap_copy_page() or permit the kernel lock
+ * to be dropped.
+ */
+
+/*
+ * A port can qualify these capabilities for the machine at boot. The result
+ * must stay fixed and cover every CPU. Other ports use their static promise.
+ */
+#ifndef pmap_mpsafe_frame_claim
+#ifdef __HAVE_PMAP_MPSAFE_FRAME_CLAIM
+#define pmap_mpsafe_frame_claim()	1
+#else
+#define pmap_mpsafe_frame_claim()	0
+#endif
+#endif
+
+#ifndef pmap_mpsafe_io_copy
+#ifdef __HAVE_PMAP_MPSAFE_IO_COPY
+#define pmap_mpsafe_io_copy()	1
+#else
+#define pmap_mpsafe_io_copy()	0
+#endif
+#endif
+
+/*
+ * Copy at most PMAP_COPY_MAXPAGES retained managed pages. The caller keeps
+ * their frame assignments stable and excludes changes to kernel buffers.
+ * A destination page in the vector must be busy, unwired and unmapped. Kernel
+ * buffers must be wired and disjoint from the pages. A NULL kernel buffer with
+ * PMAP_COPY_TO_PAGE zeroes the range. PMAP_COPY_USER selects the current
+ * process's user buffer: copyout without PMAP_COPY_TO_PAGE, copyin with it.
+ * The routine exists on every port. This does not imply MP-safe frame
+ * access. Source reads retain the kernel lock unless the port advertises
+ * __HAVE_PMAP_MPSAFE_FRAME_CLAIM and pmap_mpsafe_frame_claim() is true.
+ * Kernel-buffer reads of busy, unwired source pages may instead use
+ * pmap_mpsafe_io_copy() after revoking their mappings. The caller must
+ * exclude new mappings and stores until the copy finishes.
+ * Destination writes also require pmap_mpsafe_io_copy(), or the caller
+ * retains the kernel lock across destination preparation and copying.
+ *
+ * The copy runs at IPL_VM without allocation, sleeping locks or VM
+ * callbacks. MD cache and TLB serialization remains the port's duty.
+ * A port may require its existing short pmap or register spin locks.
+ * A user fault returns EFAULT without resolving it. No mapping is used
+ * after the CPU is unpinned. While PMAP_COPY_USER is active, a fault on
+ * the user buffer must return through the copy error handler without
+ * entering uvm_fault(). Raising IPL alone does not provide this behavior.
+ * The caller releases page references, busy pages and locks that could
+ * obstruct the user fault before resolving it outside this routine.
+ * The completed count excludes any failing copy piece. Pieces end at
+ * both file-page and user-page boundaries. A failed copyin piece may
+ * have changed its destination page. The caller must account for that
+ * possible store even though it is not included in the completed count.
+ * An invalid user address ends the copy after the valid prefix. Callers
+ * must handle EBUSY from a busy per-CPU slot or a failed user-copy try-lock.
+ * Completed pieces are still reported. No slot address escapes the call.
+ */
+#if !defined(pmap_copy_pages)
+int	pmap_copy_pages(struct vm_page **, u_int, vsize_t, void *, vsize_t,
+	    int, size_t *);
+#endif
 struct pmap 	 *pmap_create(void);
 void		 pmap_destroy(pmap_t);
 int		 pmap_enter(pmap_t,

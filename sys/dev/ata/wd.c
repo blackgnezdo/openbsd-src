@@ -64,6 +64,8 @@
 #include <sys/fcntl.h>
 #include <sys/stat.h>
 #include <sys/buf.h>
+#include <sys/vnode.h>
+#include <sys/specdev.h>
 #include <sys/uio.h>
 #include <sys/malloc.h>
 #include <sys/device.h>
@@ -141,6 +143,50 @@ cdev_decl(wd);
 bdev_decl(wd);
 
 #define wdlookup(unit) (struct wd_softc *)disk_lookup(&wd_cd, (unit))
+
+static int
+wd_bio_iopending(struct vnode *vp)
+{
+	struct wd_softc *wd;
+	int pending;
+
+	KERNEL_ASSERT_LOCKED();
+
+	wd = wdlookup(DISKUNIT(vp->v_rdev));
+	if (wd == NULL)
+		return 0;
+	pending = bufq_iopending(&wd->sc_bufq);
+	device_unref(&wd->sc_dev);
+	return pending;
+}
+
+#ifdef UPC
+static u_int
+wd_bio_caps(struct vnode *vp)
+{
+	struct device *dv;
+
+	KERNEL_ASSERT_LOCKED();
+
+	/*
+	 * wdstart sends requests directly to wdc_ata_bio for PIO or DMA.
+	 * Completion needs no filesystem I/O.
+	 */
+	dv = disk_lookup(&wd_cd, DISKUNIT(vp->v_rdev));
+	if (dv == NULL)
+		return (0);
+	device_unref(dv);
+	return (BIO_CAP_DIRECT);
+}
+#endif
+const struct bio_device_ops wd_bio_ops = {
+	.bdo_iopending = wd_bio_iopending,
+#ifdef UPC
+	.bdo_caps = wd_bio_caps,
+	.bdo_minphys = minphys,
+#endif
+};
+
 
 
 int

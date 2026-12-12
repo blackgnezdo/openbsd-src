@@ -38,6 +38,7 @@
 #else /* _KERNEL */
 #include <sys/queue.h>
 #include <sys/mutex.h>
+#include <sys/rwlock.h>
 #endif /* _KERNEL */
 
 #define	DTYPE_VNODE	1	/* file */
@@ -74,16 +75,34 @@ struct	fileops {
 };
 #define FO_POSITION	0x00000001	/* positioned read/write */
 
+#ifdef UPC
+/*
+ * Read-ahead state for a readable regular file. dup and fork share it.
+ * The [f] fields use f_mtx. The hint, size and generation may also be
+ * sampled without the mutex. Workers retain no pointer to this state.
+ */
+struct file_readahead {
+	off_t fra_readnext;	/* [f] next offset for sequential-read hint */
+	off_t fra_next;		/* [f] next offset in the current stream */
+	off_t fra_end;		/* [f] end of the queued window */
+	off_t fra_trigger;	/* [f] offset that starts the next window */
+	size_t fra_size;	/* [f] next window size, zero when inactive */
+	u_long fra_generation;	/* [f] reader sequence */
+	int fra_busy;		/* [f] a reader is scheduling a window */
+};
+#endif
+
 /*
  * Kernel descriptor table.
  * One entry for each open kernel vnode and socket.
  *
- *  Locks used to protect struct members in this file:
+ * Locks used to protect struct members in this file:
  *	I	immutable after creation
  *	F	global `fhdlk' mutex
  *	a	atomic operations
  *	f	per file `f_mtx'
- *	v	vnode lock
+ *	o	per file `f_offsetlock' for VREG/VDIR with option UPC
+ *	v	vnode lock (all vnode types without option UPC)
  */
 struct file {
 	LIST_ENTRY(file) f_list;/* [F] list of active files */
@@ -94,13 +113,21 @@ struct file {
 	u_int	f_count;	/* [a] reference count */
 	struct	ucred *f_cred;	/* [I] credentials associated with descriptor */
 	const struct fileops *f_ops; /* [I] file operation pointers */
-	off_t	f_offset;	/* [f,v] offset */
+	off_t	f_offset;	/* [f,o/v] offset */
+	/* [f] last writeback error sequence seen by this file */
+	u_int	f_wb_cursor;
 	void 	*f_data;	/* [I] private data */
 	uint64_t f_rxfer;	/* [f] total number of read transfers */
 	uint64_t f_wxfer;	/* [f] total number of write transfers */
 	uint64_t f_seek;	/* [f] total independent seek operations */
 	uint64_t f_rbytes;	/* [f] total bytes read */
 	uint64_t f_wbytes;	/* [f] total bytes written */
+#ifdef UPC
+	/* [I] optional regular-file state */
+	struct file_readahead *f_readahead;
+	/* VREG and VDIR offsets. Take before the vnode lock. */
+	struct rwlock f_offsetlock;
+#endif
 };
 
 #define FIF_HASLOCK		0x01	/* descriptor holds advisory lock */

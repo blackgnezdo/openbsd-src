@@ -107,6 +107,15 @@ struct	pmap
 member	pm_ctx
 member	PM_PHYS		pm_physaddr
 
+ifdef PMAP_TLB_SYNC
+ifdef MULTIPROCESSOR
+struct	tlb_flush
+member	tf_ctx
+member	tf_done
+member	tf_error
+endif
+endif
+
 # interrupt/fault metering
 struct	uvmexp		V_
 member	swtch
@@ -195,6 +204,7 @@ member	m_next
 member	m_data
 member	m_len
 
+export	TSB_TAG_CTX_SHIFT
 export	TSB_TAG_LOCKED
 
 export	SUN4U_TLB_ACCESS

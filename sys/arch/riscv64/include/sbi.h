@@ -66,6 +66,10 @@
 #define	SBI_BASE_GET_MARCHID		5
 #define	SBI_BASE_GET_MIMPID		6
 
+/* Interprocessor Interrupt Extension */
+#define SBI_EXT_ID_IPI			0x735049
+#define SBI_IPI_SEND_IPI		0
+
 /* Hart State Management (HSM) Extension */
 #define	SBI_EXT_ID_HSM			0x48534D
 #define	SBI_HSM_HART_START		0

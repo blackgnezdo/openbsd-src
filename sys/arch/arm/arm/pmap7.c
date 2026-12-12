@@ -279,6 +279,14 @@ paddr_t pmap_kernel_l2ptp_phys;
  */
 pt_entry_t *csrc_pte, *cdst_pte;
 vaddr_t csrcp, cdstp;
+
+/* Reserved at bootstrap. Each CPU may use only its assigned addresses. */
+struct pmap_copy_cpu {
+	vaddr_t		pc_va;
+	pt_entry_t	*pc_pte[PMAP_COPY_MAXPAGES];
+	u_int		pc_busy;
+};
+static struct pmap_copy_cpu pmap_copy_cpu[MAXCPUS];
 char *memhook;
 extern caddr_t msgbufaddr;
 
@@ -1945,6 +1953,110 @@ pmap_copy_page(struct vm_page *src_pg, struct vm_page *dst_pg)
 }
 
 /*
+ * Copy without allocating mappings or resolving user faults. IPL_VM pins
+ * the CPU. The busy guard prevents an interrupt from reusing its slots.
+ * Each credited piece ends at both the physical and user page boundaries.
+ * A failed copy may have changed bytes in that piece, but never advances
+ * the caller's cursor past it.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	struct pmap_copy_cpu *pc;
+	vaddr_t addr = (vaddr_t)buffer, va;
+	vsize_t n, pos;
+	u_int i, needed;
+	int error = 0, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if (flags & PMAP_COPY_USER) {
+		if (curproc == NULL || addr >= VM_MAXUSER_ADDRESS)
+			return EFAULT;
+	} else if (buffer != NULL && len > (vaddr_t)-1 - addr)
+		return EINVAL;
+
+	needed = atop(round_page(off + len));
+	for (i = 0; i < needed; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	s = splvm();
+	ci = curcpu();
+	pc = &pmap_copy_cpu[cpu_number()];
+	if (pc->pc_busy) {
+		splx(s);
+		return EBUSY;
+	}
+
+	pc->pc_busy = 1;
+	for (i = 0; i < needed; i++) {
+		*pc->pc_pte[i] = L2_S_PROTO | VM_PAGE_TO_PHYS(pages[i]) |
+		    L2_V7_AF | PTE_L2_S_CACHE_MODE |
+		    L2_S_PROT(PTE_KERNEL, (flags & PMAP_COPY_TO_PAGE) ?
+		    PROT_READ | PROT_WRITE : PROT_READ);
+		PTE_SYNC(pc->pc_pte[i]);
+		cpu_tlb_flushD_SE(pc->pc_va + i * PAGE_SIZE);
+	}
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic++;
+
+	while (*done < len) {
+		pos = off + *done;
+		i = atop(pos);
+		n = MIN(len - *done, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			n = MIN(n, PAGE_SIZE - (addr & PAGE_MASK));
+			n = MIN(n, VM_MAXUSER_ADDRESS - addr);
+		}
+
+		va = pc->pc_va + i * PAGE_SIZE;
+		va += pos & PAGE_MASK;
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((const void *)addr, (void *)va, n);
+			else
+				error = copyout((const void *)va, (void *)addr, n);
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, n);
+			else
+				memcpy((void *)va, (const void *)addr, n);
+		} else
+			memcpy((void *)addr, (const void *)va, n);
+
+		if (error != 0)
+			break;
+		*done += n;
+		if (buffer != NULL || (flags & PMAP_COPY_USER))
+			addr += n;
+	}
+
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic--;
+
+	/* As with the page hooks, replace the mappings on the next copy. */
+	pc->pc_busy = 0;
+	splx(s);
+	return error;
+}
+
+/*
  * void pmap_virtual_space(vaddr_t *start, vaddr_t *end)
  *
  * Return the start and end addresses of the kernel's virtual space.
@@ -2266,6 +2378,8 @@ pmap_bootstrap(pd_entry_t *kernel_l1pt, vaddr_t vstart, vaddr_t vend)
 	paddr_t pa;
 	vsize_t size;
 	int l1idx, l2idx, l2next = 0;
+	int cpu, slot;
+	vaddr_t copyva;
 
 	/*
 	 * Initialise the kernel pmap object
@@ -2349,6 +2463,12 @@ pmap_bootstrap(pd_entry_t *kernel_l1pt, vaddr_t vstart, vaddr_t vend)
 
 	pmap_alloc_specials(&virtual_avail, 1, &csrcp, &csrc_pte);
 	pmap_alloc_specials(&virtual_avail, 1, &cdstp, &cdst_pte);
+	for (cpu = 0; cpu < MAXCPUS; cpu++) {
+		pmap_copy_cpu[cpu].pc_va = virtual_avail;
+		for (slot = 0; slot < PMAP_COPY_MAXPAGES; slot++)
+			pmap_alloc_specials(&virtual_avail, 1, &copyva,
+			    &pmap_copy_cpu[cpu].pc_pte[slot]);
+	}
 	pmap_alloc_specials(&virtual_avail, 1, (void *)&memhook, NULL);
 	pmap_alloc_specials(&virtual_avail, round_page(MSGBUFSIZE) / PAGE_SIZE,
 	    (void *)&msgbufaddr, NULL);

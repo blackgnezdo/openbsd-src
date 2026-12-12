@@ -213,6 +213,10 @@ extern struct cpu_info *cpu_info_list;
 
 #ifdef MULTIPROCESSOR
 
+#define __HAVE_MPSTORAGE_CPU_TOPOLOGY
+#define MPSTORAGE_CPU_INFO(i)	cpu_info[(i)]
+#define MPSTORAGE_PRIMARY_CPU	(&cpu_info_primary)
+
 #define MAXCPUS			32	/* because we use a bitmask */
 
 #define CPU_STARTUP(_ci)	((_ci)->ci_func->start(_ci))

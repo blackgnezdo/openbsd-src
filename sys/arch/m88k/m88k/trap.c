@@ -287,8 +287,18 @@ lose:
 		/* kernel mode data fault */
 
 		/* data fault on the user address? */
-		if ((frame->tf_dmt0 & DMT_DAS) == 0)
+		if ((frame->tf_dmt0 & DMT_DAS) == 0) {
+			pcb_onfault = p->p_addr->u_pcb.pcb_onfault;
+			if (curcpu()->ci_inatomic != 0 && pcb_onfault != 0) {
+				/* Do not drain the failed user access or fault it in. */
+				frame->tf_snip = pcb_onfault | NIP_V;
+				frame->tf_sfip = (pcb_onfault + 4) | FIP_V;
+				frame->tf_dmt0 = 0;
+				frame->tf_dpfsr = 0;
+				return;
+			}
 			goto user_fault;
+		}
 
 		fault_addr = frame->tf_dma0;
 		if (frame->tf_dmt0 & (DMT_WRITE|DMT_LOCKBAR)) {
@@ -426,7 +436,8 @@ user_fault:
 			break;
 		default:
 			KERNEL_LOCK();
-			result = uvm_fault(map, va, 0, access_type);
+			result = uvm_fault(map, va,
+			    (type & T_USER) ? VM_FAULT_USER : 0, access_type);
 			KERNEL_UNLOCK();
 			if (result == EACCES)
 				result = EFAULT;
@@ -813,8 +824,14 @@ lose:
 		/* kernel mode data fault */
 
 		/* data fault on the user address? */
-		if ((frame->tf_dsr & CMMU_DSR_SU) == 0)
+		if ((frame->tf_dsr & CMMU_DSR_SU) == 0) {
+			pcb_onfault = p->p_addr->u_pcb.pcb_onfault;
+			if (curcpu()->ci_inatomic != 0 && pcb_onfault != 0) {
+				frame->tf_exip = pcb_onfault;
+				return;
+			}
 			goto m88110_user_fault;
+		}
 
 #ifdef TRAPDEBUG
 		printf("Kernel Data access fault exip %x dsr %x dlar %x\n",
@@ -923,7 +940,8 @@ m88110_user_fault:
 			if (frame->tf_isr & (CMMU_ISR_SI | CMMU_ISR_PI)) {
 				/* segment or page fault */
 				KERNEL_LOCK();
-				result = uvm_fault(map, va, 0, access_type);
+				result = uvm_fault(map, va,
+				    VM_FAULT_USER, access_type);
 				KERNEL_UNLOCK();
 				if (result == EACCES)
 					result = EFAULT;
@@ -943,7 +961,9 @@ m88110_user_fault:
 			if (frame->tf_dsr & (CMMU_DSR_SI | CMMU_DSR_PI)) {
 				/* segment or page fault */
 				KERNEL_LOCK();
-				result = uvm_fault(map, va, 0, access_type);
+				result = uvm_fault(map, va,
+				    (type & T_USER) ? VM_FAULT_USER : 0,
+				    access_type);
 				KERNEL_UNLOCK();
 				if (result == EACCES)
 					result = EFAULT;
@@ -976,7 +996,9 @@ m88110_user_fault:
 					printf("Uncorrected userland write fault, pmap %p va %p\n",
 					    map->pmap, (void *)va);
 #endif
-					result = uvm_fault(map, va, 0, access_type);
+					result = uvm_fault(map, va,
+					    (type & T_USER) ? VM_FAULT_USER : 0,
+					    access_type);
 					if (result == EACCES)
 						result = EFAULT;
 				}

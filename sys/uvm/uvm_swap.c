@@ -50,7 +50,7 @@
 #include <sys/syscallargs.h>
 #include <sys/swap.h>
 #include <sys/disk.h>
-#include <sys/task.h>
+#include <sys/kthread.h>
 #include <sys/pledge.h>
 #if defined(NFSCLIENT)
 #include <sys/socket.h>
@@ -148,8 +148,14 @@ struct swapdev {
 
 	int			swd_bsize;	/* blocksize (bytes) */
 	int			swd_maxactive;	/* max active i/o reqs */
-	int			swd_active;	/* # of active i/o reqs */
-	struct bufq		swd_bufq;
+	int			swd_active;
+	int			swd_waiters;
+	int			swd_stop;
+	struct proc		*swd_worker;
+	struct sw_reg_xfer	*swd_xfers;
+	struct mutex		swd_mtx;
+	SIMPLEQ_HEAD(, sw_reg_xfer) swd_free;
+	SIMPLEQ_HEAD(, sw_reg_xfer) swd_work;
 	struct ucred		*swd_cred;	/* cred for file access */
 #ifdef UVM_SWAP_ENCRYPT
 #define SWD_KEY_SHIFT		7		/* One key per 0.5 MByte */
@@ -178,33 +184,16 @@ struct swappri {
 };
 
 /*
- * The following two structures are used to keep track of data transfers
- * on swap devices associated with regular files.
- * NOTE: this code is more or less a copy of vnd.c; we use the same
- * structure names here to ease porting..
+ * Each transfer to a regular file uses one child buffer at a time.
+ * Keep sx_parent first so we can recover the transfer from the buffer
+ * passed to the drum strategy routine.
  */
-struct vndxfer {
-	struct buf	*vx_bp;		/* Pointer to parent buffer */
-	struct swapdev	*vx_sdp;
-	int		vx_error;
-	int		vx_pending;	/* # of pending aux buffers */
-	int		vx_flags;
-#define VX_BUSY		1
-#define VX_DEAD		2
+struct sw_reg_xfer {
+	struct buf		sx_parent;
+	struct buf		sx_child;
+	struct swapdev		*sx_sdp;
+	SIMPLEQ_ENTRY(sw_reg_xfer) sx_link;
 };
-
-struct vndbuf {
-	struct buf	vb_buf;
-	struct vndxfer	*vb_vnx;
-	struct task	vb_task;
-};
-
-/*
- * We keep a of pool vndbuf's and vndxfer structures.
- */
-struct pool vndxfer_pool;
-struct pool vndbuf_pool;
-
 
 /*
  * local variables
@@ -233,10 +222,15 @@ void		 swaplist_trim(void);
 int swap_on(struct proc *, struct swapdev *);
 int swap_off(struct proc *, struct swapdev *);
 
+int sw_reg_init(struct swapdev *);
+void sw_reg_destroy(struct swapdev *);
+struct buf *sw_reg_get(struct swapdev *, int);
+void sw_reg_put(struct sw_reg_xfer *);
+void sw_reg_queue(struct sw_reg_xfer *);
 void sw_reg_strategy(struct swapdev *, struct buf *, int);
 void sw_reg_iodone(struct buf *);
-void sw_reg_iodone_internal(void *);
-void sw_reg_start(struct swapdev *);
+void sw_reg_worker(void *);
+void sw_reg_start(struct sw_reg_xfer *);
 
 int uvm_swap_io(struct vm_page **, int, int, int);
 
@@ -278,12 +272,6 @@ uvm_swap_init(void)
 				M_VMSWAP, 0, 0, EX_NOWAIT);
 	if (swapmap == 0)
 		panic("uvm_swap_init: extent_create failed");
-
-	/* allocate pools for structures used for swapping to files. */
-	pool_init(&vndxfer_pool, sizeof(struct vndxfer), 0, IPL_BIO, 0,
-	    "swp vnx", NULL);
-	pool_init(&vndbuf_pool, sizeof(struct vndbuf), 0, IPL_BIO, 0,
-	    "swp vnd", NULL);
 
 	/* Setup the initial swap partition */
 	swapmount();
@@ -807,11 +795,15 @@ int
 swap_on(struct proc *p, struct swapdev *sdp)
 {
 	struct vnode *vp;
+	struct statfs stat;
 	int error, npages, nblocks, size;
 	long addr;
 	struct vattr va;
 #if defined(NFSCLIENT)
 	extern const struct vops nfs_vops;
+#ifdef UPC
+	extern const struct vops nfs_page_vops;
+#endif
 #endif /* defined(NFSCLIENT) */
 	dev_t dev;
 
@@ -825,8 +817,8 @@ swap_on(struct proc *p, struct swapdev *sdp)
 	dev = sdp->swd_dev;
 
 #if NVND > 0
-	/* no swapping to vnds. */
-	if (bdevsw[major(dev)].d_strategy == vndstrategy)
+	if (vp->v_type == VBLK &&
+	    bdevsw[major(dev)].d_strategy == vndstrategy)
 		return (EOPNOTSUPP);
 #endif
 
@@ -865,22 +857,24 @@ swap_on(struct proc *p, struct swapdev *sdp)
 		if ((error = VOP_GETATTR(vp, &va, p->p_ucred, p)))
 			goto bad;
 		nblocks = (int)btodb(va.va_size);
-		if ((error =
-		     VFS_STATFS(vp->v_mount, &vp->v_mount->mnt_stat, p)) != 0)
+		if ((error = VFS_STATFS(vp->v_mount, &stat, p)) != 0)
 			goto bad;
 
-		sdp->swd_bsize = vp->v_mount->mnt_stat.f_iosize;
+		sdp->swd_bsize = stat.f_iosize;
 		/*
 		 * limit the max # of outstanding I/O requests we issue
 		 * at any one time.   take it easy on NFS servers.
 		 */
 #if defined(NFSCLIENT)
-		if (vp->v_op == &nfs_vops)
+		if (vp->v_op == &nfs_vops
+#ifdef UPC
+		    || vp->v_op == &nfs_page_vops
+#endif
+		    )
 			sdp->swd_maxactive = 2; /* XXX */
 		else
 #endif /* defined(NFSCLIENT) */
 			sdp->swd_maxactive = 8; /* XXX */
-		bufq_init(&sdp->swd_bufq, BUFQ_FIFO);
 		break;
 
 	default:
@@ -920,6 +914,9 @@ swap_on(struct proc *p, struct swapdev *sdp)
 		error = EINVAL;
 		goto bad;
 	}
+
+	if (vp->v_type == VREG && (error = sw_reg_init(sdp)) != 0)
+		goto bad;
 
 	/*
 	 * now we need to allocate a blist to manage this swap device
@@ -1014,8 +1011,8 @@ swap_off(struct proc *p, struct swapdev *sdp)
 	}
 
 	if (sdp->swd_vp->v_type == VREG) {
+		sw_reg_destroy(sdp);
 		crfree(sdp->swd_cred);
-		bufq_destroy(&sdp->swd_bufq);
 	}
 	if (sdp->swd_vp != rootvp) {
 		(void) VOP_CLOSE(sdp->swd_vp, FREAD|FWRITE, p->p_ucred, p);
@@ -1105,268 +1102,242 @@ swstrategy(struct buf *bp)
 }
 
 /*
- * sw_reg_strategy: handle swap i/o to regular files
+ * Each file has one parent and one reusable child per active request.
+ * The worker does the block mapping and submission since either can
+ * sleep. A child may finish before VOP_STRATEGY() returns.
  */
-void
-sw_reg_strategy(struct swapdev *sdp, struct buf *bp, int bn)
+int
+sw_reg_init(struct swapdev *sdp)
 {
-	struct vnode	*vp;
-	struct vndxfer	*vnx;
-	daddr_t	nbn;
-	caddr_t		addr;
-	off_t		byteoff;
-	int		s, off, nra, error, sz, resid;
+	struct sw_reg_xfer *sx;
+	int error, i;
 
-	/*
-	 * allocate a vndxfer head for this transfer and point it to
-	 * our buffer.
-	 */
-	vnx = pool_get(&vndxfer_pool, PR_WAITOK);
-	vnx->vx_flags = VX_BUSY;
-	vnx->vx_error = 0;
-	vnx->vx_pending = 0;
-	vnx->vx_bp = bp;
-	vnx->vx_sdp = sdp;
+	if (sdp->swd_bsize <= 0)
+		return (EINVAL);
+	sdp->swd_xfers = mallocarray(sdp->swd_maxactive, sizeof(*sx),
+	    M_VMSWAP, M_WAITOK | M_CANFAIL | M_ZERO);
+	if (sdp->swd_xfers == NULL)
+		return (ENOMEM);
 
-	/*
-	 * setup for main loop where we read filesystem blocks into
-	 * our buffer.
-	 */
-	error = 0;
-	bp->b_resid = bp->b_bcount;	/* nothing transferred yet! */
-	addr = bp->b_data;		/* current position in buffer */
-	byteoff = dbtob((u_int64_t)bn);
-
-	for (resid = bp->b_resid; resid; resid -= sz) {
-		struct vndbuf	*nbp;
-		/*
-		 * translate byteoffset into block number.  return values:
-		 *   vp = vnode of underlying device
-		 *  nbn = new block number (on underlying vnode dev)
-		 *  nra = num blocks we can read-ahead (excludes requested
-		 *	block)
-		 */
-		nra = 0;
-		error = VOP_BMAP(sdp->swd_vp, byteoff / sdp->swd_bsize,
-				 	&vp, &nbn, &nra);
-
-		if (error == 0 && nbn == -1) {
-			/*
-			 * this used to just set error, but that doesn't
-			 * do the right thing.  Instead, it causes random
-			 * memory errors.  The panic() should remain until
-			 * this condition doesn't destabilize the system.
-			 */
-#if 1
-			panic("sw_reg_strategy: swap to sparse file");
-#else
-			error = EIO;	/* failure */
-#endif
-		}
-
-		/*
-		 * punt if there was an error or a hole in the file.
-		 * we must wait for any i/o ops we have already started
-		 * to finish before returning.
-		 *
-		 * XXX we could deal with holes here but it would be
-		 * a hassle (in the write case).
-		 */
-		if (error) {
-			s = splbio();
-			vnx->vx_error = error;	/* pass error up */
-			goto out;
-		}
-
-		/*
-		 * compute the size ("sz") of this transfer (in bytes).
-		 */
-		off = byteoff % sdp->swd_bsize;
-		sz = (1 + nra) * sdp->swd_bsize - off;
-		if (sz > resid)
-			sz = resid;
-
-		/*
-		 * now get a buf structure.   note that the vb_buf is
-		 * at the front of the nbp structure so that you can
-		 * cast pointers between the two structure easily.
-		 */
-		nbp = pool_get(&vndbuf_pool, PR_WAITOK);
-		nbp->vb_buf.b_flags    = bp->b_flags | B_CALL;
-		nbp->vb_buf.b_bcount   = sz;
-		nbp->vb_buf.b_bufsize  = sz;
-		nbp->vb_buf.b_error    = 0;
-		nbp->vb_buf.b_data     = addr;
-		nbp->vb_buf.b_bq       = NULL;
-		nbp->vb_buf.b_blkno    = nbn + btodb(off);
-		nbp->vb_buf.b_proc     = bp->b_proc;
-		nbp->vb_buf.b_iodone   = sw_reg_iodone;
-		nbp->vb_buf.b_vp       = NULL;
-		nbp->vb_buf.b_vnbufs.le_next = NOLIST;
-
-		/*
-		 * set b_dirtyoff/end and b_validoff/end.   this is
-		 * required by the NFS client code (otherwise it will
-		 * just discard our I/O request).
-		 */
-		if (bp->b_dirtyend == 0) {
-			nbp->vb_buf.b_dirtyoff = 0;
-			nbp->vb_buf.b_dirtyend = sz;
-		} else {
-			nbp->vb_buf.b_dirtyoff =
-			    max(0, bp->b_dirtyoff - (bp->b_bcount-resid));
-			nbp->vb_buf.b_dirtyend =
-			    min(sz,
-				max(0, bp->b_dirtyend - (bp->b_bcount-resid)));
-		}
-		if (bp->b_validend == 0) {
-			nbp->vb_buf.b_validoff = 0;
-			nbp->vb_buf.b_validend = sz;
-		} else {
-			nbp->vb_buf.b_validoff =
-			    max(0, bp->b_validoff - (bp->b_bcount-resid));
-			nbp->vb_buf.b_validend =
-			    min(sz,
-				max(0, bp->b_validend - (bp->b_bcount-resid)));
-		}
-
-		/* patch it back to the vnx */
-		nbp->vb_vnx = vnx;
-		task_set(&nbp->vb_task, sw_reg_iodone_internal, nbp);
-
-		s = splbio();
-		if (vnx->vx_error != 0) {
-			pool_put(&vndbuf_pool, nbp);
-			goto out;
-		}
-		vnx->vx_pending++;
-
-		/* assoc new buffer with underlying vnode */
-		bgetvp(vp, &nbp->vb_buf);
-
-		/* start I/O if we are not over our limit */
-		bufq_queue(&sdp->swd_bufq, &nbp->vb_buf);
-		sw_reg_start(sdp);
-		splx(s);
-
-		/*
-		 * advance to the next I/O
-		 */
-		byteoff += sz;
-		addr += sz;
+	mtx_init(&sdp->swd_mtx, IPL_BIO);
+	SIMPLEQ_INIT(&sdp->swd_free);
+	SIMPLEQ_INIT(&sdp->swd_work);
+	for (i = 0; i < sdp->swd_maxactive; i++) {
+		sx = &sdp->swd_xfers[i];
+		sx->sx_sdp = sdp;
+		SIMPLEQ_INSERT_TAIL(&sdp->swd_free, sx, sx_link);
 	}
-
-	s = splbio();
-
-out: /* Arrive here at splbio */
-	vnx->vx_flags &= ~VX_BUSY;
-	if (vnx->vx_pending == 0) {
-		if (vnx->vx_error != 0) {
-			bp->b_error = vnx->vx_error;
-			bp->b_flags |= B_ERROR;
-		}
-		pool_put(&vndxfer_pool, vnx);
-		biodone(bp);
-	}
-	splx(s);
+	error = kthread_create(sw_reg_worker, sdp, &sdp->swd_worker, "swfile");
+	if (error)
+		free(sdp->swd_xfers, M_VMSWAP,
+		    sdp->swd_maxactive * sizeof(*sx));
+	return (error);
 }
 
-/* sw_reg_start: start an I/O request on the requested swapdev. */
 void
-sw_reg_start(struct swapdev *sdp)
+sw_reg_destroy(struct swapdev *sdp)
 {
-	struct buf	*bp;
+	/* All live slots have been evacuated. Drain the last completions. */
+	mtx_enter(&sdp->swd_mtx);
+	while (sdp->swd_active != 0)
+		msleep_nsec(&sdp->swd_free, &sdp->swd_mtx, PRIBIO,
+		    "swdrain", INFSLP);
+	KASSERT(sdp->swd_waiters == 0);
+	KASSERT(SIMPLEQ_EMPTY(&sdp->swd_work));
+	sdp->swd_stop = 1;
+	wakeup(&sdp->swd_work);
+	while (sdp->swd_worker != NULL)
+		msleep_nsec(&sdp->swd_worker, &sdp->swd_mtx, PRIBIO,
+		    "swstop", INFSLP);
+	mtx_leave(&sdp->swd_mtx);
+	free(sdp->swd_xfers, M_VMSWAP,
+	    sdp->swd_maxactive * sizeof(*sdp->swd_xfers));
+}
 
-	/* XXX: recursion control */
-	if ((sdp->swd_flags & SWF_BUSY) != 0)
-		return;
+struct buf *
+sw_reg_get(struct swapdev *sdp, int wait)
+{
+	struct sw_reg_xfer *sx;
 
-	sdp->swd_flags |= SWF_BUSY;
-
-	while (sdp->swd_active < sdp->swd_maxactive) {
-		bp = bufq_dequeue(&sdp->swd_bufq);
-		if (bp == NULL)
-			break;
-
-		sdp->swd_active++;
-
-		if ((bp->b_flags & B_READ) == 0)
-			bp->b_vp->v_numoutput++;
-
-		VOP_STRATEGY(bp->b_vp, bp);
+	mtx_enter(&sdp->swd_mtx);
+	/* Let a sleeping pagein take the next available transfer. */
+	if (!wait && (sdp->swd_waiters || SIMPLEQ_EMPTY(&sdp->swd_free))) {
+		mtx_leave(&sdp->swd_mtx);
+		return (NULL);
 	}
-	sdp->swd_flags &= ~SWF_BUSY;
+	while (SIMPLEQ_EMPTY(&sdp->swd_free)) {
+		sdp->swd_waiters++;
+		msleep_nsec(&sdp->swd_free, &sdp->swd_mtx, PRIBIO,
+		    "swfile", INFSLP);
+		sdp->swd_waiters--;
+	}
+	sx = SIMPLEQ_FIRST(&sdp->swd_free);
+	SIMPLEQ_REMOVE_HEAD(&sdp->swd_free, sx_link);
+	sdp->swd_active++;
+	KASSERT(sdp->swd_active <= sdp->swd_maxactive);
+	mtx_leave(&sdp->swd_mtx);
+	memset(&sx->sx_parent, 0, sizeof(sx->sx_parent));
+	return (&sx->sx_parent);
+}
+
+void
+sw_reg_put(struct sw_reg_xfer *sx)
+{
+	struct swapdev *sdp = sx->sx_sdp;
+
+	mtx_enter(&sdp->swd_mtx);
+	KASSERT(sdp->swd_active > 0);
+	sdp->swd_active--;
+	SIMPLEQ_INSERT_TAIL(&sdp->swd_free, sx, sx_link);
+	wakeup(&sdp->swd_free);
+	mtx_leave(&sdp->swd_mtx);
 }
 
 /*
- * sw_reg_iodone: one of our i/o's has completed and needs post-i/o cleanup
- *
- * => note that we can recover the vndbuf struct by casting the buf ptr
- *
- * XXX:
- * We only put this onto a taskq here, because of the maxactive game since
- * it basically requires us to call back into VOP_STRATEGY() (where we must
- * be able to sleep) via sw_reg_start().
+ * A block device takes over the drum buffer in swstrategy(). A file
+ * retains the drum vnode on its parent until the pager has finished.
+ */
+void
+uvm_swap_buf_put(struct buf *bp)
+{
+	int file = bp->b_vp == swapdev_vp;
+
+	if (bp->b_vp)
+		brelvp(bp);
+	if (file)
+		sw_reg_put((struct sw_reg_xfer *)bp);
+	else
+		pool_put(&bufpool, bp);
+}
+
+void
+sw_reg_queue(struct sw_reg_xfer *sx)
+{
+	struct swapdev *sdp = sx->sx_sdp;
+
+	mtx_enter(&sdp->swd_mtx);
+	SIMPLEQ_INSERT_TAIL(&sdp->swd_work, sx, sx_link);
+	wakeup(&sdp->swd_work);
+	mtx_leave(&sdp->swd_mtx);
+}
+
+void
+sw_reg_strategy(struct swapdev *sdp, struct buf *bp, int bn)
+{
+	struct sw_reg_xfer *sx = (struct sw_reg_xfer *)bp;
+
+	KASSERT(sx->sx_sdp == sdp);
+	bp->b_blkno = bn;
+	bp->b_resid = bp->b_bcount;
+	sw_reg_queue(sx);
+}
+
+/*
+ * Starting the next part of the transfer may sleep in VOP_BMAP() or
+ * VOP_STRATEGY(). Leave that work to the swap file thread.
  */
 void
 sw_reg_iodone(struct buf *bp)
 {
-	struct vndbuf *vbp = (struct vndbuf *)bp;
-	task_add(systq, &vbp->vb_task);
+	sw_reg_queue((struct sw_reg_xfer *)((char *)bp -
+	    offsetof(struct sw_reg_xfer, sx_child)));
 }
 
 void
-sw_reg_iodone_internal(void *xvbp)
+sw_reg_worker(void *arg)
 {
-	struct vndbuf *vbp = xvbp;
-	struct vndxfer *vnx = vbp->vb_vnx;
-	struct buf *pbp = vnx->vx_bp;		/* parent buffer */
-	struct swapdev	*sdp = vnx->vx_sdp;
-	int resid, s;
+	struct swapdev *sdp = arg;
+	struct sw_reg_xfer *sx;
+
+	mtx_enter(&sdp->swd_mtx);
+	while (!sdp->swd_stop) {
+		sx = SIMPLEQ_FIRST(&sdp->swd_work);
+		if (sx == NULL) {
+			msleep_nsec(&sdp->swd_work, &sdp->swd_mtx, PRIBIO,
+			    "swidle", INFSLP);
+			continue;
+		}
+		SIMPLEQ_REMOVE_HEAD(&sdp->swd_work, sx_link);
+		mtx_leave(&sdp->swd_mtx);
+		sw_reg_start(sx);
+		mtx_enter(&sdp->swd_mtx);
+	}
+	sdp->swd_worker = NULL;
+	wakeup(&sdp->swd_worker);
+	mtx_leave(&sdp->swd_mtx);
+	kthread_exit(0);
+}
+
+void
+sw_reg_start(struct sw_reg_xfer *sx)
+{
+	struct swapdev *sdp = sx->sx_sdp;
+	struct buf *bp = &sx->sx_parent, *cbp = &sx->sx_child;
+	struct vnode *vp;
+	daddr_t nbn;
+	off_t byteoff;
+	int done, off, nra = 0, error = 0, sz, s;
+
+	if (cbp->b_vp != NULL) {
+		s = splbio();
+		brelvp(cbp);
+		splx(s);
+		if (cbp->b_flags & B_ERROR)
+			error = cbp->b_error ? cbp->b_error : EIO;
+		else if (cbp->b_resid)
+			error = EIO;
+		bp->b_resid -= cbp->b_bcount - cbp->b_resid;
+		if (error || bp->b_resid == 0)
+			goto out;
+	}
+
+	/*
+	 * Translate the file offset to a block on the underlying vnode.
+	 * VOP_BMAP() returns the number of additional contiguous blocks
+	 * in nra, excluding the requested block.
+	 */
+	done = bp->b_bcount - bp->b_resid;
+	byteoff = dbtob((u_int64_t)bp->b_blkno) + done;
+	error = VOP_BMAP(sdp->swd_vp, byteoff / sdp->swd_bsize, &vp, &nbn,
+	    &nra);
+	if (error)
+		goto out;
+	/*
+	 * A hole has no backing store for the swap slot. Returning an
+	 * I/O error here has caused memory corruption in the past.
+	 */
+	if (nbn == -1)
+		panic("sw_reg_strategy: swap to sparse file");
+
+	off = byteoff % sdp->swd_bsize;
+	sz = MIN((1 + nra) * sdp->swd_bsize - off, bp->b_resid);
+	memset(cbp, 0, sizeof(*cbp));
+	cbp->b_flags = B_BUSY | B_RAW | B_NOCACHE | B_CALL |
+	    (bp->b_flags & (B_READ | B_ASYNC | B_PDAEMON));
+	cbp->b_bcount = cbp->b_bufsize = sz;
+	cbp->b_data = bp->b_data + done;
+	cbp->b_blkno = nbn + btodb(off);
+	cbp->b_proc = bp->b_proc;
+	cbp->b_iodone = sw_reg_iodone;
+	cbp->b_vnbufs.bl_entry.le_next = (void *)NOLIST;
+	/* The NFS client needs the exact extent of this child. */
+	cbp->b_dirtyend = cbp->b_validend = sz;
 
 	s = splbio();
+	bgetvp(vp, cbp);
+	if ((cbp->b_flags & B_READ) == 0)
+		vstartio(vp);
+	splx(s);
+	VOP_STRATEGY(vp, cbp);
+	return;
 
-	resid = vbp->vb_buf.b_bcount - vbp->vb_buf.b_resid;
-	pbp->b_resid -= resid;
-	vnx->vx_pending--;
-
-	/* pass error upward */
-	if (vbp->vb_buf.b_error)
-		vnx->vx_error = vbp->vb_buf.b_error;
-
-	/* disassociate this buffer from the vnode (if any). */
-	if (vbp->vb_buf.b_vp != NULL) {
-		brelvp(&vbp->vb_buf);
+out:
+	if (error) {
+		bp->b_error = error;
+		bp->b_flags |= B_ERROR;
 	}
-
-	/* kill vbp structure */
-	pool_put(&vndbuf_pool, vbp);
-
-	/*
-	 * wrap up this transaction if it has run to completion or, in
-	 * case of an error, when all auxiliary buffers have returned.
-	 */
-	if (vnx->vx_error != 0) {
-		/* pass error upward */
-		pbp->b_flags |= B_ERROR;
-		pbp->b_error = vnx->vx_error;
-		if ((vnx->vx_flags & VX_BUSY) == 0 && vnx->vx_pending == 0) {
-			pool_put(&vndxfer_pool, vnx);
-			biodone(pbp);
-		}
-	} else if (pbp->b_resid == 0) {
-		KASSERT(vnx->vx_pending == 0);
-		if ((vnx->vx_flags & VX_BUSY) == 0) {
-			pool_put(&vndxfer_pool, vnx);
-			biodone(pbp);
-		}
-	}
-
-	/*
-	 * done!   start next swapdev I/O if one is pending
-	 */
-	sdp->swd_active--;
-	sw_reg_start(sdp);
+	s = splbio();
+	biodone(bp);
 	splx(s);
 }
 
@@ -1632,8 +1603,8 @@ uvm_swap_io(struct vm_page **pps, int startslot, int npages, int flags)
 	vaddr_t kva;
 	int	result, s, mapinflags, pflag;
 	boolean_t write, async;
-#ifdef UVM_SWAP_ENCRYPT
 	struct swapdev *sdp;
+#ifdef UVM_SWAP_ENCRYPT
 	int	encrypt = 0;
 #endif
 
@@ -1645,56 +1616,38 @@ uvm_swap_io(struct vm_page **pps, int startslot, int npages, int flags)
 	/* convert starting drum slot to block number */
 	startblk = btodb((u_int64_t)startslot << PAGE_SHIFT);
 
-	/* Need write access for in-place encryption and decryption. XXX */
-	mapinflags = UVMPAGER_MAPIN_READ;
-	if (!async)
-		mapinflags |= UVMPAGER_MAPIN_WAITOK;
-	kva = uvm_pagermapin(pps, npages, mapinflags);
-	if (kva == 0)
-		return (VM_PAGER_AGAIN);
-
-#ifdef UVM_SWAP_ENCRYPT
-	if (write) {
-		/*
-		 * Check if we need to do swap encryption on old pages.
-		 * Later we need a different scheme, that swap encrypts
-		 * all pages of a process that had at least one page swap
-		 * encrypted.
-		 */
-		if (uvm_doswapencrypt)
-			encrypt = 1;
-	}
-
-	if (swap_encrypt_initialized || encrypt) {
-		/*
-		 * Get the swap device that we are swapping to/from
-		 * to see if the pages need to be marked for decryption
-		 * or actually need to be decrypted.
-		 *
-		 * `sdp' is stable until all swap pages have been
-		 * released and the device is removed.
- 		 */
-		sdp = uvm_swap_getsdp(startslot);
-	}
-#endif
-
 	/*
-	 * now allocate a buf for the i/o.
-	 * [make sure we don't put the pagedaemon to sleep...]
+	 * Reserve the entire file transfer before taking a pager mapping
+	 * or changing any page in place. The slots keep the device live.
 	 */
+	sdp = uvm_swap_getsdp(startslot);
+	KASSERT(sdp != NULL);
 	pflag = (async || curproc == uvm.pagedaemon_proc) ? PR_NOWAIT :
 	    PR_WAITOK;
-	bp = pool_get(&bufpool, pflag | PR_ZERO);
+	if (sdp->swd_vp->v_type == VREG)
+		bp = sw_reg_get(sdp, pflag == PR_WAITOK);
+	else
+		bp = pool_get(&bufpool, pflag | PR_ZERO);
+	if (bp == NULL)
+		return (VM_PAGER_AGAIN);
 
-	/*
-	 * if we failed to get a swapbuf, return "try again"
-	 */
-	if (bp == NULL) {
-		uvm_pagermapout(kva, npages);
+	/* In-place encryption and decryption both need write access. */
+	mapinflags = UVMPAGER_MAPIN_READ;
+	if (pflag == PR_WAITOK)
+		mapinflags |= UVMPAGER_MAPIN_WAITOK;
+	kva = uvm_pagermapin(pps, npages, mapinflags);
+	if (kva == 0) {
+		if (sdp->swd_vp->v_type == VREG)
+			sw_reg_put((struct sw_reg_xfer *)bp);
+		else
+			pool_put(&bufpool, bp);
 		return (VM_PAGER_AGAIN);
 	}
 
 #ifdef UVM_SWAP_ENCRYPT
+	if (write && uvm_doswapencrypt)
+		encrypt = 1;
+
 	/* encrypt to swap */
 	if (write && encrypt) {
 		int i;
@@ -1734,7 +1687,7 @@ uvm_swap_io(struct vm_page **pps, int startslot, int npages, int flags)
 	 */
 	bp->b_flags = B_BUSY | B_NOCACHE | B_RAW | (flags & (B_READ|B_ASYNC));
 	bp->b_proc = &proc0;	/* XXX */
-	bp->b_vnbufs.le_next = NOLIST;
+	bp->b_vnbufs.bl_entry.le_next = (void *)NOLIST;
 	bp->b_data = (caddr_t)kva;
 	bp->b_bq = NULL;
 	bp->b_blkno = startblk;
@@ -1745,8 +1698,9 @@ uvm_swap_io(struct vm_page **pps, int startslot, int npages, int flags)
 	bp->b_bufsize = bp->b_bcount = (long)npages << PAGE_SHIFT;
 
 	/*
-	 * for pageouts we must set "dirtyoff" [NFS client code needs it].
-	 * and we bump v_numoutput (counter of number of active outputs).
+	 * NFS swap output uses dirtyoff and dirtyend to delimit the bytes to
+	 * write.  buf_replacevnode() has already accounted for this output on
+	 * the new vnode.
 	 */
 	if (write) {
 		bp->b_dirtyoff = 0;
@@ -1756,9 +1710,6 @@ uvm_swap_io(struct vm_page **pps, int startslot, int npages, int flags)
 		if (swap_encrypt_initialized)
 			uvm_swap_markdecrypt(sdp, startslot, npages, encrypt);
 #endif
-		s = splbio();
-		swapdev_vp->v_numoutput++;
-		splx(s);
 	}
 
 	/* for async ops we must set up the iodone handler. */
@@ -1802,14 +1753,8 @@ uvm_swap_io(struct vm_page **pps, int startslot, int npages, int flags)
 	/* kill the pager mapping */
 	uvm_pagermapout(kva, npages);
 
-	/* now dispose of the buf */
 	s = splbio();
-	if (bp->b_vp)
-		brelvp(bp);
-
-	if (write && bp->b_vp)
-		vwakeup(bp->b_vp);
-	pool_put(&bufpool, bp);
+	uvm_swap_buf_put(bp);
 	splx(s);
 
 	/* finally return. */

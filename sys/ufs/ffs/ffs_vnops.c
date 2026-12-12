@@ -34,6 +34,7 @@
 
 #include <sys/param.h>
 #include <sys/systm.h>
+#include <sys/sched.h>
 #include <sys/resourcevar.h>
 #include <sys/kernel.h>
 #include <sys/stat.h>
@@ -46,6 +47,10 @@
 #include <sys/event.h>
 #include <sys/specdev.h>
 
+#ifdef UPC
+#include <sys/atomic.h>
+#endif
+
 #include <miscfs/fifofs/fifo.h>
 
 #include <ufs/ufs/quota.h>
@@ -56,6 +61,12 @@
 
 #include <ufs/ffs/fs.h>
 #include <ufs/ffs/ffs_extern.h>
+
+#include <uvm/uvm_extern.h>
+#ifdef UPC
+#include <uvm/uvm_pc.h>
+#include <uvm/uvm_pc_io.h>
+#endif
 
 const struct vops ffs_vops = {
 	.vop_lookup	= ufs_lookup,
@@ -68,6 +79,15 @@ const struct vops ffs_vops = {
 	.vop_setattr	= ufs_setattr,
 	.vop_read	= ffs_read,
 	.vop_write	= ffs_write,
+	.vop_flags = VOP_FSYNC_MPSAFE | VOP_FPL_LOOKUP | VOP_READ_DIR_MPSAFE |
+	    VOP_LOOKUP_MPSAFE | VOP_NAMESPACE_MPSAFE | VOP_LOCK_MPSAFE |
+	    VOP_METADATA_MPSAFE |
+	    VOP_READ_PAGER_MPSAFE | VOP_WRITE_PAGER_MPSAFE |
+	    VOP_CLOSE_MPSAFE | VOP_INACTIVE_MPSAFE | VOP_RECLAIM_MPSAFE |
+#ifdef BIO_PROVIDER_ENABLED
+	    VOP_FSYNC_LAZY_MPSAFE |
+#endif
+	    0,
 	.vop_ioctl	= ufs_ioctl,
 	.vop_kqfilter	= ufs_kqfilter,
 	.vop_revoke	= vop_generic_revoke,
@@ -79,7 +99,7 @@ const struct vops ffs_vops = {
 	.vop_rmdir	= ufs_rmdir,
 	.vop_symlink	= ufs_symlink,
 	.vop_readdir	= ufs_readdir,
-	.vop_readlink	= ufs_readlink,
+	.vop_readlink	= ffs_readlink,
 	.vop_abortop	= vop_generic_abortop,
 	.vop_inactive	= ufs_inactive,
 	.vop_reclaim	= ffs_reclaim,
@@ -175,8 +195,62 @@ const struct vops ffs_fifovops = {
 #endif /* FIFO */
 
 /*
- * Vnode op for reading.
+ * The metadata dispatcher retains the inode and mount policy through copyout.
  */
+int
+ffs_readlink(void *v)
+{
+	struct vop_readlink_args *ap = v;
+	struct vnode *vp = ap->a_vp;
+	struct inode *ip = VTOI(vp);
+	struct uio *uio = ap->a_uio;
+	struct buf *bp;
+	char *data;
+	off_t left;
+	int error = 0, available, count;
+
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+	KASSERT(vp->v_type == VLNK);
+
+	if (DIP(ip, size) < ip->i_ump->um_maxsymlinklen)
+		return ufs_readlink(v);
+	if (uio->uio_rw != UIO_READ || uio->uio_offset < 0)
+		return EINVAL;
+	if (uio->uio_resid == 0)
+		return 0;
+	while (uio->uio_resid != 0) {
+		left = DIP(ip, size) - uio->uio_offset;
+		if (left <= 0)
+			break;
+		bp = NULL;
+		error = bread(vp, lblkno(ip->i_fs, uio->uio_offset),
+		    ip->i_fs->fs_bsize, &bp);
+		if (error != 0) {
+			if (bp != NULL)
+				brelse(bp);
+			break;
+		}
+		data = (char *)bp->b_data + blkoff(ip->i_fs, uio->uio_offset);
+		available = ip->i_fs->fs_bsize - bp->b_resid -
+		    blkoff(ip->i_fs, uio->uio_offset);
+		if (available <= 0) {
+			brelse(bp);
+			break;
+		}
+		count = MIN((off_t)available, left);
+		count = MIN((size_t)count, uio->uio_resid);
+		ip->i_ci.ci_lastr = lblkno(ip->i_fs, uio->uio_offset);
+		error = uiomove(data, count, uio);
+		brelse(bp);
+		if (error != 0)
+			break;
+	}
+	if (!(vp->v_mount->mnt_flag & MNT_NOATIME) ||
+	    (UFS_INODE_FLAGS(ip) & (IN_CHANGE | IN_UPDATE)))
+		UFS_INODE_SET(ip, IN_ACCESS);
+	return error;
+}
+
 int
 ffs_read(void *v)
 {
@@ -189,18 +263,31 @@ ffs_read(void *v)
 	daddr_t lbn, nextlbn;
 	off_t bytesinfile;
 	int size, xfersize, blkoffset;
-	mode_t mode;
-	int error;
+	int error, pager, dirread, kernel_io;
 
 	vp = ap->a_vp;
+	pager = (ap->a_ioflag & IO_PAGER_READ) != 0;
+	dirread = (ap->a_ioflag & IO_DIRREAD) != 0;
+	kernel_io = pager || dirread;
 	ip = VTOI(vp);
-	mode = DIP(ip, mode);
 	uio = ap->a_uio;
+	if (pager) {
+		KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+		KASSERT((ap->a_ioflag & IO_VMIO) != 0);
+		KASSERT(uio->uio_rw == UIO_READ &&
+		    uio->uio_segflg == UIO_SYSSPACE && vp->v_type == VREG);
+	}
+
+	if (dirread) {
+		KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE && vp->v_type == VDIR);
+		KASSERT((ap->a_ioflag & IO_NODELOCKED) != 0);
+		KASSERT(uio->uio_rw == UIO_READ &&
+		    uio->uio_segflg == UIO_SYSSPACE && uio->uio_offset >= 0);
+	}
 
 #ifdef DIAGNOSTIC
 	if (uio->uio_rw != UIO_READ)
 		panic("ffs_read: mode");
-
 	if (vp->v_type == VLNK) {
 		if (DIP(ip, size) < ip->i_ump->um_maxsymlinklen)
 			panic("ffs_read: short symlink");
@@ -209,16 +296,16 @@ ffs_read(void *v)
 #endif
 	fs = ip->i_fs;
 	if (uio->uio_offset < 0)
-		return (EINVAL);
+		return EINVAL;
 	if (uio->uio_resid == 0)
-		return (0);
+		return 0;
 
 	for (error = 0, bp = NULL; uio->uio_resid > 0; bp = NULL) {
 		if ((bytesinfile = DIP(ip, size) - uio->uio_offset) <= 0)
 			break;
 		lbn = lblkno(fs, uio->uio_offset);
 		nextlbn = lbn + 1;
-		size = fs->fs_bsize;	/* WAS blksize(fs, ip, lbn); */
+		size = fs->fs_bsize;
 		blkoffset = blkoff(fs, uio->uio_offset);
 		xfersize = fs->fs_bsize - blkoffset;
 		if (uio->uio_resid < xfersize)
@@ -230,27 +317,40 @@ ffs_read(void *v)
 			error = bread(vp, lbn, size, &bp);
 		else if (lbn - 1 == ip->i_ci.ci_lastr ||
 		    uio->uio_resid > xfersize) {
+			/*
+			 * Building an optional cluster can invoke callbacks
+			 * that require the kernel lock.
+			 */
+			if (kernel_io)
+				KERNEL_LOCK();
 			error = bread_cluster(vp, lbn, size, &bp);
+			if (kernel_io)
+				KERNEL_UNLOCK();
 		} else
 			error = bread(vp, lbn, size, &bp);
-
 		if (error)
 			break;
+		/*
+		 * The exclusive inode lock also protects the sequential read
+		 * hint.
+		 */
 		ip->i_ci.ci_lastr = lbn;
 
 		/*
-		 * We should only get non-zero b_resid when an I/O error
-		 * has occurred, which should cause us to break above.
-		 * However, if the short read did not cause an error,
-		 * then we want to ensure that we do not uiomove bad
-		 * or uninitialized data.
+		 * We should only get a nonzero b_resid on an I/O error.
+		 * If a short read did not report an error, do not let
+		 * uiomove() copy uninitialized data.
 		 */
 		size -= bp->b_resid;
-		if (size < xfersize) {
-			if (size == 0)
-				break;
+		if (size <= blkoffset)
+			break;
+		size -= blkoffset;
+		if (size < xfersize)
 			xfersize = size;
-		}
+		/*
+		 * For kernel I/O the destination is a pager page or the
+		 * private directory buffer.
+		 */
 		error = uiomove(bp->b_data + blkoffset, xfersize, uio);
 		if (error)
 			break;
@@ -258,11 +358,15 @@ ffs_read(void *v)
 	}
 	if (bp != NULL)
 		brelse(bp);
+	/* The mount lock protects this policy update. */
+	if (kernel_io)
+		KERNEL_LOCK();
 	if (!(vp->v_mount->mnt_flag & MNT_NOATIME) ||
-	    (ip->i_flag & (IN_CHANGE | IN_UPDATE))) {
-		ip->i_flag |= IN_ACCESS;
-	}
-	return (error);
+	    (UFS_INODE_FLAGS(ip) & (IN_CHANGE | IN_UPDATE)))
+		UFS_INODE_SET(ip, IN_ACCESS);
+	if (kernel_io)
+		KERNEL_UNLOCK();
+	return error;
 }
 
 /*
@@ -279,15 +383,35 @@ ffs_write(void *v)
 	struct buf *bp;
 	daddr_t lbn;
 	off_t osize;
-	int blkoffset, error, extended, flags, ioflag, size, xfersize;
+	int blkoffset, error, extended, flags, ioflag, ioerror, size, xfersize;
+	int recorded, io_recorded, pager;
 	size_t resid;
 	ssize_t overrun;
 
 	extended = 0;
 	ioflag = ap->a_ioflag;
+	pager = (ioflag & IO_PAGER_WRITE) != 0;
 	uio = ap->a_uio;
+	if (ioflag & IO_WBPROGRESS)
+		uio->uio_wb_done = 0;
+	if (ioflag & IO_WBERROR)
+		uio->uio_wb_error = 0;
 	vp = ap->a_vp;
 	ip = VTOI(vp);
+	if (pager) {
+		KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+		KASSERT(vp->v_type == VREG && uio->uio_rw == UIO_WRITE);
+		KASSERT(uio->uio_segflg == UIO_SYSSPACE);
+		KASSERT((ioflag & (IO_VMIO|IO_NOLIMIT)) == (IO_VMIO|IO_NOLIMIT));
+		KASSERT((ioflag & (IO_APPEND|IO_UNIT|IO_SYNC)) == 0);
+		/*
+		 * This path cannot extend the file, roll back a write or
+		 * unlock the caller's vnode.
+		 */
+		if (uio->uio_offset < 0 || uio->uio_offset > DIP(ip, size) ||
+		    uio->uio_resid > DIP(ip, size) - uio->uio_offset)
+			return EAGAIN;
+	}
 
 #ifdef DIAGNOSTIC
 	if (uio->uio_rw != UIO_WRITE)
@@ -342,17 +466,44 @@ ffs_write(void *v)
 		else
 			flags &= ~B_CLRBUF;
 
-		if ((error = UFS_BUF_ALLOC(ip, uio->uio_offset, xfersize,
-			 ap->a_cred, flags, &bp)) != 0)
+		/* Allocation, quota and rollback use their existing locking. */
+		if (pager)
+			KERNEL_LOCK();
+		if (ioflag & IO_WBERROR)
+			error = ffs_balloc_report(ip, uio->uio_offset, xfersize,
+			    ap->a_cred, flags, &bp, &recorded);
+		else
+			error = UFS_BUF_ALLOC(ip, uio->uio_offset, xfersize,
+			    ap->a_cred, flags, &bp);
+		if (error != 0) {
+			if (pager)
+				KERNEL_UNLOCK();
+			if (ioflag & IO_WBERROR)
+				uio->uio_wb_error = recorded;
 			break;
+		}
 		if (uio->uio_offset + xfersize > DIP(ip, size)) {
-			DIP_ASSIGN(ip, size, uio->uio_offset + xfersize);
+			UFS_SET_SIZE(ip, uio->uio_offset + xfersize);
 			uvm_vnp_setsize(vp, DIP(ip, size));
 			extended = 1;
 		}
-		(void)uvm_vnp_uncache(vp);
+		/*
+		 * Pager output copies its saved data. Uncaching the vnode here
+		 * could wait for that same output.
+		 */
+		if ((ioflag & IO_VMIO) == 0)
+			(void)uvm_vnp_uncache(vp);
+		if (pager)
+			KERNEL_UNLOCK();
 
+		/* The claimed buffer validates only its completed prefix. */
 		size = blksize(fs, ip, lbn) - bp->b_resid;
+		if (size <= blkoffset) {
+			brelse(bp);
+			error = EIO;
+			break;
+		}
+		size -= blkoffset;
 		if (size < xfersize)
 			xfersize = size;
 
@@ -369,21 +520,36 @@ ffs_write(void *v)
                  */
 		if (error != 0 && !(flags & B_CLRBUF))
 			memset(bp->b_data + blkoffset, 0, xfersize);
+		if (error == 0 && xfersize != 0)
+			UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 
 		if (ioflag & IO_NOCACHE)
 			bp->b_flags |= B_NOCACHE;
 
-		if (ioflag & IO_SYNC)
-			(void)bwrite(bp);
-		else if (xfersize + blkoffset == fs->fs_bsize) {
+		if (ioflag & IO_SYNC) {
+			ioerror = bwrite_report(bp,
+			    (ioflag & IO_WBERROR) ? &io_recorded : NULL);
+			if (error == 0) {
+				error = ioerror;
+				if (ioflag & IO_WBERROR)
+					uio->uio_wb_error = io_recorded;
+			}
+		} else if (xfersize + blkoffset == fs->fs_bsize) {
 			bawrite(bp);
 		} else
 			bdwrite(bp);
 
+		/* Credit only a whole, successfully handed-off buffer image. */
+		if (error == 0 && (ioflag & IO_WBPROGRESS))
+			uio->uio_wb_done = resid - uio->uio_resid;
 		if (error || xfersize == 0)
 			break;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
 	}
+	/*
+	 * The usual credential checks and knote notifications apply here too.
+	 */
+	if (pager)
+		KERNEL_LOCK();
 	/*
 	 * If we successfully wrote any data, and we are not the superuser
 	 * we clear the setuid and setgid bits as a precaution against
@@ -400,25 +566,162 @@ ffs_write(void *v)
 			    ioflag & IO_SYNC, ap->a_cred);
 			uio->uio_offset -= resid - uio->uio_resid;
 			uio->uio_resid = resid;
+			if (ioflag & IO_WBPROGRESS)
+				uio->uio_wb_done = 0;
 		}
 	} else if (resid > uio->uio_resid && (ioflag & IO_SYNC)) {
 		error = UFS_UPDATE(ip, 1);
+#ifdef UPC
+		if (error == 0)
+			error = ffs_sync_dev_cache(vp->v_mount);
+#endif
 	}
 	/* correct the result for writes clamped by vn_fsizechk() */
 	uio->uio_resid += overrun;
+	if (pager)
+		KERNEL_UNLOCK();
 	return (error);
+}
+
+#ifdef UPC
+/*
+ * Kernel fsync still returns a saved data error before later errors. File and
+ * mapping callers use their own error sequence after this callback and still
+ * issue the drive-cache barrier.
+ */
+static int
+ffs_fsync_dev_cache(struct vnode *vp, int flags)
+{
+	int error;
+
+	if ((flags & VFSYNC_OBSERVE) == 0) {
+		error = vbioerror(vp);
+		if (error != 0)
+			return (error);
+	}
+	return ffs_sync_dev_cache(vp->v_mount);
+}
+#endif
+
+/*
+ * The exclusive inode lock keeps the inode valid. Callers without the kernel
+ * lock also retain a mount update reference while using filesystem geometry.
+ * An asynchronous inode update can fail and leave an older clean buffer in the
+ * cache. Only a comparison with the current inode can establish that no update
+ * is needed.
+ */
+static int
+ffs_fsync_clean(struct inode *ip)
+{
+	struct vnode *vp = ITOV(ip);
+	struct fs *fs = ip->i_fs;
+	struct buf *bp;
+	size_t inodesize;
+	int pending, same, slot;
+
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE || vnode_reclaiming(vp));
+
+	if (!buf_vlist_empty(vp, BUF_VLIST_DIRTY) || vnumoutput(vp) != 0)
+		return (0);
+	mtx_enter(&ip->i_mtx);
+	pending = UFS_INODE_FLAGS(ip) & (IN_ACCESS | IN_CHANGE | IN_UPDATE |
+	    IN_MODIFIED | IN_LAZYMOD);
+	mtx_leave(&ip->i_mtx);
+	if (pending || fs->fs_bsize <= 0 || fs->fs_bsize > MAXPHYS)
+		return (0);
+	slot = ino_to_fsbo(fs, ip->i_number);
+#ifdef FFS2
+	if (ip->i_ump->um_fstype == UM_UFS2)
+		inodesize = sizeof(*ip->i_din2);
+	else
+#endif
+		inodesize = sizeof(*ip->i_din1);
+	if (slot < 0 || (size_t)slot >= fs->fs_bsize / inodesize)
+		return (0);
+	bp = buf_getclean(ip->i_devvp,
+	    fsbtodb(fs, ino_to_fsba(fs, ip->i_number)), fs->fs_bsize);
+	if (bp == NULL)
+		return (0);
+
+	/*
+	 * The comparison covers deferred timestamps as well as the current
+	 * inode.
+	 */
+	mtx_enter(&ip->i_mtx);
+	same = (UFS_INODE_FLAGS(ip) & (IN_ACCESS | IN_CHANGE | IN_UPDATE |
+	    IN_MODIFIED | IN_LAZYMOD)) == 0 && ip->i_effnlink == DIP(ip, nlink);
+	if (same) {
+#ifdef FFS2
+		if (ip->i_ump->um_fstype == UM_UFS2)
+			same = memcmp(ip->i_din2,
+			    (struct ufs2_dinode *)bp->b_data + slot,
+			    sizeof(*ip->i_din2)) == 0;
+		else
+#endif
+			same = memcmp(ip->i_din1,
+			    (struct ufs1_dinode *)bp->b_data + slot,
+			    sizeof(*ip->i_din1)) == 0;
+	}
+	mtx_leave(&ip->i_mtx);
+	brelse(bp);
+	return (same);
 }
 
 /*
  * Synch an open file.
  */
-int
-ffs_fsync(void *v)
+static int
+ffs_fsync_impl(void *v)
 {
+	static const struct timeval dirty_interval = { 2, 0 };
+	static struct timeval dirty_last;
 	struct vop_fsync_args *ap = v;
 	struct vnode *vp = ap->a_vp;
-	struct buf *bp, *nbp;
-	int s, error, passes, skipmeta;
+	struct inode *ip = VTOI(vp);
+	struct buf *bp;
+	struct buf_walk walk;
+	u_int mntflags;
+	int s, error, passes, skipmeta, present, held;
+
+	/* The dispatcher checks the callback and holds the vnode reference. */
+	if (ap->a_flags & VFSYNC_ADMITTED) {
+		KASSERT(vp->v_type == VREG || vp->v_type == VDIR ||
+		    vp->v_type == VLNK);
+		KASSERT(rrw_status(&ip->i_lock) == RW_WRITE);
+	} else
+		KERNEL_ASSERT_LOCKED();
+
+#ifdef UPC
+	if (uvm_pc_enabled(vp)) {
+		int pageflush_flags = UVM_PC_SYNC;
+
+		if (ap->a_flags & VFSYNC_ADMITTED)
+			pageflush_flags |= UVM_PC_ADMITTED;
+		if (ap->a_waitfor == MNT_LAZY)
+			error = uvm_pc_flush_lazy(vp);
+		else
+			/*
+			 * MNT_NOWAIT also covers the whole object. The output
+			 * queues cannot hold an arbitrarily large dirty file,
+			 * and waiting for a slot while holding this vnode can
+			 * block a nested provider. This path completes the
+			 * data inline. The metadata below still uses the
+			 * caller's wait mode.
+			 */
+			error = uvm_pc_flush(vp, 0, 0, pageflush_flags);
+		if (error != 0)
+			return (error);
+	}
+#endif
+
+	if (ap->a_waitfor == MNT_WAIT && ffs_fsync_clean(ip)) {
+#ifdef UPC
+		/* Clean memory does not imply a stable drive cache. */
+		return ffs_fsync_dev_cache(vp, ap->a_flags);
+#else
+		return (0);
+#endif
+	}
 
 	/*
 	 * Flush all dirty buffers associated with a vnode.
@@ -427,52 +730,52 @@ ffs_fsync(void *v)
 	skipmeta = 0;
 	if (ap->a_waitfor == MNT_WAIT)
 		skipmeta = 1;
-	s = splbio();
 loop:
-	LIST_FOREACH(bp, &vp->v_dirtyblkhd, b_vnbufs) {
-		bp->b_flags &= ~B_SCANNED;
-	}
-	LIST_FOREACH_SAFE(bp, &vp->v_dirtyblkhd, b_vnbufs, nbp) {
-		/* 
-		 * Reasons to skip this buffer: it has already been considered
-		 * on this pass, this pass is the first time through on a
-		 * synchronous flush request and the buffer being considered
-		 * is metadata, the buffer has dependencies that will cause
-		 * it to be redirtied and it has not already been deferred,
-		 * or it is already being written.
-		 */
-		if (bp->b_flags & (B_BUSY | B_SCANNED))
-			continue;
+	error = 0;
+	buf_walk_init(&walk, vp, BUF_VLIST_DIRTY);
+	while (buf_walk_next(&walk, &bp)) {
+		if (bp == NULL)
+			goto pause;
+		/* A waiting fsync first flushes data buffers only. */
 		if ((bp->b_flags & B_DELWRI) == 0)
 			panic("ffs_fsync: not dirty");
-		if (skipmeta && bp->b_lblkno < 0)
-			continue;
+		if (skipmeta && bp->b_lblkno < 0) {
+			buf_unclaim(bp);
+			goto pause;
+		}
 
+		/*
+		 * Both helpers keep the original buffer claim until they
+		 * return.
+		 */
 		bufcache_take(bp);
 		buf_acquire(bp);
-		bp->b_flags |= B_SCANNED;
-		splx(s);
 		/*
 		 * On our final pass through, do all I/O synchronously
 		 * so that we can find out if our flush is failing
 		 * because of write errors.
 		 */
-		if (passes > 0 || ap->a_waitfor != MNT_WAIT)
-			(void) bawrite(bp);
-		else if ((error = bwrite(bp)) != 0)
-			return (error);
-		s = splbio();
-		/*
-		 * Since we may have slept during the I/O, we need
-		 * to start from a known point.
-		 */
-		nbp = LIST_FIRST(&vp->v_dirtyblkhd);
+		if (ap->a_waitfor == MNT_LAZY)
+			bawrite_background(bp);
+		else if (passes > 0 || ap->a_waitfor != MNT_WAIT)
+			(void)bawrite(bp);
+		else
+			error = bwrite(bp);
+		/* An asynchronous callback may already have released bp. */
+		if (error != 0)
+			break;
+pause:
+		buf_walk_pause(&walk);
 	}
+	buf_walk_done(&walk);
+	if (error != 0)
+		return (error);
 	if (skipmeta) {
 		skipmeta = 0;
 		goto loop;
 	}
 	if (ap->a_waitfor == MNT_WAIT) {
+		s = splbio();
 		vwaitforio(vp, 0, "ffs_fsync", INFSLP);
 
 		/*
@@ -480,29 +783,90 @@ loop:
 		 * with the vnode has been written.
 		 */
 		splx(s);
-		/* XXX softdep was here. reconsider this locking dance */
-		s = splbio();
-		if (!LIST_EMPTY(&vp->v_dirtyblkhd)) {
+		/*
+		 * A dirty buffer may already be claimed when it has no
+		 * registered output yet. This wait lets those claims finish
+		 * before counting any retry. A wakeup alone cannot count as a
+		 * failed pass or restart the scan.
+		 */
+		if (vp->v_type != VBLK) {
+			do {
+				(void)buf_vlist_wait(vp, BUF_VLIST_DIRTY,
+				    BUF_VWAIT_BUSY, 0, INFSLP, &present);
+			} while (present);
 			/*
-			 * Block devices associated with filesystems may
-			 * have new I/O requests posted for them even if
-			 * the vnode is locked, so no amount of trying will
-			 * get them clean. Thus we give block devices a
-			 * good effort, then just give up. For all other file
-			 * types, go around and try again until it is clean.
+			 * A dirty buffer can start output after the first
+			 * wait.
+			 */
+			s = splbio();
+			vwaitforio(vp, 0, "ffs_fsync", INFSLP);
+			splx(s);
+		}
+		if (!buf_vlist_empty(vp, BUF_VLIST_DIRTY)) {
+			/*
+			 * I/O can reach a mounted block device while its vnode
+			 * is locked, so repeatedly flushing it need not empty
+			 * the dirty list. On asynchronous mounts bwrite can
+			 * also leave delayed writes. For every other
+			 * non-device vnode the final synchronous pass should
+			 * leave no dirty buffers.
 			 */
 			if (passes > 0) {
 				passes -= 1;
 				goto loop;
 			}
-#ifdef DIAGNOSTIC
-			if (vp->v_type != VBLK)
-				vprint("ffs_fsync: dirty", vp);
-#endif
+			if (vp->v_type != VBLK) {
+				if (vfs_mount_read_enter(vp->v_mount, &mntflags))
+					vfs_mount_read_leave(vp->v_mount);
+				else
+					mntflags =
+					    READ_ONCE(vp->v_mount->mnt_flag);
+				if ((mntflags & MNT_ASYNC) == 0) {
+					/*
+					 * Rate limit only the diagnostic.
+					 * Each failed flush still returns EIO.
+					 */
+					held = vfs_kernel_enter();
+					if (ratecheck(&dirty_last, &dirty_interval))
+						vprint("ffs_fsync: dirty buffers remain", vp);
+					if (held)
+						KERNEL_UNLOCK();
+					return (EIO);
+				}
+			}
 		}
 	}
-	splx(s);
-	return (UFS_UPDATE(VTOI(vp), ap->a_waitfor == MNT_WAIT));
+	error = UFS_UPDATE(VTOI(vp), ap->a_waitfor == MNT_WAIT);
+#ifdef UPC
+	if (error == 0 && ap->a_waitfor == MNT_WAIT)
+		error = ffs_fsync_dev_cache(vp, ap->a_flags);
+#endif
+	return error;
+}
+
+int
+ffs_fsync(void *v)
+{
+#ifdef UPC
+	struct vop_fsync_args *ap = v;
+	struct uvm_vnode *uvn = NULL;
+	int error;
+
+	if (ap->a_waitfor != MNT_LAZY)
+		uvn = uvm_pc_fsync_enter(ap->a_vp);
+	error = ffs_fsync_impl(v);
+	uvm_pc_fsync_leave(uvn);
+	return error;
+#else
+	return ffs_fsync_impl(v);
+#endif
+}
+
+/* Lock-status readers retain only the inode storage, not its other data. */
+static void
+ffs_inode_smr_free(void *arg)
+{
+	pool_put(&ffs_ino_pool, arg);
 }
 
 /*
@@ -519,6 +883,17 @@ ffs_reclaim(void *v)
 	if ((error = ufs_reclaim(vp)) != 0)
 		return (error);
 
+	/*
+	 * Reclaim has drained filesystem operations and private-data pins.
+	 * Stop new lock-status readers before freeing the inode storage.
+	 */
+	if (!vnode_reclaiming(vp)) {
+		KERNEL_ASSERT_LOCKED();
+		KASSERT(vp->v_lflag & VXLOCK);
+	}
+	SMR_PTR_SET_LOCKED(&vp->v_data, NULL);
+	ufs_bmap_destroy(ip);
+
 	if (ip->i_din1 != NULL) {
 #ifdef FFS2
 		if (ip->i_ump->um_fstype == UM_UFS2)
@@ -528,9 +903,9 @@ ffs_reclaim(void *v)
 			pool_put(&ffs_dinode1_pool, ip->i_din1);
 	}
 
-	pool_put(&ffs_ino_pool, ip);
-
-	vp->v_data = NULL;
+	/* Only i_lock remains accessible to existing SMR readers. */
+	smr_init(&ip->i_smr);
+	smr_call(&ip->i_smr, ffs_inode_smr_free, ip);
 
 	return (0);
 }

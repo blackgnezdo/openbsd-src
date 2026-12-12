@@ -209,34 +209,62 @@ uvm_obj_unwire(struct uvm_object *uobj, voff_t start, voff_t end)
 #endif /* !SMALL_KERNEL */
 
 /*
- * uvm_obj_free: free all pages in a uvm object, used by the buffer
- * cache to free all pages attached to a buffer.
+ * Free a complete buffer-cache object under its exclusive header claim.
+ * The caller has removed every mapping. Cluster aliases must be partitioned
+ * into their own objects before release. None may still share this tree.
  */
 void
 uvm_obj_free(struct uvm_object *uobj)
 {
 	struct vm_page *pg;
 	struct pglist pgl;
+#ifdef DIAGNOSTIC
+	voff_t off;
+#endif
 
 	KASSERT(UVM_OBJ_IS_BUFCACHE(uobj));
-	KERNEL_ASSERT_LOCKED();
-
+	KASSERT(uobj->uo_refs == 1);
+	KASSERT(uobj->uo_npages > 0);
+#ifdef DIAGNOSTIC
+	pg = RBT_MIN(uvm_objtree, &uobj->memt);
+	KASSERT(pg != NULL);
+	off = pg->offset;
+#endif
 	TAILQ_INIT(&pgl);
- 	/*
-	 * Extract from rb tree in offset order. The phys addresses
-	 * usually increase in that order, which is better for
-	 * uvm_pglistfree().
- 	 */
+	/*
+	 * Extract pages from the tree in offset order. The physical
+	 * addresses usually increase in that order, which lets
+	 * uvm_pglistfree() return adjacent pages together.
+	 */
 	RBT_FOREACH(pg, uvm_objtree, &uobj->memt) {
+#ifdef DIAGNOSTIC
+		KASSERT(pg->offset == off);
+		off += PAGE_SIZE;
+#endif
+		KASSERT(pg->wire_count == 1);
+		KASSERT(pg->uanon == NULL);
+		KASSERT(!ISSET(pg->pg_flags, PQ_ACTIVE | PQ_INACTIVE));
 		/*
-		 * clear PG_TABLED and `uobject' so we don't do work to
-		 * remove this pg from the uobj we are throwing away.
+		 * Buffer wires never charged uvmexp.wired: do not decrement it.
+		 */
+		pg->wire_count = 0;
+#ifdef UPC
+		KASSERT(atomic_load_int(&pg->pg_cache_refs) == 0);
+#endif
+		/*
+		 * Clear PG_TABLED and uobject so uvm_pageclean() need not
+		 * remove each page from a tree we are about to discard.
 		 */
 		atomic_clearbits_int(&pg->pg_flags, PG_TABLED);
 		pg->uobject = NULL;
 		uvm_pageclean(pg);
 		TAILQ_INSERT_TAIL(&pgl, pg, pageq);
- 	}
+	}
+	/*
+	 * The object tree entry must be removed before the page can be reused.
+	 */
+	RBT_INIT(uvm_objtree, &uobj->memt);
+	uobj->uo_npages = 0;
 	uvm_pglistfree(&pgl);
 }
 

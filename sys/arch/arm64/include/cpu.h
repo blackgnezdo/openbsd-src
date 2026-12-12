@@ -127,6 +127,11 @@ struct cpu_info {
 	int			ci_node;
 	struct cpu_info		*ci_self;
 
+/* Storage can use CPU numbering, interrupt depth and DDB acknowledgements. */
+#define __HAVE_CPU_DUMP_IPI
+#define __HAVE_MPSTORAGE_CPU_TOPOLOGY
+#define MPSTORAGE_CPU_INFO(i)	cpu_info[(i)]
+#define MPSTORAGE_PRIMARY_CPU	(&cpu_info_primary)
 #define __HAVE_CPU_TOPOLOGY
 	u_int32_t		ci_cputype;
 	u_int32_t		ci_smt_id;
@@ -145,6 +150,8 @@ struct cpu_info {
 	uint32_t		ci_cpl;
 	uint32_t		ci_ipending;
 	uint32_t		ci_idepth;
+	/* [o] current CPU, nonfaulting user copy */
+	u_int			ci_inatomic;
 #ifdef DIAGNOSTIC
 	int			ci_mutex_level;
 #endif

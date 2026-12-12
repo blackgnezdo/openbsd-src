@@ -191,9 +191,11 @@ upageflttrap(struct trapframe *frame, uint64_t cr2)
 	 * If NX is not enabled, we can't distinguish between PROT_READ
 	 * and PROT_EXEC access, so try both.
 	 */
-	error = uvm_fault(&p->p_vmspace->vm_map, va, 0, access_type);
+	error = uvm_fault(&p->p_vmspace->vm_map, va,
+	    VM_FAULT_USER, access_type);
 	if (pg_nx == 0 && error == EACCES && access_type == PROT_READ)
-		error = uvm_fault(&p->p_vmspace->vm_map, va, 0, PROT_EXEC);
+		error = uvm_fault(&p->p_vmspace->vm_map, va,
+		    VM_FAULT_USER, PROT_EXEC);
 	if (error == 0) {
 		uvm_grow(p, va);
 		return 1;

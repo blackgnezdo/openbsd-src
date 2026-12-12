@@ -42,6 +42,14 @@ void	(*_exi)(struct trapframe *) = dummy_exi;
 void	(*_hvi)(struct trapframe *) = dummy_hvi;
 void	*(*_intr_establish)(uint32_t, int, int, struct cpu_info *,
 	    int (*)(void *), void *, const char *) = dummy_intr_establish;
+int	(*_intr_setlevel)(void *, struct cpu_info *, int);
+#ifdef PPC_INTR_CHECKS
+#ifdef MULTIPROCESSOR
+int	(*intr_ipi_prepare)(struct cpu_info *);
+#endif
+int	(*intr_ipi_usable)(void *);
+int	(*intr_irq_usable)(uint32_t);
+#endif
 void	(*_intr_send_ipi)(void *) = dummy_intr_send_ipi;
 void	(*_setipl)(int) = dummy_setipl;
 
@@ -210,12 +218,24 @@ dummy_intr_send_ipi(void *cookie)
  * FDT interrupt support.
  */
 
-#define MAX_INTERRUPT_CELLS	4
-
 struct fdt_intr_handle {
 	struct interrupt_controller *ih_ic;
 	void *ih_ih;
 };
+
+#ifdef MULTIPROCESSOR
+void
+intr_ipi_bind(struct cpu_info *ci, struct interrupt_controller *ic,
+    void *cookie)
+{
+	static struct fdt_intr_handle handles[MAXCPUS];
+	struct fdt_intr_handle *ih = &handles[ci->ci_cpuid];
+
+	ih->ih_ic = ic;
+	ih->ih_ih = cookie;
+	ci->ci_ipi = ih;
+}
+#endif
 
 LIST_HEAD(, interrupt_controller) interrupt_controllers =
 	LIST_HEAD_INITIALIZER(interrupt_controllers);
@@ -338,16 +358,14 @@ fdt_intr_establish_imap(int node, int *reg, int nreg, int level,
 	    func, cookie, name);
 }
 
-void *
-fdt_intr_establish_imap_cpu(int node, int *reg, int nreg, int level,
-    struct cpu_info *ci, int (*func)(void *), void *cookie, char *name)
+struct interrupt_controller *
+fdt_intr_map(int node, int *reg, int nreg, int *spec)
 {
 	struct interrupt_controller *ic;
-	struct fdt_intr_handle *ih;
+	struct interrupt_controller *found = NULL;
 	uint32_t *cell;
 	uint32_t map_mask[4], *map;
 	int len, acells, ncells;
-	void *val = NULL;
 
 	if (nreg != sizeof(map_mask))
 		return NULL;
@@ -357,11 +375,14 @@ fdt_intr_establish_imap_cpu(int node, int *reg, int nreg, int level,
 		return NULL;
 
 	len = OF_getproplen(node, "interrupt-map");
-	if (len <= 0)
+	if (len <= 0 || len % sizeof(*map) != 0)
 		return NULL;
 
 	map = malloc(len, M_DEVBUF, M_WAITOK);
-	OF_getpropintarray(node, "interrupt-map", map, len);
+	if (OF_getpropintarray(node, "interrupt-map", map, len) != len) {
+		free(map, M_DEVBUF, len);
+		return NULL;
+	}
 
 	cell = map;
 	ncells = len / sizeof(uint32_t);
@@ -375,14 +396,18 @@ fdt_intr_establish_imap_cpu(int node, int *reg, int nreg, int level,
 			break;
 
 		acells = OF_getpropint(ic->ic_node, "#address-cells", 0);
-		if (ncells >= (5 + acells + ic->ic_cells) &&
-		    (reg[0] & map_mask[0]) == cell[0] &&
+		if (acells < 0 || acells > ncells - 5 ||
+		    ic->ic_cells == 0 || ic->ic_cells > MAX_INTERRUPT_CELLS ||
+		    ic->ic_cells > ncells - 5 - acells)
+			break;
+		if ((reg[0] & map_mask[0]) == cell[0] &&
 		    (reg[1] & map_mask[1]) == cell[1] &&
 		    (reg[2] & map_mask[2]) == cell[2] &&
 		    (reg[3] & map_mask[3]) == cell[3] &&
 		    ic->ic_establish) {
-			val = ic->ic_establish(ic->ic_cookie, &cell[5 + acells],
-			    level, ci, func, cookie, name);
+			memcpy(spec, &cell[5 + acells],
+			    ic->ic_cells * sizeof(*spec));
+			found = ic;
 			break;
 		}
 
@@ -390,16 +415,30 @@ fdt_intr_establish_imap_cpu(int node, int *reg, int nreg, int level,
 		ncells -= (5 + acells + ic->ic_cells);
 	}
 
-	if (val == NULL) {
-		free(map, M_DEVBUF, len);
+	free(map, M_DEVBUF, len);
+	return found;
+}
+
+void *
+fdt_intr_establish_imap_cpu(int node, int *reg, int nreg, int level,
+    struct cpu_info *ci, int (*func)(void *), void *cookie, char *name)
+{
+	struct interrupt_controller *ic;
+	struct fdt_intr_handle *ih;
+	int spec[MAX_INTERRUPT_CELLS];
+	void *val;
+
+	ic = fdt_intr_map(node, reg, nreg, spec);
+	if (ic == NULL)
 		return NULL;
-	}
+	val = ic->ic_establish(ic->ic_cookie, spec, level, ci, func, cookie,
+	    name);
+	if (val == NULL)
+		return NULL;
 
 	ih = malloc(sizeof(*ih), M_DEVBUF, M_WAITOK);
 	ih->ih_ic = ic;
 	ih->ih_ih = val;
-
-	free(map, M_DEVBUF, len);
 	return ih;
 }
 
@@ -408,6 +447,36 @@ fdt_intr_disestablish(void *cookie)
 {
 	panic("%s: not implemented", __func__);
 }
+
+#ifdef MPSTORAGE_IO
+int
+intr_storage_ready(void)
+{
+#ifdef MULTIPROCESSOR
+	struct fdt_intr_handle *ih;
+	struct cpu_info *ci;
+	CPU_INFO_ITERATOR cii;
+
+	if (intr_ipi_usable == NULL)
+		return 0;
+
+	CPU_INFO_FOREACH(cii, ci) {
+		if (!CPU_IS_PRIMARY(ci) &&
+		    (ci->ci_flags & CPUF_IDENTIFIED) == 0)
+			return 0;
+		if (!cpu_prepare_ipi(ci))
+			return 0;
+		ih = ci->ci_ipi;
+		if (ih->ih_ic->ic_ipi_usable == NULL ||
+		    !ih->ih_ic->ic_ipi_usable(ih->ih_ih))
+			return 0;
+	}
+	return 1;
+#else
+	return 0;
+#endif
+}
+#endif
 
 #ifdef MULTIPROCESSOR
 
@@ -426,4 +495,32 @@ intr_send_ipi(struct cpu_info *ci, int reason)
 		ih->ih_ic->ic_send_ipi(ih->ih_ih);
 }
 
+#endif
+
+#ifdef __HAVE_CPU_DUMP_PARK
+int
+cpu_dump_park_ipi(void)
+{
+	struct fdt_intr_handle *ih;
+	struct cpu_info *ci;
+	CPU_INFO_ITERATOR cii;
+
+	if (intr_ipi_usable == NULL)
+		return EOPNOTSUPP;
+
+	CPU_INFO_FOREACH(cii, ci) {
+		if (ci == curcpu() || !CPU_IS_RUNNING(ci))
+			continue;
+		ih = ci->ci_ipi;
+		if (ih == NULL || ih->ih_ic->ic_ipi_usable == NULL ||
+		    !ih->ih_ic->ic_ipi_usable(ih->ih_ih))
+			return EOPNOTSUPP;
+	}
+
+	CPU_INFO_FOREACH(cii, ci) {
+		if (ci != curcpu() && CPU_IS_RUNNING(ci))
+			intr_send_ipi(ci, IPI_DUMP);
+	}
+	return 0;
+}
 #endif

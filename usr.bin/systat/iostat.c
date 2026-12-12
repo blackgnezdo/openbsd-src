@@ -47,6 +47,7 @@ extern struct _disk cur, last;
 struct bcachestats bclast, bccur;
 
 static double etime;
+static struct uvmexp iouvmexp;
 
 void showtotal(void);
 void showdrive(int);
@@ -153,6 +154,14 @@ read_io(void)
 	if (sysctl(mib, 3, &bccur, &size, NULL, 0) == -1)
 		error("cannot get vfs.bcachestat");
 
+	mib[0] = CTL_VM;
+	mib[1] = VM_UVMEXP;
+	size = sizeof(iouvmexp);
+	if (sysctl(mib, 2, &iouvmexp, &size, NULL, 0) == -1) {
+		error("cannot get vm.uvmexp");
+		memset(&iouvmexp, 0, sizeof(iouvmexp));
+	}
+
 	if (bclast.numbufs == 0)
 		bclast = bccur;
 
@@ -250,12 +259,24 @@ showdrive(int dn)
 void
 showbcache(void)
 {
-	print_fld_str(FLD_IO_SSTR, "total pages");
+	print_fld_str(FLD_IO_SSTR, "buffer pages");
 	print_fld_ssize(FLD_IO_SVAL, bccur.numbufpages);
 	end_line();
 
-	print_fld_str(FLD_IO_SSTR, "dirty pages");
+	print_fld_str(FLD_IO_SSTR, "buf dirty pages");
 	print_fld_ssize(FLD_IO_SVAL, bccur.numdirtypages);
+	end_line();
+
+	print_fld_str(FLD_IO_SSTR, "file pages");
+	print_fld_ssize(FLD_IO_SVAL, iouvmexp.filepages);
+	end_line();
+
+	print_fld_str(FLD_IO_SSTR, "file dirty");
+	print_fld_ssize(FLD_IO_SVAL, iouvmexp.filedirtypages);
+	end_line();
+
+	print_fld_str(FLD_IO_SSTR, "file writeback");
+	print_fld_ssize(FLD_IO_SVAL, iouvmexp.filewriteback);
 	end_line();
 
 	print_fld_str(FLD_IO_SSTR, "delwri bufs");

@@ -299,7 +299,19 @@ cpu_idle_cycle(void)
 		return;
 	}
 
-	(*cpu_idle_cycle_fcn)();
+#ifdef MULTIPROCESSOR
+	if (curcpu()->ci_schedstate.spc_schedflags & SPCF_HALTED) {
+		struct cpu_info *ci = curcpu();
+		unsigned int gen = atomic_load_int(&ci->ci_idle_gen);
+
+		membar_sync();
+		atomic_store_int(&ci->ci_idle_gen, gen + 1);
+		(*cpu_idle_cycle_fcn)();
+		atomic_store_int(&ci->ci_idle_gen, gen + 2);
+		membar_sync();
+	} else
+#endif
+		(*cpu_idle_cycle_fcn)();
 
 	intr_enable();
 }
@@ -377,16 +389,42 @@ cpu_boot_secondary(struct cpu_info *ci)
 		CPU_BUSY_CYCLE();
 }
 
+#ifdef PPC_INTR_CHECKS
+int
+cpu_prepare_ipi(struct cpu_info *ci)
+{
+	if (intr_ipi_prepare != NULL)
+		return intr_ipi_prepare(ci);
+
+	if (ci->ci_ipi == NULL)
+		ci->ci_ipi = fdt_intr_establish_idx_cpu(ci->ci_node, 0,
+		    IPL_IPI, ci, cpu_intr, ci, ci->ci_dev->dv_xname);
+	return ci->ci_ipi != NULL;
+}
+#endif
+
 void
 cpu_boot_secondary_processors(void)
 {
 	struct cpu_info *ci;
 	CPU_INFO_ITERATOR cii;
+	int version = CPU_VERSION(mfpvr());
+
+	if (intr_ipi_prepare == NULL && (version == CPU_IBMPOWER8 ||
+	    version == CPU_IBMPOWER8E || version == CPU_IBMPOWER8NVL)) {
+		printf("%s: no native IPI presenter\n",
+		    cpu_info_primary->ci_dev->dv_xname);
+		return;
+	}
 
 	CPU_INFO_FOREACH(cii, ci) {
-		/* Set up IPI handler. */
-		ci->ci_ipi = fdt_intr_establish_idx_cpu(ci->ci_node, 0,
-		    IPL_IPI, ci, cpu_intr, ci, ci->ci_dev->dv_xname);
+		if (!cpu_prepare_ipi(ci) && intr_ipi_prepare != NULL) {
+			printf("%s: no native IPI presenter\n",
+			    ci->ci_dev->dv_xname);
+			if (CPU_IS_PRIMARY(ci))
+				return;
+			continue;
+		}
 
 		if (CPU_IS_PRIMARY(ci))
 			continue;
@@ -406,8 +444,14 @@ cpu_intr(void *arg)
 
 	pending = atomic_swap_uint(&ci->ci_ipi_reason, IPI_NOP);
 
+#ifdef __HAVE_CPU_DUMP_PARK
+	if (pending & IPI_DUMP)
+		cpu_dump_park_check();
+#endif
+#ifdef DDB
 	if (pending & IPI_DDB)
 		db_enter();
+#endif
 
 	if (pending & IPI_SETPERF)
 		ul_setperf(mp_perflevel);

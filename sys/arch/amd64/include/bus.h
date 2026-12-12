@@ -66,6 +66,8 @@
 #ifndef _MACHINE_BUS_H_
 #define _MACHINE_BUS_H_
 
+#define __HAVE_BUS_DMAMAP_LOAD_PAGES
+
 #include <sys/mutex.h>
 #include <sys/tree.h>
 
@@ -672,6 +674,13 @@ struct bus_dmamap {
 };
 
 void	bus_dma_init(void);
+
+#define __HAVE_BUS_DMATAG_MPSAFE
+int	bus_dmatag_mpsafe(bus_dma_tag_t, int);
+int	bus_dmamap_mpsafe(bus_dma_tag_t, bus_dmamap_t);
+int	bus_dmatag_nobounce(bus_dma_tag_t, int);
+int	bus_dmamap_nobounce(bus_dma_tag_t, bus_dmamap_t);
+int	bus_dmamap_mpsafe_direct(bus_dma_tag_t, bus_dmamap_t);
 
 int	_bus_dmamap_create(bus_dma_tag_t, bus_size_t, int, bus_size_t,
 	    bus_size_t, int, bus_dmamap_t *);

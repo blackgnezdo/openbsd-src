@@ -63,7 +63,8 @@ void		sym_mpath_status(struct scsi_link *);
 const struct mpath_ops sym_mpath_sym_ops = {
 	"sym",
 	sym_mpath_checksense,
-	sym_mpath_status
+	sym_mpath_status,
+	MPATH_OPS_MP_SYMMETRIC
 };
 
 const struct mpath_ops sym_mpath_asym_ops = {
@@ -167,6 +168,11 @@ sym_attach(struct device *parent, struct device *self, void *aux)
 int
 sym_detach(struct device *self, int flags)
 {
+	struct sym_softc *sc = (struct sym_softc *)self;
+
+	if (sc->sc_path.p_group != NULL)
+		mpath_path_detach(&sc->sc_path);
+	mpath_path_join(&sc->sc_path);
 	return (0);
 }
 

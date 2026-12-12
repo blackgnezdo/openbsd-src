@@ -100,8 +100,10 @@
 #endif
 
 #include <machine/bus.h>
+#include <sys/bus_dma.h>
 
 #include <uvm/uvm_extern.h>
+#include <uvm/uvm_page.h>
 
 /* #define FORCE_BOUNCE_BUFFER	1 */
 #ifndef FORCE_BOUNCE_BUFFER
@@ -114,6 +116,8 @@ u_long bus_dma_bounces;
 
 int _bus_dmamap_load_buffer(bus_dma_tag_t, bus_dmamap_t, void *, bus_size_t,
     struct proc *, int, paddr_t *, int *, int *, int *, int);
+static int _bus_dmamap_load_phys(bus_dmamap_t, const bus_dma_segment_t *,
+    struct vm_page *const *, size_t, int, bus_size_t);
 
 #if NKSTAT > 0
 struct bus_dma_kstat_data {
@@ -163,6 +167,116 @@ bus_dma_init(void)
 	ks->ks_copy = bus_dma_kstat_copy;
 	kstat_install(ks);
 #endif
+}
+
+/*
+ * The direct DMA tag reserves bounce pages and KVA when it creates the map.
+ * With exclusive access to the map, load, sync and unload do not allocate or
+ * sleep. Bounce statistics are atomic. SEV and address limits can still
+ * require a copy.
+ */
+int
+bus_dmatag_mpsafe(bus_dma_tag_t t, int flags)
+{
+	if (t == NULL ||
+	    t->_dmamap_create != _bus_dmamap_create ||
+	    t->_dmamap_destroy != _bus_dmamap_destroy ||
+	    t->_dmamap_load != _bus_dmamap_load ||
+	    t->_dmamap_load_mbuf != _bus_dmamap_load_mbuf ||
+	    t->_dmamap_load_uio != _bus_dmamap_load_uio ||
+	    t->_dmamap_load_raw != _bus_dmamap_load_raw ||
+	    t->_dmamap_unload != _bus_dmamap_unload ||
+	    t->_dmamap_sync != _bus_dmamap_sync ||
+	    t->_dmamem_alloc != _bus_dmamem_alloc ||
+	    t->_dmamem_alloc_range != _bus_dmamem_alloc_range ||
+	    t->_dmamem_free != _bus_dmamem_free ||
+	    t->_dmamem_map != _bus_dmamem_map ||
+	    t->_dmamem_unmap != _bus_dmamem_unmap ||
+	    t->_dmamem_mmap != _bus_dmamem_mmap)
+		return 0;
+
+	(void)flags;
+	return 1;
+}
+
+int
+bus_dmamap_mpsafe(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	if (map == NULL || !bus_dmatag_mpsafe(t, map->_dm_flags))
+		return 0;
+
+	/* Map creation reserves all required resources or fails. */
+	if (map->_dm_npages == 0)
+		return map->_dm_pages == NULL && map->_dm_pgva == 0;
+	return map->_dm_npages > 0 && map->_dm_pages != NULL &&
+	    map->_dm_pgva != 0;
+}
+
+/*
+ * The load needs a separate check for bounce buffers even after map creation
+ * succeeds.
+ */
+int
+bus_dmatag_nobounce(bus_dma_tag_t t, int flags)
+{
+	if (!bus_dmatag_mpsafe(t, flags))
+		return 0;
+	if (cpu_sev_guestmode || FORCE_BOUNCE_BUFFER)
+		return 0;
+
+	return (flags & BUS_DMA_64BIT) != 0 || bus_dma_high_pages == 0;
+}
+
+int
+bus_dmamap_nobounce(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return map != NULL && bus_dmatag_nobounce(t, map->_dm_flags) &&
+	    map->_dm_pages == NULL && map->_dm_pgva == 0 &&
+	    map->_dm_npages == 0;
+}
+
+int
+bus_dmamap_mpsafe_direct(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return bus_dmamap_mpsafe(t, map) && map->dm_mapsize != 0 &&
+	    map->dm_nsegs > 0 && map->_dm_nused == 0;
+}
+
+/*
+ * The coherent direct DMA tag loads physical pages from the array during this
+ * call. The caller retains the pages and performs POST synchronization before
+ * unload.
+ */
+int
+bus_dmamap_pages_supported(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return bus_dmamap_nobounce(t, map);
+}
+
+int
+bus_dmamap_load_pages(bus_dma_tag_t t, bus_dmamap_t map,
+    struct vm_page *const *pages, int npages, size_t offset, size_t len,
+    int flags)
+{
+	int i;
+
+	if (!bus_dmamap_pages_supported(t, map))
+		return EOPNOTSUPP;
+
+	KASSERT(map->dm_nsegs == 0);
+
+	if (pages == NULL || npages < 1 || npages > MAXPHYS / PAGE_SIZE + 1 ||
+	    offset >= PAGE_SIZE || len == 0 || len > MAXPHYS ||
+	    howmany(offset + len, PAGE_SIZE) != npages ||
+	    len > map->_dm_size || map->_dm_maxsegsz < PAGE_SIZE)
+		return EINVAL;
+
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	return _bus_dmamap_load_phys(map, NULL, pages, offset, npages, len);
 }
 
 /*
@@ -460,6 +574,14 @@ int
 _bus_dmamap_load_raw(bus_dma_tag_t t, bus_dmamap_t map, bus_dma_segment_t *segs,
     int nsegs, bus_size_t size, int flags)
 {
+	return _bus_dmamap_load_phys(map, segs, NULL, 0, nsegs, size);
+}
+
+/* Consume physical spans directly from the caller's segment or page array. */
+static int
+_bus_dmamap_load_phys(bus_dmamap_t map, const bus_dma_segment_t *segs,
+    struct vm_page *const *pages, size_t offset, int nsegs, bus_size_t size)
+{
 	bus_addr_t paddr, baddr, bmask, lastaddr = 0;
 	bus_size_t plen, sgsize, mapsize;
 	int bounce, lastbounce = 0;
@@ -481,8 +603,14 @@ _bus_dmamap_load_raw(bus_dma_tag_t t, bus_dmamap_t map, bus_dma_segment_t *segs,
 	bmask  = ~(map->_dm_boundary - 1);
 
 	for (i = 0; i < nsegs && size > 0; i++) {
-		paddr = segs[i].ds_addr;
-		plen = MIN(segs[i].ds_len, size);
+		if (pages != NULL) {
+			paddr = VM_PAGE_TO_PHYS(pages[i]) + offset;
+			plen = MIN(PAGE_SIZE - offset, size);
+			offset = 0;
+		} else {
+			paddr = segs[i].ds_addr;
+			plen = MIN(segs[i].ds_len, size);
+		}
 
 		bounce = cpu_sev_guestmode || FORCE_BOUNCE_BUFFER;
 		if (paddr + plen - 1 > dma_constraint.ucr_high &&

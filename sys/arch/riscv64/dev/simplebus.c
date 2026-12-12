@@ -65,6 +65,23 @@ simplebus_match(struct device *parent, void *cfdata, void *aux)
 	return (1);
 }
 
+#ifdef MPSTORAGE_IO
+static bus_dma_tag_t
+simplebus_dma_parent(bus_dma_tag_t t)
+{
+	struct simplebus_softc *sc;
+
+	if (t == NULL ||
+	    t->_dmamap_load_buffer != simplebus_dmamap_load_buffer)
+		return NULL;
+	sc = t->_cookie;
+	if (sc == NULL || !riscv_dma_ranges_direct(sc->sc_dmaranges,
+	    sc->sc_dmarangeslen, sc->sc_acells, sc->sc_pacells, sc->sc_scells))
+		return NULL;
+	return sc->sc_dmat;
+}
+#endif
+
 void
 simplebus_attach(struct device *parent, struct device *self, void *aux)
 {
@@ -105,6 +122,9 @@ simplebus_attach(struct device *parent, struct device *self, void *aux)
 	memcpy(&sc->sc_dma, sc->sc_dmat, sizeof(sc->sc_dma));
 	sc->sc_dma._dmamap_load_buffer = simplebus_dmamap_load_buffer;
 	sc->sc_dma._cookie = sc;
+#ifdef MPSTORAGE_IO
+	sc->sc_dma._dma_parent = simplebus_dma_parent;
+#endif
 	sc->sc_dma._low = 0;
 	sc->sc_dma._high = (paddr_t)-1;
 
@@ -243,6 +263,10 @@ simplebus_attach_node(struct device *self, int node)
 		memcpy(fa.fa_dmat, &sc->sc_dma, sizeof(sc->sc_dma));
 		fa.fa_dmat->_flags |= BUS_DMA_COHERENT;
 	}
+#ifdef MPSTORAGE_IO
+	fa.fa_dmat = riscv_dma_restrict_tag(fa.fa_dmat, node,
+	    sc->sc_acells, sc->sc_scells);
+#endif
 
 #ifdef DEBUG_AUTOCONF
 	if (OF_getprop(fa.fa_node, "name", buf, sizeof(buf)) > 0)

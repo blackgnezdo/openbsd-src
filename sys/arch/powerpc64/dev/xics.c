@@ -49,6 +49,9 @@ struct cfdriver xics_cd = {
 void	*xics_intr_establish(void *, int *, int,
 	    struct cpu_info *, int (*)(void *), void *, char *);
 void	xics_intr_send_ipi(void *);
+#ifdef PPC_INTR_CHECKS
+static int xics_ipi_usable(void *);
+#endif
 
 int
 xics_match(struct device *parent, void *match, void *aux)
@@ -70,6 +73,9 @@ xics_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_ic.ic_cookie = self;
 	sc->sc_ic.ic_establish = xics_intr_establish;
 	sc->sc_ic.ic_send_ipi = xics_intr_send_ipi;
+#ifdef PPC_INTR_CHECKS
+	sc->sc_ic.ic_ipi_usable = xics_ipi_usable;
+#endif
 	interrupt_controller_register(&sc->sc_ic);
 }
 
@@ -88,3 +94,11 @@ xics_intr_send_ipi(void *cookie)
 {
 	return _intr_send_ipi(cookie);
 }
+
+#ifdef PPC_INTR_CHECKS
+static int
+xics_ipi_usable(void *cookie)
+{
+	return intr_ipi_usable != NULL && intr_ipi_usable(cookie);
+}
+#endif

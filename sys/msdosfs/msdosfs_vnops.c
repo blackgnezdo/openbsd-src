@@ -1842,7 +1842,8 @@ msdosfs_pathconf(void *v)
 		*ap->a_retval = 1;
 		break;
 	case _PC_NAME_MAX:
-		*ap->a_retval = pmp->pm_flags & MSDOSFSMNT_LONGNAME ? WIN_MAXLEN : 12;
+		*ap->a_retval = (READ_ONCE(pmp->pm_flags) & MSDOSFSMNT_LONGNAME) ?
+		    WIN_MAXLEN : 12;
 		break;
 	case _PC_CHOWN_RESTRICTED:
 		*ap->a_retval = 1;

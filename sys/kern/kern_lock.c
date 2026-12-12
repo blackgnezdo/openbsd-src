@@ -572,7 +572,7 @@ mtx_enter_try(struct mutex *mtx)
 void
 mtx_leave(struct mutex *mtx)
 {
-	int s;
+	int s, wantipl;
 
 	/* Avoid deadlocks after panic or in DDB */
 	if (panicstr || db_active)
@@ -586,8 +586,9 @@ mtx_leave(struct mutex *mtx)
 #endif
 
 	s = mtx->mtx_oldipl;
+	wantipl = mtx->mtx_wantipl;
 	mtx->mtx_owner = 0;
-	if (mtx->mtx_wantipl != IPL_NONE)
+	if (wantipl != IPL_NONE)
 		splx(s);
 }
 #endif /* MULTIPROCESSOR */

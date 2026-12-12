@@ -37,11 +37,19 @@
 #include <sys/kernel.h>
 #include <sys/percpu.h>
 #include <sys/proc.h>
+#ifdef UPC
+#include <sys/vnode.h>
+#endif
 #include <sys/malloc.h>
 #include <sys/mman.h>
 #include <sys/tracepoint.h>
 
 #include <uvm/uvm.h>
+#include <uvm/uvm_vnode.h>
+#ifdef UPC
+#include <uvm/uvm_pc.h>
+#include <uvm/uvm_pc_io.h>
+#endif
 
 /*
  *
@@ -143,6 +151,9 @@
 /*
  * local data structures
  */
+struct uvm_faultctx;
+static int uvm_fault_anon_retry(struct uvm_faultctx *, int);
+
 struct uvm_advice {
 	int nback;
 	int nforw;
@@ -395,8 +406,7 @@ uvmfault_anonget(struct uvm_faultinfo *ufi, struct vm_amap *amap,
 			 */
 			pmap_clear_modify(pg);
 			uvm_pageactivate(pg);
-			atomic_clearbits_int(&pg->pg_flags,
-			    PG_WANTED|PG_BUSY|PG_FAKE);
+			uvm_page_busy_leave(pg, PG_WANTED|PG_BUSY|PG_FAKE);
 			UVM_PAGE_OWN(pg, NULL);
 		}
 
@@ -430,6 +440,88 @@ uvmfault_anonget(struct uvm_faultinfo *ufi, struct vm_amap *amap,
 	/*NOTREACHED*/
 }
 
+#ifndef UPC
+/*
+ * The scan can justify another bounded pagedaemon attempt. A nominally clean
+ * vnode page can have a modified PTE. A busy object lock or a partial scan does
+ * not establish that memory is exhausted. The queue lock keeps the page's anon
+ * or object association stable. Acquiring its lock in reverse order under the
+ * queue lock must not wait.
+ */
+static int
+uvmfault_reclaimable(void)
+{
+	struct uvm_pageq_node *node;
+	struct pglist *queues[2];
+	struct uvm_object *uobj;
+	struct vm_page *pg;
+	unsigned int flags, n;
+	int i, scanned = 0, retry = 0;
+
+	if ((long)atomic_load_sint(&uvmexp.free) +
+	    atomic_load_sint(&uvmexp.percpucaches) > uvmexp.reserve_kernel)
+		return 1;
+
+	for (n = 0; n < uvm_pageq_nnodes; n++) {
+		node = &uvm_pageq_nodes[n];
+		queues[0] = &node->inactive;
+		queues[1] = &node->active;
+		uvm_pageq_lock(node);
+		for (i = 0; i < nitems(queues); i++) {
+			TAILQ_FOREACH(pg, queues[i], pageq) {
+				if (scanned++ == 256) {
+					retry = 1;
+					goto out;
+				}
+				flags = atomic_load_int(&pg->pg_flags);
+				if ((flags & (PG_TABLED|PG_CLEAN)) !=
+				    (PG_TABLED|PG_CLEAN) ||
+				    (flags & (PG_BUSY|PG_FAKE|PG_RELEASED|PG_DEV|
+				    PQ_SWAPBACKED|PQ_ITER)))
+					continue;
+				uobj = pg->uobject;
+				if (uobj == NULL)
+					continue;
+				if (rw_enter(uobj->vmobjlock,
+				    RW_WRITE|RW_NOSLEEP|RW_NOSPIN)) {
+					retry = 1;
+					goto out;
+				}
+				flags = atomic_load_int(&pg->pg_flags);
+				retry = UVM_OBJ_IS_VNODE(uobj) &&
+				    pg->wire_count == 0 &&
+				    (flags & (PG_TABLED|PG_CLEAN)) ==
+				    (PG_TABLED|PG_CLEAN) &&
+				    (flags & (PG_BUSY|PG_FAKE|PG_RELEASED|PG_DEV|
+				    PQ_SWAPBACKED|PQ_ITER)) == 0;
+				rw_exit(uobj->vmobjlock);
+				if (retry)
+					goto out;
+			}
+		}
+		uvm_pageq_unlock(node);
+	}
+	return 0;
+out:
+	uvm_pageq_unlock(node);
+	return retry;
+}
+
+/* The counter belongs to the complete fault, including every refault. */
+static int
+uvmfault_reclaim_retry(int *retries)
+{
+	if (!uvm_swapisfull())
+		return 1;
+	if (*retries == 2 || !uvmfault_reclaimable())
+		return 0;
+
+	(*retries)++;
+	return 1;
+}
+
+#endif
+
 /*
  * uvmfault_promote: promote data to a new anon.  used for 1B and 2B.
  *
@@ -442,7 +534,7 @@ uvmfault_anonget(struct uvm_faultinfo *ufi, struct vm_amap *amap,
  *    page queue.
  */
 int
-uvmfault_promote(struct uvm_faultinfo *ufi,
+uvmfault_promote(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
     struct vm_page *uobjpage,
     struct vm_anon **nanon, /* OUT: allocated anon */
     struct vm_page **npg)
@@ -477,15 +569,7 @@ uvmfault_promote(struct uvm_faultinfo *ufi,
 			counters_inc(uvmexp_counters, flt_noram);
 		}
 
-		if (uvm_swapisfull())
-			return ENOMEM;
-
-		/* out of RAM, wait for more */
-		if (anon == NULL)
-			uvm_anwait();
-		else
-			uvm_wait("flt_noram3");
-		return ERESTART;
+		return uvm_fault_anon_retry(flt, anon == NULL);
 	}
 
 	/*
@@ -553,6 +637,7 @@ uvmfault_update_stats(struct uvm_faultinfo *ufi)
  */
 #define MASK(entry)     (UVM_ET_ISCOPYONWRITE(entry) ? \
 			 ~PROT_WRITE : PROT_MASK)
+/* [p] Private to the faulting thread. */
 struct uvm_faultctx {
 	/*
 	 * the following members are set up by uvm_fault_check() and
@@ -569,11 +654,104 @@ struct uvm_faultctx {
 	boolean_t promote;
 	int upper_lock_type;
 	int lower_lock_type;
+#ifdef UPC
+	boolean_t user;			/* [p] */
+	struct uvm_reclaim_state reclaim;	/* [p] */
+#else
+	int reclaim_retries;		/* [p] */
+#endif
 };
+
+/* Metadata pressure and failure to allocate an actual page are distinct. */
+static int
+uvm_fault_anon_retry(struct uvm_faultctx *flt, int metadata)
+{
+	flt->narrow = TRUE;
+#ifdef UPC
+	if (!metadata ||
+	    atomic_load_sint(&uvmexp.free) <= uvmexp.reserve_kernel + 1)
+		return uvm_reclaim_wait(&flt->reclaim, "flt_noram3");
+#else
+	if (!uvmfault_reclaim_retry(&flt->reclaim_retries))
+		return ENOMEM;
+#endif
+
+	/* The free-page count is a hint. Allocation may still wait. */
+	if (metadata)
+		uvm_anwait();
+	else
+		uvm_wait("flt_noram3");
+	return ERESTART;
+}
+
+/* Blocking recovery can run only after the fault locks are released. */
+static int
+uvm_fault_pmap_retry(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
+    int error, const char *wmsg)
+{
+	if (error == EBUSY) {
+		flt->narrow = TRUE;
+		tsleep_nsec(&nowake, PVM, "flt_pmbusy", MSEC_TO_NSEC(5));
+		return ERESTART;
+	}
+	if (error != ENOMEM)
+		return error;
+
+	flt->narrow = TRUE;
+#ifdef UPC
+	if (atomic_load_sint(&uvmexp.free) <= uvmexp.reserve_kernel + 1)
+		return uvm_reclaim_wait(&flt->reclaim, wmsg);
+#endif
+
+#ifdef __HAVE_PMAP_POPULATE
+	pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
+#else
+	uvm_wait(wmsg);
+#endif
+	return ERESTART;
+}
+
+/* An amap reference and the newly allocated anon survive the retry. */
+static int
+uvm_fault_amap_retry(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
+    struct vm_amap *amap, struct uvm_object *uobj, struct vm_anon *anon,
+    struct vm_page *pg)
+{
+	struct vm_aref aref = ufi->entry->aref;
+	vaddr_t offset = ufi->orig_rvaddr - ufi->entry->start;
+
+	KASSERT(rw_write_held(amap->am_lock));
+	KASSERT(anon->an_ref == 1 && anon->an_lock == amap->am_lock);
+	if (pg->pg_flags & PG_WANTED)
+		wakeup(pg);
+	uvm_page_busy_leave(pg, PG_BUSY|PG_FAKE|PG_WANTED);
+	UVM_PAGE_OWN(pg, NULL);
+	anon->an_ref = 0;
+	uvm_anfree(anon);
+	counters_inc(uvmexp_counters, flt_noamap);
+
+	/* Take the amap reference while the map entry still identifies it. */
+	if (uobj != NULL)
+		rw_exit(uobj->vmobjlock);
+	amap_hold(amap);
+	uvmfault_unlockall(ufi, amap, NULL);
+	flt->narrow = TRUE;
+#ifdef UPC
+	if (atomic_load_sint(&uvmexp.free) <= uvmexp.reserve_kernel + 1) {
+		amap_lock(amap, RW_WRITE);
+		amap_drop(amap);
+		return uvm_reclaim_wait(&flt->reclaim, "flt_noamap");
+	}
+#endif
+	amap_populate(&aref, offset);
+	amap_lock(amap, RW_WRITE);
+	amap_drop(amap);
+	return ERESTART;
+}
 
 int		uvm_fault_check(
 		    struct uvm_faultinfo *, struct uvm_faultctx *,
-		    struct vm_anon ***, vm_fault_t);
+		    struct vm_anon ***, vm_fault_t, vm_prot_t);
 
 int		uvm_fault_upper(
 		    struct uvm_faultinfo *, struct uvm_faultctx *,
@@ -600,6 +778,11 @@ uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
 	struct vm_page *pages[UVM_MAXRANGE];
 	int error;
 
+#ifdef UPC
+	flt.user = (fault_type & VM_FAULT_USER) != 0;
+#endif
+	/* Pager callbacks and fault-type comparisons retain their old values. */
+	fault_type &= ~VM_FAULT_USER;
 	counters_inc(uvmexp_counters, faults);
 	TRACEPOINT(uvm, fault, vaddr, fault_type, access_type, NULL);
 
@@ -609,9 +792,12 @@ uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
 	ufi.orig_map = orig_map;
 	ufi.orig_rvaddr = trunc_page(vaddr);
 	ufi.orig_size = PAGE_SIZE;	/* can't get any smaller than this */
-	flt.access_type = access_type;
+#ifdef UPC
+	memset(&flt.reclaim, 0, sizeof(flt.reclaim));
+#else
+	flt.reclaim_retries = 0;
+#endif
 	flt.narrow = FALSE;		/* assume normal fault for now */
-	flt.wired = FALSE;		/* assume non-wired fault for now */
 #if defined(__amd64__) || defined(__arm64__)
 	flt.upper_lock_type = RW_READ;
 	flt.lower_lock_type = RW_READ;	/* shared lock for now */
@@ -624,7 +810,8 @@ uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
 	while (error == ERESTART) { /* ReFault: */
 		anons = anons_store;
 
-		error = uvm_fault_check(&ufi, &flt, &anons, fault_type);
+		error = uvm_fault_check(&ufi, &flt, &anons, fault_type,
+		    access_type);
 		if (error != 0)
 			continue;
 
@@ -679,7 +866,7 @@ uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
  */
 int
 uvm_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
-    struct vm_anon ***ranons, vm_fault_t fault_type)
+    struct vm_anon ***ranons, vm_fault_t fault_type, vm_prot_t access_type)
 {
 	struct vm_amap *amap;
 	struct uvm_object *uobj;
@@ -690,9 +877,42 @@ uvm_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	 * lookup and lock the maps
 	 */
 lookup:
+	/* A retry can find a different entry or different wiring/protection. */
+	flt->access_type = access_type;
+	flt->wired = FALSE;
 	if (uvmfault_lookup(ufi, write_locked) == FALSE) {
 		return EFAULT;
 	}
+
+#ifdef UPC
+	/*
+	 * User-map wiring marks entries before every VA has its wire.  A
+	 * retained permission change can also drop the lock with missing PTEs.
+	 * Only the wiring thread's explicit wire faults may pass either
+	 * interval.
+	 */
+	uobj = ufi->entry->object.uvm_obj;
+	if (ufi->map == ufi->orig_map && VM_MAPENT_ISWIRED(ufi->entry) &&
+	    !UVM_ET_ISCOPYONWRITE(ufi->entry) && uobj != NULL &&
+	    UVM_OBJ_IS_VNODE(uobj) &&
+	    (READ_ONCE(((struct uvm_vnode *)uobj)->u_flags) & UVM_VNODE_PC)) {
+		struct proc *busy;
+
+		mtx_enter(&ufi->map->flags_lock);
+		busy = ufi->map->busy;
+		mtx_leave(&ufi->map->flags_lock);
+		if (busy != NULL &&
+		    (busy != curproc || fault_type != VM_FAULT_WIRE)) {
+			uvmfault_unlockmaps(ufi, write_locked);
+			/* A recursive fault cannot wait on itself. */
+			if (busy == curproc)
+				return EBUSY;
+			vm_map_lock(ufi->map);
+			vm_map_unlock(ufi->map);
+			return ERESTART;
+		}
+	}
+#endif
 
 #ifdef DIAGNOSTIC
 	if ((ufi->map->flags & VM_MAP_PAGEABLE) == 0)
@@ -770,6 +990,22 @@ lookup:
 	 */
 	amap = ufi->entry->aref.ar_amap;	/* upper layer */
 	uobj = ufi->entry->object.uvm_obj;	/* lower layer */
+#ifdef UPC
+	if (uobj != NULL && UVM_OBJ_IS_VNODE(uobj) &&
+	    (((struct uvm_vnode *)uobj)->u_flags & UVM_VNODE_PC)) {
+		/*
+		 * Reading a sparse shared mapping need not allocate backing.
+		 * Enter read-only now and prepare the complete exposed file
+		 * range on the later write fault.  Wired faults require their
+		 * full permissions before wiring.  Fault-ahead pages inherit
+		 * this same restricted enter_prot.
+		 */
+		if (!flt->wired && (flt->access_type & PROT_WRITE) == 0)
+			flt->enter_prot &= ~PROT_WRITE;
+		if (flt->enter_prot & MASK(ufi->entry) & PROT_WRITE)
+			flt->lower_lock_type = RW_WRITE;
+	}
+#endif
 
 	/*
 	 * check for a case 0 fault.  if nothing backing the entry then
@@ -1078,12 +1314,12 @@ retry:
 		counters_inc(uvmexp_counters, flt_acow);
 		oanon = anon;		/* oanon = old */
 
-		error = uvmfault_promote(ufi, oanon->an_page, &anon, &pg);
+		error = uvmfault_promote(ufi, flt, oanon->an_page, &anon, &pg);
 		if (error)
 			return error;
 
 		/* un-busy! new page */
-		atomic_clearbits_int(&pg->pg_flags, PG_BUSY|PG_FAKE);
+		uvm_page_busy_leave(pg, PG_BUSY|PG_FAKE);
 		UVM_PAGE_OWN(pg, NULL);
 		ret = amap_add(&ufi->entry->aref,
 		    ufi->orig_rvaddr - ufi->entry->start, anon, 1);
@@ -1128,33 +1364,22 @@ retry:
 	/*
 	 * now map the page in .
 	 */
-	if (pmap_enter(ufi->orig_map->pmap, ufi->orig_rvaddr,
+	if ((error = pmap_enter(ufi->orig_map->pmap, ufi->orig_rvaddr,
 	    VM_PAGE_TO_PHYS(pg) | flt->pa_flags, flt->enter_prot,
-	    flt->access_type | PMAP_CANFAIL | (flt->wired ? PMAP_WIRED : 0)) != 0) {
+	    flt->access_type | PMAP_CANFAIL | (flt->wired ? PMAP_WIRED : 0))) != 0) {
 		/*
-		 * No need to undo what we did; we can simply think of
-		 * this as the pmap throwing away the mapping information.
-		 *
-		 * We do, however, have to go through the ReFault path,
-		 * as the map may change while we're asleep.
+		 * The pmap can discard the PTE.  No explicit undo is needed.  A
+		 * fresh fault must check the map again because it may change
+		 * during sleep.
 		 */
 		uvmfault_unlockall(ufi, amap, NULL);
-		if (uvm_swapisfull()) {
-			/* XXX instrumentation */
-			return ENOMEM;
-		}
-#ifdef __HAVE_PMAP_POPULATE
-		pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
-#else
-		/* XXX instrumentation */
-		uvm_wait("flt_pmfail1");
-#endif
-		return ERESTART;
+		return uvm_fault_pmap_retry(ufi, flt, error, "flt_pmfail1");
 	}
 
 	/*
 	 * ... update the page queues.
 	 */
+
 	if (flt->wired) {
 		uvm_pagewire(pg);
 	} else {
@@ -1180,6 +1405,30 @@ retry:
 	return 0;
 }
 
+#ifdef UPC
+/*
+ * The map and object stay locked through PTE installation, keeping both
+ * credentials valid.
+ */
+static int
+uvm_fault_write_cred_matches(struct vm_map_entry *entry, struct uvm_object *uobj,
+    voff_t off)
+{
+	struct vm_page *pg;
+
+	if (!UVM_OBJ_IS_VNODE(uobj) ||
+	    (((struct uvm_vnode *)uobj)->u_flags & UVM_VNODE_PC) == 0 ||
+	    vn_pageio_mode(((struct uvm_vnode *)uobj)->u_vnode) != VNODE_PAGEIO_LOGICAL)
+		return 1;
+	if (entry->write_cred == NULL)
+		return 0;
+	pg = uvm_pagelookup(uobj, off);
+	return pg != NULL && pg->pg_filemap != NULL &&
+	    pg->pg_filemap->um_kind == UVM_PC_BACKING_LOGICAL &&
+	    pg->pg_filemap->um_cred == entry->write_cred;
+}
+#endif
+
 /*
  * uvm_fault_lower_lookup: look up on-memory uobj pages.
  *
@@ -1196,18 +1445,47 @@ uvm_fault_lower_lookup(
 	struct uvm_object *uobj = ufi->entry->object.uvm_obj;
 	struct vm_page *uobjpage = NULL;
 	int lcv, gotpages, entered;
+	int flags = PGO_LOCKED;
 	vaddr_t currva;
 	paddr_t pa;
+	vm_prot_t prot;
 
 	rw_enter(uobj->vmobjlock, flt->lower_lock_type);
+#ifdef UPC
+	if (flt->user && !flt->wired)
+		flags |= PGO_USER;
+	/*
+	 * A mismatch must fail before pgo_get can charge or dirty a page using
+	 * another credential.
+	 */
+	if ((flt->enter_prot & MASK(ufi->entry) & PROT_WRITE) != 0 &&
+	    !UVM_ET_ISCOPYONWRITE(ufi->entry) &&
+	    !uvm_fault_write_cred_matches(ufi->entry, uobj,
+	    ufi->entry->offset + ufi->orig_rvaddr - ufi->entry->start))
+		return NULL;
+#endif
+
+	prot = flt->enter_prot & MASK(ufi->entry);
+#ifdef UPC
+	if (UVM_OBJ_IS_VNODE(uobj) &&
+	    (((struct uvm_vnode *)uobj)->u_flags & UVM_VNODE_PC))
+		/* A speculative neighbor must fault before its first store. */
+		prot &= ~PROT_WRITE;
+#endif
 
 	counters_inc(uvmexp_counters, flt_lget);
 	gotpages = flt->npages;
 	(void) uobj->pgops->pgo_get(uobj,
 	    ufi->entry->offset + (flt->startva - ufi->entry->start),
 	    pages, &gotpages, flt->centeridx,
-	    flt->access_type & MASK(ufi->entry), ufi->entry->advice,
-	    PGO_LOCKED);
+#ifdef UPC
+	    ((UVM_OBJ_IS_VNODE(uobj) &&
+	    (((struct uvm_vnode *)uobj)->u_flags & UVM_VNODE_PC)) ?
+	    flt->enter_prot : flt->access_type) & MASK(ufi->entry),
+#else
+	    flt->access_type & MASK(ufi->entry),
+#endif
+	    ufi->entry->advice, flags);
 
 	/*
 	 * check for pages to map, if we got any
@@ -1236,15 +1514,17 @@ uvm_fault_lower_lookup(
 			continue;
 		}
 
-		if (pmap_extract(ufi->orig_map->pmap, currva, &pa))
+		if (pmap_extract(ufi->orig_map->pmap, currva, &pa)) {
 			continue;
+		}
 
 		/*
 		 * calling pgo_get with PGO_LOCKED returns us pages which
 		 * are neither busy nor released, so we don't need to check
 		 * for this.  we can just directly enter the pages.
 		 */
-		uvm_pageactivate(pages[lcv]);
+		/* Fault-ahead is not an observed access to a UPC neighbor. */
+		uvm_pagecache(pages[lcv], 0);
 		counters_inc(uvmexp_counters, flt_nomap);
 
 		/* No fault-ahead when wired. */
@@ -1257,9 +1537,23 @@ uvm_fault_lower_lookup(
 		 * NOTE: page can't be PG_WANTED or PG_RELEASED because we've
 		 * held the lock the whole time we've had the handle.
 		 */
+#ifdef UPC
+		if (pmap_enter(ufi->orig_map->pmap, currva,
+		    VM_PAGE_TO_PHYS(pages[lcv]) | flt->pa_flags,
+		    prot, PMAP_CANFAIL) == 0 && (prot & PROT_WRITE)) {
+#ifdef UPC
+			if (pages[lcv]->pg_flags & PG_FILECACHE) {
+				atomic_setbits_int(&pages[lcv]->pg_flags, PG_WAS_WRITEMAPPED);
+
+			}
+#endif
+
+		}
+#else
 		(void) pmap_enter(ufi->orig_map->pmap, currva,
 		    VM_PAGE_TO_PHYS(pages[lcv]) | flt->pa_flags,
-		    flt->enter_prot & MASK(ufi->entry), PMAP_CANFAIL);
+		    prot, PMAP_CANFAIL);
+#endif
 		entered++;
 
 	}
@@ -1335,12 +1629,9 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	}
 
 	/*
-	 * note that at this point we are done with any front or back pages.
-	 * we are now going to focus on the center page (i.e. the one we've
-	 * faulted on).  if we have faulted on the bottom (uobj)
-	 * layer [i.e. case 2] and the page was both present and available,
-	 * then we've got a pointer to it as "uobjpage" and we've already
-	 * made it BUSY.
+	 * Neighbouring pages are done.  For a fault on the backing object (case
+	 * 2), uobjpage points to the resident center page if it was available.
+	 * The object lock keeps this non-busy page valid.
 	 */
 
 	KASSERT(amap == NULL ||
@@ -1375,7 +1666,11 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 		/* update rusage counters */
 		curproc->p_ru.ru_minflt++;
 		if (uobjpage != PGO_DONTCARE) {
-			uvm_pageactivate(uobjpage);
+			/*
+			 * The center is touched only after its mapping
+			 * succeeds.
+			 */
+			uvm_pagecache(uobjpage, 0);
 		}
 	} else {
 		error = uvm_fault_lower_io(ufi, flt, &uobj, &uobjpage);
@@ -1386,7 +1681,7 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	/*
 	 * notes:
 	 *  - at this point uobjpage can not be NULL
-	 *  - at this point uobjpage could be PG_WANTED (handle later)
+	 *  - a real uobjpage is non-busy and protected by the object lock
 	 */
 	if (flt->promote == FALSE) {
 		/*
@@ -1424,7 +1719,7 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 		 * if we are going to promote the data to an anon we
 		 * allocate a blank anon here and plug it into our amap.
 		 */
-		error = uvmfault_promote(ufi, uobjpage, &anon, &pg);
+		error = uvmfault_promote(ufi, flt, uobjpage, &anon, &pg);
 		if (error)
 			return error;
 
@@ -1466,30 +1761,16 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 		}
 
 		if (amap_add(&ufi->entry->aref,
-		    ufi->orig_rvaddr - ufi->entry->start, anon, 0)) {
-			if (pg->pg_flags & PG_WANTED)
-				wakeup(pg);
-
-			atomic_clearbits_int(&pg->pg_flags,
-			    PG_BUSY|PG_FAKE|PG_WANTED);
-			UVM_PAGE_OWN(pg, NULL);
-			uvmfault_unlockall(ufi, amap, uobj);
-			uvm_anfree(anon);
-			counters_inc(uvmexp_counters, flt_noamap);
-
-			if (uvm_swapisfull())
-				return (ENOMEM);
-
-			amap_populate(&ufi->entry->aref,
-			    ufi->orig_rvaddr - ufi->entry->start);
-			return ERESTART;
-		}
+		    ufi->orig_rvaddr - ufi->entry->start, anon, 0))
+			return uvm_fault_amap_retry(ufi, flt, amap, uobj,
+			    anon, pg);
 	}
 
 	/*
-	 * anon must be write locked (promotion).  uobj can be either.
-	 *
-	 * Note: pg is either the uobjpage or the new page in the new anon.
+	 * Promotion requires the anon write lock.  Either mode suffices for the
+	 * object lock.  pg is the backing object's page or a new promoted anon
+	 * page.  Only the latter is still busy.  Object pages are returned idle
+	 * by resident lookup or unbusied after I/O.
 	 */
 	KASSERT(amap == NULL ||
 	    rw_status(amap->am_lock) == flt->upper_lock_type);
@@ -1498,38 +1779,44 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	KASSERT(anon == NULL || anon->an_lock == amap->am_lock);
 
 	/*
+	 * Close direct uvm_fault_wire users as well as map-pageable wiring.
+	 * The object lock covers this check through uvm_pagewire().  Never
+	 * wait for the writer while a source map may still be busy.
+	 */
+	if (flt->wired && uobj != NULL &&
+	    (error = uvm_vnp_wire_blocked(uobj, pg->offset)) != 0) {
+		uvmfault_unlockall(ufi, amap, uobj);
+		return error;
+	}
+
+	/*
 	 * all resources are present.   we can now map it in and free our
 	 * resources.
 	 */
-	if (pmap_enter(ufi->orig_map->pmap, ufi->orig_rvaddr,
+	if ((error = pmap_enter(ufi->orig_map->pmap, ufi->orig_rvaddr,
 	    VM_PAGE_TO_PHYS(pg) | flt->pa_flags, flt->enter_prot,
-	    flt->access_type | PMAP_CANFAIL | (flt->wired ? PMAP_WIRED : 0)) != 0) {
+	    flt->access_type | PMAP_CANFAIL | (flt->wired ? PMAP_WIRED : 0))) != 0) {
 		/*
-		 * No need to undo what we did; we can simply think of
-		 * this as the pmap throwing away the mapping information.
-		 *
-		 * We do, however, have to go through the ReFault path,
-		 * as the map may change while we're asleep.
+		 * The pmap can discard the PTE.  No explicit undo is needed.  A
+		 * fresh fault must check the map again because it may change
+		 * during sleep.
 		 */
-		if (pg->pg_flags & PG_WANTED)
-			wakeup(pg);
+		if (anon != NULL) {
+			if (pg->pg_flags & PG_WANTED)
+				wakeup(pg);
 
-		atomic_clearbits_int(&pg->pg_flags, PG_BUSY|PG_FAKE|PG_WANTED);
-		UVM_PAGE_OWN(pg, NULL);
-		uvmfault_unlockall(ufi, amap, uobj);
-		if (uvm_swapisfull()) {
-			/* XXX instrumentation */
-			return (ENOMEM);
+			uvm_page_busy_leave(pg, PG_BUSY|PG_FAKE|PG_WANTED);
+			UVM_PAGE_OWN(pg, NULL);
 		}
-#ifdef __HAVE_PMAP_POPULATE
-		pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
-#else
-		/* XXX instrumentation */
-		uvm_wait("flt_pmfail2");
-#endif
-		return ERESTART;
+		uvmfault_unlockall(ufi, amap, uobj);
+		return uvm_fault_pmap_retry(ufi, flt, error, "flt_pmfail2");
 	}
 
+#ifdef UPC
+	if ((flt->enter_prot & PROT_WRITE) &&
+	    (pg->pg_flags & PG_FILECACHE))
+		atomic_setbits_int(&pg->pg_flags, PG_WAS_WRITEMAPPED);
+#endif
 	if (flt->wired) {
 		uvm_pagewire(pg);
 		if (pg->pg_flags & PQ_AOBJ) {
@@ -1549,22 +1836,321 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 			dropswap = 1;
 		}
 	} else {
-		uvm_pageactivate(pg);
+		uvm_pagecache(pg, 1);
 	}
 
 	if (dropswap)
 		uao_dropswap(uobj, pg->offset >> PAGE_SHIFT);
 
-	if (pg->pg_flags & PG_WANTED)
-		wakeup(pg);
+	if (anon != NULL) {
+		if (pg->pg_flags & PG_WANTED)
+			wakeup(pg);
 
-	atomic_clearbits_int(&pg->pg_flags, PG_BUSY|PG_FAKE|PG_WANTED);
-	UVM_PAGE_OWN(pg, NULL);
+		uvm_page_busy_leave(pg, PG_BUSY|PG_FAKE|PG_WANTED);
+		UVM_PAGE_OWN(pg, NULL);
+	}
 	uvmfault_unlockall(ufi, amap, uobj);
 	pmap_update(ufi->orig_map->pmap);
 
 	return (0);
 }
+
+#ifdef UPC
+/*
+ * The map entry is still locked. The returned reference remains valid after
+ * unlocking.
+ */
+static struct ucred *
+uvm_fault_entry_cred(struct vm_map_entry *entry, struct uvm_object *uobj)
+{
+	struct ucred *cred = entry->write_cred;
+
+	if (cred == NULL && vn_pageio_mode(((struct uvm_vnode *)uobj)->u_vnode) !=
+	    VNODE_PAGEIO_LOGICAL)
+		cred = curproc->p_ucred;
+	if (cred != NULL)
+		crhold(cred);
+	return cred;
+}
+
+/* The object reference survives forced reclaim. Its pages may not. */
+static int
+uvm_fault_wired_vnode_live(struct uvm_vnode *uvn, struct vnode *vp,
+    u_int generation)
+{
+	KASSERT(rw_write_held(uvn->u_obj.vmobjlock));
+	return READ_ONCE(vp->v_iogen) == generation && vnode_uvm(vp) == uvn &&
+	    uvn->u_vnode == vp &&
+	    (uvn->u_flags & (UVM_VNODE_VALID | UVM_VNODE_PC |
+	    UVM_VNODE_DYING | UVM_VNODE_RELKILL)) ==
+	    (UVM_VNODE_VALID | UVM_VNODE_PC);
+}
+
+/*
+ * A non-COW overlay can be empty, notably for MAP_SHARED|__MAP_NOFAULT.
+ * Verify only the covered slot. Its retained lower wire prevents replacement
+ * except by forced reclaim, checked before calling this with the entry locked.
+ * BUSY is allowed here: rollback restores existing access without using data.
+ */
+static struct vm_page *
+uvm_fault_wired_file_page(struct vm_map_entry *entry, vaddr_t va)
+{
+	struct vm_page *pg;
+
+	if (entry->aref.ar_amap != NULL &&
+	    amap_lookup(&entry->aref, va - entry->start) != NULL)
+		return NULL;
+	pg = uvm_pagelookup(entry->object.uvm_obj,
+	    entry->offset + va - entry->start);
+	if (pg == NULL || pg->wire_count == 0 ||
+	    (pg->pg_flags & (PG_FILECACHE | PG_FAKE | PG_RELEASED)) !=
+	    PG_FILECACHE)
+		return NULL;
+	return pg;
+}
+
+/*
+ * Writeback retains the mappings and dirty charge of a wired page.
+ * Its existing write access can be restored while the page is busy.
+ */
+static int
+uvm_fault_wired_write_ready(struct vm_map_entry *entry, struct vm_page *pg)
+{
+	struct uvm_object *uobj = entry->object.uvm_obj;
+	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
+
+	if ((pg->pg_flags & PG_BUSY) == 0)
+		return 1;
+	return (pg->pg_flags & (PG_WRITEGRANTED | PG_DIRTYCHARGED | PG_WRITEIMAGE)) ==
+	    (PG_WRITEGRANTED | PG_DIRTYCHARGED) && pg->offset < uvn->u_size &&
+	    pg->pg_filemap != NULL && uvn->u_write_prepared != 0 &&
+	    uvm_fault_write_cred_matches(entry, uobj, pg->offset);
+}
+
+/*
+ * Change a wired, non-COW UPC entry without acquiring another physical wire.
+ * The caller has clipped the entry and keeps its old logical protection until
+ * success. An existing wire, an empty covered overlay and initial matching PTE
+ * identify the wired lower page. Other faults cannot repair this by
+ * blindly adding or transferring wires.
+ *
+ * Reserve the lower range before marking the map busy. VM locks are dropped
+ * for pager preparation or allocation waits. Busy retains the entry and the
+ * reservation excludes normal writers and revalidation. Restore all old PTEs
+ * on live errors before releasing busy, including the failing and untouched
+ * VAs. Reclaim revokes and disposes of pages after cancellation.
+ * Returns with the map exclusively locked. Live returns retain every wire.
+ */
+int
+uvm_fault_protect_wired_file(vm_map_t map, vm_map_entry_t entry, vm_prot_t prot)
+{
+	struct uvm_object *uobj = entry->object.uvm_obj;
+	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
+	struct vnode *vp;
+	struct ucred *cred = NULL;
+	struct vm_page *pg, *gotpg;
+	vm_prot_t old_prot = entry->protection;
+	vaddr_t va;
+	voff_t off;
+	paddr_t pa, pa_flags;
+	u_int generation;
+	int error, result, n, busy = 0;
+
+	vm_map_assert_wrlock(map);
+	KASSERT(VM_MAPENT_ISWIRED(entry));
+	KASSERT(!UVM_ET_ISCOPYONWRITE(entry));
+	KASSERT(UVM_OBJ_IS_VNODE(uobj));
+	KASSERT(prot != PROT_NONE);
+
+	/* A recursive permission change cannot start a second busy transaction. */
+	if (map->busy != NULL)
+		return EBUSY;
+
+	/* Do not capture the generation of a reclaim already in progress. */
+	vp = uvn->u_vnode;
+	vnode_interlock_enter(vp);
+	if (vp->v_lflag & VXLOCK) {
+		mtx_leave(&vp->v_interlock);
+		return EIO;
+	}
+	generation = READ_ONCE(vp->v_iogen);
+	mtx_leave(&vp->v_interlock);
+
+	error = uvm_vnp_wire_enter(uobj, entry->offset,
+	    entry->offset + (entry->end - entry->start));
+	if (error != 0)
+		return error;
+
+	uvm_map_lock_entry(entry);
+	if (!uvm_fault_wired_vnode_live(uvn, vp, generation)) {
+		error = EIO;
+		goto out;
+	}
+	if (prot & PROT_WRITE) {
+		cred = uvm_fault_entry_cred(entry, uobj);
+		if (cred == NULL) {
+			error = EACCES;
+			goto out;
+		}
+	}
+	pa_flags = UVM_ET_ISWC(entry) ? PMAP_WC : 0;
+	for (va = entry->start; va < entry->end; va += PAGE_SIZE) {
+		pg = uvm_fault_wired_file_page(entry, va);
+		if (pg == NULL || !uvm_fault_wired_write_ready(entry, pg) ||
+		    !pmap_extract(map->pmap, va, &pa) ||
+		    pa != VM_PAGE_TO_PHYS(pg)) {
+			error = EBUSY;
+			goto out;
+		}
+		error = uvm_vnp_wire_blocked(uobj, pg->offset);
+		if (error != 0)
+			goto out;
+		/* A writable rollback must already have charge and authority. */
+		if ((old_prot & PROT_WRITE) &&
+		    (!(pg->pg_flags & PG_DIRTYCHARGED) ||
+		    !uvm_fault_write_cred_matches(entry, uobj, pg->offset))) {
+			error = EACCES;
+			goto out;
+		}
+	}
+	uvm_map_unlock_entry(entry);
+	vm_map_busy(map);
+	busy = 1;
+
+	/* Use the normal charged pager grant without calling uvm_pagewire. */
+	if (prot & PROT_WRITE) {
+		for (va = entry->start; va < entry->end; va += PAGE_SIZE) {
+			off = entry->offset + va - entry->start;
+retry:
+			uvm_map_lock_entry(entry);
+			if (!uvm_fault_wired_vnode_live(uvn, vp, generation)) {
+				error = EIO;
+				goto out;
+			}
+			pg = uvm_fault_wired_file_page(entry, va);
+			if (pg == NULL || !uvm_fault_wired_write_ready(entry, pg)) {
+				error = EBUSY;
+				goto rollback;
+			}
+			error = uvm_vnp_wire_blocked(uobj, off);
+			if (error != 0)
+				goto rollback;
+			if (pg->pg_flags & PG_BUSY) {
+				uvm_pc_dirty_enter_batch(uobj, &pg, 1);
+				uvm_map_unlock_entry(entry);
+				continue;
+			}
+			if (uvm_fault_write_cred_matches(entry, uobj, off)) {
+				gotpg = NULL;
+				n = 1;
+				result = uobj->pgops->pgo_get(uobj, off, &gotpg,
+				    &n, 0, prot, entry->advice, PGO_LOCKED);
+				if (result == VM_PAGER_OK && n == 1 && gotpg == pg) {
+					KASSERT(pg->pg_flags & PG_DIRTYCHARGED);
+					uvm_map_unlock_entry(entry);
+					continue;
+				}
+				if (gotpg != NULL) {
+					error = EIO;
+					goto rollback;
+				}
+			}
+			uvm_map_unlock_entry(entry);
+			vm_map_unlock(map);
+			error = uvm_pc_fault_cred(uobj, off, prot, cred,
+			    UVM_PC_FAULT_WIRE);
+			vm_map_lock(map);
+			uvm_map_lock_entry(entry);
+			if (!uvm_fault_wired_vnode_live(uvn, vp, generation)) {
+				error = EIO;
+				goto out;
+			}
+			if (error != ERESTART)
+				goto rollback;
+			uvm_map_unlock_entry(entry);
+			goto retry;
+		}
+	}
+
+	uvm_map_lock_entry(entry);
+	if (!uvm_fault_wired_vnode_live(uvn, vp, generation)) {
+		error = EIO;
+		goto out;
+	}
+
+	/* Recheck the complete range before its first replacement PTE. */
+	for (va = entry->start; va < entry->end; va += PAGE_SIZE) {
+		pg = uvm_fault_wired_file_page(entry, va);
+		if (pg == NULL || !uvm_fault_wired_write_ready(entry, pg)) {
+			error = EBUSY;
+			goto rollback;
+		}
+		error = uvm_vnp_wire_blocked(uobj, pg->offset);
+		if (error != 0)
+			goto rollback;
+		if ((prot & PROT_WRITE) &&
+		    (!(pg->pg_flags & PG_DIRTYCHARGED) ||
+		    !uvm_fault_write_cred_matches(entry, uobj, pg->offset))) {
+			error = EACCES;
+			goto rollback;
+		}
+	}
+
+	for (va = entry->start; va < entry->end; va += PAGE_SIZE) {
+		pg = uvm_fault_wired_file_page(entry, va);
+		error = pmap_enter(map->pmap, va, VM_PAGE_TO_PHYS(pg) | pa_flags,
+		    prot, prot | PMAP_WIRED | PMAP_CANFAIL);
+		if (error != 0)
+			goto rollback;
+		if (prot & PROT_WRITE)
+			atomic_setbits_int(&pg->pg_flags, PG_WAS_WRITEMAPPED);
+	}
+	goto out;
+
+rollback:
+	/* Preparation can revoke a PTE even before installation has begun. */
+	for (va = entry->start; va < entry->end; va += PAGE_SIZE) {
+		for (;;) {
+			pg = uvm_fault_wired_file_page(entry, va);
+			KASSERT(pg != NULL);
+			KASSERT((old_prot & PROT_WRITE) == 0 ||
+			    ((pg->pg_flags & PG_DIRTYCHARGED) &&
+			    uvm_fault_write_cred_matches(entry, uobj, pg->offset)));
+			result = pmap_enter(map->pmap, va,
+			    VM_PAGE_TO_PHYS(pg) | pa_flags, old_prot,
+			    old_prot | PMAP_WIRED | PMAP_CANFAIL);
+			if (result == 0) {
+				if (old_prot & PROT_WRITE)
+					atomic_setbits_int(&pg->pg_flags, PG_WAS_WRITEMAPPED);
+				break;
+			}
+			uvm_map_unlock_entry(entry);
+			vm_map_unlock(map);
+#ifdef __HAVE_PMAP_POPULATE
+			pmap_populate(map->pmap, va);
+#else
+			uvm_wait("upcprot");
+#endif
+			vm_map_lock(map);
+			uvm_map_lock_entry(entry);
+			if (!uvm_fault_wired_vnode_live(uvn, vp, generation)) {
+				error = EIO;
+				goto out;
+			}
+		}
+	}
+
+out:
+	uvm_map_unlock_entry(entry);
+	pmap_update(map->pmap);
+	if (busy)
+		vm_map_unbusy(map);
+	uvm_vnp_wire_leave(uobj);
+	if (cred != NULL)
+		crfree(cred);
+	return error;
+}
+#endif
 
 /*
  * uvm_fault_lower_io: get lower page from backing store.
@@ -1587,10 +2173,18 @@ uvm_fault_lower_io(
 	int error, result;
 	voff_t uoff;
 	vm_prot_t access_type;
+#ifdef UPC
+	struct ucred *cred = NULL;
+	struct uvm_vnode *uvn;
+	vm_prot_t enter_prot;
+#endif
 
 	/* grab everything we need from the entry before we unlock */
 	uoff = (ufi->orig_rvaddr - ufi->entry->start) + ufi->entry->offset;
 	access_type = flt->access_type & MASK(ufi->entry);
+#ifdef UPC
+	enter_prot = flt->enter_prot & MASK(ufi->entry);
+#endif
 	advice = ufi->entry->advice;
 	nofault = UVM_ET_ISNOFAULT(ufi->entry);
 
@@ -1600,7 +2194,52 @@ uvm_fault_lower_io(
 		uvmfault_unlockall(ufi, amap, uobj);
 		return error;
 	}
+#ifdef UPC
+	if (UVM_OBJ_IS_VNODE(uobj) &&
+	    (((struct uvm_vnode *)uobj)->u_flags & UVM_VNODE_PC)) {
+		/*
+		 * The map lock still protects the entry and the referenced
+		 * credential.
+		 */
+		cred = uvm_fault_entry_cred(ufi->entry, uobj);
+		if (cred == NULL) {
+			uvmfault_unlockall(ufi, amap, uobj);
+			return EACCES;
+		}
+	}
+#endif
 	uvmfault_unlockall(ufi, amap, NULL);
+
+#ifdef UPC
+	if (cred != NULL) {
+		/* vmobjlock keeps the map's reference live. */
+		atomic_inc_int(&uobj->uo_refs);
+		uvn = (struct uvm_vnode *)uobj;
+		if (uvm_pc_snapshot_page(uvn, uoff)) {
+			/* Wiring must unwind the map before it can wait. */
+			error = EBUSY;
+			if (!flt->wired) {
+				uvn->u_flags |= UVM_VNODE_WRITEIMAGEWAIT;
+				(void)rwsleep_nsec(&uvn->u_wb_first,
+				    uobj->vmobjlock, PVM, "upcsnap", INFSLP);
+				error = ERESTART;
+			}
+			rw_exit(uobj->vmobjlock);
+		} else {
+			rw_exit(uobj->vmobjlock);
+			error = uvm_pc_fault_cred(uobj, uoff, enter_prot,
+			    cred, (flt->wired ? UVM_PC_FAULT_WIRE : 0) |
+			    (flt->user ? UVM_PC_FAULT_USER : 0));
+		}
+		crfree(cred);
+		/*
+		 * The detach routine handles both remaining references and a
+		 * concurrent last detach.
+		 */
+		uobj->pgops->pgo_detach(uobj);
+		return error;
+	}
+#endif
 
 	/* update rusage counters */
 	curproc->p_ru.ru_majflt++;
@@ -1656,13 +2295,28 @@ uvm_fault_lower_io(
 		locked = FALSE;
 	}
 
+	/*
+	 * I/O dropped the map lock. Before clearing PG_BUSY or installing the
+	 * PTE, the fault rechecks whether buffered I/O is in progress and
+	 * whether the page is before EOF. A retry must release the busy page
+	 * before waiting for buffered I/O.
+	 */
+	if (pg != PGO_DONTCARE && ((pg->pg_flags & PG_RELEASED) ||
+	    (UVM_OBJ_IS_VNODE(uobj) && !uvm_vnp_fault_ready(uobj, uoff)))) {
+		if (locked)
+			uvmfault_unlockall(ufi, amap, NULL);
+		uvm_page_unbusy(&pg, 1);
+		rw_exit(uobj->vmobjlock);
+		return ERESTART;
+	}
+
 	/* release the page now, still holding object lock */
 	if (pg != PGO_DONTCARE) {
 		uvm_pageactivate(pg);
 
 		if (pg->pg_flags & PG_WANTED)
 			wakeup(pg);
-		atomic_clearbits_int(&pg->pg_flags, PG_BUSY|PG_WANTED);
+		uvm_page_busy_leave(pg, PG_BUSY|PG_WANTED);
 		UVM_PAGE_OWN(pg, NULL);
 	}
 

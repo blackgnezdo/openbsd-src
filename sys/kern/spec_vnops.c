@@ -401,40 +401,72 @@ spec_fsync(void *v)
 	struct vop_fsync_args *ap = v;
 	struct vnode *vp = ap->a_vp;
 	struct buf *bp;
-	struct buf *nbp;
-	int s;
+	struct buf_walk walk;
+	int s, present;
+#ifdef UPC
+	struct mount *mp;
+	int metadata_error = 0, borrowed;
+#endif
 
 	if (vp->v_type == VCHR)
 		return (0);
+#ifdef UPC
+	/*
+	 * A mounted filesystem can keep allocation metadata outside the
+	 * device vnode's buffer lists. Keep the mount busy while flushing it.
+	 * The kernel lock protects the initial lookup but may be dropped
+	 * during I/O. Unmount or update may already hold mnt_lock
+	 * exclusively. Reuse a lock held by this thread. Otherwise try a
+	 * shared busy reference without waiting under the device vnode lock.
+	 */
+	KERNEL_ASSERT_LOCKED();
+	mp = vp->v_specmountpoint;
+	if (mp != NULL && mp->mnt_op->vfs_sync_metadata != NULL) {
+		borrowed = rw_write_held(&mp->mnt_lock);
+		if (borrowed || vfs_busy(mp,
+		    VB_READ | VB_NOWAIT | VB_DUPOK | VB_DEVICE) == 0) {
+			metadata_error = mp->mnt_op->vfs_sync_metadata(mp,
+			    ap->a_waitfor);
+			if (!borrowed)
+				vfs_unbusy(mp);
+		} else
+			metadata_error = EBUSY;
+	}
+#endif
 	/*
 	 * Flush all dirty buffers associated with a block device.
 	 */
 loop:
-	s = splbio();
-	LIST_FOREACH_SAFE(bp, &vp->v_dirtyblkhd, b_vnbufs, nbp) {
-		if ((bp->b_flags & B_BUSY))
-			continue;
+	buf_walk_init(&walk, vp, BUF_VLIST_DIRTY);
+	while (buf_walk_next(&walk, &bp)) {
+		if (bp == NULL)
+			goto pause;
 		if ((bp->b_flags & B_DELWRI) == 0)
 			panic("spec_fsync: not dirty");
+		s = splbio();
 		bufcache_take(bp);
 		buf_acquire(bp);
 		splx(s);
 		bawrite(bp);
-		goto loop;
+pause:
+		buf_walk_pause(&walk);
 	}
+	buf_walk_done(&walk);
 	if (ap->a_waitfor == MNT_WAIT) {
-		vwaitforio (vp, 0, "spec_fsync", INFSLP);
-
-#ifdef DIAGNOSTIC
-		if (!LIST_EMPTY(&vp->v_dirtyblkhd)) {
-			splx(s);
-			vprint("spec_fsync: dirty", vp);
+		/* A claimed dirty buffer may still be waiting to start I/O. */
+		(void)buf_vlist_wait(vp, BUF_VLIST_DIRTY, 0, 0, INFSLP,
+		    &present);
+		if (present)
 			goto loop;
-		}
-#endif
+		vwaitforio(vp, 0, "spec_fsync", INFSLP);
+		if (!buf_vlist_empty(vp, BUF_VLIST_DIRTY))
+			goto loop;
 	}
-	splx(s);
+#ifdef UPC
+	return (metadata_error);
+#else
 	return (0);
+#endif
 }
 
 int
@@ -442,9 +474,16 @@ spec_strategy(void *v)
 {
 	struct vop_strategy_args *ap = v;
 	struct buf *bp = ap->a_bp;
-	int maj = major(bp->b_dev);
+	int maj = major(bp->b_dev), held;
 
+	/*
+	 * Registered providers submit directly. This callback still uses the
+	 * kernel lock.
+	 */
+	held = vfs_kernel_enter();
 	(*bdevsw[maj].d_strategy)(bp);
+	if (held)
+		KERNEL_UNLOCK();
 	return (0);
 }
 
@@ -462,9 +501,9 @@ spec_close(void *v)
 	int mode, relock, xlocked, error;
 	int clone = 0;
 
-	mtx_enter(&vnode_mtx);
+	vnode_interlock_enter(vp);
 	xlocked = (vp->v_lflag & VXLOCK);
-	mtx_leave(&vnode_mtx);
+	mtx_leave(&vp->v_interlock);
 
 	switch (vp->v_type) {
 	case VCHR:

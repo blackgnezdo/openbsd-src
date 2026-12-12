@@ -44,6 +44,8 @@
 #include <kvm.h>
 #include <limits.h>
 #include <nlist.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -79,6 +81,20 @@ static struct nlist namelist[] = {
  */
 #define deref_nl(v, p, s) deref_kptr((void *)namelist[(v)].n_value, (p), (s));
 static void deref_kptr(void *, void *, size_t);
+static void dkreadinfo(struct disk *, struct disk *, int);
+static void dkreadcells(struct disk *, struct disk_stats_mp *);
+
+static struct nlist dklayout_nl[] = {
+	{ "disk_kvm_layout" },
+	{ NULL },
+};
+
+/* Old kernels store counters in struct disk. */
+static struct disk_kvm_layout dklayout = {
+	.dl_name = offsetof(struct disk, dk_name),
+	.dl_flags = offsetof(struct disk, dk_flags),
+	.dl_counters = offsetof(struct disk, dk_rxfer),
+};
 #endif /* !defined(NOKVM) */
 
 /* Structures to hold the statistics. */
@@ -395,7 +411,7 @@ dkreadstats(void)
 		p = dk_drivehead;
 
 		for (i = 0; i < cur.dk_ndrive; i++) {
-			deref_kptr(p, &cur_disk, sizeof(cur_disk));
+			dkreadinfo(p, &cur_disk, 1);
 			cur.dk_rxfer[i] = cur_disk.dk_rxfer;
 			cur.dk_wxfer[i] = cur_disk.dk_wxfer;
 			cur.dk_seek[i] = cur_disk.dk_seek;
@@ -444,6 +460,10 @@ dkinit(int sel)
 		/* Obtain the namelist symbols from the kernel. */
 		if (kvm_nlist(kd, namelist))
 			KVM_ERROR("kvm_nlist failed to read symbols.");
+
+		if (kvm_nlist(kd, dklayout_nl) == 0)
+			deref_kptr((void *)dklayout_nl[0].n_value, &dklayout,
+			    sizeof(dklayout));
 
 		/* Get the number of attached drives. */
 		deref_nl(X_DISK_COUNT, &cur.dk_ndrive, sizeof(cur.dk_ndrive));
@@ -537,7 +557,7 @@ dkinit(int sel)
 		for (i = 0; i < cur.dk_ndrive; i++) {
 			char	buf[10];
 
-			deref_kptr(p, &cur_disk, sizeof(cur_disk));
+			dkreadinfo(p, &cur_disk, 0);
 			deref_kptr(cur_disk.dk_name, buf, sizeof(buf));
 			cur.dk_name[i] = strdup(buf);
 			if (!cur.dk_name[i])
@@ -555,6 +575,70 @@ dkinit(int sel)
 }
 
 #if !defined(NOKVM)
+static void
+dkreadinfo(struct disk *p, struct disk *dk, int stats)
+{
+	char *base = (char *)p;
+	struct disk_stats_mp *mp;
+
+	deref_kptr(base, &dk->dk_link, sizeof(dk->dk_link));
+	if (!stats) {
+		deref_kptr(base + dklayout.dl_name, &dk->dk_name,
+		    sizeof(dk->dk_name));
+		return;
+	}
+	if (dklayout.dl_mpstats != 0) {
+		deref_kptr(base + dklayout.dl_flags, &dk->dk_flags,
+		    sizeof(dk->dk_flags));
+		if (dk->dk_flags & DKF_MPSTATS) {
+			deref_kptr(base + dklayout.dl_mpstats, &mp, sizeof(mp));
+			dkreadcells(dk, mp);
+			return;
+		}
+	}
+
+	/* dk_rxfer through dk_time have the same layout in all kernels. */
+	deref_kptr(base + dklayout.dl_counters, &dk->dk_rxfer,
+	    offsetof(struct disk, dk_time) + sizeof(dk->dk_time) -
+	    offsetof(struct disk, dk_rxfer));
+}
+
+static void
+dkreadcells(struct disk *dk, struct disk_stats_mp *mp)
+{
+	struct disk_stats_counts dc;
+	struct disk_stats_mp dm;
+	struct timeval last = { 0 }, elapsed;
+	uintptr_t addr;
+	u_int i;
+
+	deref_kptr(mp, &dm, sizeof(dm));
+	addr = (uintptr_t)dm.dm_cells;
+	if (addr == 0 || dm.dm_stride < sizeof(dc) || dm.dm_ncells == 0 ||
+	    dm.dm_ncells > (UINTPTR_MAX - addr) / dm.dm_stride)
+		errx(1, "invalid disk statistics in kernel image");
+
+	dk->dk_rxfer = dk->dk_wxfer = dk->dk_seek = 0;
+	dk->dk_rbytes = dk->dk_wbytes = 0;
+	timerclear(&dk->dk_time);
+	for (i = 0; i < dm.dm_ncells; i++, addr += dm.dm_stride) {
+		deref_kptr((void *)addr, &dc, sizeof(dc));
+		dk->dk_rxfer += dc.dc_rxfer;
+		dk->dk_wxfer += dc.dc_wxfer;
+		dk->dk_seek += dc.dc_seek;
+		dk->dk_rbytes += dc.dc_rbytes;
+		dk->dk_wbytes += dc.dc_wbytes;
+		timeradd(&dk->dk_time, &dc.dc_closed, &dk->dk_time);
+		if (timercmp(&dc.dc_timestamp, &last, >))
+			last = dc.dc_timestamp;
+	}
+	if (dm.dm_busy != 0 && !(dm.dm_busy & DISK_STATS_TRANSITION) &&
+	    timercmp(&last, &dm.dm_start, >=)) {
+		timersub(&last, &dm.dm_start, &elapsed);
+		timeradd(&dk->dk_time, &elapsed, &dk->dk_time);
+	}
+}
+
 /*
  * Dereference the kernel pointer `kptr' and fill in the local copy
  * pointed to by `ptr'.  The storage space must be pre-allocated,

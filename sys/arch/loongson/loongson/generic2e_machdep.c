@@ -100,7 +100,7 @@ void	via686sb_setup(pci_chipset_tag_t, int);
 #define	VIA686_IRQ_PCIA		9
 #define	VIA686_IRQ_PCIB		10
 #define	VIA686_IRQ_PCIC		11
-#define	VIA686_IRQ_PCID		13
+#define	VIA686_IRQ_PCID		5
 
 static int generic2e_via686sb_dev = -1;
 
@@ -239,12 +239,21 @@ uint32_t
 generic2e_isa_intr(uint32_t hwpend, struct trapframe *frame)
 {
 	struct intrhand *ih;
-	uint64_t isr, mask = 0;
+	uint64_t active, isr, mask = 0;
 	int rc, irq, ret;
 	uint8_t ocw1, ocw2;
 	extern uint loongson_isaimr;
 
 	for (;;) {
+		/*
+		 * Polling acknowledges an interrupt and consumes its edge.
+		 * Mask logically blocked sources before polling so their
+		 * requests remain pending until splx() reenables them. A
+		 * handler may change the masks, so update them each time.
+		 */
+		active = bonito_intem & ~bonito_imask[frame->ipl];
+		loongson_set_isa_imr(BONITO_ISA_MASK(active) & ~mask);
+
 		REGVAL8(BONITO_PCIIO_BASE + IO_ICU1 + PIC_OCW3) = 
 		    OCW3_SELECT | OCW3_POLL;
 		ocw1 = REGVAL8(BONITO_PCIIO_BASE + IO_ICU1 + PIC_OCW3);
@@ -258,9 +267,12 @@ generic2e_isa_intr(uint32_t hwpend, struct trapframe *frame)
 			    OCW3_SELECT | OCW3_POLL;
 			ocw2 = REGVAL8(BONITO_PCIIO_BASE + IO_ICU2 + PIC_OCW3);
 			if (ocw2 & OCW3_POLL_PENDING)
-				irq = OCW3_POLL_IRQ(ocw2);
-			else
-				irq = 2;
+				irq = 8 + OCW3_POLL_IRQ(ocw2);
+			else {
+				/* A stale cascade has no slave to service. */
+				loongson_isa_specific_eoi(2);
+				continue;
+			}
 		} else
 			ocw2 = 0;
 
@@ -269,15 +281,7 @@ generic2e_isa_intr(uint32_t hwpend, struct trapframe *frame)
 		 */
 		isr = 1UL << irq;
 		loongson_set_isa_imr(loongson_isaimr & ~isr);
-
-		/*
-		 * If interrupt is spl-masked, wait for splx()
-		 * to reenable it when necessary.
-		 */
-		if ((isr & BONITO_ISA_MASK(bonito_imask[frame->ipl])) != 0)
-			continue;
-		else
-			mask |= isr;
+		mask |= isr;
 
 		rc = 0;
 		for (ih = bonito_intrhand[BONITO_ISA_IRQ(irq)]; ih != NULL;
@@ -313,10 +317,11 @@ generic2e_isa_intr(uint32_t hwpend, struct trapframe *frame)
 	}
 
 	/*
-	 * Reenable interrupts which have been serviced.
+	 * Restore the masks for the interrupted priority, including sources
+	 * masked by a handler's splx(). Do not reenable disestablished sources.
 	 */
-	if (mask != 0)
-		loongson_set_isa_imr(loongson_isaimr | mask);
+	active = bonito_intem & ~bonito_imask[frame->ipl];
+	loongson_set_isa_imr(BONITO_ISA_MASK(active));
 
 	return mask == 0 ? 0 : hwpend;
 }
@@ -513,6 +518,7 @@ via686sb_setup(pci_chipset_tag_t pc, int dev)
 	reg |= (6 << VIA686_IRQ_FDC_SHIFT) | (7 << VIA686_IRQ_LPT_SHIFT);
 	reg &= ~(VIA686_IRQ_COM0_MASK | VIA686_IRQ_COM1_MASK);
 	reg |= (4 << VIA686_IRQ_COM0_SHIFT) | (3 << VIA686_IRQ_COM1_SHIFT);
+	pci_conf_write(pc, tag, VIA686_PNP_DMA_IRQ, reg);
 
 	reg = pci_conf_read(pc, tag, VIA686_PCI_LEVEL_PNP_IRQ2);
 	reg &= ~(VIA686_PCI_IRQA_EDGE | VIA686_PCI_IRQB_EDGE |
@@ -523,6 +529,7 @@ via686sb_setup(pci_chipset_tag_t pc, int dev)
 	    (VIA686_IRQ_PCIB << VIA686_IRQ_PCIB_SHIFT) |
 	    (VIA686_IRQ_PCIC << VIA686_IRQ_PCIC_SHIFT) |
 	    (VIA686_IRQ_PCID << VIA686_IRQ_PCID_SHIFT);
+	pci_conf_write(pc, tag, VIA686_PCI_LEVEL_PNP_IRQ2, reg);
 
 	/*
 	 * Interrupt controller setup.

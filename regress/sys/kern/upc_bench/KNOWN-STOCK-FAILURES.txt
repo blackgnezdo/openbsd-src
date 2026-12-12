@@ -1,0 +1,38 @@
+mmapmix coherence scope
+=======================
+
+The unchanged mmapmix predicates require a completed pwrite to become
+visible through a shared mapping, and mapped stores to become visible
+through pread, without an intervening msync. At rest, both interfaces
+must agree with every written generation.
+
+UPC FFS (including MFS's FFS vnodes) and LOGICAL NFS promise that shared
+cache behavior. A nonzero mmapmix exit in those required modes is a test
+failure. The runner does not relax byte predicates, suppress errors or
+classify failures in those modes as stock behavior.
+
+Stock/non-UPC FFS and the NFS buffer-cache client use separate buffer and
+VM caches. Stale generations or an at-rest disagreement can result from
+that inherited cache-coherence limitation. It is not a regression caused
+by the UPC series. Filesystems outside the UPC contract are not required
+to satisfy this benchmark's stronger mixed-interface coherence check.
+
+The automatic regression and benchmark runners SKIP mmapmix on known
+legacy clients and unsupported filesystems, and print the reason. They
+also skip an NFS mount whose client mode was not supplied. A skip is not
+a recorded test pass, and is not labelled KNOWN_STOCK_FAILURE because no
+failing workload was executed. Namespace checks still run and their
+failures remain failures.
+
+If a reduced kernel omits the VFS capability interface, the runner also
+skips with an explicit capability-unavailable reason. It does not assume
+that such a kernel uses a stock client.
+
+The mmapmix executable remains directly runnable on any filesystem that
+supports its operations. It retains its original result counters and
+nonzero exit status. A separately run stock-client run must keep
+those raw results; unexpected setup, I/O, permission or process failures
+must not be reclassified as the known cache-coherence limitation.
+
+This policy is independent of the strict poisoned-EOF workload and its
+separate disposition. No poisoned-EOF predicate is changed here.

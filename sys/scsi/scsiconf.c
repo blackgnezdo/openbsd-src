@@ -51,6 +51,7 @@
 #include "mpath.h"
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/malloc.h>
 #include <sys/pool.h>
@@ -405,8 +406,18 @@ scsi_activate_link(struct scsi_link *link, int act)
 	dev = link->device_softc;
 	switch (act) {
 	case DVACT_DEACTIVATE:
+		/*
+		 * Closing the link takes the mutex that protects its openings
+		 * and runners.
+		 */
+		if (link->pool != NULL)
+			mtx_enter(&link->pool->mtx);
 		atomic_setbits_int(&link->state, SDEV_S_DYING);
-		config_deactivate(dev);
+		if (link->pool != NULL)
+			mtx_leave(&link->pool->mtx);
+		scsi_link_lanes_close(link);
+		if (dev != NULL)
+			rv = config_deactivate(dev);
 		break;
 	default:
 		rv = config_suspend(dev, act);
@@ -489,7 +500,7 @@ scsi_probe_link(struct scsibus_softc *sb, int target, int lun, int dumbscan)
 	if (scsi_get_link(sb, target, lun) != NULL)
 		return 0;
 
-	link = malloc(sizeof(*link), M_DEVBUF, M_NOWAIT);
+	link = malloc(sizeof(*link), M_DEVBUF, M_NOWAIT | M_ZERO);
 	if (link == NULL) {
 		SC_DEBUG(link, SDEV_DB2, ("malloc(scsi_link) failed.\n"));
 		return EINVAL;
@@ -510,6 +521,7 @@ scsi_probe_link(struct scsibus_softc *sb, int target, int lun, int dumbscan)
 	TAILQ_INIT(&link->queue);
 	link->running = 0;
 	link->pending = 0;
+	link->dispatching = link->waiters = 0;
 	link->pool = sb->sb_pool;
 
 	SC_DEBUG(link, SDEV_DB2, ("scsi_link created.\n"));
@@ -791,6 +803,23 @@ scsi_detach_link(struct scsi_link *link, int flags)
 	if (!ISSET(flags, DETACH_FORCE) && ISSET(link->flags, SDEV_OPEN))
 		return EBUSY;
 
+	/*
+	 * Detach stops new commands and removes the child's queued handler
+	 * before waiting for pending commands. Completion wakes the waiter only
+	 * when the link is dying. A probe failure can leave the link without an
+	 * attached child.
+	 */
+	rv = scsi_activate_link(link, DVACT_DEACTIVATE);
+	if (rv != 0) {
+		/*
+		 * Deactivation is terminal even when local cleanup must retry.
+		 */
+		if (ISSET(flags, DETACH_FORCE))
+			panic("scsi_detach_link: forced deactivation failed (%d)",
+			    rv);
+		return rv;
+	}
+
 	/* Detaching a device from scsibus is a five step process. */
 
 	/* 1. Wake up processes sleeping for an xs. */
@@ -818,6 +847,7 @@ scsi_detach_link(struct scsi_link *link, int flags)
 	if (link->id != NULL)
 		devid_free(link->id);
 	scsi_remove_link(link);
+	scsi_link_lanes_free(link);
 	free(link, M_DEVBUF, sizeof(*link));
 
 	return 0;

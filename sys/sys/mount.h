@@ -36,11 +36,18 @@
 #define _SYS_MOUNT_H_
 
 #include <sys/cdefs.h>
+#include <sys/mpstorage.h>
 #ifndef _KERNEL
 #include <sys/ucred.h>
 #endif
 #include <sys/queue.h>
 #include <sys/rwlock.h>
+#if defined(_KERNEL) || defined(BIO_PROVIDER_ENABLED)
+#include <sys/mutex.h>
+#endif
+#ifdef MULTIPROCESSOR
+#include <sys/percpu.h>
+#endif
 
 typedef struct { int32_t val[2]; } fsid_t;	/* file system id type */
 
@@ -326,10 +333,35 @@ struct statfs {
 #define	MOUNT_TMPFS	"tmpfs"		/* tmpfs */
 #define	MOUNT_FUSEFS	"fuse"		/* FUSE */
 
+#ifdef _KERNEL
+#define SYNCER_SLOTS 32
+LIST_HEAD(synclist, vnode);
+
+/*
+ * Locks used to protect struct members in struct syncer_wheel:
+ *	s	sw_mtx
+ */
+struct syncer_wheel {
+	struct mutex sw_mtx;
+	struct synclist sw_slot[SYNCER_SLOTS];	/* [s] */
+	u_int sw_next;				/* [s] */
+};
+#endif
+
 /*
  * Structure per mounted file system.  Each mounted file system has an
  * array of operations and an instance record.  The file systems are
  * put on a doubly linked list.
+ */
+/*
+ * Locks used to protect struct members in struct mount:
+ *	I	immutable after initialization
+ *	m	mnt_mtx
+ *	a	atomic operations
+ *	b	device-vnode registry bucket mutex (bb_mtx)
+ *	v	mnt_vnodelock
+ *	l	mountlist_mtx
+ *	K	kernel lock (registered readers may bypass it)
  */
 struct mount {
 	TAILQ_ENTRY(mount) mnt_list;		/* mount list */
@@ -340,10 +372,66 @@ struct mount {
 	struct vnode    *mnt_syncer;            /* syncer vnode */
 	TAILQ_HEAD(, vnode) mnt_vnodelist;	/* list of vnodes this mount */
 	struct rwlock   mnt_lock;               /* mount structure lock */
+	/* serializes mount updates against callbacks */
+	struct rwlock	mnt_updtlock;
 	struct refcnt	mnt_refs;
-	int		mnt_flag;		/* flags */
+	/* effective mount flags, read atomically */
+	u_int		mnt_flag;
 	struct statfs	mnt_stat;		/* cache of filesystem stats */
 	void		*mnt_data;		/* private data */
+	/*
+	 * A synchronous operation keeps the mount busy. mnt_mtx protects
+	 * the count and the configured MNT_ASYNC bit across overlapping
+	 * operations and remounts. libkvm reads the common fields above.
+	 */
+	/* [m] active synchronous operations, including drains */
+	u_int		mnt_syncers;
+	/* [m] saved MNT_ASYNC setting */
+	u_int		mnt_sync_async;
+	/* per-CPU reader counts and state for draining them */
+	struct vfs_busy_state *mnt_busy;	/* [I] */
+#ifdef UPC
+	/*
+	 * The mount sets this before vnode operations begin and clears it
+	 * after VM activity drains.
+	 */
+	struct uvm_pc_domain *mnt_writeback_domain;	/* [K] */
+	/* [K] Physical device, fixed until the filesystem drains its vnodes. */
+	struct vnode	*mnt_wb_devvp;
+#endif
+	/* libkvm reads the fields preceding the I/O policy. */
+#ifdef MULTIPROCESSOR
+	char		mnt_io_prepad[CACHELINESIZE];
+#endif
+	/* [a] effective policy, read atomically */
+	u_int		mnt_io_flags;
+#ifdef MULTIPROCESSOR
+	char		mnt_io_pad[CACHELINESIZE - sizeof(u_int)];
+#endif
+#ifdef BIO_PROVIDER_ENABLED
+	/* Fixed while I/O can obtain a policy reference. */
+	const struct bio_provider_ops *mnt_io_ops;	/* [K] */
+	void		*mnt_io_cookie;		/* [K] */
+	dev_t		mnt_io_dev;		/* [K] */
+	/* [b] bucket link for the device vnode */
+	LIST_ENTRY(mount) mnt_io_entry;
+	/* [K] registry and mount references */
+	struct vnode	*mnt_io_devvp;
+	/* provider descriptor retained until unbind */
+	struct bio_provider *mnt_io_provider;	/* [K] */
+#endif
+#ifdef _KERNEL
+	/* statistics and synchronous scope state */
+	struct mutex	mnt_mtx;
+	/* vnode list and registered cursors */
+	struct mutex	mnt_vnodelock;
+	LIST_HEAD(, vfs_vnode_marker) mnt_vnode_markers;	/* [v] */
+	int		mnt_listed;		/* [l] on mountlist */
+	uint64_t	mnt_seq;		/* [l] insertion sequence */
+#endif
+#ifdef _KERNEL
+	struct syncer_wheel mnt_wheel;
+#endif
 };
 
 /*
@@ -401,13 +489,15 @@ struct mount {
 #define	MNT_FORCE	0x00080000	/* force unmount or readonly change */
 #define	MNT_STALLED	0x00100000	/* filesystem stalled */ 
 #define	MNT_SWAPPABLE	0x00200000	/* filesystem can be used for swap */
+#define MNT_KEEPRDONLY	0x00400000	/* read-only transition committed */
 #define MNT_UNMOUNT	0x01000000	/* unmount in progress */
 #define MNT_WANTRDWR	0x02000000	/* want upgrade to read/write */
 #define MNT_SOFTDEP     0x04000000      /* soft dependencies being done - now ignored */
 #define MNT_DOOMED	0x08000000	/* device behind filesystem is gone */
 
 #ifdef _KERNEL
-#define MNT_OP_FLAGS	(MNT_UPDATE | MNT_RELOAD | MNT_FORCE | MNT_WANTRDWR)
+#define MNT_OP_FLAGS	(MNT_UPDATE | MNT_RELOAD | MNT_FORCE | MNT_WANTRDWR | \
+			 MNT_KEEPRDONLY)
 #endif
 
 /*
@@ -484,9 +574,8 @@ struct bcachestats {
 };
 #ifdef _KERNEL
 extern struct bcachestats bcstats;
-extern long bufhighpages;
 extern int bufcachepercent;
-extern void bufadjust(int);
+extern void bufadjustlimit(int);
 struct uvm_constraint_range;
 extern unsigned long bufbackoff(struct uvm_constraint_range*, long);
 
@@ -497,6 +586,13 @@ struct nameidata;
 struct mbuf;
 
 extern int maxvfsconf;		/* highest defined filesystem type */
+
+/* Root lookup keeps the mount busy and holds the filesystem inode lock. */
+#define VFS_ROOT_MPSAFE	0x0001
+#define VFS_STATFS_MPSAFE	0x0002
+#define VFS_SYNC_MPSAFE	0x0004
+/* Export checks, file handle conversions and VGET hold a policy reference. */
+#define VFS_FH_MPSAFE	0x0008
 
 struct vfsops {
 	int	(*vfs_mount)(struct mount *mp, const char *path,
@@ -523,22 +619,64 @@ struct vfsops {
 				     size_t, struct proc *);
 	int	(*vfs_checkexp)(struct mount *mp, struct mbuf *nam,
 				    int *extflagsp, struct ucred **credanonp);
+	u_int	vfs_flags;
+	/*
+	 * Shutdown queries existing backend activity under the kernel lock
+	 * with a mount storage reference. The callback cannot sleep.
+	 */
+	int	(*vfs_iopending)(struct mount *);
+#ifdef UPC
+	/*
+	 * Device fsync flushes filesystem-private metadata here. The caller
+	 * holds the kernel lock and keeps the mount busy. The callback
+	 * cannot call fsync on the same device vnode.
+	 */
+	int	(*vfs_sync_metadata)(struct mount *, int);
+#endif
+	/* File handle lookups can reject an unlinked inode immediately. */
+	int	(*vfs_fhget)(struct mount *, ino_t, struct vnode **);
 };
 
-#define VFS_MOUNT(MP, PATH, DATA, NDP, P) \
-	(*(MP)->mnt_op->vfs_mount)(MP, PATH, DATA, NDP, P)
+/*
+ * The caller keeps the mount alive through entry. Success prevents unmount
+ * and policy changes, and may be transferred to another thread. Entry never
+ * waits. The operation may sleep after entry. A non-NULL flags pointer
+ * receives the current I/O policy.
+ */
+int vfs_mount_read_enter(struct mount *, u_int *);
+/* Wait with a storage reference, no inode, I/O or busy reference held. */
+int vfs_mount_read_wait(struct mount *, u_int *);
+void vfs_mount_read_leave(struct mount *);
+void vfs_mount_update_enter(struct mount *);
+void vfs_mount_update_leave(struct mount *);
+int VFS_MOUNT(struct mount *, const char *, void *, struct nameidata *,
+    struct proc *);
 #define VFS_START(MP, FLAGS, P)	  (*(MP)->mnt_op->vfs_start)(MP, FLAGS, P)
 #define VFS_UNMOUNT(MP, FORCE, P) (*(MP)->mnt_op->vfs_unmount)(MP, FORCE, P)
-#define VFS_ROOT(MP, VPP)	  (*(MP)->mnt_op->vfs_root)(MP, VPP)
+int VFS_ROOT(struct mount *, struct vnode **);
+struct mount *vfs_mountedhere_ref(struct vnode *);
 #define VFS_QUOTACTL(MP,C,U,A,P)  (*(MP)->mnt_op->vfs_quotactl)(MP, C, U, A, P)
-#define VFS_STATFS(MP, SBP, P)	  (*(MP)->mnt_op->vfs_statfs)(MP, SBP, P)
-#define VFS_SYNC(MP, W, S, C, P)  (*(MP)->mnt_op->vfs_sync)(MP, W, S, C, P)
+int VFS_STATFS(struct mount *, struct statfs *, struct proc *);
+int VFS_SYNC(struct mount *, int, int, struct ucred *, struct proc *);
+/* Shutdown distinguishes unanswered hard NFS retries from pending work. */
+#define VFS_IO_IDLE		0
+#define VFS_IO_PENDING		1
+#define VFS_IO_NORESPONSE	2
+int VFS_IOPENDING(struct mount *);
 #define VFS_VGET(MP, INO, VPP)	  (*(MP)->mnt_op->vfs_vget)(MP, INO, VPP)
 #define VFS_FHTOVP(MP, FIDP, VPP) \
 	(*(MP)->mnt_op->vfs_fhtovp)(MP, FIDP, VPP)
 #define	VFS_VPTOFH(VP, FIDP)	  (*(VP)->v_mount->mnt_op->vfs_vptofh)(VP, FIDP)
 #define VFS_CHECKEXP(MP, NAM, EXFLG, CRED) \
 	(*(MP)->mnt_op->vfs_checkexp)(MP, NAM, EXFLG, CRED)
+
+static inline int
+VFS_FHGET(struct mount *mp, ino_t ino, struct vnode **vpp)
+{
+	if (mp->mnt_op->vfs_fhget)
+		return mp->mnt_op->vfs_fhget(mp, ino, vpp);
+	return VFS_VGET(mp, ino, vpp);
+}
 
 /* Set up the filesystem operations for vnodes. */
 extern	const struct vfsops ffs_vfsops;
@@ -582,14 +720,53 @@ int	vfs_busy(struct mount *, int);
 #define VB_NOWAIT	0x04	/* immediately fail on busy lock */
 #define VB_WAIT		0x08	/* sleep fail on busy lock */
 #define VB_DUPOK	0x10	/* permit duplicate mount busying */
+/* raw device metadata needs an initialized mount */
+#define VB_DEVICE	0x20
 
 int     vfs_isbusy(struct mount *);
+#ifdef WITNESS
+void	vfs_assert_busy(struct mount *);
+#else
+#define vfs_assert_busy(mp) do { } while (0)
+#endif
 struct	mount *vfs_mount_alloc(struct vnode *, struct vfsconf *);
+void	vfs_mount_exclusive(struct mount *);
+void	vfs_mount_shared(struct mount *);
+void	vfs_mount_finish(struct mount *);
+void	vfs_mount_discard(struct mount *);
+struct	mount *vfs_mount_take(struct mount *);
+void	vfs_mount_rele(struct mount *);
 void	vfs_mount_free(struct mount *);
+/*
+ * The caller keeps the mount alive. Setters preserve the configured flags
+ * while synchronous operations are active.
+ */
+int	vfs_mount_flags(struct mount *);
+void	vfs_mount_set_flags(struct mount *, int);
+void	vfs_mount_insert(struct mount *);
+void	vfs_mount_remove(struct mount *);
+struct	mount *vfs_mount_next(struct mount *, int);
+struct	mount *vfs_vnode_mount_ref(struct vnode *);
+void	vfs_statfs_snapshot(struct mount *, struct statfs *);
+int	vfs_statfs_refresh(struct mount *, struct proc *);
+/* Enter and leave may drain I/O. Drop policy references and mutexes first. */
+void	vfs_sync_enter(struct mount *);
+void	vfs_sync_leave(struct mount *);
+void	vfs_mount_read_block(struct mount *);
+void	vfs_mount_read_publish(struct mount *);
+#ifdef DIAGNOSTIC
+void	vfs_assert_mount_blocked(struct mount *);
+#else
+#define vfs_assert_mount_blocked(mp)	((void)0)
+#endif
 int     vfs_mount_foreach_vnode(struct mount *, int (*func)(struct vnode *,
 				    void *), void *);
+int	vfs_mount_foreach_vnode_locked(struct mount *,
+	    int (*)(struct vnode *, void *),
+	    int (*)(struct vnode *, void *), void *, int *);
 void	vfs_getnewfsid(struct mount *);
 struct	mount *vfs_getvfs(fsid_t *);
+struct	mount *vfs_getvfs_read(fsid_t *);
 int	vfs_mountedon(struct vnode *);
 int	vfs_rootmountalloc(char *, char *, struct mount **);
 void	vfs_unbusy(struct mount *);
@@ -602,7 +779,10 @@ int	vfs_export(struct mount *, struct netexport *, struct export_args *);
 					    /* lookup host in fs export list */
 struct	netcred *vfs_export_lookup(struct mount *, struct netexport *,
 	    struct mbuf *);
-int	vfs_allocate_syncvnode(struct mount *);
+void	insmntque(struct vnode *, struct mount *);
+int	vfs_get_syncvnode(struct vnode **);
+void	vfs_set_syncvnode(struct mount *, struct vnode *);
+struct vnode *vfs_suspend_syncvnode(struct mount *);
 
 int	vfs_syncwait(struct proc *, int);   /* sync and wait for complete */
 void	vfs_shutdown(struct proc *);	    /* unmount and sync file systems */

@@ -18,6 +18,7 @@
  */
 
 #include <sys/task.h>
+#include <sys/mpstorage.h>
 
 /* #define MPI_DEBUG */
 #ifdef MPI_DEBUG
@@ -77,7 +78,17 @@ struct mpi_rcb {
 };
 SIMPLEQ_HEAD(mpi_rcb_list, mpi_rcb);
 
+/* a: atomic. c: sc_ccb_mtx. x: private to the command. */
 struct mpi_ccb {
+	/* [c] caller and IOC share this CCB */
+	unsigned int		ccb_extra_put;
+	unsigned int		ccb_polled;	/* [a] */
+	void			*ccb_pollbuf;	/* [x] private DMA buffer */
+	size_t			ccb_pollsize;	/* [x] */
+	int			ccb_postsync;	/* [x] */
+#ifdef MPSTORAGE
+	struct scsi_xfer	ccb_xs;		/* [x] */
+#endif
 	struct mpi_softc	*ccb_sc;
 	int			ccb_id;
 
@@ -101,6 +112,7 @@ struct mpi_ccb {
 
 SLIST_HEAD(mpi_ccb_list, mpi_ccb);
 
+/* a: atomic. r: sc_reply_mtx. I: set during attach. */
 struct mpi_softc {
 	struct device		sc_dev;
 
@@ -139,10 +151,27 @@ struct mpi_softc {
 	struct mpi_ccb_list	sc_ccb_free;
 	struct mutex		sc_ccb_mtx;
 	struct scsi_iopool	sc_iopool;
+	void			*sc_pollbuf;	/* [I] dump transfers */
+	unsigned int		sc_poll_busy;	/* [a] */
+
+#ifdef MPSTORAGE
+	int			sc_intr_mpsafe;	/* [I] */
+	struct mpi_ccb		*sc_dump_ccb;	/* [I] */
+	struct mpi_dmamem	*sc_dump_mem;	/* [I] */
+	unsigned int		sc_dump_busy;	/* [a] */
+	unsigned int		sc_dump_result;	/* [a] */
+#endif
 
 	struct mpi_dmamem	*sc_replies;
 	struct mpi_rcb		*sc_rcbs;
 	int			sc_repq;
+
+	struct mutex		sc_reply_mtx;	/* [I] reply FIFO and events */
+	struct mpi_rcb_list	sc_events;	/* [r] */
+	int			sc_event_busy;	/* [r] */
+	unsigned int		sc_intr_ready;	/* [a] */
+	unsigned int		sc_polls;	/* [a] includes late replies */
+	int			sc_dma_pinned;	/* [I] attach reset failed */
 
 	struct mpi_ccb		*sc_evt_ccb;
 	struct mpi_rcb_list	sc_evt_ack_queue;

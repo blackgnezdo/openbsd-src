@@ -181,6 +181,7 @@ emc_activate(struct device *self, int act)
 
 	switch (act) {
 	case DVACT_DEACTIVATE:
+		scsi_xsh_del(&sc->sc_xsh);
 		if (sc->sc_path.p_group != NULL)
 			mpath_path_detach(&sc->sc_path);
 		break;

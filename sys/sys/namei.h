@@ -36,10 +36,13 @@
 #define	_SYS_NAMEI_H_
 
 #include <sys/queue.h>
+#include <sys/namecache_smr.h>
+#include <sys/smr.h>
 #include <sys/tree.h>
 #include <sys/uio.h>
 
 struct unveil;
+struct mount;
 
 /*
  * Encapsulation of namei parameters.
@@ -147,6 +150,9 @@ struct nameidata {
 #define BYPASSUNVEIL	0x400000      /* bypass pledgepath check */
 #define KERNELPATH	0x800000      /* access file as kernel, not process */
 #define BPU_ZONEINFO	0x1000000     /* /usr/share/zoneinfo prohibits symlinks */
+#define CN_CREATEWAIT	0x10000000    /* create was refused before dispatch */
+/* syscall lookup can drop its directory */
+#define CN_MOUNTWAIT	0x8000000
 #define EXECPATH	0x2000000     /* like REALPATH, but can give up */
 
 /*
@@ -172,15 +178,32 @@ void ndinitat(struct nameidata *ndp, u_long op, u_long flags,
 
 #define	NAMECACHE_MAXLEN 31 /* maximum name segment length we bother with */
 
+#define NCH_LIVE 1
+#define NCH_STALE 2
+
+/*
+ * Locks used to protect struct members in struct namecache:
+ *	d	target vnode v_cache_dst_mtx
+ *	a	atomic operations
+ */
 struct	namecache {
 	TAILQ_ENTRY(namecache) nc_lru;	/* Regular Entry LRU chain */
 	TAILQ_ENTRY(namecache) nc_neg;	/* Negative Entry LRU chain */
 	RBT_ENTRY(namecache) n_rbcache;	/* Namecache rb tree from vnode */
-	TAILQ_ENTRY(namecache) nc_me;	/* ncp's referring to me */
+	/* [d] target vnode's destination mutex */
+	TAILQ_ENTRY(namecache) nc_me;
+	/* private list of entries awaiting free */
+	TAILQ_ENTRY(namecache) nc_gc;
+	struct smr_entry nc_smr;	/* deferred image reclamation */
+	struct namecache_smr_gc nc_radix_gc;
+	u_int nc_referenced;		/* [a] SMR reader second chance */
+	u_int nc_live;			/* [a] live entry or invalidated name */
+	/* Set the lookup image before linking it into the read index. */
 	struct	vnode *nc_dvp;		/* vnode of parent of name */
 	u_long	nc_dvpid;		/* capability number of nc_dvp */
 	struct	vnode *nc_vp;		/* vnode the name refers to */
 	u_long	nc_vpid;		/* capability number of nc_vp */
+	u_char	nc_reverse;	/* directory reverse-lookup eligibility */
 	char	nc_nlen;		/* length of name */
 	char	nc_name[NAMECACHE_MAXLEN];	/* segment name */
 };
@@ -190,14 +213,35 @@ struct	namecache_rb_cache;
 
 int	namei(struct nameidata *ndp);
 int	vfs_lookup(struct nameidata *ndp);
+int cache_fplookup(struct nameidata *);
+int cache_fpl_terminal(struct nameidata *);
+#define CACHE_FPL_CONTINUE (-4)
+void cache_fpl_write_begin(struct vnode *);
+void cache_fpl_write_end(struct vnode *);
+void cache_fpl_publish(struct vnode *, mode_t, uid_t, gid_t);
+void cache_fpl_mount(struct vnode *, struct mount *, struct vnode *);
 int	vfs_relookup(struct vnode *dvp, struct vnode **vpp,
 		      struct componentname *cnp);
 void cache_tree_init(struct namecache_rb_cache *);
 void cache_purge(struct vnode *);
+void cache_withdraw_name(struct vnode *, const char *, u_int);
+void cache_purge_rename(struct vnode *, struct vnode *, struct vnode *);
+/*
+ * Forward lookup relocked the directory. Repeat the checks that required the
+ * directory lock. On reverse lookup, unlock the child before aborting the
+ * prepared parent lookup.
+ */
+#define CACHE_LOOKUP_RETRY (-2)
 int cache_lookup(struct vnode *, struct vnode **, struct componentname *);
 void cache_enter(struct vnode *, struct vnode *, struct componentname *);
-int cache_revlookup(struct vnode *, struct vnode **, char **, char *);
+struct vget_state;
+int cache_revlookup(struct vnode *, struct vnode **, struct vget_state *,
+    u_long *, char **, char *);
 void nchinit(void);
+struct nchstats;
+void cache_nchstats(struct nchstats *);
+void cache_nchstats_pass(struct vnode *, int);
+void cache_nchstats_terminal(int);
 struct mount;
 void cache_purgevfs(struct mount *);
 
@@ -208,9 +252,25 @@ struct unveil *unveil_lookup(struct vnode *, struct process *, ssize_t *);
 void unveil_start_relative(struct proc *, struct nameidata *, struct vnode *);
 void unveil_check_component(struct proc *, struct nameidata *, struct vnode *);
 int unveil_check_final(struct proc *, struct nameidata *);
+/*
+ * This state retains no pointer into mutable unveil tables.
+ *	t	private to the calling thread
+ */
+struct unveil_fast {
+	u_int uf_generation;	/* [t] */
+	ssize_t uf_match;	/* [t] */
+	int uf_bypass;		/* [t] */
+	int uf_required;	/* [t] */
+};
+int unveil_fast_prepare(struct proc *, struct nameidata *, struct unveil_fast *);
+int unveil_fast_component(struct proc *, struct unveil_fast *, struct vnode *);
+int unveil_fast_validate(struct proc *, const struct unveil_fast *);
+int unveil_fast_commit(struct proc *, struct nameidata *,
+    const struct unveil_fast *);
 int checkzoneinfopath(const char *);
 
 extern struct pool namei_pool;
+extern int doingcache;
 
 #endif
 

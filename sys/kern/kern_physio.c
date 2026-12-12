@@ -79,7 +79,7 @@ physio(void (*strategy)(struct buf *), dev_t dev, int flags,
 	bp = pool_get(&bufpool, PR_WAITOK | PR_ZERO);
 
 	/* [set up the fixed part of the buffer for a transfer] */
-	bp->b_vnbufs.le_next = NOLIST;
+	bp->b_vnbufs.bl_entry.le_next = (void *)NOLIST;
 	bp->b_dev = dev;
 	bp->b_error = 0;
 	bp->b_proc = p;

@@ -66,11 +66,11 @@ bdev_decl(amdcf);
 
 struct bdevsw	bdevsw[] =
 {
-	bdev_disk_init(NSD,sd),		/* 0: SCSI disk */
+	bdev_disk_bio(NSD,sd),		/* 0: SCSI disk */
 	bdev_swap_init(1,sw),		/* 1: should be here swap pseudo-dev */
-	bdev_disk_init(NVND,vnd),	/* 2: vnode disk driver */
-	bdev_disk_init(NCD,cd),		/* 3: SCSI CD-ROM */
-	bdev_disk_init(NWD,wd),		/* 4: ST506/ESDI/IDE disk */
+	bdev_disk_bio(NVND,vnd),	/* 2: vnode disk driver */
+	bdev_disk_bio(NCD,cd),		/* 3: SCSI CD-ROM */
+	bdev_disk_bio(NWD,wd),		/* 4: ST506/ESDI/IDE disk */
 	bdev_notdef(),			/* 5:  */
 	bdev_notdef(),			/* 6: was: concatenated disk driver */
 	bdev_notdef(),			/* 7:  */

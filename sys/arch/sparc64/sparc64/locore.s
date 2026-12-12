@@ -1320,6 +1320,42 @@ trapbase_sun4v:
 	 add	%g6, %g4, %g6
 	.endm
 
+#ifdef PMAP_TLB_SYNC
+/*
+ * Lock the TSB entry before reading the page table.
+ * On entry: %g2 = TSB pointer
+ * Registers used: %g5, %g6
+ */
+	.macro	LOCK_TSB
+#ifdef MULTIPROCESSOR
+97:
+	ld	[%g2], %g6
+	btst	(TSB_TAG_LOCKED >> 32), %g6
+	bnz,pn	%icc, 97b			! Wait until bit is clear
+	 or	%g6, (TSB_TAG_LOCKED >> 32), %g5
+	casa	[%g2] ASI_NUCLEUS, %g6, %g5
+	cmp	%g6, %g5
+	bne,pn	%icc, 97b			! Wait until we can set it
+	 nop
+	membar	#StoreLoad|#StoreStore
+#endif
+	.endm
+
+/*
+ * Invalidate and unlock after a failed page-table lookup.
+ * On entry: %g2 = TSB pointer
+ * Register used: %g5
+ */
+	.macro	UNLOCK_TSB
+#ifdef MULTIPROCESSOR
+	mov	-1, %g5
+	sllx	%g5, TSB_TAG_CTX_SHIFT, %g5
+	membar	#LoadStore|#StoreStore
+	stx	%g5, [%g2]
+#endif
+	.endm
+
+#else
 /*
  * Make sure the TSB get locked for MULTIPROCESSOR kernels.
  * On entry: %g2 = TSB pointer
@@ -1340,6 +1376,7 @@ trapbase_sun4v:
 #endif
 	.endm
 
+#endif
 /*
  * This is the MMU protection handler.  It's too big to fit
  * in the trap table so I moved it here.  It's relatively simple.
@@ -1349,6 +1386,131 @@ trapbase_sun4v:
  * and enters the mapping into the MMU.  Otherwise it does a regular
  * data fault.
  */
+#ifdef PMAP_TLB_SYNC
+	ICACHE_ALIGN
+dmmu_write_fault:
+	mov	TLB_TAG_ACCESS, %g3
+	ldxa	[%g3] ASI_DMMU, %g3			! Get fault addr from Tag Target
+	ldxa	[%g0] ASI_DMMU_8KPTR, %g2
+	ldxa	[%g0] ASI_DMMU, %g1
+	LOCK_TSB
+	PTE_GET dmmu_write_fault_slow
+1:
+	ldxa	[%g6] ASI_PHYS_CACHED, %g4
+	brgez,pn %g4, dmmu_write_fault_slow
+	 or	%g4, SUN4U_TLB_MODIFY|SUN4U_TLB_ACCESS|SUN4U_TLB_W, %g7
+		! Update the modified bit
+
+	btst	SUN4U_TLB_REAL_W|SUN4U_TLB_W, %g4	! Is it a ref fault?
+	bz,pn	%xcc, dmmu_write_fault_slow
+	/* Need to check for and handle large pages. */
+	 srlx	%g4, 61, %g5				! Isolate the size bits
+	andcc	%g5, 0x3, %g5				! 8K?
+	bnz,pn	%icc, dmmu_write_fault_slow
+	 nop
+	casxa	[%g6] ASI_PHYS_CACHED, %g4, %g7		!  and write it out
+
+	membar	#StoreLoad
+	cmp	%g4, %g7
+	bne,pn	%xcc, 1b
+	 or	%g4, SUN4U_TLB_MODIFY|SUN4U_TLB_ACCESS|SUN4U_TLB_W, %g4
+		! Update the modified bit
+
+	stx	%g4, [%g2 + 8]				! Update TSB entry data
+	mov	SFSR, %g7
+	membar	#LoadStore|#StoreStore
+	stx	%g1, [%g2]				! Update TSB entry tag
+	nop
+	mov	DEMAP_PAGE_SECONDARY, %g1		! Secondary flush
+	mov	DEMAP_PAGE_NUCLEUS, %g5			! Nucleus flush
+	stxa	%g0, [%g7] ASI_DMMU			! clear out the fault
+	membar	#Sync
+	sllx	%g3, (64-13), %g7			! Need to demap old entry first
+	andn	%g3, 0xfff, %g6
+	movrz	%g7, %g5, %g1				! Pick one
+	or	%g6, %g1, %g6
+	stxa	%g6, [%g6] ASI_DMMU_DEMAP		! Do the demap
+	membar	#Sync					! No real reason for this XXXX
+
+	stxa	%g4, [%g0] ASI_DMMU_DATA_IN		! Enter new mapping
+	membar	#Sync
+	retry
+
+dmmu_write_fault_slow:
+	UNLOCK_TSB
+	ba,pt	%xcc, winfix
+	 nop
+
+/*
+ * Each memory data access fault from a fast access miss handler comes here.
+ * We will quickly check if this is an original prom mapping before going
+ * to the generic fault handler
+ *
+ * We will assume that %pil is not lost so we won't bother to save it
+ * unless we're in an interrupt handler.
+ *
+ * On entry:
+ *	We are on one of the alternate set of globals
+ *	%g1 = MMU tag target
+ *	%g2 = 8Kptr
+ *	%g3 = TLB TAG ACCESS
+ *
+ * On return:
+ *
+ */
+	ICACHE_ALIGN
+data_miss:
+	mov	TLB_TAG_ACCESS, %g3			! Get real fault page
+	ldxa	[%g3] ASI_DMMU, %g3			! from tag access register
+	LOCK_TSB
+	PTE_GET	data_nfo
+1:
+	ldxa	[%g6] ASI_PHYS_CACHED, %g4
+	brgez,pn %g4, data_nfo				! Entry invalid?  Punt
+	 nop
+
+	btst	SUN4U_TLB_EXEC_ONLY, %g4		! no read/write allowed?
+	bne,pn	%xcc, data_nfo				! bail
+	 nop
+
+	btst	SUN4U_TLB_ACCESS, %g4			! Need to update access git?
+	bne,pt	%xcc, 1f
+	 or	%g4, SUN4U_TLB_ACCESS, %g7		! Update the access bit
+	casxa	[%g6] ASI_PHYS_CACHED, %g4, %g7		!  and write it out
+	cmp	%g4, %g7
+	bne,pn	%xcc, 1b
+	 or	%g4, SUN4U_TLB_ACCESS, %g4		! Update the modified bit
+1:
+	stx	%g4, [%g2 + 8]				! Update TSB entry data
+	membar	#LoadStore|#StoreStore
+	stx	%g1, [%g2]				! Update TSB entry tag
+
+	stxa	%g4, [%g0] ASI_DMMU_DATA_IN		! Enter new mapping
+	membar	#Sync
+	CLRTT
+	retry
+	NOTREACHED
+/*
+ * We had a data miss but did not find a mapping.  Insert
+ * a NFO mapping to satisfy speculative loads and return.
+ * If this had been a real load, it will re-execute and
+ * result in a data fault or protection fault rather than
+ * a TLB miss.  We insert an 8K TTE with the valid and NFO
+ * bits set.  All others should zero.  The TTE looks like this:
+ *
+ *	0x9000000000000000
+ *
+ */
+data_nfo:
+	UNLOCK_TSB
+	sethi	%hi(0x90000000), %g4			! V(0x8)|NFO(0x1)
+	sllx	%g4, 32, %g4
+	stxa	%g4, [%g0] ASI_DMMU_DATA_IN		! Enter new mapping
+	membar	#Sync
+	CLRTT
+	retry	
+
+#else
 	ICACHE_ALIGN
 dmmu_write_fault:
 	mov	TLB_TAG_ACCESS, %g3
@@ -1463,6 +1625,7 @@ data_nfo:
 	CLRTT
 	retry	
 
+#endif
 /*
  * Handler for making the trap window shiny clean.
  *
@@ -1921,6 +2084,63 @@ data_error:
  *
  */
 
+#ifdef PMAP_TLB_SYNC
+	ICACHE_ALIGN
+instr_miss:
+	mov	TLB_TAG_ACCESS, %g3			! Get real fault page
+	ldxa	[%g3] ASI_IMMU, %g3			! from tag access register
+	LOCK_TSB
+	PTE_GET	instr_miss_slow
+1:
+	ldxa	[%g6] ASI_PHYS_CACHED, %g4
+	brgez,pn %g4, instr_miss_slow
+	 nop
+
+	/* Check if it's an executable mapping. */
+	andcc	%g4, SUN4U_TLB_EXEC, %g0
+	bz,pn	%xcc, instr_miss_slow
+	 nop
+
+	or	%g4, SUN4U_TLB_ACCESS, %g7		! Update accessed bit
+	btst	SUN4U_TLB_ACCESS, %g4			! Need to update access bit?
+	bne,pt	%xcc, 1f
+	 nop
+	casxa	[%g6] ASI_PHYS_CACHED, %g4, %g7		!  and store it
+	cmp	%g4, %g7
+	bne,pn	%xcc, 1b
+	 or	%g4, SUN4U_TLB_ACCESS, %g4		! Update accessed bit
+1:
+	stx	%g4, [%g2 + 8]				! Update TSB entry data
+	membar	#LoadStore|#StoreStore
+	stx	%g1, [%g2]				! Update TSB entry tag
+	stxa	%g4, [%g0] ASI_IMMU_DATA_IN		! Enter new mapping
+	membar	#Sync
+	CLRTT
+	retry
+	NOTREACHED
+	!!
+	!!  Check our prom mappings -- temporary
+	!!
+
+/*
+ * Each memory text access fault, from user or kernel mode,
+ * comes here.
+ *
+ * We will assume that %pil is not lost so we won't bother to save it
+ * unless we're in an interrupt handler.
+ *
+ * On entry:
+ *	We are on one of the alternate set of globals
+ *	%g1 = MMU tag target
+ *	%g2 = %tl
+ *	%g3 = %tl - 1
+ *
+ * On return:
+ *
+ */
+instr_miss_slow:
+	UNLOCK_TSB
+#else
 	ICACHE_ALIGN
 instr_miss:
 	mov	TLB_TAG_ACCESS, %g3			! Get real fault page
@@ -1975,6 +2195,7 @@ instr_miss:
  */
 
 
+#endif
 textfault:
 	wrpr	%g0, PSTATE_KERN|PSTATE_AG, %pstate	! We need to save volatile stuff to AG regs
 	wr	%g0, ASI_IMMU, %asi
@@ -2093,6 +2314,133 @@ text_error:
  * Traps for sun4v.
  */
 
+#ifdef PMAP_TLB_SYNC
+sun4v_tl1_dtsb_miss:
+	GET_MMFSA(%g1)
+	add	%g1, 0x48, %g3
+	ldxa	[%g3] ASI_PHYS_CACHED, %g3
+	add	%g1, 0x50, %g6
+	ldxa	[%g6] ASI_PHYS_CACHED, %g6
+	sethi	%hi(tsb_dmmu), %g2
+	ldx	[%g2 + %lo(tsb_dmmu)], %g2
+
+	/* Construct the tag and slot before reading the page table. */
+	srlx	%g3, 22, %g1
+	sllx	%g6, 48, %g4
+	or	%g1, %g4, %g1
+
+	srlx	%g3, PTSHIFT, %g4
+	sethi	%hi(tsbsize), %g5
+	mov	512, %g7
+	ld	[%g5 + %lo(tsbsize)], %g5
+	sllx	%g7, %g5, %g5
+	sub	%g5, 1, %g5
+	and	%g4, %g5, %g4
+	sllx	%g4, 4, %g4
+	add	%g2, %g4, %g2
+
+	mov	%g6, %g7
+	LOCK_TSB
+	mov	%g7, %g6
+	PTE_GET_SUN4V sun4v_tl1_tsb_slow
+1:
+	ldxa	[%g6] ASI_PHYS_CACHED, %g4
+	brgez,pn %g4, sun4v_tl1_tsb_slow
+	 or	%g4, SUN4V_TLB_ACCESS, %g7		! Update the access bit
+
+	btst	SUN4V_TLB_ACCESS, %g4			! Need to update access git?
+	bne,pt	%xcc, 2f
+	 nop
+	casxa	[%g6] ASI_PHYS_CACHED, %g4, %g7		!  and write it out
+	cmp	%g4, %g7
+	bne,pn	%xcc, 1b
+	 or	%g4, SUN4V_TLB_ACCESS, %g4		! Update the modified bit
+2:
+	stx	%g4, [%g2 + 8]
+	membar	#LoadStore|#StoreStore
+	stx	%g1, [%g2]				! unlock
+
+	retry
+	NOTREACHED
+
+sun4v_tl1_dtsb_prot:
+	GET_MMFSA(%g1)
+	add	%g1, 0x48, %g3
+	ldxa	[%g3] ASI_PHYS_CACHED, %g3
+	add	%g1, 0x50, %g6
+	ldxa	[%g6] ASI_PHYS_CACHED, %g6
+	sethi	%hi(tsb_dmmu), %g2
+	ldx	[%g2 + %lo(tsb_dmmu)], %g2
+
+	/* Construct the tag and slot before reading the page table. */
+	srlx	%g3, 22, %g1
+	sllx	%g6, 48, %g4
+	or	%g1, %g4, %g1
+
+	srlx	%g3, PTSHIFT, %g4
+	sethi	%hi(tsbsize), %g5
+	mov	512, %g7
+	ld	[%g5 + %lo(tsbsize)], %g5
+	sllx	%g7, %g5, %g5
+	sub	%g5, 1, %g5
+	and	%g4, %g5, %g4
+	sllx	%g4, 4, %g4
+	add	%g2, %g4, %g2
+
+	mov	%g6, %g7
+	LOCK_TSB
+	mov	%g7, %g6
+	PTE_GET_SUN4V sun4v_tl1_tsb_slow
+1:
+	ldxa	[%g6] ASI_PHYS_CACHED, %g4
+	brgez,pn %g4, sun4v_tl1_tsb_slow
+	 or	%g4, SUN4V_TLB_MODIFY|SUN4V_TLB_ACCESS|SUN4V_TLB_W, %g7
+		! Update the modified bit
+
+#	btst	SUN4V_TLB_REAL_W|SUN4V_TLB_W, %g4	! Is it a ref fault?
+	mov	1, %g5
+	sllx	%g5, 61, %g5
+	or	%g5, SUN4V_TLB_W, %g5
+	btst	%g5, %g4
+	bz,pn	%xcc, sun4v_tl1_tsb_slow
+	 nop
+	casxa	[%g6] ASI_PHYS_CACHED, %g4, %g7		!  and write it out
+	cmp	%g4, %g7
+	bne,pn	%xcc, 1b
+	 or	%g4, SUN4V_TLB_MODIFY|SUN4V_TLB_ACCESS|SUN4V_TLB_W, %g4
+		! Update the modified bit
+2:
+	stx	%g4, [%g2 + 8]
+	membar	#LoadStore|#StoreStore
+	stx	%g1, [%g2]				! unlock
+
+	GET_MMFSA(%g7)
+
+	mov	%o0, %g1
+	mov	%o1, %g2
+	mov	%o2, %g3
+
+#define MAP_DTLB	0x1
+#define MAP_ITLB	0x2
+#define MMU_UNMAP_ADDR	0x84
+	add	%g7, 0x48, %o0
+	ldxa	[%o0] ASI_PHYS_CACHED, %o0
+	add	%g7, 0x50, %o1
+	ldxa	[%o1] ASI_PHYS_CACHED, %o1
+	mov	MAP_DTLB, %o2
+	ta	MMU_UNMAP_ADDR
+
+	mov	%g1, %o0
+	mov	%g2, %o1
+	mov	%g3, %o2
+
+	retry
+	NOTREACHED
+
+
+sun4v_tl1_tsb_slow:
+	UNLOCK_TSB
+#else
 sun4v_tl1_dtsb_miss:
 	GET_MMFSA(%g1)
 	add	%g1, 0x48, %g3
@@ -2216,6 +2564,7 @@ sun4v_tl1_dtsb_prot:
 	NOTREACHED
 
 
+#endif
 sun4v_tl1_ptbl_miss:
 	rdpr	%tpc, %g1
 
@@ -2301,6 +2650,180 @@ ufill_trap:
 	wrpr	%g0, %g4, %tnpc
 	done
 
+#ifdef PMAP_TLB_SYNC
+sun4v_tl0_dtsb_miss:
+	GET_MMFSA(%g1)
+	add	%g1, 0x48, %g3
+	ldxa	[%g3] ASI_PHYS_CACHED, %g3
+	add	%g1, 0x50, %g6
+	ldxa	[%g6] ASI_PHYS_CACHED, %g6
+	sethi	%hi(tsb_dmmu), %g2
+	ldx	[%g2 + %lo(tsb_dmmu)], %g2
+
+	/* Construct the tag and slot before reading the page table. */
+	srlx	%g3, 22, %g1
+	sllx	%g6, 48, %g4
+	or	%g1, %g4, %g1
+
+	srlx	%g3, PTSHIFT, %g4
+	sethi	%hi(tsbsize), %g5
+	mov	512, %g7
+	ld	[%g5 + %lo(tsbsize)], %g5
+	sllx	%g7, %g5, %g5
+	sub	%g5, 1, %g5
+	and	%g4, %g5, %g4
+	sllx	%g4, 4, %g4
+	add	%g2, %g4, %g2
+
+	mov	%g6, %g7
+	LOCK_TSB
+	mov	%g7, %g6
+	PTE_GET_SUN4V sun4v_dtsb_slow
+1:
+	ldxa	[%g6] ASI_PHYS_CACHED, %g4
+	brgez,pn %g4, sun4v_dtsb_slow
+	 or	%g4, SUN4V_TLB_ACCESS, %g7		! Update the access bit
+
+	btst	SUN4V_TLB_ACCESS, %g4			! Need to update access git?
+	bne,pt	%xcc, 2f
+	 nop
+	casxa	[%g6] ASI_PHYS_CACHED, %g4, %g7		!  and write it out
+	cmp	%g4, %g7
+	bne,pn	%xcc, 1b
+	 or	%g4, SUN4V_TLB_ACCESS, %g4		! Update the modified bit
+2:
+	stx	%g4, [%g2 + 8]
+	membar	#LoadStore|#StoreStore
+	stx	%g1, [%g2]				! unlock
+
+	retry
+	NOTREACHED
+
+sun4v_tl0_dtsb_prot:
+	GET_MMFSA(%g1)
+	add	%g1, 0x48, %g3
+	ldxa	[%g3] ASI_PHYS_CACHED, %g3
+	add	%g1, 0x50, %g6
+	ldxa	[%g6] ASI_PHYS_CACHED, %g6
+	sethi	%hi(tsb_dmmu), %g2
+	ldx	[%g2 + %lo(tsb_dmmu)], %g2
+
+	/* Construct the tag and slot before reading the page table. */
+	srlx	%g3, 22, %g1
+	sllx	%g6, 48, %g4
+	or	%g1, %g4, %g1
+
+	srlx	%g3, PTSHIFT, %g4
+	sethi	%hi(tsbsize), %g5
+	mov	512, %g7
+	ld	[%g5 + %lo(tsbsize)], %g5
+	sllx	%g7, %g5, %g5
+	sub	%g5, 1, %g5
+	and	%g4, %g5, %g4
+	sllx	%g4, 4, %g4
+	add	%g2, %g4, %g2
+
+	mov	%g6, %g7
+	LOCK_TSB
+	mov	%g7, %g6
+	PTE_GET_SUN4V sun4v_dtsb_slow
+1:
+	ldxa	[%g6] ASI_PHYS_CACHED, %g4
+	brgez,pn %g4, sun4v_dtsb_slow
+	 or	%g4, SUN4V_TLB_MODIFY|SUN4V_TLB_ACCESS|SUN4V_TLB_W, %g7
+		! Update the modified bit
+
+#	btst	SUN4V_TLB_REAL_W|SUN4V_TLB_W, %g4	! Is it a ref fault?
+	mov	1, %g5
+	sllx	%g5, 61, %g5
+	or	%g5, SUN4V_TLB_W, %g5
+	btst	%g5, %g4
+	bz,pn	%xcc, sun4v_dtsb_slow
+	 nop
+	casxa	[%g6] ASI_PHYS_CACHED, %g4, %g7		!  and write it out
+	cmp	%g4, %g7
+	bne,pn	%xcc, 1b
+	 or	%g4, SUN4V_TLB_MODIFY|SUN4V_TLB_ACCESS|SUN4V_TLB_W, %g4
+		! Update the modified bit
+2:
+	stx	%g4, [%g2 + 8]
+	membar	#LoadStore|#StoreStore
+	stx	%g1, [%g2]				! unlock
+
+	GET_MMFSA(%g7)
+
+	mov	%o0, %g1
+	mov	%o1, %g2
+	mov	%o2, %g3
+
+#define MAP_DTLB	0x1
+#define MMU_UNMAP_ADDR	0x84
+	add	%g7, 0x48, %o0
+	ldxa	[%o0] ASI_PHYS_CACHED, %o0
+	add	%g7, 0x50, %o1
+	ldxa	[%o1] ASI_PHYS_CACHED, %o1
+	mov	MAP_DTLB, %o2
+	ta	MMU_UNMAP_ADDR
+
+	mov	%g1, %o0
+	mov	%g2, %o1
+	mov	%g3, %o2
+
+	retry
+	NOTREACHED
+
+sun4v_tl0_itsb_miss:
+	GET_MMFSA(%g1)
+	add	%g1, 0x8, %g3
+	ldxa	[%g3] ASI_PHYS_CACHED, %g3
+	add	%g1, 0x10, %g6
+	ldxa	[%g6] ASI_PHYS_CACHED, %g6
+	sethi	%hi(tsb_dmmu), %g2
+	ldx	[%g2 + %lo(tsb_dmmu)], %g2
+
+	/* Construct the tag and slot before reading the page table. */
+	srlx	%g3, 22, %g1
+	sllx	%g6, 48, %g4
+	or	%g1, %g4, %g1
+
+	srlx	%g3, PTSHIFT, %g4
+	sethi	%hi(tsbsize), %g5
+	mov	512, %g7
+	ld	[%g5 + %lo(tsbsize)], %g5
+	sllx	%g7, %g5, %g5
+	sub	%g5, 1, %g5
+	and	%g4, %g5, %g4
+	sllx	%g4, 4, %g4
+	add	%g2, %g4, %g2
+
+	mov	%g6, %g7
+	LOCK_TSB
+	mov	%g7, %g6
+	PTE_GET_SUN4V sun4v_itsb_slow
+1:
+	ldxa	[%g6] ASI_PHYS_CACHED, %g4
+	brgez,pn %g4, sun4v_itsb_slow
+	 or	%g4, SUN4V_TLB_ACCESS, %g7		! Update the access bit
+
+	btst	SUN4V_TLB_EXEC, %g4
+	bz,pn	%xcc, sun4v_itsb_slow
+	 nop
+	btst	SUN4V_TLB_ACCESS, %g4			! Need to update access git?
+	bne,pt	%xcc, 2f
+	 nop
+	casxa	[%g6] ASI_PHYS_CACHED, %g4, %g7		!  and write it out
+	cmp	%g4, %g7
+	bne,pn	%xcc, 1b
+	 or	%g4, SUN4V_TLB_ACCESS, %g4		! Update the modified bit
+2:
+	stx	%g4, [%g2 + 8]
+	membar	#LoadStore|#StoreStore
+	stx	%g1, [%g2]				! unlock
+
+	retry
+	NOTREACHED
+
+#else
 sun4v_tl0_dtsb_miss:
 	GET_MMFSA(%g1)
 	add	%g1, 0x48, %g3
@@ -2474,6 +2997,7 @@ sun4v_tl0_itsb_miss:
 	retry
 	NOTREACHED
 
+#endif
 kspill_normal:
 	wrpr	0x90, %tt
 
@@ -2567,6 +3091,10 @@ pcbspill:
 98:
 	.endm
 
+#ifdef PMAP_TLB_SYNC
+sun4v_dtsb_slow:
+	UNLOCK_TSB
+#endif
 sun4v_datatrap:
 	GET_MMFSA(%g3)
 	add	%g3, 0x48, %g1
@@ -2630,6 +3158,10 @@ sun4v_datatrap:
 	 nop
 	NOTREACHED
 
+#ifdef PMAP_TLB_SYNC
+sun4v_itsb_slow:
+	UNLOCK_TSB
+#endif
 sun4v_texttrap:
 	GET_MMFSA(%g3)
 	add	%g3, 0x08, %g1
@@ -2687,6 +3219,7 @@ sun4v_texttrap:
 	 nop
 	NOTREACHED
 
+#ifndef PMAP_TLB_SYNC
 	.align 8
 NENTRY(sun4v_tlb_flush_pte)
 	ba	hv_mmu_demap_page
@@ -2698,6 +3231,8 @@ NENTRY(sun4v_tlb_flush_ctx)
 	ba	hv_mmu_demap_ctx
 	 mov	MAP_ITLB|MAP_DTLB, %o1
 END(sun4v_tlb_flush_ctx)
+
+#endif
 
 #endif	/* SUN4V */
 
@@ -3094,6 +3629,137 @@ sun4v_dev_mondo:
 #endif
 
 #ifdef MULTIPROCESSOR
+#ifdef PMAP_TLB_SYNC
+NENTRY(sun4u_ipi_tlb_page_demap)
+	rdpr	%pstate, %g1
+	andn	%g1, PSTATE_IE, %g2
+	wrpr	%g2, %pstate				! disable interrupts
+
+	rdpr	%tl, %g2
+	brnz	%g2, 1f
+	 add	%g2, 1, %g4
+	wrpr	%g0, %g4, %tl				! Switch to traplevel > 0
+1:
+	mov	CTX_PRIMARY, %g4
+	andn	%g3, 0xfff, %g3				! drop unused va bits
+	ldxa	[%g4] ASI_DMMU, %g6			! Save primary context
+	ldx	[%g5 + TF_CTX], %g7
+	membar	#LoadStore
+	stxa	%g7, [%g4] ASI_DMMU			! Insert context to demap
+	membar	#Sync
+	sethi	%hi(KERNBASE), %g7
+	or	%g3, DEMAP_PAGE_PRIMARY, %g3
+	stxa	%g0, [%g3] ASI_DMMU_DEMAP
+	stxa	%g0, [%g3] ASI_IMMU_DEMAP
+	membar	#Sync
+	flush	%g7
+	stxa	%g6, [%g4] ASI_DMMU
+	membar	#Sync
+	flush	%g7
+
+	wrpr	%g2, %tl
+	wrpr	%g1, %pstate
+	ba,a	ipi_tlb_ack
+	 nop
+END(sun4u_ipi_tlb_page_demap)
+
+NENTRY(sun4u_ipi_tlb_context_demap)
+	rdpr	%pstate, %g1
+	andn	%g1, PSTATE_IE, %g2
+	wrpr	%g2, %pstate				! disable interrupts
+
+	rdpr	%tl, %g2
+	brnz	%g2, 1f
+	 add	%g2, 1, %g4
+	wrpr	%g0, %g4, %tl				! Switch to traplevel > 0
+1:
+	mov	CTX_PRIMARY, %g4
+	sethi	%hi(KERNBASE), %g7
+	ldxa	[%g4] ASI_DMMU, %g6			! Save primary context
+	ldx	[%g5 + TF_CTX], %g3
+	membar	#LoadStore
+	stxa	%g3, [%g4] ASI_DMMU			! Insert context to demap
+	membar	#Sync
+	set	DEMAP_CTX_PRIMARY, %g3
+	stxa	%g0, [%g3] ASI_DMMU_DEMAP
+	stxa	%g0, [%g3] ASI_IMMU_DEMAP
+	membar	#Sync
+	flush	%g7
+	stxa	%g6, [%g4] ASI_DMMU
+	membar	#Sync
+	flush	%g7
+
+	wrpr	%g2, %tl
+	wrpr	%g1, %pstate
+	ba,a	ipi_tlb_ack
+	 nop
+END(sun4u_ipi_tlb_context_demap)
+
+#ifdef SUN4V
+NENTRY(sun4v_ipi_tlb_page_demap)
+	mov	%o0, %g1
+	mov	%o1, %g2
+	mov	%o2, %g4
+	mov	%g3, %o0
+	ldx	[%g5 + TF_CTX], %o1
+	mov	MAP_DTLB|MAP_ITLB, %o2
+	ta	MMU_UNMAP_ADDR
+	brz,pt	%o0, 1f
+	 nop
+	st	%o0, [%g5 + TF_ERROR]
+1:
+	mov	%g1, %o0
+	mov	%g2, %o1
+	mov	%g4, %o2
+
+	ba,a	ipi_tlb_ack
+	 nop
+END(sun4v_ipi_tlb_page_demap)
+
+NENTRY(sun4v_ipi_tlb_context_demap)
+	mov	%o0, %g1
+	mov	%o1, %g2
+	mov	%o2, %g3
+	mov	%o3, %g4
+	mov	%o4, %g6
+	mov	%o5, %g7
+	clr	%o0
+	clr	%o1
+	ldx	[%g5 + TF_CTX], %o2
+	mov	MAP_DTLB|MAP_ITLB, %o3
+#define MMU_DEMAP_CTX	0x23
+	mov	MMU_DEMAP_CTX, %o5
+	ta	0x80				! FAST_TRAP
+	brz,pt	%o0, 1f
+	 nop
+	st	%o0, [%g5 + TF_ERROR]
+1:
+	mov	%g1, %o0
+	mov	%g2, %o1
+	mov	%g3, %o2
+	mov	%g4, %o3
+	mov	%g6, %o4
+	mov	%g7, %o5
+	ba,a	ipi_tlb_ack
+	 nop
+END(sun4v_ipi_tlb_context_demap)
+#endif
+
+/* The sender may reuse the request after the last increment. */
+ipi_tlb_ack:
+	membar	#Sync
+	add	%g5, TF_DONE, %g5
+	lduw	[%g5], %g3
+1:
+	add	%g3, 1, %g4
+	casa	[%g5] ASI_N, %g3, %g4
+	cmp	%g3, %g4
+	bne,pn	%icc, 1b
+	 mov	%g4, %g3
+	ba,a	ret_from_intr_vector
+	 nop
+
+#else
 NENTRY(sun4u_ipi_tlb_page_demap)
 	rdpr	%pstate, %g1
 	andn	%g1, PSTATE_IE, %g2
@@ -3178,6 +3844,7 @@ NENTRY(sun4v_ipi_tlb_context_demap)
 END(sun4v_ipi_tlb_context_demap)
 #endif
 
+#endif
 NENTRY(ipi_save_fpstate)
 	GET_CPUINFO_VA(%g1)
 	ldx	[%g1 + CI_FPPROC], %g2
@@ -5079,6 +5746,90 @@ ENTRY(pmap_copy_phys)
 	retl
 	 nop
 END(pmap_copy_phys)
+
+/*
+ * pmap_copy_phys_buffer(pa, buffer, len, to_page, user)
+ *
+ * Copy one bounded piece without a virtual mapping of the physical side.
+ * The C caller pins this CPU and sets ci_inatomic for a user buffer. The
+ * fault handler therefore returns EFAULT without resolving the fault.
+ * pcb_onfault is restored by the C caller after the operation.
+ */
+ENTRY(pmap_copy_phys_buffer)
+	brz,pt	%o4, 1f
+	 wr	%g0, ASI_PRIMARY, %asi
+	GET_CPCB(%o5)
+	set	Lpmap_copy_fault, %g1
+	membar	#Sync
+	stx	%g1, [%o5 + PCB_ONFAULT]
+	wr	%g0, ASI_AIUS, %asi
+1:
+	brz,pn	%o2, Lpmap_copy_done
+	 nop
+	brnz,pt	%o3, Lpmap_copy_to
+	 nop
+
+Lpmap_copy_from:
+	or	%o0, %o1, %g1
+	btst	7, %g1
+	bnz,pn	%xcc, Lpmap_copy_from_byte
+	 cmp	%o2, 8
+	blu,pn	%xcc, Lpmap_copy_from_byte
+	 nop
+	ldxa	[%o0] ASI_PHYS_CACHED, %o5
+	stxa	%o5, [%o1] %asi
+	ba,pt	%xcc, Lpmap_copy_from_next
+	 mov	8, %g1
+Lpmap_copy_from_byte:
+	lduba	[%o0] ASI_PHYS_CACHED, %o5
+	stba	%o5, [%o1] %asi
+	mov	1, %g1
+Lpmap_copy_from_next:
+	subcc	%o2, %g1, %o2
+	add	%o0, %g1, %o0
+	bnz,pt	%xcc, Lpmap_copy_from
+	 add	%o1, %g1, %o1
+	ba,pt	%xcc, Lpmap_copy_done
+	 nop
+
+Lpmap_copy_to:
+	or	%o0, %o1, %g1
+	btst	7, %g1
+	bnz,pn	%xcc, Lpmap_copy_to_byte
+	 cmp	%o2, 8
+	blu,pn	%xcc, Lpmap_copy_to_byte
+	 nop
+	ldxa	[%o1] %asi, %o5
+	stxa	%o5, [%o0] ASI_PHYS_CACHED
+	ba,pt	%xcc, Lpmap_copy_to_next
+	 mov	8, %g1
+Lpmap_copy_to_byte:
+	lduba	[%o1] %asi, %o5
+	stba	%o5, [%o0] ASI_PHYS_CACHED
+	mov	1, %g1
+Lpmap_copy_to_next:
+	subcc	%o2, %g1, %o2
+	add	%o0, %g1, %o0
+	bnz,pt	%xcc, Lpmap_copy_to
+	 add	%o1, %g1, %o1
+
+Lpmap_copy_done:
+	brz,pt	%o4, 1f
+	 membar	#Sync
+	GET_CPCB(%o5)
+	stx	%g0, [%o5 + PCB_ONFAULT]
+1:
+	wr	%g0, ASI_PRIMARY_NOFAULT, %asi
+	retl
+	 clr	%o0
+Lpmap_copy_fault:
+	GET_CPCB(%o5)
+	stx	%g0, [%o5 + PCB_ONFAULT]
+	membar	#StoreStore|#StoreLoad
+	wr	%g0, ASI_PRIMARY_NOFAULT, %asi
+	retl
+	 mov	EFAULT, %o0
+END(pmap_copy_phys_buffer)
 
 /*
  * extern int64_t pseg_get(struct pmap* %o0, vaddr_t addr %o1);

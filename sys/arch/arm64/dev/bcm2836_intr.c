@@ -19,6 +19,7 @@
 #include "xcall.h"
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/queue.h>
 #include <sys/malloc.h>
@@ -640,6 +641,10 @@ bcm_intc_handle_ipi(void)
 	bus_space_write_4(sc->sc_iot, sc->sc_lioh,
 	    ARM_LOCAL_INT_MAILBOX_CLR(cpuno), mbox_val);
 
+#ifdef __HAVE_CPU_DUMP_PARK
+	if (ISSET(mbox_val, 1 << ARM_IPI_HALT))
+		cpu_dump_park_check();
+#endif
 #ifdef DDB
 	if (ISSET(mbox_val, 1 << ARM_IPI_DDB)) {
 		/* XXX */

@@ -132,6 +132,7 @@ struct cpu_info {
 	int			ci_want_resched;
 	int			ci_handled_intr_level;
 	int			ci_idepth;
+	int			ci_inatomic;	/* [o] nonfaulting user copy */
 	struct intrhand		*ci_intrpending[16];
 	struct clockqueue	ci_queue;
 	struct intrhand		ci_tickintr;

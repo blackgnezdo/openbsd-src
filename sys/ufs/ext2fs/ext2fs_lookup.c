@@ -416,7 +416,7 @@ searchloop:
 				enduseful = ss.slotoffset + ss.slotsize;
 		}
 		dp->i_endoff = roundup(enduseful, dirblksize);
-		dp->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 		/*
 		 * We return with the directory locked, so that
 		 * the parameters we set up above will still be
@@ -458,7 +458,7 @@ found:
 			brelse(bp);
 			return(error);
 		}
-		dp->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 	}
 	brelse(bp);
 
@@ -808,7 +808,7 @@ ext2fs_direnter(struct inode *ip, struct vnode *dvp,
 				roundup(ext2fs_size(dp), dirblksize));
 			if (error)
 				return (error);
-			dp->i_flag |= IN_CHANGE;
+			UFS_INODE_SET(dp, IN_CHANGE);
 		}
 		return (error);
 	}
@@ -877,7 +877,7 @@ ext2fs_direnter(struct inode *ip, struct vnode *dvp,
 	}
 	memcpy(ep, &newdir, newentrysize);
 	error = VOP_BWRITE(bp);
-	dp->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 	if (!error && dp->i_endoff && dp->i_endoff < ext2fs_size(dp))
 		error = ext2fs_truncate(dp, (off_t)dp->i_endoff, IO_SYNC,
 		    cnp->cn_cred);
@@ -915,7 +915,7 @@ ext2fs_dirremove(struct vnode *dvp, struct componentname *cnp)
 			return (error);
 		ep->e2d_ino = 0;
 		error = VOP_BWRITE(bp);
-		dp->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 		return (error);
 	}
 	/*
@@ -927,7 +927,7 @@ ext2fs_dirremove(struct vnode *dvp, struct componentname *cnp)
 		return (error);
 	ep->e2d_reclen = htole16(letoh16(ep->e2d_reclen) + dp->i_reclen);
 	error = VOP_BWRITE(bp);
-	dp->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 	return (error);
 }
 
@@ -955,7 +955,7 @@ ext2fs_dirrewrite(struct inode *dp, struct inode *ip,
 		ep->e2d_type = 0;
 	}
 	error = VOP_BWRITE(bp);
-	dp->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 	return (error);
 }
 

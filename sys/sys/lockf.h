@@ -38,10 +38,14 @@
 #ifdef _KERNEL
 struct lockf_state;
 struct specinfo;
+struct vnode;
 
 void	 lf_init(void);
 int	 lf_advlock(struct lockf_state **,
 	    off_t, caddr_t, int, struct flock *, int);
+int	 lf_advlock_admitted(struct vnode *, struct lockf_state **,
+	    off_t, caddr_t, int, struct flock *, int);
+void	 lf_purge(struct lockf_state **);
 int	 lf_specadvlock(struct specinfo **, caddr_t, int, struct flock *, int);
 struct specinfo *lf_purgespec(struct specinfo **);
 #endif /* _KERNEL */

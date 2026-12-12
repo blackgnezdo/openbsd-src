@@ -60,8 +60,9 @@
 struct kqueue;
 
 /*
- * Locking:
+ * Locks used to protect struct members in struct filedesc:
  *	a	atomic operations
+ *	d	fd_dirmtx
  *	f	fd_lock
  *	f/w	fd_lock when writing
  *	K	kernel lock
@@ -71,16 +72,18 @@ struct filedesc {
 	struct	file **fd_ofiles;	/* [f/w,m] file structures for
 					 *     open files */
 	char	*fd_ofileflags;		/* [f] per-process open file flags */
-	struct	vnode *fd_cdir;		/* [K] current directory */
-	struct	vnode *fd_rdir;		/* [K] root directory */
+	struct	vnode *fd_cdir;		/* [d] current directory */
+	struct	vnode *fd_rdir;		/* [d] root directory */
 	int	fd_nfiles;		/* [f] number of open files allocated */
 	int	fd_openfd;		/* [f] number of files currently open */
 	u_int	*fd_himap;		/* [f] each bit points to 32 fds */
 	u_int	*fd_lomap;		/* [f] bitmap of free fds */
 	int	fd_lastfile;		/* [f] high-water mark of fd_ofiles */
 	int	fd_freefile;		/* [f] approx. next free file */
-	mode_t	fd_cmask;		/* [f/w] mask for file creation */
+	mode_t	fd_cmask;		/* [d] mask for file creation */
 	u_int	fd_refcnt;		/* [K] reference count */
+	/* protects fd_cdir, fd_rdir and fd_cmask */
+	struct mutex fd_dirmtx;
 	struct rwlock fd_lock;		/* lock for the file descs */
 	struct mutex fd_fplock;		/* lock for reading fd_ofiles without
 					 * fd_lock */
@@ -142,12 +145,17 @@ struct	filedesc *fdinit(void);
 struct	filedesc *fdshare(struct process *);
 struct	filedesc *fdcopy(struct process *);
 void	fdfree(struct proc *p);
+struct vnode *fd_dirref(struct filedesc *, int);
+struct vnode *fd_rootref(struct filedesc *);
+mode_t	fd_cmask(struct filedesc *);
+int	fd_ischrooted(struct filedesc *);
 int	fdrelease(struct proc *p, int);
 void	fdinsert(struct filedesc *, int, int, struct file *);
 void	fdremove(struct filedesc *, int);
 void	fdprepforexec(struct proc *);
 struct file *fd_iterfile(struct file *, struct proc *);
 struct file *fd_getfile(struct filedesc *, int);
+struct file *fd_getfile_flags(struct filedesc *, int, int *);
 struct file *fd_getfile_mode(struct filedesc *, int, int);
 int	fd_checkclosed(struct filedesc *, int, struct file *);
 

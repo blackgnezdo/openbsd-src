@@ -133,7 +133,8 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		if (rv) {
 			return rv;
 		}
-		if (t + uvmexp.vtextminpct + uvmexp.vnodeminpct > 95 || t < 0) {
+		if (t < 0 || t > 95 ||
+		    t + uvmexp.vtextminpct + uvmexp.vnodeminpct > 95) {
 			return EINVAL;
 		}
 		uvmexp.anonminpct = t;
@@ -146,7 +147,8 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		if (rv) {
 			return rv;
 		}
-		if (uvmexp.anonminpct + t + uvmexp.vnodeminpct > 95 || t < 0) {
+		if (t < 0 || t > 95 ||
+		    uvmexp.anonminpct + t + uvmexp.vnodeminpct > 95) {
 			return EINVAL;
 		}
 		uvmexp.vtextminpct = t;
@@ -159,7 +161,8 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		if (rv) {
 			return rv;
 		}
-		if (uvmexp.anonminpct + uvmexp.vtextminpct + t > 95 || t < 0) {
+		if (t < 0 || t > 95 ||
+		    uvmexp.anonminpct + uvmexp.vtextminpct + t > 95) {
 			return EINVAL;
 		}
 		uvmexp.vnodeminpct = t;
@@ -283,14 +286,30 @@ void
 uvmexp_read(struct uvmexp *uexp)
 {
 	uint64_t counters[exp_ncounters], scratch[exp_ncounters];
+#ifdef UPC
+	uint64_t pages[UVM_PAGE_NCLASSES];
+#endif
 
 	memcpy(uexp, &uvmexp, sizeof(*uexp));
 
 	counters_read(uvmexp_counters, counters, exp_ncounters, scratch);
+#ifdef UPC
+	uvm_page_counts_read(pages);
+	uexp->anonpages = pages[UVM_PAGE_ANON];
+	uexp->vnodepages = pages[UVM_PAGE_VNODE];
+	uexp->vtextpages = pages[UVM_PAGE_VTEXT];
+#endif
 
 	/* stat counters */
 	uexp->faults = (int)counters[faults];
 	uexp->pageins = (int)counters[pageins];
+#ifdef UPC
+	uexp->filewberrors = (int)counters[file_wberrors];
+	uexp->filebudgetwaits = (int)counters[file_budgetwaits];
+	uexp->filereclaimed = (int)counters[file_reclaimed];
+	uexp->filerefaults = counters[file_refaults];
+	uexp->fileevictions = counters[file_evictions];
+#endif
 
 	/* fault subcounters */
 	uexp->fltnoram = (int)counters[flt_noram];

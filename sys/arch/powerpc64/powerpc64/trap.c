@@ -126,6 +126,11 @@ trap(struct trapframe *frame)
 			access_type = PROT_WRITE;
 		else
 			access_type = PROT_READ;
+		if (map != kernel_map && ci->ci_inatomic != 0 &&
+		    curpcb->pcb_onfault != 0) {
+			frame->srr0 = curpcb->pcb_onfault;
+			return;
+		}
 		error = uvm_fault(map, trunc_page(va), 0, access_type);
 		if (error == 0)
 			return;
@@ -148,6 +153,10 @@ trap(struct trapframe *frame)
 		    (va >> ADDR_ESID_SHIFT) == USER_ESID) {
 			map = &p->p_vmspace->vm_map;
 			va = curpcb->pcb_userva | (va & SEGMENT_MASK);
+			if (ci->ci_inatomic != 0) {
+				frame->srr0 = curpcb->pcb_onfault;
+				return;
+			}
 			if (pmap_set_user_slb(map->pmap, va, NULL, NULL) == 0)
 				return;
 		}
@@ -260,7 +269,8 @@ trap(struct trapframe *frame)
 			access_type = PROT_WRITE;
 		else
 			access_type = PROT_READ;
-		error = uvm_fault(map, trunc_page(va), 0, access_type);
+		error = uvm_fault(map, trunc_page(va),
+		    VM_FAULT_USER, access_type);
 		if (error == 0)
 			uvm_grow(p, va);
 
@@ -305,7 +315,8 @@ trap(struct trapframe *frame)
 		map = &p->p_vmspace->vm_map;
 		va = frame->srr0;
 		access_type = PROT_EXEC;
-		error = uvm_fault(map, trunc_page(va), 0, access_type);
+		error = uvm_fault(map, trunc_page(va),
+		    VM_FAULT_USER, access_type);
 		if (error == 0)
 			uvm_grow(p, va);
 

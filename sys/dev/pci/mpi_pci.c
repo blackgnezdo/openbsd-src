@@ -18,6 +18,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/atomic.h>
 #include <sys/systm.h>
 #include <sys/device.h>
 #include <sys/sensors.h>
@@ -138,8 +139,18 @@ mpi_pci_attach(struct device *parent, struct device *self, void *aux)
 		goto unmap;
 	}
 	intrstr = pci_intr_string(psc->psc_pc, ih);
-	psc->psc_ih = pci_intr_establish(psc->psc_pc, ih, IPL_BIO | IPL_MPSAFE,
-	    mpi_intr, sc, sc->sc_dev.dv_xname);
+#ifdef MPSTORAGE
+	if (pci_intr_mpsafe(psc->psc_pc, ih)) {
+		psc->psc_ih = pci_intr_establish(psc->psc_pc, ih,
+		    IPL_BIO | IPL_MPSAFE | IPL_STORAGE, mpi_intr, sc,
+		    sc->sc_dev.dv_xname);
+		if (psc->psc_ih != NULL)
+			sc->sc_intr_mpsafe = 1;
+	}
+#endif
+	if (psc->psc_ih == NULL)
+		psc->psc_ih = pci_intr_establish(psc->psc_pc, ih,
+		    IPL_BIO | IPL_MPSAFE, mpi_intr, sc, sc->sc_dev.dv_xname);
 	if (psc->psc_ih == NULL) {
 		printf(": unable to map interrupt%s%s\n",
 		    intrstr == NULL ? "" : " at ",
@@ -187,13 +198,37 @@ mpi_pci_detach(struct device *self, int flags)
 {
 	struct mpi_pci_softc		*psc = (struct mpi_pci_softc *)self;
 	struct mpi_softc		*sc = &psc->psc_mpi;
+	int rv;
 
-	mpi_detach(sc);
-
+	if (sc->sc_dma_pinned)
+		return EBUSY;
+	if (sc->sc_ios == 0)
+		return 0;
+	if (atomic_load_int(&sc->sc_polls) != 0)
+		return EBUSY;
+#ifdef MPSTORAGE
+	if (sc->sc_dump_ccb != NULL &&
+	    atomic_cas_uint(&sc->sc_dump_busy, 0, 1) != 0)
+		return EBUSY;
+#endif
+	rv = config_detach_children(self, flags);
+	if (rv == 0 && atomic_load_int(&sc->sc_polls) != 0)
+		rv = EBUSY;
+	if (rv != 0) {
+#ifdef MPSTORAGE
+		if (sc->sc_dump_ccb != NULL)
+			atomic_store_int(&sc->sc_dump_busy, 0);
+#endif
+		return (rv);
+	}
+	atomic_store_int(&sc->sc_intr_ready, 0);
 	if (psc->psc_ih != NULL) {
 		pci_intr_disestablish(psc->psc_pc, psc->psc_ih);
 		psc->psc_ih = NULL;
 	}
+	if (timeout_initialized(&sc->sc_iopool.retry_tmo))
+		scsi_iopool_destroy(&sc->sc_iopool);
+	mpi_detach(sc);
 	if (sc->sc_ios != 0) {
 		bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);
 		sc->sc_ios = 0;

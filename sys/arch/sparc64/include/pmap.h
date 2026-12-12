@@ -42,6 +42,44 @@
 #include <sys/mutex.h>
 #endif
 
+/*
+ * UPC transfer images may use managed pages with wired kernel mappings.
+ * pmap_copy_pages() accesses each image through its permanent VA and
+ * handles the file page's cache aliases.  This applies only to UPC image
+ * copies.  pmap_copy_page() keeps the stock copy-before-enter rules.
+ *
+ * UPC allocates managed images on every sparc64 CPU class, including
+ * no-alias Fujitsu SPARC64 V-VII and sun4v.  Only old UltraSPARC CPUs
+ * need the vector copier's local D-cache flushes.  COPY_MAPPED does not
+ * grant permission to drop the kernel lock.
+ */
+#define __HAVE_PMAP_COPY_MAPPED
+
+/*
+ * PMAP_TLB_SYNC is required for pmap_mpsafe_io_copy() to be true.
+ * When it is true, pmap_copy_page() and, with
+ * __HAVE_PMAP_DIRECT, direct mapping and unmapping can run without the
+ * kernel lock.  The source must be busy and the caller must have
+ * exclusive access to the destination.  A destination in the page cache
+ * must be busy, unwired and unmapped before the store.  Other
+ * destinations must be reserved private pages.  The port handles per-CPU
+ * slots, cache maintenance and aliasing.  Direct mappings are still
+ * subject to alias restrictions.  For a busy, unwired managed page,
+ * the object lock permits
+ * pmap_page_protect(pg, PROT_NONE) followed by pmap_clear_modify(pg)
+ * without the kernel lock.  New mappings must be excluded until the page
+ * is ready for I/O.  PV and pmap locks and the port's cache and TLB
+ * synchronization still apply.
+ */
+#define __HAVE_PMAP_MPSAFE_IO_COPY
+
+/*
+ * Reads with frame claims require hardware cache unaliasing.  I/O
+ * copying also supports known UltraSPARC CPUs with local D-cache
+ * flushes.
+ */
+#define __HAVE_PMAP_MPSAFE_FRAME_CLAIM
+
 #define __HAVE_PMAP_PURGE
 
 /*
@@ -163,14 +201,26 @@ extern struct pmap kernel_pmap_;
 #define pmap_init_percpu()		do { /* nothing */ } while (0)
 
 void	pmap_bootstrap(u_long, u_long, u_int, u_int);
+int	pmap_bootstrap_cache(int);
 int	pmap_copyinsn(pmap_t, vaddr_t, uint32_t *);
 
-/* make sure all page mappings are modulo 16K to prevent d$ aliasing */
+/* Boot-stable, system-wide permissions (distinct from VA placement policy). */
+extern int pmap_mpsafe_frame;
+extern int pmap_mpsafe_io;
+#define pmap_mpsafe_frame_claim()	(pmap_mpsafe_frame)
+#define pmap_mpsafe_io_copy()	(pmap_mpsafe_io)
+
+/*
+ * Old UltraSPARC CPUs need matching 16K colours.
+ * Known no-alias CPUs do not.
+ */
 #define PMAP_PREFER
+extern vsize_t pmap_prefer_align;
 /* pmap prefer alignment */
-#define PMAP_PREFER_ALIGN()	(VA_ALIAS_ALIGN)
+#define PMAP_PREFER_ALIGN()	(pmap_prefer_align)
 /* pmap prefer offset in alignment */
-#define PMAP_PREFER_OFFSET(of)	((of) & VA_ALIAS_MASK)
+#define PMAP_PREFER_OFFSET(of)	(pmap_prefer_align == 0 ? 0 : \
+				    ((of) & VA_ALIAS_MASK))
 
 #define PMAP_CHECK_COPYIN	CPU_ISSUN4V
 

@@ -420,6 +420,12 @@ trap(int type, struct trapframe *frame)
 		} else if ((opcode & 0xfc001f80) == 0x04001180) {
 			int pl;
 
+			if (!(type & T_USER) && curcpu()->ci_inatomic != 0) {
+				frame_regmap(frame, opcode & 0x1f) = 0;
+				frame->tf_ipsw |= PSL_N;
+				break;
+			}
+
 			/* dig probe[rw]i? insns */
 			if (opcode & 0x2000)
 				pl = (opcode >> 16) & 3;
@@ -432,8 +438,9 @@ trap(int type, struct trapframe *frame)
 			if ((type & T_USER && space == HPPA_SID_KERNEL) ||
 			    (frame->tf_iioq_head & 3) != pl ||
 			    (type & T_USER && va >= VM_MAXUSER_ADDRESS) ||
-			    uvm_fault(map, trunc_page(va), 0,
-			     opcode & 0x40? PROT_WRITE : PROT_READ)) {
+			    uvm_fault(map, trunc_page(va),
+			    (type & T_USER) ? VM_FAULT_USER : 0,
+			    opcode & 0x40? PROT_WRITE : PROT_READ)) {
 				frame_regmap(frame, opcode & 0x1f) = 0;
 				frame->tf_ipsw |= PSL_N;
 			}
@@ -490,8 +497,11 @@ datacc:
 			break;
 		}
 
+		if (!(type & T_USER) && curcpu()->ci_inatomic != 0)
+			goto copyfault;
 		KERNEL_LOCK();
-		ret = uvm_fault(map, trunc_page(va), 0, access_type);
+		ret = uvm_fault(map, trunc_page(va),
+		    (type & T_USER) ? VM_FAULT_USER : 0, access_type);
 		KERNEL_UNLOCK();
 
 		/*
@@ -537,6 +547,7 @@ datacc:
 
 	case T_DATAPID:
 		/* This should never happen, unless within spcopy() */
+copyfault:
 		if (p && p->p_addr->u_pcb.pcb_onfault) {
 			frame->tf_iioq_tail = 4 +
 			    (frame->tf_iioq_head =

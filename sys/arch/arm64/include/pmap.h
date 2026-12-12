@@ -122,6 +122,34 @@ struct pv_entry;
 #define pmap_unuse_final(p)		do { /* nothing */ } while (0)
 int	pmap_fault_fixup(pmap_t, vaddr_t, vm_prot_t);
 
+/*
+ * pmap_copy_pages() reads retained frames through CPU-private slots.
+ * The slots use the same Normal WB, Inner Shareable attributes as the
+ * managed mappings. Neither the PV lists nor pmap statistics change.
+ * The caller keeps each frame allocated until the slots are removed.
+ */
+#define __HAVE_PMAP_MPSAFE_FRAME_CLAIM
+
+/*
+ * UPC can prepare and copy a busy, unwired destination without the
+ * kernel lock. The object lock excludes new mappings while
+ * pmap_page_protect(PROT_NONE) and pmap_clear_modify() revoke its old
+ * mappings. PV and pmap mutexes serialize removal. Broadcast TLBI and
+ * DSB finish earlier stores before pmap_copy_pages() writes through
+ * private slots.
+ * The scalar pmap_copy_page() and the COW path are unchanged.
+ */
+#define __HAVE_PMAP_MPSAFE_IO_COPY
+
+/*
+ * UPC may use private pages with managed, wired kernel mappings as
+ * transfer images. pmap_copy_pages() uses the image's kernel VA and
+ * handles cache aliases. This changes neither pmap_copy_page() nor
+ * the kernel-lock requirements.
+ */
+#define __HAVE_PMAP_COPY_MAPPED
+
+
 #define __HAVE_PMAP_MPSAFE_ENTER_COW
 #define __HAVE_PMAP_POPULATE
 #define __HAVE_PMAP_PURGE

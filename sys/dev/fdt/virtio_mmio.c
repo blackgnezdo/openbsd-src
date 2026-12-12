@@ -228,21 +228,10 @@ void
 virtio_mmio_set_status(struct virtio_softc *vsc, int status)
 {
 	struct virtio_mmio_softc *sc = (struct virtio_mmio_softc *)vsc;
-	int old = 0;
 
-	if (status == 0) {
-		bus_space_write_4(sc->sc_iot, sc->sc_ioh, VIRTIO_MMIO_STATUS,
-		    0);
-		while (bus_space_read_4(sc->sc_iot, sc->sc_ioh,
-		    VIRTIO_MMIO_STATUS) != 0) {
-			CPU_BUSY_CYCLE();
-		}
-	} else {
-		old = bus_space_read_4(sc->sc_iot, sc->sc_ioh,
-		    VIRTIO_MMIO_STATUS);
-		bus_space_write_4(sc->sc_iot, sc->sc_ioh, VIRTIO_MMIO_STATUS,
-		    status|old);
-	}
+	if (status != 0)
+		status |= virtio_mmio_get_status(vsc);
+	bus_space_write_4(sc->sc_iot, sc->sc_ioh, VIRTIO_MMIO_STATUS, status);
 }
 
 int
@@ -335,14 +324,23 @@ virtio_mmio_attach_finish(struct virtio_softc *vsc,
 	struct virtio_mmio_softc *sc = (struct virtio_mmio_softc *)vsc;
 	struct virtio_mmio_attach_args *vma =
 	    (struct virtio_mmio_attach_args *)va;
+	int level = vsc->sc_ipl;
+	int mpsafe;
 
-	sc->sc_ih = fdt_intr_establish(vma->vma_fa->fa_node, vsc->sc_ipl,
+	mpsafe = vsc->sc_intr_mpsafe &&
+	    fdt_intr_mpsafe(vma->vma_fa->fa_node, 0);
+	vsc->sc_intr_mpsafe = 0;
+	if (mpsafe)
+		level |= IPL_MPSAFE;
+	sc->sc_ih = fdt_intr_establish(vma->vma_fa->fa_node, level,
 	    virtio_mmio_intr, sc, vsc->sc_dev.dv_xname);
 	if (sc->sc_ih == NULL) {
 		printf("%s: couldn't establish interrupt\n",
 		    vsc->sc_dev.dv_xname);
 		return -EIO;
 	}
+	vsc->sc_intr_mpsafe = mpsafe;
+	vsc->sc_ipl = level;
 	return 0;
 }
 
@@ -362,6 +360,7 @@ virtio_mmio_detach(struct device *self, int flags)
 	KASSERT(vsc->sc_vqs == 0);
 	fdt_intr_disestablish(sc->sc_ih);
 	sc->sc_ih = 0;
+	vsc->sc_intr_ready = 0;
 	if (sc->sc_iosize)
 		bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_iosize);
 	sc->sc_iosize = 0;

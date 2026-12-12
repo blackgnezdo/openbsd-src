@@ -196,10 +196,11 @@ ext2fs_inactive(void *v)
 		}
 		getnanotime(&ts);
 		ip->i_e2fs_dtime = ts.tv_sec;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 		ext2fs_inode_free(ip, ip->i_number, ip->i_e2fs_mode);
 	}
-	if (ip->i_flag & (IN_ACCESS | IN_CHANGE | IN_MODIFIED | IN_UPDATE)) {
+	if (UFS_INODE_FLAGS(ip) &
+	    (IN_ACCESS | IN_CHANGE | IN_MODIFIED | IN_UPDATE)) {
 		ext2fs_update(ip, 0);
 	}
 out:
@@ -234,9 +235,9 @@ ext2fs_update(struct inode *ip, int waitfor)
 	if (ITOV(ip)->v_mount->mnt_flag & MNT_RDONLY)
 		return (0);
 	EXT2FS_ITIMES(ip);
-	if ((ip->i_flag & IN_MODIFIED) == 0)
+	if ((UFS_INODE_FLAGS(ip) & IN_MODIFIED) == 0)
 		return (0);
-	ip->i_flag &= ~IN_MODIFIED;
+	UFS_INODE_CLEAR(ip, IN_MODIFIED);
 	fs = ip->i_e2fs;
 	error = bread(ip->i_devvp,
 			  fsbtodb(fs, ino_to_fsba(fs, ip->i_number)),
@@ -245,7 +246,7 @@ ext2fs_update(struct inode *ip, int waitfor)
 		brelse(bp);
 		return (error);
 	}
-	ip->i_flag &= ~(IN_MODIFIED);
+	UFS_INODE_CLEAR(ip, IN_MODIFIED);
 	cp = (caddr_t)bp->b_data +
 	    (ino_to_fsbo(fs, ip->i_number) * EXT2_DINODE_SIZE(fs));
 
@@ -305,12 +306,12 @@ ext2fs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 #endif
 		memset(&oip->i_e2din->e2di_shortlink, 0, ext2fs_size(oip));
 		(void)ext2fs_setsize(oip, 0);
-		oip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(oip, IN_CHANGE | IN_UPDATE);
 		return (ext2fs_update(oip, 1));
 	}
 
 	if (ext2fs_size(oip) == length) {
-		oip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(oip, IN_CHANGE | IN_UPDATE);
 		return (ext2fs_update(oip, 0));
 	}
 	fs = oip->i_e2fs;
@@ -341,7 +342,7 @@ ext2fs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 			bwrite(bp);
 		else
 			bawrite(bp);
-		oip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(oip, IN_CHANGE | IN_UPDATE);
 		return (ext2fs_update(oip, 1));
 	}
 	/*
@@ -399,7 +400,7 @@ ext2fs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		}
 	for (i = NDADDR - 1; i > lastblock; i--)
 		oip->i_e2fs_blocks[i] = 0;
-	oip->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(oip, IN_CHANGE | IN_UPDATE);
 	if ((error = ext2fs_update(oip, 1)) != 0)
 		allerror = error;
 	/*
@@ -463,8 +464,7 @@ done:
 		int s;
 
 		s = splbio();
-		if (!LIST_EMPTY(&ovp->v_cleanblkhd) ||
-		    !LIST_EMPTY(&ovp->v_dirtyblkhd))
+		if (!buf_vlist_empty(ovp, BUF_VLIST_ALL))
 			panic("ext2fs_truncate3");
 		splx(s);
 	}
@@ -477,7 +477,7 @@ done:
 		oip->i_e2fs_nblock = 0;
 	else
 		oip->i_e2fs_nblock -= blocksreleased;
-	oip->i_flag |= IN_CHANGE;
+	UFS_INODE_SET(oip, IN_CHANGE);
 	return (allerror);
 }
 
@@ -527,8 +527,7 @@ ext2fs_indirtrunc(struct inode *ip, int32_t lbn, int32_t dbn, int32_t lastbn, in
 	bp = getblk(vp, lbn, (int)fs->e2fs_bsize, 0, INFSLP);
 	if (!(bp->b_flags & (B_DONE | B_DELWRI))) {
 		curproc->p_ru.ru_inblock++;		/* pay for read */
-		bcstats.pendingreads++;
-		bcstats.numreads++;
+		bio_read_start();
 		bp->b_flags |= B_READ;
 		if (bp->b_bcount > bp->b_bufsize)
 			panic("ext2fs_indirtrunc: bad buffer size");

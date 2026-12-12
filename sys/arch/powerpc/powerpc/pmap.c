@@ -148,6 +148,8 @@ void pmap_remove_pv(struct pte_desc *pted);
 static inline void *pmap_ptedinhash(struct pte_desc *);
 void pte_insert32(struct pte_desc *) __noprof;
 void pte_insert64(struct pte_desc *) __noprof;
+static void pte_insert32_locked(struct pte_desc *) __noprof;
+static void pte_insert64_locked(struct pte_desc *) __noprof;
 void pmap_fill_pte64(pmap_t, vaddr_t, paddr_t, struct pte_desc *, vm_prot_t,
     int) __noprof;
 void pmap_fill_pte32(pmap_t, vaddr_t, paddr_t, struct pte_desc *, vm_prot_t,
@@ -156,6 +158,7 @@ void pmap_fill_pte32(pmap_t, vaddr_t, paddr_t, struct pte_desc *, vm_prot_t,
 void pmap_syncicache_user_virt(pmap_t pm, vaddr_t va);
 
 void pmap_remove_pted(pmap_t, struct pte_desc *);
+static void pmap_remove_pted_locked(pmap_t, struct pte_desc *);
 
 /* setup/initialization functions */
 void pmap_avail_setup(void);
@@ -220,14 +223,36 @@ do {									\
 
 #else /* ! MULTIPROCESSOR */
 
-#define	PMAP_HASH_LOCK(s)		(void)s
-#define	PMAP_HASH_UNLOCK(s)		/* nothing */
+#define	PMAP_HASH_LOCK(s)						\
+do {									\
+	s = ppc_intr_disable();						\
+	membar_enter();							\
+} while (0)
+
+#define	PMAP_HASH_UNLOCK(s)						\
+do {									\
+	membar_exit();							\
+	ppc_intr_enable(s);						\
+} while (0)
 
 #define	PMAP_VP_LOCK_INIT(pm)		/* nothing */
 #define	PMAP_VP_LOCK(pm)		/* nothing */
 #define	PMAP_VP_UNLOCK(pm)		/* nothing */
 #define	PMAP_VP_ASSERT_LOCKED(pm)	/* nothing */
 #endif /* MULTIPROCESSOR */
+
+/* Kernel mappings at different addresses can change concurrently. */
+static inline void
+pmap_stat_add(pmap_t pm, long change)
+{
+
+	PMAP_VP_ASSERT_LOCKED(pm);
+	if (pm == pmap_kernel())
+		atomic_add_long((volatile unsigned long *)
+		    &pm->pm_stats.resident_count, change);
+	else
+		pm->pm_stats.resident_count += change;
+}
 
 /* virtual to physical helpers */
 static inline int
@@ -364,24 +389,24 @@ pmap_vp_enter(pmap_t pm, vaddr_t va, struct pte_desc *pted, int flags)
 static inline void
 tlbie(vaddr_t va)
 {
-	asm volatile ("tlbie %0" :: "r"(va & ~PAGE_MASK));
+	asm volatile ("tlbie %0" :: "r"(va & ~PAGE_MASK) : "memory");
 }
 
 static inline void
 tlbsync(void)
 {
-	asm volatile ("tlbsync");
+	asm volatile ("tlbsync" ::: "memory");
 }
 static inline void
 eieio(void)
 {
-	asm volatile ("eieio");
+	asm volatile ("eieio" ::: "memory");
 }
 
 static inline void
 sync(void)
 {
-	asm volatile ("sync");
+	asm volatile ("sync" ::: "memory");
 }
 
 static inline void
@@ -445,31 +470,15 @@ PTED_VALID(struct pte_desc *pted)
 }
 
 /*
- * PV entries -
- * manipulate the physical to virtual translations for the entire system.
- * 
- * QUESTION: should all mapped memory be stored in PV tables? Or
- * is it alright to only store "ram" memory. Currently device mappings
- * are not stored.
- * It makes sense to pre-allocate mappings for all of "ram" memory, since
- * it is likely that it will be mapped at some point, but would it also
- * make sense to use a tree/table like is use for pmap to store device
- * mappings?
- * Further notes: It seems that the PV table is only used for pmap_protect
- * and other paging related operations. Given this, it is not necessary
- * to store any pmap_kernel() entries in PV tables and does not make
- * sense to store device mappings in PV either.
+ * The virtual-to-physical table holds pointers to PTE descriptors.
+ * Each descriptor also links the mapping into the physical page's PV
+ * list. This lets both tables share one copy of the mapping. Unmanaged
+ * device mappings waste the two list pointers but need no PV list.
  *
- * Note: unlike other powerpc pmap designs, the array is only an array
- * of pointers. Since the same structure is used for holding information
- * in the VP table, the PV table, and for kernel mappings, the wired entries.
- * Allocate one data structure to hold all of the info, instead of replicating
- * it multiple times.
- *
- * One issue of making this a single data structure is that two pointers are
- * wasted for every page which does not map ram (device mappings), this 
- * should be a low percentage of mapped pages in the system, so should not
- * have too noticeable unnecessary ram consumption.
+ * Managed mapping changes take the pmap, PV and hash locks in that order.
+ * Page operations drop the PV lock before acquiring a pmap lock.
+ * Kernel mapping lifetimes are protected by their callers. Their software
+ * PTEs and hash entries share the hash lock with real-mode fault handling.
  */
 
 void
@@ -479,10 +488,9 @@ pmap_enter_pv(struct pte_desc *pted, struct vm_page *pg)
 		return;
 	}
 
-	mtx_enter(&pg->mdpage.pv_mtx);
+	MUTEX_ASSERT_LOCKED(&pg->mdpage.pv_mtx);
 	LIST_INSERT_HEAD(&(pg->mdpage.pv_list), pted, pted_pv_list);
 	pted->pted_va |= PTED_VA_MANAGED_M;
-	mtx_leave(&pg->mdpage.pv_mtx);
 }
 
 void
@@ -495,10 +503,9 @@ pmap_remove_pv(struct pte_desc *pted)
 	else
 		pg = PHYS_TO_VM_PAGE(pted->p.pted_pte32.pte_lo & PTE_RPGN_32);
 
-	mtx_enter(&pg->mdpage.pv_mtx);
+	MUTEX_ASSERT_LOCKED(&pg->mdpage.pv_mtx);
 	pted->pted_va &= ~PTED_VA_MANAGED_M;
 	LIST_REMOVE(pted, pted_pv_list);
-	mtx_leave(&pg->mdpage.pv_mtx);
 }
 
 
@@ -538,7 +545,7 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	boolean_t nocache = (pa & PMAP_NOCACHE) != 0;
 	boolean_t wt = (pa & PMAP_WT) != 0;
 	int need_sync = 0;
-	int cache, error = 0;
+	int cache, direct, error = 0, s;
 
 	KASSERT(!(wt && nocache));
 	pa &= PMAP_PA_MASK;
@@ -552,13 +559,11 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 			pted = pmap_vp_lookup(pm, va);
 	}
 
-	pm->pm_stats.resident_count++;
-
 	/* Do not have pted for this, get one and put it in VP */
 	if (pted == NULL) {
 		pted = pool_get(&pmap_pted_pool, PR_NOWAIT | PR_ZERO);
 		if (pted == NULL) {
-			if ((flags & PMAP_CANFAIL) == 0) {
+			if (flags & PMAP_CANFAIL) {
 				error = ENOMEM;
 				goto out;
 			}
@@ -570,18 +575,43 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 			goto out;
 		}
 	}
+	pmap_stat_add(pm, 1);
 
 	pg = PHYS_TO_VM_PAGE(pa);
-	if (pg != NULL && (pg->pg_flags & PG_PMAP_UC))
+	if (pg != NULL)
+		mtx_enter(&pg->mdpage.pv_mtx);
+	if (pg != NULL && (atomic_load_int(&pg->pg_flags) & PG_PMAP_UC))
 		nocache = TRUE;
 	if (wt)
 		cache = PMAP_CACHE_WT;
-	else if (pg != NULL && !(pg->pg_flags & PG_DEV) && !nocache)
+	else if (pg != NULL && !(atomic_load_int(&pg->pg_flags) & PG_DEV) &&
+	    !nocache)
 		cache = PMAP_CACHE_WB;
 	else
 		cache = PMAP_CACHE_CI;
+	direct = pg != NULL && cache == PMAP_CACHE_WB &&
+	    pa < (paddr_t)physmaxaddr;
 
-	/* Calculate PTE */
+	if (prot & PROT_EXEC) {
+		if (pg != NULL) {
+			need_sync = ((atomic_load_int(&pg->pg_flags) &
+			    PG_PMAP_EXE) == 0);
+			/* Flush before another CPU can use the PTE. */
+			if (need_sync && direct)
+				syncicache((void *)pmap_map_direct(pg),
+				    PAGE_SIZE);
+			if (prot & PROT_WRITE)
+				atomic_clearbits_int(&pg->pg_flags,
+				    PG_PMAP_EXE);
+			else
+				atomic_setbits_int(&pg->pg_flags, PG_PMAP_EXE);
+		} else
+			need_sync = 1;
+	} else if ((prot & PROT_WRITE) && pg != NULL)
+		atomic_clearbits_int(&pg->pg_flags, PG_PMAP_EXE);
+
+	/* Keep software and hardware PTE changes together. */
+	PMAP_HASH_LOCK(s);
 	if (ppc_proc_is_64b)
 		pmap_fill_pte64(pm, va, pa, pted, prot, cache);
 	else
@@ -597,39 +627,23 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	 * so map the page!
 	 */
 	if (ppc_proc_is_64b)
-		pte_insert64(pted);
+		pte_insert64_locked(pted);
 	else
-		pte_insert32(pted);
+		pte_insert32_locked(pted);
 
-        if (prot & PROT_EXEC) {
+	if (prot & PROT_EXEC) {
 		u_int sn = VP_SR(va);
 
-        	pm->pm_exec[sn]++;
+		pm->pm_exec[sn]++;
 		if (pm->pm_sr[sn] & SR_NOEXEC)
 			pm->pm_sr[sn] &= ~SR_NOEXEC;
-
-		if (pg != NULL) {
-			need_sync = ((pg->pg_flags & PG_PMAP_EXE) == 0);
-			if (prot & PROT_WRITE)
-				atomic_clearbits_int(&pg->pg_flags,
-				    PG_PMAP_EXE);
-			else
-				atomic_setbits_int(&pg->pg_flags,
-				    PG_PMAP_EXE);
-		} else
-			need_sync = 1;
-	} else {
-		/*
-		 * Should we be paranoid about writeable non-exec 
-		 * mappings ? if so, clear the exec tag
-		 */
-		if ((prot & PROT_WRITE) && (pg != NULL))
-			atomic_clearbits_int(&pg->pg_flags, PG_PMAP_EXE);
 	}
+	PMAP_HASH_UNLOCK(s);
 
-	/* only instruction sync executable pages */
-	if (need_sync)
+	if (need_sync && !direct)
 		pmap_syncicache_user_virt(pm, va);
+	if (pg != NULL)
+		mtx_leave(&pg->mdpage.pv_mtx);
 
 out:
 	PMAP_VP_UNLOCK(pm);
@@ -660,18 +674,43 @@ pmap_remove(pmap_t pm, vaddr_t sva, vaddr_t eva)
 void
 pmap_remove_pted(pmap_t pm, struct pte_desc *pted)
 {
+	struct vm_page *pg = NULL;
+
+	PMAP_VP_ASSERT_LOCKED(pm);
+	if (PTED_MANAGED(pted)) {
+		if (ppc_proc_is_64b)
+			pg = PHYS_TO_VM_PAGE(pted->p.pted_pte64.pte_lo &
+			    PTE_RPGN_64);
+		else
+			pg = PHYS_TO_VM_PAGE(pted->p.pted_pte32.pte_lo &
+			    PTE_RPGN_32);
+		mtx_enter(&pg->mdpage.pv_mtx);
+	}
+	pmap_remove_pted_locked(pm, pted);
+	if (pg != NULL)
+		mtx_leave(&pg->mdpage.pv_mtx);
+}
+
+/* The caller holds the PV lock for a managed mapping. */
+static void
+pmap_remove_pted_locked(pmap_t pm, struct pte_desc *pted)
+{
 	void *pte;
 	int s;
 
 	KASSERT(pm == pted->pted_pmap);
 	PMAP_VP_ASSERT_LOCKED(pm);
 
-	pm->pm_stats.resident_count--;
+	pmap_stat_add(pm, -1);
 
 	PMAP_HASH_LOCK(s);
-	if ((pte = pmap_ptedinhash(pted)) != NULL)
+	pte = pmap_ptedinhash(pted);
+	if (ppc_proc_is_64b)
+		pted->p.pted_pte64.pte_hi &= ~PTE_VALID_64;
+	else
+		pted->p.pted_pte32.pte_hi &= ~PTE_VALID_32;
+	if (pte != NULL)
 		pte_zap(pte, pted);
-	PMAP_HASH_UNLOCK(s);
 
 	if (pted->pted_va & PTED_VA_EXEC_M) {
 		u_int sn = VP_SR(pted->pted_va);
@@ -682,13 +721,10 @@ pmap_remove_pted(pmap_t pm, struct pte_desc *pted)
 			pm->pm_sr[sn] |= SR_NOEXEC;
 	}
 
-	if (ppc_proc_is_64b)
-		pted->p.pted_pte64.pte_hi &= ~PTE_VALID_64;
-	else
-		pted->p.pted_pte32.pte_hi &= ~PTE_VALID_32;
-
+	/* The translation is gone before the PV entry is removed. */
 	if (PTED_MANAGED(pted))
 		pmap_remove_pv(pted);
+	PMAP_HASH_UNLOCK(s);
 
 	if (pm != pmap_kernel()) {
 		(void)pmap_vp_remove(pm, pted->pted_va);
@@ -713,7 +749,7 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
 	boolean_t nocache = (pa & PMAP_NOCACHE) != 0;
 	boolean_t wt = (pa & PMAP_WT) != 0;
 	pmap_t pm;
-	int cache;
+	int cache, s;
 
 	KASSERT(!(wt && nocache));
 	pa &= PMAP_PA_MASK;
@@ -724,7 +760,7 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
 	if (pted && PTED_VALID(pted))
 		pmap_remove_pted(pm, pted); /* pted is reused */
 
-	pm->pm_stats.resident_count++;
+	pmap_stat_add(pm, 1);
 
 	if (prot & PROT_WRITE) {
 		pg = PHYS_TO_VM_PAGE(pa);
@@ -746,6 +782,7 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
 	else
 		cache = PMAP_CACHE_CI;
 
+	PMAP_HASH_LOCK(s);
 	/* Calculate PTE */
 	if (ppc_proc_is_64b)
 		pmap_fill_pte64(pm, va, pa, pted, prot, cache);
@@ -758,19 +795,20 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
 	 * so map the page!
 	 */
 	if (ppc_proc_is_64b)
-		pte_insert64(pted);
+		pte_insert64_locked(pted);
 	else
-		pte_insert32(pted);
+		pte_insert32_locked(pted);
 
 	pted->pted_va |= PTED_VA_WIRED_M;
 
-        if (prot & PROT_EXEC) {
+	if (prot & PROT_EXEC) {
 		u_int sn = VP_SR(va);
 
-        	pm->pm_exec[sn]++;
+		pm->pm_exec[sn]++;
 		if (pm->pm_sr[sn] & SR_NOEXEC)
 			pm->pm_sr[sn] &= ~SR_NOEXEC;
 	}
+	PMAP_HASH_UNLOCK(s);
 }
 
 /*
@@ -963,7 +1001,7 @@ pmap_test_attrs(struct vm_page *pg, u_int flagbit)
 	/* PTE_CHG_32 == PTE_CHG_64 */
 	/* PTE_REF_32 == PTE_REF_64 */
 
-	bits = pg->pg_flags & flagbit;
+	bits = atomic_load_int(&pg->pg_flags) & flagbit;
 	if (bits == flagbit)
 		return bits;
 
@@ -986,9 +1024,11 @@ pmap_test_attrs(struct vm_page *pg, u_int flagbit)
 		if (bits == flagbit)
 			break;
 	}
+	/* A removed mapping may have saved its bits before we locked. */
+	bits |= atomic_load_int(&pg->pg_flags) & flagbit;
+	if (bits != 0)
+		atomic_setbits_int(&pg->pg_flags, bits);
 	mtx_leave(&pg->mdpage.pv_mtx);
-
-	atomic_setbits_int(&pg->pg_flags,  bits);
 
 	return bits;
 }
@@ -996,7 +1036,7 @@ pmap_test_attrs(struct vm_page *pg, u_int flagbit)
 int
 pmap_clear_attrs(struct vm_page *pg, u_int flagbit)
 {
-	u_int bits;
+	u_int bits, flags;
 	struct pte_desc *pted;
 	u_int ptebit = pmap_flags2pte(flagbit);
 	int s;
@@ -1004,9 +1044,8 @@ pmap_clear_attrs(struct vm_page *pg, u_int flagbit)
 	/* PTE_CHG_32 == PTE_CHG_64 */
 	/* PTE_REF_32 == PTE_REF_64 */
 
-	bits = pg->pg_flags & flagbit;
-
 	mtx_enter(&pg->mdpage.pv_mtx);
+	bits = atomic_load_int(&pg->pg_flags) & flagbit;
 	LIST_FOREACH(pted, &(pg->mdpage.pv_list), pted_pv_list) {
 		void *pte;
 
@@ -1015,9 +1054,8 @@ pmap_clear_attrs(struct vm_page *pg, u_int flagbit)
 			if (ppc_proc_is_64b) {
 				struct pte_64 *ptp64 = pte;
 
-				bits |=	pmap_pte2flags(ptp64->pte_lo & ptebit);
-
 				pte_del(ptp64, pted->pted_va);
+				bits |= pmap_pte2flags(ptp64->pte_lo & ptebit);
 
 				ptp64->pte_lo &= ~ptebit;
 				eieio();
@@ -1026,9 +1064,8 @@ pmap_clear_attrs(struct vm_page *pg, u_int flagbit)
 			} else {
 				struct pte_32 *ptp32 = pte;
 
-				bits |=	pmap_pte2flags(ptp32->pte_lo & ptebit);
-
 				pte_del(ptp32, pted->pted_va);
+				bits |= pmap_pte2flags(ptp32->pte_lo & ptebit);
 
 				ptp32->pte_lo &= ~ptebit;
 				eieio();
@@ -1038,14 +1075,16 @@ pmap_clear_attrs(struct vm_page *pg, u_int flagbit)
 		}
 		PMAP_HASH_UNLOCK(s);
 	}
-	mtx_leave(&pg->mdpage.pv_mtx);
-
 	/*
-	 * this is done a second time, because while walking the list
-	 * a bit could have been promoted via pmap_attr_save()
+	 * Hash replacement can save more bits without taking the PV lock.
+	 * Include every bit cleared by the successful atomic update.
 	 */
-	bits |= pg->pg_flags & flagbit;
-	atomic_clearbits_int(&pg->pg_flags,  flagbit);
+	do {
+		flags = atomic_load_int(&pg->pg_flags);
+	} while (atomic_cas_uint(&pg->pg_flags, flags, flags & ~flagbit) !=
+	    flags);
+	bits |= flags & flagbit;
+	mtx_leave(&pg->mdpage.pv_mtx);
 
 	return bits;
 }
@@ -1086,6 +1125,91 @@ pmap_copy_page(struct vm_page *srcpg, struct vm_page *dstpg)
 	vaddr_t dstva = pmap_map_direct(dstpg);
 
 	memcpy((void *)dstva, (void *)srcva, PAGE_SIZE);
+}
+
+/*
+ * Use the permanent physical mapping. The nofault trap path leaves user
+ * translation and protection faults for the caller to resolve after return.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	vaddr_t addr = (vaddr_t)buffer, va;
+	vsize_t copied = 0, pos, n;
+	u_int i;
+	int error = 0, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if ((flags & PMAP_COPY_USER) == 0 && buffer != NULL &&
+	    len > (vaddr_t)-1 - addr)
+		return EINVAL;
+	if ((flags & PMAP_COPY_USER) &&
+	    (curproc == NULL || addr >= VM_MAXUSER_ADDRESS))
+		return EFAULT;
+
+	npages = atop(round_page(off + len));
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	s = splvm();
+	ci = curcpu();
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic++;
+
+	while (copied < len) {
+		pos = off + copied;
+		n = MIN(len - copied, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr + copied >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			n = MIN(n, PAGE_SIZE - ((addr + copied) & PAGE_MASK));
+			n = MIN(n, VM_MAXUSER_ADDRESS - (addr + copied));
+		}
+
+		i = atop(pos);
+		if (flags & PMAP_COPY_TO_PAGE)
+			atomic_clearbits_int(&pages[i]->pg_flags, PG_PMAP_EXE);
+		va = pmap_map_direct(pages[i]) + (pos & PAGE_MASK);
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((void *)(addr + copied),
+				    (void *)va, n);
+			else
+				error = copyout((void *)va,
+				    (void *)(addr + copied), n);
+			if (error != 0)
+				break;
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, n);
+			else
+				memcpy((void *)va, (void *)(addr + copied), n);
+		} else
+			memcpy((void *)(addr + copied), (void *)va, n);
+
+		copied += n;
+		*done = copied;
+	}
+
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic--;
+	splx(s);
+	return error;
 }
 
 int pmap_id_avail = 0;
@@ -1138,7 +1262,8 @@ again:
 void
 pmap_reference(pmap_t pm)
 {
-	atomic_inc_int(&pm->pm_refs);
+	if (pm != pmap_kernel())
+		atomic_inc_int(&pm->pm_refs);
 }
 
 /*
@@ -1149,6 +1274,9 @@ void
 pmap_destroy(pmap_t pm)
 {
 	int refs;
+
+	if (pm == pmap_kernel())
+		return;
 
 	refs = atomic_dec_int_nv(&pm->pm_refs);
 	if (refs == -1)
@@ -1674,6 +1802,7 @@ boolean_t
 pmap_extract(pmap_t pm, vaddr_t va, paddr_t *pa)
 {
 	struct pte_desc *pted;
+	int s;
 
 	if (pm == pmap_kernel() && va < physmaxaddr) {
 		*pa = va;
@@ -1681,8 +1810,12 @@ pmap_extract(pmap_t pm, vaddr_t va, paddr_t *pa)
 	}
 
 	PMAP_VP_LOCK(pm);
+	if (pm == pmap_kernel())
+		PMAP_HASH_LOCK(s);
 	pted = pmap_vp_lookup(pm, va);
 	if (pted == NULL || !PTED_VALID(pted)) {
+		if (pm == pmap_kernel())
+			PMAP_HASH_UNLOCK(s);
 		PMAP_VP_UNLOCK(pm);
 		return FALSE;
 	}
@@ -1694,6 +1827,8 @@ pmap_extract(pmap_t pm, vaddr_t va, paddr_t *pa)
 		*pa = (pted->p.pted_pte32.pte_lo & PTE_RPGN_32) |
 		    (va & ~PTE_RPGN_32);
 
+	if (pm == pmap_kernel())
+		PMAP_HASH_UNLOCK(s);
 	PMAP_VP_UNLOCK(pm);
 	return TRUE;
 }
@@ -1741,7 +1876,8 @@ pmap_setusr(pmap_t pm, vaddr_t va)
 
 	/* user address range lock?? */
 	asm volatile ("mfsr %0,%1" : "=r" (oldsr): "n"(PPC_USER_SR));
-	asm volatile ("isync; mtsr %0,%1; isync" :: "n"(PPC_USER_SR), "r"(sr));
+	asm volatile ("isync; mtsr %0,%1; isync"
+	    :: "n"(PPC_USER_SR), "r"(sr) : "memory");
 	return oldsr;
 }
 
@@ -1749,7 +1885,7 @@ void
 pmap_popusr(u_int32_t sr)
 {
 	asm volatile ("isync; mtsr %0,%1; isync"
-	    :: "n"(PPC_USER_SR), "r"(sr));
+	    :: "n"(PPC_USER_SR), "r"(sr) : "memory");
 }
 
 int
@@ -1992,19 +2128,26 @@ pmap_pted_ro64(struct pte_desc *pted, vm_prot_t prot)
 {
 	pmap_t pm = pted->pted_pmap;
 	vaddr_t va = pted->pted_va & ~PAGE_MASK;
+	paddr_t pa = pted->p.pted_pte64.pte_lo & PTE_RPGN_64;
 	struct vm_page *pg;
 	void *pte;
 	int s;
 
-	pg = PHYS_TO_VM_PAGE(pted->p.pted_pte64.pte_lo & PTE_RPGN_64);
-	if (pg->pg_flags & PG_PMAP_EXE) {
+	pg = PHYS_TO_VM_PAGE(pa);
+	if (pg != NULL)
+		MUTEX_ASSERT_LOCKED(&pg->mdpage.pv_mtx);
+	if (pg != NULL && (atomic_load_int(&pg->pg_flags) & PG_PMAP_EXE)) {
 		if ((prot & (PROT_WRITE | PROT_EXEC)) == PROT_WRITE) {
 			atomic_clearbits_int(&pg->pg_flags, PG_PMAP_EXE);
-		} else {
+		} else if (!(atomic_load_int(&pg->pg_flags) &
+		    (PG_DEV | PG_PMAP_UC)) && pa < (paddr_t)physmaxaddr &&
+		    !(pted->p.pted_pte64.pte_lo & (PTE_W_64 | PTE_I_64))) {
+			syncicache((void *)pmap_map_direct(pg), PAGE_SIZE);
+		} else
 			pmap_syncicache_user_virt(pm, va);
-		}
 	}
 
+	PMAP_HASH_LOCK(s);
 	pted->p.pted_pte64.pte_lo &= ~PTE_PP_64;
 	pted->p.pted_pte64.pte_lo |= PTE_RO_64;
 
@@ -2014,7 +2157,6 @@ pmap_pted_ro64(struct pte_desc *pted, vm_prot_t prot)
 	if ((prot & (PROT_READ | PROT_WRITE)) == 0)
 		pted->p.pted_pte64.pte_lo |= PTE_AC_64;
 
-	PMAP_HASH_LOCK(s);
 	if ((pte = pmap_ptedinhash(pted)) != NULL) {
 		struct pte_64 *ptp64 = pte;
 
@@ -2039,23 +2181,29 @@ pmap_pted_ro32(struct pte_desc *pted, vm_prot_t prot)
 {
 	pmap_t pm = pted->pted_pmap;
 	vaddr_t va = pted->pted_va & ~PAGE_MASK;
+	paddr_t pa = pted->p.pted_pte32.pte_lo & PTE_RPGN_32;
 	struct vm_page *pg;
 	void *pte;
 	int s;
 
-	pg = PHYS_TO_VM_PAGE(pted->p.pted_pte32.pte_lo & PTE_RPGN_32);
-	if (pg->pg_flags & PG_PMAP_EXE) {
+	pg = PHYS_TO_VM_PAGE(pa);
+	if (pg != NULL)
+		MUTEX_ASSERT_LOCKED(&pg->mdpage.pv_mtx);
+	if (pg != NULL && (atomic_load_int(&pg->pg_flags) & PG_PMAP_EXE)) {
 		if ((prot & (PROT_WRITE | PROT_EXEC)) == PROT_WRITE) {
 			atomic_clearbits_int(&pg->pg_flags, PG_PMAP_EXE);
-		} else {
+		} else if (!(atomic_load_int(&pg->pg_flags) &
+		    (PG_DEV | PG_PMAP_UC)) && pa < (paddr_t)physmaxaddr &&
+		    !(pted->p.pted_pte32.pte_lo & (PTE_W_32 | PTE_I_32))) {
+			syncicache((void *)pmap_map_direct(pg), PAGE_SIZE);
+		} else
 			pmap_syncicache_user_virt(pm, va);
-		}
 	}
 
+	PMAP_HASH_LOCK(s);
 	pted->p.pted_pte32.pte_lo &= ~PTE_PP_32;
 	pted->p.pted_pte32.pte_lo |= PTE_RO_32;
 
-	PMAP_HASH_LOCK(s);
 	if ((pte = pmap_ptedinhash(pted)) != NULL) {
 		struct pte_32 *ptp32 = pte;
 
@@ -2086,9 +2234,10 @@ void
 pmap_page_protect(struct vm_page *pg, vm_prot_t prot)
 {
 	struct pte_desc *pted;
-	void *pte;
 	pmap_t pm;
-	int s;
+
+	if (prot & PROT_WRITE)
+		return;
 
 	if (prot == PROT_NONE) {
 		mtx_enter(&pg->mdpage.pv_mtx);
@@ -2119,16 +2268,8 @@ pmap_page_protect(struct vm_page *pg, vm_prot_t prot)
 				continue;
 			}
 
-			PMAP_HASH_LOCK(s);
-			if ((pte = pmap_ptedinhash(pted)) != NULL)
-				pte_zap(pte, pted);
-			PMAP_HASH_UNLOCK(s);
-
-			pted->pted_va &= ~PTED_VA_MANAGED_M;
-			LIST_REMOVE(pted, pted_pv_list);
+			pmap_remove_pted_locked(pm, pted);
 			mtx_leave(&pg->mdpage.pv_mtx);
-
-			pmap_remove_pted(pm, pted);
 
 			PMAP_VP_UNLOCK(pm);
 			pmap_destroy(pm);
@@ -2151,12 +2292,26 @@ pmap_protect(pmap_t pm, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 {
 	if (prot & (PROT_READ | PROT_EXEC)) {
 		struct pte_desc *pted;
+		struct vm_page *pg;
 
 		PMAP_VP_LOCK(pm);
 		while (sva < eva) {
 			pted = pmap_vp_lookup(pm, sva);
-			if (pted && PTED_VALID(pted))
+			if (pted && PTED_VALID(pted)) {
+				if (ppc_proc_is_64b)
+					pg = PHYS_TO_VM_PAGE(
+					    pted->p.pted_pte64.pte_lo &
+					    PTE_RPGN_64);
+				else
+					pg = PHYS_TO_VM_PAGE(
+					    pted->p.pted_pte32.pte_lo &
+					    PTE_RPGN_32);
+				if (pg != NULL)
+					mtx_enter(&pg->mdpage.pv_mtx);
 				pmap_pted_ro(pted, prot);
+				if (pg != NULL)
+					mtx_leave(&pg->mdpage.pv_mtx);
+			}
 			sva += PAGE_SIZE;
 		}
 		PMAP_VP_UNLOCK(pm);
@@ -2287,7 +2442,7 @@ int
 pte_spill_v(pmap_t pm, u_int32_t va, u_int32_t dsisr, int exec_fault)
 {
 	struct pte_desc *pted;
-	int inserted = 0;
+	int inserted = 0, s;
 
 	/*
 	 * DSISR_DABR is set if the PowerPC 970 attempted to read or
@@ -2301,6 +2456,8 @@ pte_spill_v(pmap_t pm, u_int32_t va, u_int32_t dsisr, int exec_fault)
 	 * we return 0
 	 */
 	PMAP_VP_LOCK(pm);
+	/* Kernel faults can reach here while a pmap or PV lock is held. */
+	PMAP_HASH_LOCK(s);
 	pted = pmap_vp_lookup(pm, va);
 	if (pted == NULL || !PTED_VALID(pted))
 		goto out;
@@ -2324,11 +2481,12 @@ pte_spill_v(pmap_t pm, u_int32_t va, u_int32_t dsisr, int exec_fault)
 
 	inserted = 1;
 	if (ppc_proc_is_64b)
-		pte_insert64(pted);
+		pte_insert64_locked(pted);
 	else
-		pte_insert32(pted);
+		pte_insert32_locked(pted);
 
 out:
+	PMAP_HASH_UNLOCK(s);
 	PMAP_VP_UNLOCK(pm);
 	return (inserted);
 }
@@ -2343,13 +2501,21 @@ out:
 void
 pte_insert64(struct pte_desc *pted)
 {
+	int s;
+
+	PMAP_HASH_LOCK(s);
+	pte_insert64_locked(pted);
+	PMAP_HASH_UNLOCK(s);
+}
+
+static void
+pte_insert64_locked(struct pte_desc *pted)
+{
 	struct pte_64 *ptp64;
 	int off, secondary;
 	int sr, idx, i;
 	void *pte;
-	int s;
 
-	PMAP_HASH_LOCK(s);
 	if ((pte = pmap_ptedinhash(pted)) != NULL)
 		pte_zap(pte, pted);
 
@@ -2444,19 +2610,27 @@ pte_insert64(struct pte_desc *pted)
 	sync();		/* Ensure updates completed. */
 
 out:
-	PMAP_HASH_UNLOCK(s);
+	return;
 }
 
 void
 pte_insert32(struct pte_desc *pted)
 {
+	int s;
+
+	PMAP_HASH_LOCK(s);
+	pte_insert32_locked(pted);
+	PMAP_HASH_UNLOCK(s);
+}
+
+static void
+pte_insert32_locked(struct pte_desc *pted)
+{
 	struct pte_32 *ptp32;
 	int off, secondary;
 	int sr, idx, i;
 	void *pte;
-	int s;
 
-	PMAP_HASH_LOCK(s);
 	if ((pte = pmap_ptedinhash(pted)) != NULL)
 		pte_zap(pte, pted);
 
@@ -2544,5 +2718,5 @@ pte_insert32(struct pte_desc *pted)
 	sync();		/* Ensure updates completed. */
 
 out:
-	PMAP_HASH_UNLOCK(s);
+	return;
 }

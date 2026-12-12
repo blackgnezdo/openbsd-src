@@ -598,6 +598,8 @@ cpu_hatch(struct cpu_info *ci)
 	alpha_pal_imb();
 
 	clockqueue_init(&ci->ci_queue);
+	/* Allow the kernel lock wait to process IPIs. */
+	(void) alpha_pal_swpipl(ALPHA_PSL_IPL_HIGH);
 	KERNEL_LOCK();
 	sched_init_cpu(ci);
 	ci->ci_curproc = ci->ci_fpcurproc = NULL;

@@ -56,6 +56,9 @@
 #include <sys/task.h>
 #include <sys/stdint.h>
 #include <ufs/ffs/fs.h>
+#if defined(SD_MP_ENABLED)
+#include <sys/percpu.h>
+#endif
 
 #include <sys/socket.h>
 
@@ -66,6 +69,10 @@
 #include <lib/libz/zlib.h>
 
 #include "softraid.h"
+
+#if defined(SD_MP_ENABLED)
+static void disk_stats_detach(struct disk *);
+#endif
 
 #ifdef DEBUG
 #define DPRINTF(x...)	printf(x)
@@ -553,6 +560,7 @@ sbfulllabel(dev_t dev, void (*strat)(struct buf *), const struct disklabel *lp)
 			is_ufs2 = 1;
 			break;
 		case FS_UFS1_MAGIC:
+			is_ufs2 = 0;
 			break;
 		default:
 			continue;
@@ -640,7 +648,7 @@ getfulllabel(dev_t dev, void (*strat)(struct buf *), struct disklabel *lp,
 	error = checklabel(bp->b_dev, rlp, rlp, DL_GETBSTART(rlp),
 	    DL_GETBEND(rlp), MAXPARTITIONS);
 	if (!error)
-		memcpy(lp, rlp, sizeof(*lp))
+		memcpy(lp, rlp, sizeof(*lp));
 
 	DPRINTF("readfulllabel return: %d, checkdisklabel() of daddr_t "
 	    "%lld %s\n", error, blk, error ? "failed" : "ok");
@@ -1479,6 +1487,9 @@ disk_detach(struct disk *diskp)
 	disk_change = 1;
 	if (--disk_count < 0)
 		panic("disk_detach: disk_count < 0");
+#if defined(SD_MP_ENABLED)
+	disk_stats_detach(diskp);
+#endif
 }
 
 int
@@ -1534,6 +1545,320 @@ disk_gone(int (*open)(dev_t, int, int, struct proc *), int unit)
 			vdevgone(cmaj, mn, mn + MAXPARTITIONS - 1, VCHR);
 }
 
+/* vmstat reads these offsets from the kernel named with -N. */
+const struct disk_kvm_layout disk_kvm_layout = {
+	.dl_name = offsetof(struct disk, dk_name),
+	.dl_flags = offsetof(struct disk, dk_flags),
+	.dl_counters = offsetof(struct disk, dk_rxfer),
+#if defined(SD_MP_ENABLED)
+	.dl_mpstats = offsetof(struct disk, dk_mpstats),
+#endif
+};
+
+#if defined(SD_MP_ENABLED)
+/*
+ * Per-CPU disk statistics are updated at IPL_BIO. The global count tracks
+ * outstanding requests. Its transition bit serializes the start and end of
+ * each continuous busy interval. Read the clock and record the timestamp
+ * without sleeping, accessing another CPU's cell or invoking completion.
+ * Charge each interval once, on its last request. For an active interval,
+ * count from the start to the latest completion so overlapping busy periods
+ * are counted only once.
+ */
+#define DISK_STATS_BUSY (DISK_STATS_TRANSITION - 1)
+
+/* dc_mtx protects the counters in this cell. */
+struct disk_stats_cpu {
+#ifdef MULTIPROCESSOR
+	struct disk_stats_counts dc_counts __aligned(CACHELINESIZE);
+#else
+	struct disk_stats_counts dc_counts;
+#endif
+	struct mutex dc_mtx;
+};
+
+/* Initialization precedes disk_attach and the first disk_busy call. */
+int
+disk_stats_mpsafe(struct disk *diskp)
+{
+	struct disk_stats_mp *dm;
+	struct disk_stats_cpu *dc;
+	u_int i;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (diskp->dk_mpstats != NULL)
+		return (0);
+	if (!ISSET(diskp->dk_flags, DKF_CONSTRUCTED))
+		disk_construct(diskp);
+	KASSERT(diskp->dk_busy == 0 && diskp->dk_rxfer == 0 &&
+	    diskp->dk_wxfer == 0 && diskp->dk_seek == 0);
+
+	dm = malloc(sizeof(*dm), M_DEVBUF, M_NOWAIT | M_ZERO);
+	if (dm == NULL)
+		return (ENOMEM);
+
+	/*
+	 * Disk attachment precedes percpu_init(), and CPU discovery may still
+	 * be in progress. Allocate every possible slot without the cpumem
+	 * pool or a dependency on the current CPU count. A failed allocation
+	 * leaves the disk on its original dk_mtx accounting path.
+	 */
+	dm->dm_cells = mallocarray(MAXCPUS, sizeof(*dm->dm_cells),
+	    M_DEVBUF, M_NOWAIT | M_ZERO);
+	if (dm->dm_cells == NULL) {
+		free(dm, M_DEVBUF, sizeof(*dm));
+		return (ENOMEM);
+	}
+
+	dm->dm_ncells = MAXCPUS;
+	dm->dm_stride = sizeof(*dm->dm_cells);
+	for (i = 0; i < dm->dm_ncells; i++) {
+		dc = &dm->dm_cells[i];
+		/*
+		 * Snapshot takes all cells in this order, releases in reverse.
+		 */
+		mtx_init_flags(&dc->dc_mtx, IPL_BIO, "dkcpu", MTX_DUPOK);
+	}
+
+	membar_producer();
+	diskp->dk_mpstats = dm;
+	diskp->dk_flags |= DKF_MPSTATS;
+	return (0);
+}
+
+static void
+disk_stats_busy(struct disk_stats_mp *dm)
+{
+	struct disk_stats_cpu *dc;
+	u_int old;
+	int s;
+
+	s = splbio();
+	KASSERT(cpu_number() < dm->dm_ncells);
+	dc = &dm->dm_cells[cpu_number()];
+	mtx_enter(&dc->dc_mtx);
+	for (;;) {
+		old = READ_ONCE(dm->dm_busy);
+		if (old & DISK_STATS_TRANSITION) {
+			CPU_BUSY_CYCLE();
+			continue;
+		}
+		KASSERT(old < DISK_STATS_BUSY);
+		if (old != 0) {
+			if (atomic_cas_uint(&dm->dm_busy, old, old + 1) == old)
+				break;
+			continue;
+		}
+
+		if (atomic_cas_uint(&dm->dm_busy, 0,
+		    DISK_STATS_TRANSITION | 1) != 0)
+			continue;
+		microuptime(&dm->dm_start);
+		dc->dc_counts.dc_timestamp = dm->dm_start;
+		membar_producer();
+		WRITE_ONCE(dm->dm_busy, 1);
+		break;
+	}
+	mtx_leave(&dc->dc_mtx);
+	splx(s);
+}
+
+static void
+disk_stats_unbusy(struct disk_stats_mp *dm, long bcount, daddr_t blkno,
+    int read)
+{
+	struct disk_stats_cpu *dc;
+	struct timeval now, elapsed, mix;
+	u_int old;
+	int s, last;
+
+	s = splbio();
+	KASSERT(cpu_number() < dm->dm_ncells);
+	dc = &dm->dm_cells[cpu_number()];
+	mtx_enter(&dc->dc_mtx);
+	for (;;) {
+		old = READ_ONCE(dm->dm_busy);
+		if (old & DISK_STATS_TRANSITION) {
+			CPU_BUSY_CYCLE();
+			continue;
+		}
+		KASSERT(old != 0);
+		last = (old == 1);
+		if (last) {
+			if (atomic_cas_uint(&dm->dm_busy, 1,
+			    DISK_STATS_TRANSITION) != 1)
+				continue;
+			membar_consumer();
+			microuptime(&now);
+			timersub(&now, &dm->dm_start, &elapsed);
+			timeradd(&dc->dc_counts.dc_closed, &elapsed, &dc->dc_counts.dc_closed);
+			break;
+		}
+
+		/*
+		 * A successful decrement's timestamp precedes a later last one.
+		 */
+		microuptime(&now);
+		if (atomic_cas_uint(&dm->dm_busy, old, old - 1) == old)
+			break;
+	}
+
+	timersub(&now, &dc->dc_counts.dc_timestamp, &mix);
+	dc->dc_counts.dc_timestamp = now;
+	if (bcount > 0) {
+		if (read) {
+			dc->dc_counts.dc_rbytes += bcount;
+			dc->dc_counts.dc_rxfer++;
+		} else {
+			dc->dc_counts.dc_wbytes += bcount;
+			dc->dc_counts.dc_wxfer++;
+		}
+	} else
+		dc->dc_counts.dc_seek++;
+
+	if (last) {
+		membar_producer();
+		WRITE_ONCE(dm->dm_busy, 0);
+	}
+
+	/*
+	 * Do not access the driver's storage after releasing the cell mutex.
+	 */
+	mtx_leave(&dc->dc_mtx);
+	splx(s);
+	enqueue_randomness(bcount ^ mix.tv_usec ^
+	    (blkno >> 32) ^ (blkno & 0xffffffff));
+}
+
+static void
+disk_stats_lock(struct disk_stats_mp *dm)
+{
+	u_int i;
+
+	for (i = 0; i < dm->dm_ncells; i++)
+		mtx_enter(&dm->dm_cells[i].dc_mtx);
+}
+
+static void
+disk_stats_unlock(struct disk_stats_mp *dm)
+{
+	u_int i;
+
+	for (i = dm->dm_ncells; i != 0; i--)
+		mtx_leave(&dm->dm_cells[i - 1].dc_mtx);
+}
+
+/*
+ * The caller holds the disk list under the kernel lock to exclude detach.
+ * This helper is outside the I/O path.
+ */
+void
+disk_stats_snapshot(struct disk *diskp, struct diskstats *sdk)
+{
+	struct disk_stats_mp *dm = diskp->dk_mpstats;
+	struct disk_stats_cpu *dc;
+	struct timeval elapsed;
+	u_int i;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (dm == NULL) {
+		mtx_enter(&diskp->dk_mtx);
+		sdk->ds_busy = diskp->dk_busy;
+		sdk->ds_rxfer = diskp->dk_rxfer;
+		sdk->ds_wxfer = diskp->dk_wxfer;
+		sdk->ds_seek = diskp->dk_seek;
+		sdk->ds_rbytes = diskp->dk_rbytes;
+		sdk->ds_wbytes = diskp->dk_wbytes;
+		sdk->ds_attachtime = diskp->dk_attachtime;
+		sdk->ds_timestamp = diskp->dk_timestamp;
+		sdk->ds_time = diskp->dk_time;
+		mtx_leave(&diskp->dk_mtx);
+		return;
+	}
+
+	disk_stats_lock(dm);
+	sdk->ds_busy = READ_ONCE(dm->dm_busy);
+	KASSERT(!(sdk->ds_busy & DISK_STATS_TRANSITION));
+	sdk->ds_rxfer = sdk->ds_wxfer = sdk->ds_seek = 0;
+	sdk->ds_rbytes = sdk->ds_wbytes = 0;
+	sdk->ds_attachtime = diskp->dk_attachtime;
+	timerclear(&sdk->ds_timestamp);
+	timerclear(&sdk->ds_time);
+
+	for (i = 0; i < dm->dm_ncells; i++) {
+		dc = &dm->dm_cells[i];
+		sdk->ds_rxfer += dc->dc_counts.dc_rxfer;
+		sdk->ds_wxfer += dc->dc_counts.dc_wxfer;
+		sdk->ds_seek += dc->dc_counts.dc_seek;
+		sdk->ds_rbytes += dc->dc_counts.dc_rbytes;
+		sdk->ds_wbytes += dc->dc_counts.dc_wbytes;
+		timeradd(&sdk->ds_time, &dc->dc_counts.dc_closed, &sdk->ds_time);
+		if (timercmp(&dc->dc_counts.dc_timestamp, &sdk->ds_timestamp, >))
+			sdk->ds_timestamp = dc->dc_counts.dc_timestamp;
+	}
+
+	if (sdk->ds_busy != 0) {
+		KASSERT(timercmp(&sdk->ds_timestamp, &dm->dm_start, >=));
+		timersub(&sdk->ds_timestamp, &dm->dm_start, &elapsed);
+		timeradd(&sdk->ds_time, &elapsed, &sdk->ds_time);
+	}
+	disk_stats_unlock(dm);
+}
+
+static void
+disk_stats_detach(struct disk *diskp)
+{
+	struct disk_stats_mp *dm = diskp->dk_mpstats;
+
+	if (dm == NULL)
+		return;
+	/*
+	 * The driver stopped every future producer before entering disk_detach.
+	 */
+	disk_stats_lock(dm);
+	KASSERT(READ_ONCE(dm->dm_busy) == 0);
+	diskp->dk_flags &= ~DKF_MPSTATS;
+	diskp->dk_mpstats = NULL;
+	disk_stats_unlock(dm);
+	free(dm->dm_cells, M_DEVBUF, dm->dm_ncells * sizeof(*dm->dm_cells));
+	free(dm, M_DEVBUF, sizeof(*dm));
+}
+#endif
+
+/*
+ * The kernel lock keeps the disk list and statistics storage alive. Match the
+ * whole disk so that work on another partition also postpones shutdown's idle
+ * wait. An MP counter transition is conservatively treated as pending work.
+ */
+int
+disk_iopending(dev_t dev)
+{
+	struct disk *dk;
+	int pending;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (dev == NODEV)
+		return 0;
+	TAILQ_FOREACH(dk, &disklist, dk_link) {
+		if (dk->dk_devno == NODEV ||
+		    major(dk->dk_devno) != major(dev) ||
+		    DISKUNIT(dk->dk_devno) != DISKUNIT(dev))
+			continue;
+#if defined(SD_MP_ENABLED)
+		if (dk->dk_mpstats != NULL)
+			return READ_ONCE(dk->dk_mpstats->dm_busy) != 0;
+#endif
+		mtx_enter(&dk->dk_mtx);
+		pending = dk->dk_busy != 0;
+		mtx_leave(&dk->dk_mtx);
+		return pending;
+	}
+	return 0;
+}
+
 /*
  * Increment a disk's busy counter.  If the counter is going from
  * 0 to 1, set the timestamp.
@@ -1542,6 +1867,12 @@ void
 disk_busy(struct disk *diskp)
 {
 
+#if defined(SD_MP_ENABLED)
+	if (diskp->dk_mpstats != NULL) {
+		disk_stats_busy(diskp->dk_mpstats);
+		return;
+	}
+#endif
 	/*
 	 * XXX We'd like to use something as accurate as microtime(),
 	 * but that doesn't depend on the system TOD clock.
@@ -1561,6 +1892,12 @@ disk_unbusy(struct disk *diskp, long bcount, daddr_t blkno, int read)
 {
 	struct timeval dv_time, diff_time;
 
+#if defined(SD_MP_ENABLED)
+	if (diskp->dk_mpstats != NULL) {
+		disk_stats_unbusy(diskp->dk_mpstats, bcount, blkno, read);
+		return;
+	}
+#endif
 	mtx_enter(&diskp->dk_mtx);
 
 	if (diskp->dk_busy-- == 0)

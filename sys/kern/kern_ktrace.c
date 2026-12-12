@@ -81,7 +81,7 @@ ktrcleartrace(struct process *pr)
 		pr->ps_tracevp = NULL;
 		pr->ps_tracecred = NULL;
 
-		vp->v_writecount--;
+		vwritecount_dec(vp);
 		vrele(vp);
 		crfree(cred);
 	}
@@ -108,7 +108,7 @@ ktrsettrace(struct process *pr, int facs, struct vnode *newvp,
 
 	vref(newvp);
 	crhold(newcred);
-	newvp->v_writecount++;
+	vwritecount_inc(newvp);
 
 	oldvp = pr->ps_tracevp;
 	oldcred = pr->ps_tracecred;
@@ -117,7 +117,7 @@ ktrsettrace(struct process *pr, int facs, struct vnode *newvp,
 	pr->ps_tracecred = newcred;
 
 	if (oldvp != NULL) {
-		oldvp->v_writecount--;
+		vwritecount_dec(oldvp);
 		vrele(oldvp);
 		crfree(oldcred);
 	}
@@ -546,7 +546,7 @@ sys_ktrace(struct proc *p, void *v, register_t *retval)
 		struct nameidata nd;
 
 		cred = p->p_ucred;
-		NDINIT(&nd, 0, 0, UIO_USERSPACE, fname, p);
+		NDINIT(&nd, 0, CN_MOUNTWAIT, UIO_USERSPACE, fname, p);
 		nd.ni_pledge = PLEDGE_CPATH | PLEDGE_WPATH;
 		nd.ni_unveil = UNVEIL_CREATE | UNVEIL_WRITE;
 		if ((error = vn_open(&nd, FWRITE|O_NOFOLLOW, 0)) != 0)

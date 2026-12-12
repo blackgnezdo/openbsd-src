@@ -23,6 +23,7 @@ file	arch/riscv64/riscv64/copystr.S
 file	arch/riscv64/riscv64/exception.S
 file	arch/riscv64/riscv64/cpuswitch.S
 file	arch/riscv64/riscv64/machdep.c
+file	kern/subr_diskdump.c
 file	arch/riscv64/riscv64/intr.c
 file	arch/riscv64/riscv64/pmap.c
 file	arch/riscv64/riscv64/mem.c

@@ -114,6 +114,9 @@ indicates that the mount command is being applied
 to an already mounted filesystem.
 This allows the mount flags to be changed without requiring
 that the filesystem be unmounted and remounted.
+On FFS, an update from read-only to read-write first records the change
+on disk.
+If this write fails, the filesystem stays read-only.
 Some filesystems may not allow all flags to be changed.
 For example,
 most filesystems will not allow a change from read-write to read-only.
@@ -253,6 +256,12 @@ still active.
 Active special devices continue to work,
 but any further accesses to any other active files result in errors
 even if the filesystem is later remounted.
+.Pp
+If a newly mounted filesystem cannot supply its root vnode,
+.Fn mount
+attempts to undo the mount and returns the root lookup error on success.
+If the filesystem cannot be unmounted, it remains mounted and the
+kernel reports both errors.
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS
@@ -318,7 +327,7 @@ Not enough memory was available to read the cylinder
 group information for the filesystem.
 .It Bq Er EIO
 An I/O error occurred while reading the super block or
-cylinder group information.
+cylinder group information, or while writing them for a writable mount.
 .It Bq Er EFAULT
 .Fa fspec
 points outside the process's allocated address space.

@@ -18,8 +18,12 @@
  */
 
 #include "bio.h"
+#ifdef UPC
+#include "vnd.h"
+#endif
 
 #include <sys/param.h>
+#include <sys/atomic.h>
 #include <sys/systm.h>
 #include <sys/buf.h>
 #include <sys/device.h>
@@ -47,6 +51,10 @@
 #include <scsi/scsi_all.h>
 #include <scsi/scsiconf.h>
 #include <scsi/scsi_disk.h>
+
+#ifdef UPC
+#include <sys/specdev.h>
+#endif
 
 #include <dev/softraidvar.h>
 
@@ -93,6 +101,21 @@ struct cfdriver softraid_cd = {
 
 /* scsi & discipline */
 void			sr_scsi_cmd(struct scsi_xfer *);
+static void		sr_scsi_execute(struct sr_workunit *);
+static int		sr_meta_save_impl(struct sr_discipline *, u_int32_t);
+#ifdef MPSTORAGE
+static struct scsi_xfer *sr_wu_xs(void *, void *);
+static void		sr_wu_task(void *);
+static void		sr_wu_complete(struct sr_workunit *);
+static void		sr_ccb_task(void *);
+static void		sr_ccb_intr(struct buf *);
+static void		sr_ccb_release_member(struct sr_ccb *);
+static void		sr_scsi_rw_task(struct sr_workunit *);
+static void		sr_scsi_control_task(void *);
+static void		sr_raid_submit(struct sr_workunit *);
+static void		sr_schedule_ready(struct sr_workunit *);
+static void		sr_wu_start_waiters(struct sr_discipline *);
+#endif
 int			sr_scsi_probe(struct scsi_link *);
 int			sr_scsi_ioctl(struct scsi_link *, u_long,
 			    caddr_t, int);
@@ -134,6 +157,7 @@ int			sr_hotspare(struct sr_softc *, dev_t);
 void			sr_hotspare_rebuild(struct sr_discipline *);
 int			sr_rebuild_init(struct sr_discipline *, dev_t, int);
 void			sr_rebuild_start(void *);
+static void		sr_rebuild_queue(struct sr_discipline *);
 void			sr_rebuild_thread(void *);
 void			sr_rebuild(struct sr_discipline *);
 void			sr_roam_chunks(struct sr_discipline *);
@@ -289,6 +313,90 @@ bad:
 	return (rv);
 }
 
+#ifdef UPC
+int sr_chunks_can_throttle(struct scsi_link *,
+    int (*)(dev_t, void *), void *, unsigned int *);
+
+/*
+ * Throttling depends on the devices behind the current chunks. This walk holds
+ * the kernel lock and the sd reference and cannot sleep. Assembly sets sd_ready
+ * after initialization. Shutdown clears it before freeing the chunks. Rebuild
+ * changes a chunk's device and vnode under the kernel lock. Each walk includes
+ * offline chunks that still have backing devices.
+ */
+int
+sr_chunks_can_throttle(struct scsi_link *link,
+    int (*eligible)(dev_t, void *), void *arg, unsigned int *left)
+{
+	struct sr_softc *sc;
+	struct sr_discipline *sd;
+	struct sr_chunk *chunk;
+	unsigned int i, live = 0;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (link == NULL || link->bus == NULL || link->target >= SR_MAX_LD ||
+	    link->lun != 0 || link->bus->sb_adapter_softc == NULL)
+		return 0;
+	sc = link->bus->sb_adapter_softc;
+	sd = sc->sc_targets[link->target];
+	if (sd == NULL || sd->sd_sc != sc || sd->sd_target != link->target ||
+	    sd->sd_deleted || !sd->sd_ready ||
+	    sd->sd_meta == NULL || sd->sd_vol.sv_chunks == NULL ||
+	    sd->sd_meta->ssdi.ssd_chunk_no == 0)
+		return 0;
+
+	for (i = 0; i < sd->sd_meta->ssdi.ssd_chunk_no; i++) {
+		chunk = sd->sd_vol.sv_chunks[i];
+		if (chunk == NULL)
+			return 0;
+		/* An unconfigured offline slot cannot receive I/O. */
+		if (chunk->src_dev_mm == NODEV && chunk->src_vn == NULL &&
+		    chunk->src_meta.scm_status == BIOC_SDOFFLINE) {
+			/*
+			 * An empty slot also counts against the shared visit
+			 * limit.
+			 */
+			if (*left == 0)
+				return 0;
+			(*left)--;
+			continue;
+		}
+		if (chunk->src_vn == NULL || chunk->src_vn->v_type != VBLK ||
+		    chunk->src_vn->v_specinfo == NULL ||
+		    chunk->src_vn->v_rdev != chunk->src_dev_mm ||
+		    !eligible(chunk->src_dev_mm, arg))
+			return 0;
+		live++;
+	}
+	return live != 0;
+}
+
+/*
+ * Write-back workers recognize a direct vnd dependency. A vnd hidden behind sd
+ * would appear to be a hardware disk. Checking the block driver before opening
+ * a data chunk, hot spare or rebuild replacement also detects vnd units that
+ * have yet to be configured.
+ */
+static int
+sr_chunk_device_ok(dev_t dev)
+{
+#if NVND > 0
+	struct bdevsw *bsw;
+	void vndstrategy(struct buf *);
+
+	if (dev != NODEV && (u_int)major(dev) < nblkdev) {
+		bsw = bdevsw_lookup(dev);
+		if (bsw != NULL && bsw->d_strategy == vndstrategy)
+			return 0;
+	}
+#endif
+	return 1;
+}
+#else
+#define sr_chunk_device_ok(dev) 1
+#endif
+
 int
 sr_meta_probe(struct sr_discipline *sd, dev_t *dt, int no_chunk)
 {
@@ -318,6 +426,10 @@ sr_meta_probe(struct sr_discipline *sd, dev_t *dt, int no_chunk)
 		ch_prev = ch_entry;
 		dev = dt[d];
 		ch_entry->src_dev_mm = dev;
+		if (!sr_chunk_device_ok(dev)) {
+			sr_error(sc, "UPC does not support vnd-backed softraid");
+			goto unwind;
+		}
 
 		if (dev == NODEV) {
 			ch_entry->src_meta.scm_status = BIOC_SDOFFLINE;
@@ -442,7 +554,7 @@ sr_rw(struct sr_softc *sc, dev_t dev, char *buf, size_t size, daddr_t blkno,
 
 		if ((b.b_flags & B_READ) == 0) {
 			s = splbio();
-			vp->v_numoutput++;
+			vstartio(vp);
 			splx(s);
 		}
 
@@ -619,22 +731,55 @@ sr_meta_opt_handler(struct sr_discipline *sd, struct sr_meta_opt_hdr *om)
 }
 
 void
-sr_meta_save_callback(void *xsd)
+sr_meta_save_callback(void *arg)
 {
-	struct sr_discipline	*sd = xsd;
-	int			s;
+	struct sr_discipline *sd = arg;
+#ifdef MPSTORAGE
+	u_int changes;
 
-	s = splbio();
+	KERNEL_ASSERT_LOCKED();
+	for (;;) {
+		mtx_enter(&sd->sd_io_mtx);
+		changes = sd->sd_meta_changes;
+		mtx_leave(&sd->sd_io_mtx);
+		if (sr_meta_save(sd, SR_META_DIRTY))
+			printf("%s: save metadata failed\n", DEVNAME(sd->sd_sc));
+		mtx_enter(&sd->sd_io_mtx);
+		if (changes == sd->sd_meta_changes) {
+			sd->sd_must_flush = 0;
+			wakeup(&sd->sd_sync);
+			mtx_leave(&sd->sd_io_mtx);
+			break;
+		}
+		mtx_leave(&sd->sd_io_mtx);
+	}
+#else
+	int s = splbio();
 
 	if (sr_meta_save(sd, SR_META_DIRTY))
 		printf("%s: save metadata failed\n", DEVNAME(sd->sd_sc));
-
 	sd->sd_must_flush = 0;
 	splx(s);
+#endif
 }
 
 int
 sr_meta_save(struct sr_discipline *sd, u_int32_t flags)
+{
+	int error;
+
+#ifdef MPSTORAGE
+	rw_enter_write(&sd->sd_meta_lock);
+#endif
+	error = sr_meta_save_impl(sd, flags);
+#ifdef MPSTORAGE
+	rw_exit_write(&sd->sd_meta_lock);
+#endif
+	return (error);
+}
+
+static int
+sr_meta_save_impl(struct sr_discipline *sd, u_int32_t flags)
 {
 	struct sr_softc		*sc = sd->sd_sc;
 	struct sr_metadata	*sm = sd->sd_meta, *m;
@@ -665,6 +810,9 @@ sr_meta_save(struct sr_discipline *sd, u_int32_t flags)
 
 	/* from here on out metadata is updated */
 restart:
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
 	sm->ssd_ondisk++;
 	sm->ssd_meta_flags = flags;
 	memcpy(m, sm, sizeof(*m));
@@ -676,6 +824,10 @@ restart:
 		memcpy(cm, &src->src_meta, sizeof(*cm));
 		cm++;
 	}
+
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 
 	/* Optional metadata. */
 	omh = (struct sr_meta_opt_hdr *)(cm);
@@ -695,7 +847,7 @@ restart:
 		src = sd->sd_vol.sv_chunks[i];
 
 		/* skip disks that are offline */
-		if (src->src_meta.scm_status == BIOC_SDOFFLINE)
+		if (sr_chunk_state(sd, i) == BIOC_SDOFFLINE)
 			continue;
 
 		/* calculate metadata checksum for correct chunk */
@@ -720,8 +872,18 @@ restart:
 			printf("%s: could not write metadata to %s\n",
 			    DEVNAME(sc), src->src_devname);
 			/* restart the meta write */
+#ifdef MPSTORAGE
+			if (sd->sd_set_chunk_state != NULL)
+				sd->sd_set_chunk_state(sd, i, BIOC_SDOFFLINE);
+			else {
+				mtx_enter(&sd->sd_io_mtx);
+				src->src_meta.scm_status = BIOC_SDOFFLINE;
+				mtx_leave(&sd->sd_io_mtx);
+			}
+#else
 			src->src_meta.scm_status = BIOC_SDOFFLINE;
 			/* XXX recalculate volume status */
+#endif
 			goto restart;
 		}
 	}
@@ -1896,6 +2058,479 @@ sr_error(struct sr_softc *sc, const char *fmt, ...)
 	va_end(ap);
 }
 
+#ifdef MPSTORAGE
+static struct scsi_xfer *
+sr_wu_xs(void *cookie, void *arg)
+{
+	struct sr_workunit *wu = arg;
+
+	KASSERT(wu->swu_dis == cookie);
+	return (&wu->swu_xfer);
+}
+
+static void
+sr_wu_task(void *arg)
+{
+	struct sr_workunit *wu = arg;
+	struct sr_discipline *sd = wu->swu_dis;
+	void (*run)(struct sr_workunit *);
+
+	mtx_enter(&sd->sd_io_mtx);
+	run = wu->swu_run;
+	KASSERT(run != NULL);
+	wu->swu_run = NULL;
+	mtx_leave(&sd->sd_io_mtx);
+	run(wu);
+
+	/* run can return the workunit to its pool. */
+}
+
+static void
+sr_wu_schedule_locked(struct sr_workunit *wu,
+    void (*run)(struct sr_workunit *))
+{
+	struct sr_discipline *sd = wu->swu_dis;
+	int queued;
+
+	MUTEX_ASSERT_LOCKED(&sd->sd_io_mtx);
+	KASSERT(wu->swu_run == NULL);
+
+	wu->swu_run = run;
+	queued = task_add(sd->sd_taskq, &wu->swu_task);
+	KASSERT(queued);
+	(void)queued;
+}
+
+void
+sr_wu_schedule(struct sr_workunit *wu,
+    void (*run)(struct sr_workunit *))
+{
+	struct sr_discipline *sd = wu->swu_dis;
+
+	mtx_enter(&sd->sd_io_mtx);
+	sr_wu_schedule_locked(wu, run);
+	mtx_leave(&sd->sd_io_mtx);
+}
+
+static int
+sr_wu_overlap(struct sr_discipline *sd, struct sr_workunit *wu)
+{
+	struct sr_workunit *other;
+
+	MUTEX_ASSERT_LOCKED(&sd->sd_io_mtx);
+
+	TAILQ_FOREACH(other, &sd->sd_wu_ranges, swu_range_link) {
+		if (wu->swu_range_start <= other->swu_range_end &&
+		    other->swu_range_start <= wu->swu_range_end)
+			return (1);
+	}
+
+	/* An overlapping waiter cannot be overtaken by a later request. */
+	TAILQ_FOREACH(other, &sd->sd_wu_waitq, swu_wait_link) {
+		if (other == wu)
+			break;
+		if (ISSET(other->swu_mpflags, SR_WUM_WAIT_FLUSH))
+			continue;
+		if (wu->swu_range_start <= other->swu_range_end &&
+		    other->swu_range_start <= wu->swu_range_end)
+			return (1);
+	}
+	return (0);
+}
+
+/* The final workunit keeps the range across its internal read/write chain. */
+static int
+sr_wu_admit(struct sr_workunit *entry,
+    void (*start)(struct sr_workunit *))
+{
+	struct sr_discipline *sd = entry->swu_dis;
+	struct sr_workunit *wu = entry->swu_range_root;
+
+	if (wu == NULL)
+		wu = entry->swu_range_root = entry;
+	mtx_enter(&sd->sd_io_mtx);
+	if (ISSET(wu->swu_mpflags, SR_WUM_RANGE)) {
+		mtx_leave(&sd->sd_io_mtx);
+		return (1);
+	}
+	KASSERT(!ISSET(wu->swu_mpflags, SR_WUM_WAIT_RANGE | SR_WUM_WAIT_FLUSH));
+	wu->swu_start = entry;
+	wu->swu_start_fn = start;
+	if (sd->sd_sync && !ISSET(wu->swu_mpflags, SR_WUM_ADMITTED)) {
+		SET(wu->swu_mpflags, SR_WUM_WAIT_FLUSH);
+		TAILQ_INSERT_TAIL(&sd->sd_wu_waitq, wu, swu_wait_link);
+		mtx_leave(&sd->sd_io_mtx);
+		return (0);
+	}
+	if (!ISSET(wu->swu_mpflags, SR_WUM_ADMITTED)) {
+		SET(wu->swu_mpflags, SR_WUM_ADMITTED);
+		sd->sd_active++;
+	}
+	if (sr_wu_overlap(sd, wu)) {
+		SET(wu->swu_mpflags, SR_WUM_WAIT_RANGE);
+		TAILQ_INSERT_TAIL(&sd->sd_wu_waitq, wu, swu_wait_link);
+		sd->sd_wu_collisions++;
+		mtx_leave(&sd->sd_io_mtx);
+		return (0);
+	}
+	SET(wu->swu_mpflags, SR_WUM_RANGE);
+	TAILQ_INSERT_TAIL(&sd->sd_wu_ranges, wu, swu_range_link);
+	mtx_leave(&sd->sd_io_mtx);
+	return (1);
+}
+
+static void
+sr_wu_start_waiters(struct sr_discipline *sd)
+{
+	struct sr_workunit *wu, *next;
+
+	MUTEX_ASSERT_LOCKED(&sd->sd_io_mtx);
+
+	TAILQ_FOREACH_SAFE(wu, &sd->sd_wu_waitq, swu_wait_link, next) {
+		if (ISSET(wu->swu_mpflags, SR_WUM_WAIT_FLUSH)) {
+			if (sd->sd_sync)
+				continue;
+			CLR(wu->swu_mpflags, SR_WUM_WAIT_FLUSH);
+			SET(wu->swu_mpflags, SR_WUM_ADMITTED);
+			sd->sd_active++;
+			TAILQ_REMOVE(&sd->sd_wu_waitq, wu, swu_wait_link);
+			sr_wu_schedule_locked(wu->swu_start, wu->swu_start_fn);
+			continue;
+		}
+		if (sr_wu_overlap(sd, wu))
+			continue;
+		TAILQ_REMOVE(&sd->sd_wu_waitq, wu, swu_wait_link);
+		CLR(wu->swu_mpflags, SR_WUM_WAIT_RANGE);
+		SET(wu->swu_mpflags, SR_WUM_RANGE);
+		TAILQ_INSERT_TAIL(&sd->sd_wu_ranges, wu, swu_range_link);
+		sr_wu_schedule_locked(wu->swu_start, wu->swu_start_fn);
+	}
+}
+
+static void
+sr_scsi_rw_task(struct sr_workunit *wu)
+{
+	struct sr_discipline *sd = wu->swu_dis;
+	daddr_t blkno, row;
+
+	if (sr_validate_io(wu, &blkno, "sr_scsi_rw_task")) {
+		wu->swu_xs->error = XS_DRIVER_STUFFUP;
+		sr_wu_finish(wu);
+		return;
+	}
+	wu->swu_range_start = wu->swu_blk_start;
+	wu->swu_range_end = wu->swu_blk_end;
+	if (sd->sd_type == SR_MD_RAID5 || sd->sd_type == SR_MD_RAID6) {
+		row = (sd->sd_meta->ssdi.ssd_strip_size >> DEV_BSHIFT) *
+		    (sd->sd_meta->ssdi.ssd_chunk_no -
+		    (sd->sd_type == SR_MD_RAID5 ? 1 : 2));
+		wu->swu_range_start = (wu->swu_range_start / row) * row;
+		wu->swu_range_end = (wu->swu_range_end / row + 1) * row - 1;
+	}
+	wu->swu_range_root = wu;
+	if (sr_wu_admit(wu, sr_scsi_execute))
+		sr_scsi_execute(wu);
+}
+
+static void
+sr_scsi_reject(struct sr_workunit *wu)
+{
+	wu->swu_xs->error = XS_DRIVER_STUFFUP;
+	sr_wu_finish(wu);
+}
+
+static void
+sr_scsi_control_task(void *arg)
+{
+	struct sr_workunit *wu = arg;
+
+	KERNEL_ASSERT_LOCKED();
+	sr_scsi_execute(wu);
+}
+
+static void
+sr_ccb_task(void *arg)
+{
+	struct sr_ccb *ccb = arg;
+	struct sr_discipline *sd = ccb->ccb_dis;
+	int s;
+
+	s = splbio();
+	sd->sd_scsi_intr(&ccb->ccb_buf);
+	splx(s);
+}
+
+static void
+sr_ccb_intr(struct buf *bp)
+{
+	struct sr_ccb *ccb = (struct sr_ccb *)bp;
+	int queued;
+
+	queued = task_add(ccb->ccb_dis->sd_taskq, &ccb->ccb_task);
+	KASSERT(queued);
+	(void)queued;
+}
+
+static void
+sr_ccb_release_member(struct sr_ccb *ccb)
+{
+	struct sr_discipline *sd = ccb->ccb_dis;
+	struct sr_chunk *chunk = ccb->ccb_chunk;
+
+	if (chunk == NULL)
+		return;
+	mtx_enter(&sd->sd_io_mtx);
+	KASSERT(chunk->src_refs != 0);
+	ccb->ccb_chunk = NULL;
+	ccb->ccb_provider = NULL;
+	if (--chunk->src_refs == 0)
+		wakeup(chunk);
+	mtx_leave(&sd->sd_io_mtx);
+}
+
+static void
+sr_raid_submit(struct sr_workunit *wu)
+{
+	struct sr_discipline *sd = wu->swu_dis;
+	struct sr_ccb *ccb;
+	struct sr_chunk *chunk;
+	int valid, s;
+
+	KASSERT(wu->swu_cb_active == 0);
+
+	wu->swu_cb_active = 1;
+	TAILQ_FOREACH(ccb, &wu->swu_ccb, ccb_link) {
+		chunk = ccb->ccb_chunk;
+		mtx_enter(&sd->sd_io_mtx);
+		valid = chunk != NULL &&
+		    chunk->src_generation == ccb->ccb_generation &&
+		    chunk->src_vn == ccb->ccb_buf.b_vp &&
+		    chunk->src_meta.scm_status != BIOC_SDOFFLINE;
+		mtx_leave(&sd->sd_io_mtx);
+		KASSERT(!ccb->ccb_submitted);
+		ccb->ccb_submitted = 1;
+		if (!ISSET(ccb->ccb_buf.b_flags, B_READ))
+			vstartio(ccb->ccb_buf.b_vp);
+		if (valid && ccb->ccb_child.bc_active) {
+			bio_child_submit(&ccb->ccb_child);
+			continue;
+		}
+		if (ccb->ccb_child.bc_active)
+			bio_child_cancel(&ccb->ccb_child);
+		KERNEL_LOCK();
+		if (valid) {
+			VOP_STRATEGY(ccb->ccb_buf.b_vp, &ccb->ccb_buf);
+		} else {
+			ccb->ccb_buf.b_error = ENXIO;
+			ccb->ccb_buf.b_resid = ccb->ccb_buf.b_bcount;
+			SET(ccb->ccb_buf.b_flags, B_ERROR);
+			s = splbio();
+			biodone(&ccb->ccb_buf);
+			splx(s);
+		}
+		KERNEL_UNLOCK();
+	}
+	wu->swu_cb_active = 0;
+
+	/* CCB tasks run only after this data-worker call returns. */
+}
+
+static void
+sr_schedule_ready(struct sr_workunit *wu)
+{
+	sr_schedule_wu(wu);
+}
+
+static void
+sr_wu_complete(struct sr_workunit *wu)
+{
+	sr_wu_done_callback(wu);
+}
+
+static void
+sr_wu_fail(struct sr_workunit *wu)
+{
+	struct sr_discipline *sd = wu->swu_dis;
+
+	mtx_enter(&sd->sd_io_mtx);
+	KASSERT(wu->swu_state == SR_WU_DEFERRED);
+	TAILQ_REMOVE(&sd->sd_wu_defq, wu, swu_link);
+	wu->swu_state = SR_WU_FAILED;
+	if (ISSET(wu->swu_flags, SR_WUF_REBUILD))
+		sd->sd_reb_abort = 1;
+	mtx_leave(&sd->sd_io_mtx);
+	sr_wu_release_ccbs(wu);
+	wu->swu_ios_failed = 1;
+	if (wu->swu_xs != NULL)
+		wu->swu_xs->error = XS_DRIVER_STUFFUP;
+	sr_wu_finish(wu);
+}
+
+static void
+sr_wu_restart_write(struct sr_workunit *wu)
+{
+	struct sr_discipline *sd = wu->swu_dis;
+	u_int max_retries;
+
+	/* Each failed read plan can consume another member's redundancy. */
+	max_retries = sd->sd_type == SR_MD_RAID6 ? 2 : 1;
+	if (wu->swu_xs == NULL ||
+	    !ISSET(wu->swu_xs->flags, SCSI_DATA_OUT) ||
+	    ISSET(wu->swu_flags, SR_WUF_REBUILD | SR_WUF_DISCIPLINE) ||
+	    (sd->sd_type != SR_MD_RAID5 && sd->sd_type != SR_MD_RAID6) ||
+	    wu->swu_retries >= max_retries) {
+		sr_wu_fail(wu);
+		return;
+	}
+	wu->swu_retries++;
+
+	mtx_enter(&sd->sd_io_mtx);
+	KASSERT(wu->swu_state == SR_WU_DEFERRED);
+	KASSERT(wu->swu_range_root == wu);
+	KASSERT(ISSET(wu->swu_mpflags, SR_WUM_RANGE | SR_WUM_ADMITTED) ==
+	    (SR_WUM_RANGE | SR_WUM_ADMITTED));
+	TAILQ_REMOVE(&sd->sd_wu_defq, wu, swu_link);
+	wu->swu_state = SR_WU_INPROGRESS;
+	mtx_leave(&sd->sd_io_mtx);
+
+	/*
+	 * The data worker has drained and freed the prerequisite read.
+	 * Discard its incomplete parity, keeping this transfer and range
+	 * reserved while the discipline plans against the degraded array.
+	 */
+	sr_wu_release_ccbs(wu);
+	sr_scsi_execute(wu);
+}
+#endif
+
+int
+sr_chunk_state(struct sr_discipline *sd, int chunk)
+{
+	int state;
+
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
+	state = sd->sd_vol.sv_chunks[chunk]->src_meta.scm_status;
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
+	return (state);
+}
+
+u_int
+sr_read_chunk(struct sr_discipline *sd, u_int32_t *counter)
+{
+	u_int chunk;
+
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
+	chunk = (*counter)++ % sd->sd_meta->ssdi.ssd_chunk_no;
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
+	return (chunk);
+}
+
+void
+sr_wu_defer(struct sr_workunit *read, struct sr_workunit *write)
+{
+	struct sr_discipline *sd = read->swu_dis;
+	int s;
+
+	s = splbio();
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+	read->swu_range_root = write->swu_range_root != NULL ?
+	    write->swu_range_root : write;
+	write->swu_range_root = read->swu_range_root;
+	if (!ISSET(write->swu_range_root->swu_mpflags, SR_WUM_RANGE)) {
+		write->swu_range_root->swu_range_start = write->swu_blk_start;
+		write->swu_range_root->swu_range_end = write->swu_blk_end;
+	}
+#endif
+	write->swu_state = SR_WU_DEFERRED;
+	read->swu_collider = write;
+	TAILQ_INSERT_TAIL(&sd->sd_wu_defq, write, swu_link);
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
+	splx(s);
+}
+
+void
+sr_wu_finish(struct sr_workunit *wu)
+{
+	struct sr_discipline *sd = wu->swu_dis;
+	struct scsi_xfer *xs = wu->swu_xs;
+	struct sr_workunit *collider;
+	int flags, s;
+
+	s = splbio();
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+	if (wu->swu_on_pending) {
+		TAILQ_REMOVE(&sd->sd_wu_pendq, wu, swu_link);
+		wu->swu_on_pending = 0;
+	}
+#else
+	TAILQ_REMOVE(&sd->sd_wu_pendq, wu, swu_link);
+#endif
+	collider = wu->swu_collider;
+	wu->swu_collider = NULL;
+#ifdef MPSTORAGE
+	if (ISSET(wu->swu_mpflags, SR_WUM_RANGE)) {
+		KASSERT(wu->swu_range_root == wu);
+		TAILQ_REMOVE(&sd->sd_wu_ranges, wu, swu_range_link);
+		CLR(wu->swu_mpflags, SR_WUM_RANGE);
+	}
+	if (ISSET(wu->swu_mpflags, SR_WUM_ADMITTED)) {
+		KASSERT(sd->sd_active != 0);
+		CLR(wu->swu_mpflags, SR_WUM_ADMITTED);
+		if (--sd->sd_active == 0)
+			wakeup(&sd->sd_active);
+	}
+	sr_wu_start_waiters(sd);
+	mtx_leave(&sd->sd_io_mtx);
+#endif
+
+	if (collider != NULL) {
+#ifdef MPSTORAGE
+		/* Replan the write after a failed prerequisite read. */
+		if (wu->swu_ios_failed)
+			sr_wu_schedule(collider, sr_wu_restart_write);
+		else
+			sr_raid_startwu(collider);
+#else
+		if (wu->swu_ios_failed)
+			sr_raid_recreate_wu(collider);
+		sr_raid_startwu(collider);
+#endif
+	}
+
+	flags = wu->swu_flags;
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
+	if (ISSET(flags, SR_WUF_REBUILD))
+		SET(wu->swu_flags, SR_WUF_REBUILDIOCOMP);
+	if (ISSET(flags, SR_WUF_WAKEUP))
+		wakeup(wu);
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
+
+	if (ISSET(flags, SR_WUF_DISCIPLINE))
+		sr_scsi_wu_put(sd, wu);
+	else if (!ISSET(flags, SR_WUF_REBUILD))
+		sr_scsi_done(sd, xs);
+
+	/* Completion or the rebuild waiter can now recycle wu. */
+	splx(s);
+}
+
+
 int
 sr_ccb_alloc(struct sr_discipline *sd)
 {
@@ -1917,6 +2552,10 @@ sr_ccb_alloc(struct sr_discipline *sd)
 	for (i = 0; i < sd->sd_max_wu * sd->sd_max_ccb_per_wu; i++) {
 		ccb = &sd->sd_ccb[i];
 		ccb->ccb_dis = sd;
+#ifdef MPSTORAGE
+		mtx_init(&ccb->ccb_buf.b_pgmtx, IPL_BIO);
+		task_set(&ccb->ccb_task, sr_ccb_task, ccb);
+#endif
 		sr_ccb_put(ccb);
 	}
 
@@ -1950,6 +2589,9 @@ sr_ccb_get(struct sr_discipline *sd)
 	int			s;
 
 	s = splbio();
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_wu_mtx);
+#endif
 
 	ccb = TAILQ_FIRST(&sd->sd_ccb_freeq);
 	if (ccb) {
@@ -1957,6 +2599,10 @@ sr_ccb_get(struct sr_discipline *sd)
 		ccb->ccb_state = SR_CCB_INPROGRESS;
 	}
 
+
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_wu_mtx);
+#endif
 	splx(s);
 
 	DNPRINTF(SR_D_CCB, "%s: sr_ccb_get: %p\n", DEVNAME(sd->sd_sc),
@@ -1974,7 +2620,23 @@ sr_ccb_put(struct sr_ccb *ccb)
 	DNPRINTF(SR_D_CCB, "%s: sr_ccb_put: %p\n", DEVNAME(sd->sd_sc),
 	    ccb);
 
+#ifdef MPSTORAGE
+	KASSERT(!ccb->ccb_submitted || ISSET(ccb->ccb_buf.b_flags, B_DONE));
+	bio_child_cancel(&ccb->ccb_child);
+	if (ISSET(ccb->ccb_flags, SR_CCBF_FREEBUF) &&
+	    ccb->ccb_buf.b_data != NULL) {
+		sr_block_put(sd, ccb->ccb_buf.b_data, ccb->ccb_buf.b_bcount);
+		ccb->ccb_buf.b_data = NULL;
+	}
+	if (sd->sd_type == SR_MD_RAID6 && ccb->ccb_opaque != NULL)
+		free(ccb->ccb_opaque, M_DEVBUF, 0);
+	sr_ccb_release_member(ccb);
+	ccb->ccb_submitted = 0;
+#endif
 	s = splbio();
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_wu_mtx);
+#endif
 
 	ccb->ccb_wu = NULL;
 	ccb->ccb_state = SR_CCB_FREE;
@@ -1983,6 +2645,10 @@ sr_ccb_put(struct sr_ccb *ccb)
 
 	TAILQ_INSERT_TAIL(&sd->sd_ccb_freeq, ccb, ccb_link);
 
+
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_wu_mtx);
+#endif
 	splx(s);
 }
 
@@ -1992,12 +2658,32 @@ sr_ccb_rw(struct sr_discipline *sd, int chunk, daddr_t blkno,
 {
 	struct sr_chunk		*sc = sd->sd_vol.sv_chunks[chunk];
 	struct sr_ccb		*ccb = NULL;
+#ifndef MPSTORAGE
 	int			s;
+#endif
 
 	ccb = sr_ccb_get(sd);
 	if (ccb == NULL)
 		goto out;
 
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+	if (sc->src_changing || sc->src_vn == NULL) {
+		mtx_leave(&sd->sd_io_mtx);
+		sr_ccb_put(ccb);
+		return (NULL);
+	}
+	sc->src_refs++;
+	ccb->ccb_chunk = sc;
+	ccb->ccb_provider = sc->src_provider;
+	ccb->ccb_generation = sc->src_generation;
+	ccb->ccb_buf.b_dev = sc->src_dev_mm;
+	ccb->ccb_buf.b_vp = sc->src_vn;
+	mtx_leave(&sd->sd_io_mtx);
+#else
+	ccb->ccb_buf.b_dev = sc->src_dev_mm;
+	ccb->ccb_buf.b_vp = sc->src_vn;
+#endif
 	ccb->ccb_flags = ccbflags;
 	ccb->ccb_target = chunk;
 
@@ -2013,17 +2699,27 @@ sr_ccb_rw(struct sr_discipline *sd, int chunk, daddr_t blkno,
 	ccb->ccb_buf.b_resid = len;
 	ccb->ccb_buf.b_data = data;
 	ccb->ccb_buf.b_error = 0;
+#ifdef MPSTORAGE
+	ccb->ccb_buf.b_iodone = sr_ccb_intr;
+#else
 	ccb->ccb_buf.b_iodone = sd->sd_scsi_intr;
+#endif
 	ccb->ccb_buf.b_proc = curproc;
-	ccb->ccb_buf.b_dev = sc->src_dev_mm;
-	ccb->ccb_buf.b_vp = sc->src_vn;
 	ccb->ccb_buf.b_bq = NULL;
+	ccb->ccb_buf.b_io_urgent = 0;
+	ccb->ccb_buf.b_io_submit = 0;
+	ccb->ccb_buf.b_io_hw = 0;
+#ifdef MPSTORAGE
+	(void)bio_child_prepare(&ccb->ccb_child, ccb->ccb_provider,
+	    &ccb->ccb_buf);
+#else
 
 	if (!ISSET(ccb->ccb_buf.b_flags, B_READ)) {
 		s = splbio();
-		ccb->ccb_buf.b_vp->v_numoutput++;
+		vstartio(ccb->ccb_buf.b_vp);
 		splx(s);
 	}
+#endif
 
 	DNPRINTF(SR_D_DIS, "%s: %s %s ccb "
 	    "b_bcount %ld b_blkno %lld b_flags 0x%0lx b_data %p\n",
@@ -2057,7 +2753,12 @@ sr_ccb_done(struct sr_ccb *ccb)
 		DNPRINTF(SR_D_INTR, "%s: i/o error on block %lld target %d\n",
 		    DEVNAME(sc), (long long)ccb->ccb_buf.b_blkno,
 		    ccb->ccb_target);
-		if (ISSET(sd->sd_capabilities, SR_CAP_REDUNDANT))
+		if (ISSET(sd->sd_capabilities, SR_CAP_REDUNDANT)
+#ifdef MPSTORAGE
+		    && ccb->ccb_generation ==
+		    READ_ONCE(sd->sd_vol.sv_chunks[ccb->ccb_target]->src_generation)
+#endif
+		    )
 			sd->sd_set_chunk_state(sd, ccb->ccb_target,
 			    BIOC_SDOFFLINE);
 		else
@@ -2098,7 +2799,12 @@ sr_wu_alloc(struct sr_discipline *sd)
 		TAILQ_INSERT_TAIL(&sd->sd_wu, wu, swu_next);
 		TAILQ_INIT(&wu->swu_ccb);
 		wu->swu_dis = sd;
+#ifdef MPSTORAGE
+		task_set(&wu->swu_task, sr_wu_task, wu);
+		task_set(&wu->swu_control_task, sr_scsi_control_task, wu);
+#else
 		task_set(&wu->swu_task, sr_wu_done_callback, wu);
+#endif
 		sr_wu_put(sd, wu);
 	}
 
@@ -2112,6 +2818,11 @@ sr_wu_free(struct sr_discipline *sd)
 
 	DNPRINTF(SR_D_WU, "%s: sr_wu_free %p\n", DEVNAME(sd->sd_sc), sd);
 
+#ifdef MPSTORAGE
+	KASSERT(sd->sd_active == 0 && sd->sd_wu_pending == 0);
+	KASSERT(TAILQ_EMPTY(&sd->sd_wu_ranges));
+	KASSERT(TAILQ_EMPTY(&sd->sd_wu_waitq));
+#endif
 	while ((wu = TAILQ_FIRST(&sd->sd_wu_freeq)) != NULL)
 		TAILQ_REMOVE(&sd->sd_wu_freeq, wu, swu_link);
 	while ((wu = TAILQ_FIRST(&sd->sd_wu_pendq)) != NULL)
@@ -2171,6 +2882,15 @@ sr_wu_init(struct sr_discipline *sd, struct sr_workunit *wu)
 		panic("%s: sr_wu_init got active wu", DEVNAME(sd->sd_sc));
 	splx(s);
 
+#ifdef MPSTORAGE
+	KASSERT(wu->swu_run == NULL && wu->swu_mpflags == 0);
+	wu->swu_range_root = NULL;
+	wu->swu_start = NULL;
+	wu->swu_start_fn = NULL;
+	wu->swu_range_start = wu->swu_range_end = 0;
+	wu->swu_on_pending = 0;
+	wu->swu_retries = 0;
+#endif
 	wu->swu_xs = NULL;
 	wu->swu_state = SR_WU_FREE;
 	wu->swu_flags = 0;
@@ -2215,7 +2935,9 @@ sr_wu_release_ccbs(struct sr_workunit *wu)
 void
 sr_wu_done(struct sr_workunit *wu)
 {
+#if !defined(MPSTORAGE) || defined(SR_DEBUG)
 	struct sr_discipline	*sd = wu->swu_dis;
+#endif
 
 	DNPRINTF(SR_D_INTR, "%s: sr_wu_done count %d completed %d failed %d\n",
 	    DEVNAME(sd->sd_sc), wu->swu_io_count, wu->swu_ios_complete,
@@ -2224,7 +2946,11 @@ sr_wu_done(struct sr_workunit *wu)
 	if (wu->swu_ios_complete < wu->swu_io_count)
 		return;
 
+#ifdef MPSTORAGE
+	sr_wu_schedule(wu, sr_wu_complete);
+#else
 	task_add(sd->sd_taskq, &wu->swu_task);
+#endif
 }
 
 void
@@ -2233,7 +2959,9 @@ sr_wu_done_callback(void *xwu)
 	struct sr_workunit	*wu = xwu;
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct scsi_xfer	*xs = wu->swu_xs;
+#ifndef MPSTORAGE
 	struct sr_workunit	*wup;
+#endif
 	int			s;
 
 	/*
@@ -2257,6 +2985,12 @@ sr_wu_done_callback(void *xwu)
 			goto done;
 	}
 
+#ifdef MPSTORAGE
+	if (sd->sd_scsi_done)
+		sd->sd_scsi_done(wu);
+	else
+		sr_wu_finish(wu);
+#else
 	/* Remove work unit from pending queue. */
 	TAILQ_FOREACH(wup, &sd->sd_wu_pendq, swu_link)
 		if (wup == wu)
@@ -2289,6 +3023,8 @@ sr_wu_done_callback(void *xwu)
 	else if (!(wu->swu_flags & SR_WUF_REBUILD))
 		sr_scsi_done(sd, xs);
 
+#endif
+
 done:
 	splx(s);
 }
@@ -2303,9 +3039,11 @@ void
 sr_scsi_wu_put(struct sr_discipline *sd, struct sr_workunit *wu)
 {
 	scsi_io_put(&sd->sd_iopool, wu);
-
+#ifndef MPSTORAGE
 	if (sd->sd_sync && sd->sd_wu_pending == 0)
 		wakeup(sd);
+#endif
+
 }
 
 void
@@ -2316,38 +3054,80 @@ sr_scsi_done(struct sr_discipline *sd, struct scsi_xfer *xs)
 	if (xs->error == XS_NOERROR)
 		xs->resid = 0;
 
-	scsi_done(xs);
-
+#ifdef MPSTORAGE
+	if (!ISSET(xs->flags, SCSI_MPSAFE_DONE)) {
+		KERNEL_LOCK();
+		scsi_done(xs);
+		KERNEL_UNLOCK();
+	} else
+#endif
+		scsi_done(xs);
+#ifndef MPSTORAGE
 	if (sd->sd_sync && sd->sd_wu_pending == 0)
 		wakeup(sd);
+#endif
 }
 
 void
 sr_scsi_cmd(struct scsi_xfer *xs)
 {
-	struct scsi_link	*link = xs->sc_link;
-	struct sr_softc		*sc = link->bus->sb_adapter_softc;
-	struct sr_workunit	*wu = xs->io;
-	struct sr_discipline	*sd;
+	struct sr_workunit *wu = xs->io;
+	struct sr_discipline *sd = wu->swu_dis;
 
-	DNPRINTF(SR_D_CMD, "%s: sr_scsi_cmd target %d xs %p flags %#x\n",
-	    DEVNAME(sc), link->target, xs, xs->flags);
-
-	sd = sc->sc_targets[link->target];
-	if (sd == NULL)
-		panic("%s: sr_scsi_cmd NULL discipline", DEVNAME(sc));
-
-	if (sd->sd_deleted) {
-		printf("%s: %s device is being deleted, failing io\n",
-		    DEVNAME(sc), sd->sd_meta->ssd_devname);
-		goto stuffup;
-	}
-
-	/* scsi layer *can* re-send wu without calling sr_wu_put(). */
+	/* A SCSI retry can reuse its workunit without an intervening put. */
 	sr_wu_release_ccbs(wu);
 	sr_wu_init(sd, wu);
 	wu->swu_state = SR_WU_INPROGRESS;
 	wu->swu_xs = xs;
+#ifdef MPSTORAGE
+	switch (xs->cmd.opcode) {
+	case READ_COMMAND:
+	case READ_10:
+	case READ_16:
+	case WRITE_COMMAND:
+	case WRITE_10:
+	case WRITE_16:
+		mtx_enter(&sd->sd_io_mtx);
+		if (sd->sd_stopping) {
+			sr_wu_schedule_locked(wu, sr_scsi_reject);
+		} else if (sd->sd_sync) {
+			SET(wu->swu_mpflags, SR_WUM_WAIT_FLUSH);
+			wu->swu_start = wu;
+			wu->swu_start_fn = sr_scsi_rw_task;
+			TAILQ_INSERT_TAIL(&sd->sd_wu_waitq, wu, swu_wait_link);
+		} else {
+			SET(wu->swu_mpflags, SR_WUM_ADMITTED);
+			sd->sd_active++;
+			sr_wu_schedule_locked(wu, sr_scsi_rw_task);
+		}
+		mtx_leave(&sd->sd_io_mtx);
+		return;
+	default:
+		/* Probe and polled control commands retain their locked path. */
+		if (!cold && !ISSET(xs->flags, SCSI_POLL)) {
+			task_add(sd->sd_control_taskq, &wu->swu_control_task);
+			return;
+		}
+	}
+	KERNEL_LOCK();
+	sr_scsi_execute(wu);
+	KERNEL_UNLOCK();
+#else
+	sr_scsi_execute(wu);
+#endif
+}
+
+static void
+sr_scsi_execute(struct sr_workunit *wu)
+{
+	struct sr_discipline *sd = wu->swu_dis;
+#ifdef SR_DEBUG
+	struct sr_softc *sc = sd->sd_sc;
+#endif
+	struct scsi_xfer *xs = wu->swu_xs;
+
+	if (READ_ONCE(sd->sd_deleted))
+		goto stuffup;
 
 	switch (xs->cmd.opcode) {
 	case READ_COMMAND:
@@ -2414,6 +3194,9 @@ sr_scsi_cmd(struct scsi_xfer *xs)
 
 	return;
 stuffup:
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
 	if (sd->sd_scsi_sense.error_code) {
 		xs->error = XS_SENSE;
 		memcpy(&xs->sense, &sd->sd_scsi_sense, sizeof(xs->sense));
@@ -2421,8 +3204,15 @@ stuffup:
 	} else {
 		xs->error = XS_DRIVER_STUFFUP;
 	}
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 complete:
+#ifdef MPSTORAGE
+	sr_wu_finish(wu);
+#else
 	sr_scsi_done(sd, xs);
+#endif
 }
 
 int
@@ -2819,6 +3609,11 @@ sr_hotspare(struct sr_softc *sc, dev_t dev)
 	 * Add device to global hotspares list.
 	 */
 
+	if (!sr_chunk_device_ok(dev)) {
+		sr_error(sc, "UPC does not support vnd-backed softraid");
+		goto done;
+	}
+
 	sr_meta_getdevname(sc, dev, devname, sizeof(devname));
 
 	/* Make sure chunk is not already in use. */
@@ -2924,6 +3719,10 @@ sr_hotspare(struct sr_softc *sc, dev_t dev)
 
 	sd = malloc(sizeof(struct sr_discipline), M_DEVBUF, M_WAITOK | M_ZERO);
 	sd->sd_sc = sc;
+#ifdef MPSTORAGE
+	mtx_init(&sd->sd_io_mtx, IPL_BIO);
+	rw_init(&sd->sd_meta_lock, "srmeta");
+#endif
 	sd->sd_meta = sm;
 	sd->sd_meta_type = SR_META_F_NATIVE;
 	sd->sd_vol_status = BIOC_SVONLINE;
@@ -2983,6 +3782,10 @@ void
 sr_hotspare_rebuild_callback(void *xsd)
 {
 	struct sr_discipline *sd = xsd;
+#ifdef MPSTORAGE
+	if (READ_ONCE(sd->sd_stopping))
+		return;
+#endif
 	sr_hotspare_rebuild(sd);
 }
 
@@ -2992,8 +3795,10 @@ sr_hotspare_rebuild(struct sr_discipline *sd)
 	struct sr_softc		*sc = sd->sd_sc;
 	struct sr_chunk_head	*cl;
 	struct sr_chunk		*hotspare, *chunk = NULL;
+#ifndef MPSTORAGE
 	struct sr_workunit	*wu;
 	struct sr_ccb		*ccb;
+#endif
 	int			i, s, cid, busy;
 
 	/*
@@ -3036,6 +3841,11 @@ sr_hotspare_rebuild(struct sr_discipline *sd)
 		do {
 			busy = 0;
 
+#ifdef MPSTORAGE
+			mtx_enter(&sd->sd_io_mtx);
+			busy = chunk->src_refs != 0;
+			mtx_leave(&sd->sd_io_mtx);
+#else
 			s = splbio();
 			TAILQ_FOREACH(wu, &sd->sd_wu_pendq, swu_link) {
 				TAILQ_FOREACH(ccb, &wu->swu_ccb, ccb_link) {
@@ -3050,6 +3860,7 @@ sr_hotspare_rebuild(struct sr_discipline *sd)
 				}
 			}
 			splx(s);
+#endif
 
 			if (busy) {
 				tsleep_nsec(sd, PRIBIO, "sr_hotspare",
@@ -3096,6 +3907,10 @@ sr_rebuild_init(struct sr_discipline *sd, dev_t dev, int hotspare)
 	struct sr_meta_chunk	*meta;
 	struct disklabel	*label = NULL;
 	struct vnode		*vn;
+#ifdef MPSTORAGE
+	struct vnode		*old_vn;
+	struct bio_provider	*provider, *old_provider;
+#endif
 	u_int64_t		size;
 	int64_t			csize;
 	char			devname[32];
@@ -3146,6 +3961,11 @@ sr_rebuild_init(struct sr_discipline *sd, dev_t dev, int hotspare)
 	}
 	if (csize == 0) {
 		sr_error(sc, "no online chunks available for rebuild");
+		goto done;
+	}
+
+	if (!sr_chunk_device_ok(dev)) {
+		sr_error(sc, "UPC does not support vnd-backed softraid");
 		goto done;
 	}
 
@@ -3218,6 +4038,20 @@ sr_rebuild_init(struct sr_discipline *sd, dev_t dev, int hotspare)
 
 	open = 0; /* leave dev open from here on out */
 
+#ifdef MPSTORAGE
+	provider = bio_child_get(vn);
+	rw_enter_write(&sd->sd_meta_lock);
+	mtx_enter(&sd->sd_io_mtx);
+	chunk->src_changing = 1;
+	while (chunk->src_refs != 0)
+		msleep_nsec(chunk, &sd->sd_io_mtx, PRIBIO,
+		    "sr_replace", INFSLP);
+	old_provider = chunk->src_provider;
+	old_vn = chunk->src_vn;
+	chunk->src_provider = provider;
+	chunk->src_generation++;
+#endif
+
 	/* Fix up chunk. */
 	memcpy(chunk->src_duid, label->d_uid, sizeof(chunk->src_duid));
 	chunk->src_dev_mm = dev;
@@ -3236,11 +4070,28 @@ sr_rebuild_init(struct sr_discipline *sd, dev_t dev, int hotspare)
 	sr_checksum(sc, meta, &meta->scm_checksum,
 	    sizeof(struct sr_meta_chunk_invariant));
 
+#ifdef MPSTORAGE
+	chunk->src_changing = 0;
+	wakeup(chunk);
+	mtx_leave(&sd->sd_io_mtx);
+	rw_exit_write(&sd->sd_meta_lock);
+	bio_child_put(old_provider);
+	if (old_vn != NULL) {
+		vn_lock(old_vn, LK_EXCLUSIVE | LK_RETRY);
+		VOP_CLOSE(old_vn, FREAD | FWRITE, NOCRED, curproc);
+		vput(old_vn);
+	}
+#endif
+
 	sd->sd_set_chunk_state(sd, cid, BIOC_SDREBUILD);
 
 	if (sr_meta_save(sd, SR_META_DIRTY)) {
 		sr_error(sc, "could not save metadata to %s", devname);
+#ifdef MPSTORAGE
+		sd->sd_set_chunk_state(sd, cid, BIOC_SDOFFLINE);
+#else
 		open = 1;
+#endif
 		goto done;
 	}
 
@@ -3248,7 +4099,7 @@ sr_rebuild_init(struct sr_discipline *sd, dev_t dev, int hotspare)
 	    sd->sd_meta->ssd_devname, devname);
 
 	sd->sd_reb_abort = 0;
-	kthread_create_deferred(sr_rebuild_start, sd);
+	sr_rebuild_queue(sd);
 
 	rv = 0;
 done:
@@ -3336,7 +4187,20 @@ sr_ioctl_createraid(struct sr_softc *sc, struct bioc_createraid *bc,
 	sd = malloc(sizeof(struct sr_discipline), M_DEVBUF, M_WAITOK | M_ZERO);
 	sd->sd_sc = sc;
 	SLIST_INIT(&sd->sd_meta_opt);
+#ifdef MPSTORAGE
+	mtx_init(&sd->sd_io_mtx, IPL_BIO);
+	rw_init(&sd->sd_meta_lock, "srmeta");
+	TAILQ_INIT(&sd->sd_wu_ranges);
+	TAILQ_INIT(&sd->sd_wu_waitq);
+	sd->sd_control_taskq = taskq_create("srctl", 1, IPL_BIO, 0);
+	if (sd->sd_control_taskq == NULL) {
+		sr_error(sc, "could not create control taskq");
+		goto unwind;
+	}
+	sd->sd_taskq = taskq_create("srdis", 1, IPL_BIO, TASKQ_MPSAFE);
+#else
 	sd->sd_taskq = taskq_create("srdis", 1, IPL_BIO, 0);
+#endif
 	if (sd->sd_taskq == NULL) {
 		sr_error(sc, "could not create discipline taskq");
 		goto unwind;
@@ -3499,14 +4363,27 @@ sr_ioctl_createraid(struct sr_softc *sc, struct bioc_createraid *bc,
 	if (sd->sd_capabilities & SR_CAP_SYSTEM_DISK) {
 		/* Initialise volume state. */
 		sd->sd_set_vol_state(sd);
-		if (sd->sd_vol_status == BIOC_SVOFFLINE) {
+		if (READ_ONCE(sd->sd_vol_status) == BIOC_SVOFFLINE) {
 			sr_error(sc, "%s is offline, will not be brought "
 			    "online", sd->sd_meta->ssd_devname);
 			goto unwind;
 		}
 
 		/* Setup SCSI iopool. */
+#ifdef MPSTORAGE
+		scsi_iopool_init_mpsafe(&sd->sd_iopool, sd, sr_wu_get, sr_wu_put);
+		sd->sd_iopool.io_xs = sr_wu_xs;
+		sd->sd_iopool.flags |= SCSI_IOPOOL_MPSAFE_SUBMIT |
+		    SCSI_IOPOOL_MAPPED_BIO | SCSI_IOPOOL_NODUMP;
+		/* Software queues never inherit leaf or acyclic reserve status. */
+		for (i = 0; i < sd->sd_meta->ssdi.ssd_chunk_no; i++) {
+			ch_entry = sd->sd_vol.sv_chunks[i];
+			if (ch_entry->src_vn != NULL)
+				ch_entry->src_provider = bio_child_get(ch_entry->src_vn);
+		}
+#else
 		scsi_iopool_init(&sd->sd_iopool, sd, sr_wu_get, sr_wu_put);
+#endif
 
 		/*
 		 * All checks passed - return ENXIO if volume cannot be created.
@@ -3594,7 +4471,7 @@ sr_ioctl_createraid(struct sr_softc *sc, struct bioc_createraid *bc,
 	rv = sr_meta_save(sd, SR_META_DIRTY);
 
 	if (sd->sd_vol_status == BIOC_SVREBUILD)
-		kthread_create_deferred(sr_rebuild_start, sd);
+		sr_rebuild_queue(sd);
 
 	sd->sd_ready = 1;
 
@@ -3825,6 +4702,11 @@ sr_chunks_unwind(struct sr_softc *sc, struct sr_chunk_head *cl)
 
 		DNPRINTF(SR_D_IOCTL, "%s: sr_chunks_unwind closing: %s\n",
 		    DEVNAME(sc), ch_entry->src_devname);
+#ifdef MPSTORAGE
+		KASSERT(ch_entry->src_refs == 0);
+		bio_child_put(ch_entry->src_provider);
+		ch_entry->src_provider = NULL;
+#endif
 		if (ch_entry->src_vn) {
 			/*
 			 * XXX - explicitly lock the vnode until we can resolve
@@ -3857,6 +4739,12 @@ sr_discipline_free(struct sr_discipline *sd)
 	DNPRINTF(SR_D_DIS, "%s: sr_discipline_free %s\n",
 	    DEVNAME(sc),
 	    sd->sd_meta ? sd->sd_meta->ssd_devname : "nodev");
+	/*
+	 * An early create failure can leave the discipline without an
+	 * initialized SCSI I/O pool.
+	 */
+	if (timeout_initialized(&sd->sd_iopool.retry_tmo))
+		scsi_iopool_destroy(&sd->sd_iopool);
 	if (sd->sd_free_resources)
 		sd->sd_free_resources(sd);
 	free(sd->sd_vol.sv_chunks, M_DEVBUF, 0);
@@ -3890,7 +4778,10 @@ void
 sr_discipline_shutdown(struct sr_discipline *sd, int meta_save, int dying)
 {
 	struct sr_softc		*sc;
-	int			ret, s;
+	int			s;
+#ifndef MPSTORAGE
+	int			ret;
+#endif
 
 	if (!sd)
 		return;
@@ -3899,6 +4790,15 @@ sr_discipline_shutdown(struct sr_discipline *sd, int meta_save, int dying)
 	DNPRINTF(SR_D_DIS, "%s: sr_discipline_shutdown %s\n", DEVNAME(sc),
 	    sd->sd_meta ? sd->sd_meta->ssd_devname : "nodev");
 
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+	sd->sd_stopping = 1;
+	sd->sd_reb_abort = 1;
+	while (sd->sd_reb_active)
+		msleep_nsec(&sd->sd_reb_active, &sd->sd_io_mtx, PWAIT,
+		    "sr_rebuild", INFSLP);
+	mtx_leave(&sd->sd_io_mtx);
+#else
 	/* If rebuilding, abort rebuild and drain I/O. */
 	if (sd->sd_reb_active) {
 		sd->sd_reb_abort = 1;
@@ -3906,6 +4806,30 @@ sr_discipline_shutdown(struct sr_discipline *sd, int meta_save, int dying)
 			tsleep_nsec(sd, PWAIT, "sr_shutdown", MSEC_TO_NSEC(1));
 	}
 
+#endif
+
+#ifdef MPSTORAGE
+	/* Stop new work, then wait for dependencies and callbacks to finish. */
+	mtx_enter(&sd->sd_io_mtx);
+	sd->sd_stopping = 1;
+	sd->sd_ready = 0;
+	while (sd->sd_sync)
+		msleep_nsec(&sd->sd_sync, &sd->sd_io_mtx, PRIBIO,
+		    "sr_stop", INFSLP);
+	sr_wu_start_waiters(sd);
+	while (sd->sd_active != 0)
+		msleep_nsec(&sd->sd_active, &sd->sd_io_mtx, PRIBIO,
+		    "sr_stop", INFSLP);
+	mtx_leave(&sd->sd_io_mtx);
+#endif
+
+#ifdef MPSTORAGE
+	/* A queued dirty-metadata task must precede the final clean write. */
+	if (!cold && sd->sd_taskq != NULL)
+		taskq_barrier(sd->sd_taskq);
+	if (!cold && sd->sd_control_taskq != NULL)
+		taskq_barrier(sd->sd_control_taskq);
+#endif
 	if (meta_save)
 		sr_meta_save(sd, 0);
 
@@ -3913,6 +4837,7 @@ sr_discipline_shutdown(struct sr_discipline *sd, int meta_save, int dying)
 
 	sd->sd_ready = 0;
 
+#ifndef MPSTORAGE
 	/* make sure there isn't a sync pending and yield */
 	wakeup(sd);
 	while (sd->sd_sync || sd->sd_must_flush) {
@@ -3921,8 +4846,16 @@ sr_discipline_shutdown(struct sr_discipline *sd, int meta_save, int dying)
 		if (ret == EWOULDBLOCK)
 			break;
 	}
+#endif
 	if (dying == -1) {
+#ifdef MPSTORAGE
+		mtx_enter(&sd->sd_io_mtx);
+		sd->sd_stopping = 0;
 		sd->sd_ready = 1;
+		mtx_leave(&sd->sd_io_mtx);
+#else
+		sd->sd_ready = 1;
+#endif
 		splx(s);
 		return;
 	}
@@ -3935,10 +4868,18 @@ sr_discipline_shutdown(struct sr_discipline *sd, int meta_save, int dying)
 		scsi_detach_lun(sc->sc_scsibus, sd->sd_target, 0,
 		    dying ? 0 : DETACH_FORCE);
 
-	sr_chunks_unwind(sc, &sd->sd_vol.sv_chunk_list);
-
-	if (sd->sd_taskq)
+#ifdef MPSTORAGE
+	if (sd->sd_control_taskq != NULL) {
+		taskq_destroy(sd->sd_control_taskq);
+		sd->sd_control_taskq = NULL;
+	}
+#endif
+	if (sd->sd_taskq != NULL) {
 		taskq_destroy(sd->sd_taskq);
+		sd->sd_taskq = NULL;
+	}
+
+	sr_chunks_unwind(sc, &sd->sd_vol.sv_chunk_list);
 
 	sr_discipline_free(sd);
 
@@ -4086,24 +5027,37 @@ sr_raid_tur(struct sr_workunit *wu)
 {
 	struct sr_discipline	*sd = wu->swu_dis;
 
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
+
 	DNPRINTF(SR_D_DIS, "%s: sr_raid_tur\n", DEVNAME(sd->sd_sc));
 
-	if (sd->sd_vol_status == BIOC_SVOFFLINE) {
+	if (READ_ONCE(sd->sd_vol_status) == BIOC_SVOFFLINE) {
 		sd->sd_scsi_sense.error_code = SSD_ERRCODE_CURRENT;
 		sd->sd_scsi_sense.flags = SKEY_NOT_READY;
 		sd->sd_scsi_sense.add_sense_code = 0x04;
 		sd->sd_scsi_sense.add_sense_code_qual = 0x11;
 		sd->sd_scsi_sense.extra_len = 4;
+#ifdef MPSTORAGE
+		mtx_leave(&sd->sd_io_mtx);
+#endif
 		return (1);
-	} else if (sd->sd_vol_status == BIOC_SVINVALID) {
+	} else if (READ_ONCE(sd->sd_vol_status) == BIOC_SVINVALID) {
 		sd->sd_scsi_sense.error_code = SSD_ERRCODE_CURRENT;
 		sd->sd_scsi_sense.flags = SKEY_HARDWARE_ERROR;
 		sd->sd_scsi_sense.add_sense_code = 0x05;
 		sd->sd_scsi_sense.add_sense_code_qual = 0x00;
 		sd->sd_scsi_sense.extra_len = 4;
+#ifdef MPSTORAGE
+		mtx_leave(&sd->sd_io_mtx);
+#endif
 		return (1);
 	}
 
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 	return (0);
 }
 
@@ -4112,6 +5066,10 @@ sr_raid_request_sense(struct sr_workunit *wu)
 {
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct scsi_xfer	*xs = wu->swu_xs;
+
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
 
 	DNPRINTF(SR_D_DIS, "%s: sr_raid_request_sense\n",
 	    DEVNAME(sd->sd_sc));
@@ -4122,6 +5080,9 @@ sr_raid_request_sense(struct sr_workunit *wu)
 	/* clear sense data */
 	bzero(&sd->sd_scsi_sense, sizeof(sd->sd_scsi_sense));
 
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 	return (0);
 }
 
@@ -4148,6 +5109,62 @@ int
 sr_raid_sync(struct sr_workunit *wu)
 {
 	struct sr_discipline	*sd = wu->swu_dis;
+#ifdef MPSTORAGE
+	struct sr_chunk *chunk;
+	struct bio_provider *provider;
+	struct vnode *vp;
+	int i, error, force = 1, rv = 0;
+
+	KERNEL_ASSERT_LOCKED();
+	mtx_enter(&sd->sd_io_mtx);
+	while (sd->sd_sync)
+		msleep_nsec(&sd->sd_sync, &sd->sd_io_mtx, PRIBIO,
+		    "sr_sync", INFSLP);
+	sd->sd_sync = 1;
+	/* Accepted requests include queued transforms and overlap waiters. */
+	while (sd->sd_active != 0)
+		msleep_nsec(&sd->sd_active, &sd->sd_io_mtx, PRIBIO,
+		    "sr_drain", INFSLP);
+	mtx_leave(&sd->sd_io_mtx);
+
+	for (i = 0; i < sd->sd_meta->ssdi.ssd_chunk_no; i++) {
+		mtx_enter(&sd->sd_io_mtx);
+		chunk = sd->sd_vol.sv_chunks[i];
+		while (chunk->src_changing)
+			msleep_nsec(chunk, &sd->sd_io_mtx, PRIBIO,
+			    "sr_member", INFSLP);
+		if (chunk->src_vn == NULL ||
+		    chunk->src_meta.scm_status == BIOC_SDOFFLINE) {
+			mtx_leave(&sd->sd_io_mtx);
+			continue;
+		}
+		chunk->src_refs++;
+		provider = chunk->src_provider;
+		vp = chunk->src_vn;
+		mtx_leave(&sd->sd_io_mtx);
+
+		if (provider != NULL && provider->bp_ops->bpo_sync != NULL)
+			error = provider->bp_ops->bpo_sync(provider->bp_cookie);
+		else
+			error = VOP_IOCTL(vp, DIOCCACHESYNC, (caddr_t)&force,
+			    FWRITE, NOCRED, curproc);
+		if (error != 0)
+			rv = 1;
+
+		mtx_enter(&sd->sd_io_mtx);
+		KASSERT(chunk->src_refs != 0);
+		if (--chunk->src_refs == 0)
+			wakeup(chunk);
+		mtx_leave(&sd->sd_io_mtx);
+	}
+
+	mtx_enter(&sd->sd_io_mtx);
+	sd->sd_sync = 0;
+	sr_wu_start_waiters(sd);
+	wakeup(&sd->sd_sync);
+	mtx_leave(&sd->sd_io_mtx);
+	return (rv);
+#else
 	int			s, ret, rv = 0, ios;
 
 	DNPRINTF(SR_D_DIS, "%s: sr_raid_sync\n", DEVNAME(sd->sd_sc));
@@ -4172,6 +5189,7 @@ sr_raid_sync(struct sr_workunit *wu)
 	wakeup(&sd->sd_sync);
 
 	return (rv);
+#endif
 }
 
 void
@@ -4197,10 +5215,24 @@ sr_raid_intr(struct buf *bp)
 void
 sr_schedule_wu(struct sr_workunit *wu)
 {
+#ifndef MPSTORAGE
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct sr_workunit	*wup;
 	int			s;
+#endif
 
+#ifdef MPSTORAGE
+	if (wu->swu_state == SR_WU_CONSTRUCT || wu->swu_state == SR_WU_REQUEUE)
+		return;
+	if (wu->swu_range_root == NULL) {
+		wu->swu_range_root = wu;
+		wu->swu_range_start = wu->swu_blk_start;
+		wu->swu_range_end = wu->swu_blk_end;
+	}
+	if (sr_wu_admit(wu, sr_schedule_ready))
+		sr_raid_startwu(wu);
+	return;
+#else
 	DNPRINTF(SR_D_WU, "sr_schedule_wu: schedule wu %p state %i "
 	    "flags 0x%x\n", wu, wu->swu_state, wu->swu_flags);
 
@@ -4247,14 +5279,30 @@ start:
 
 queued:
 	splx(s);
+#endif
 }
 
 void
 sr_raid_startwu(struct sr_workunit *wu)
 {
 	struct sr_discipline	*sd = wu->swu_dis;
+#ifndef MPSTORAGE
 	struct sr_ccb		*ccb;
+#endif
 
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+	if (wu->swu_state == SR_WU_DEFERRED) {
+		TAILQ_REMOVE(&sd->sd_wu_defq, wu, swu_link);
+		wu->swu_state = SR_WU_INPROGRESS;
+	}
+	if (!wu->swu_on_pending) {
+		TAILQ_INSERT_TAIL(&sd->sd_wu_pendq, wu, swu_link);
+		wu->swu_on_pending = 1;
+	}
+	sr_wu_schedule_locked(wu, sr_raid_submit);
+	mtx_leave(&sd->sd_io_mtx);
+#else
 	DNPRINTF(SR_D_WU, "sr_raid_startwu: start wu %p\n", wu);
 
 	splassert(IPL_BIO);
@@ -4276,6 +5324,7 @@ sr_raid_startwu(struct sr_workunit *wu)
 		VOP_STRATEGY(ccb->ccb_buf.b_vp, &ccb->ccb_buf);
 
 	wu->swu_cb_active = 0;
+#endif
 }
 
 void
@@ -4333,6 +5382,9 @@ sr_set_chunk_state(struct sr_discipline *sd, int c, int new_state)
 
 	/* ok to go to splbio since this only happens in error path */
 	s = splbio();
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
 	old_state = sd->sd_vol.sv_chunks[c]->src_meta.scm_status;
 
 	/* multiple IOs to the same chunk that fail will come through here */
@@ -4352,6 +5404,9 @@ sr_set_chunk_state(struct sr_discipline *sd, int c, int new_state)
 
 	default:
 die:
+#ifdef MPSTORAGE
+		mtx_leave(&sd->sd_io_mtx);
+#endif
 		splx(s); /* XXX */
 		panic("%s: %s: %s: invalid chunk state transition %d -> %d",
 		    DEVNAME(sd->sd_sc),
@@ -4365,8 +5420,16 @@ die:
 	sd->sd_set_vol_state(sd);
 
 	sd->sd_must_flush = 1;
+#ifdef MPSTORAGE
+	sd->sd_meta_changes++;
+	task_add(sd->sd_control_taskq, &sd->sd_meta_save_task);
+#else
 	task_add(systq, &sd->sd_meta_save_task);
+#endif
 done:
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 	splx(s);
 }
 
@@ -4595,7 +5658,7 @@ sr_validate_io(struct sr_workunit *wu, daddr_t *blkno, char *func)
 	if (sd->sd_meta->ssd_data_blkno == 0)
 		panic("invalid data blkno");
 
-	if (sd->sd_vol_status == BIOC_SVOFFLINE) {
+	if (READ_ONCE(sd->sd_vol_status) == BIOC_SVOFFLINE) {
 		DNPRINTF(SR_D_DIS, "%s: %s device offline\n",
 		    DEVNAME(sd->sd_sc), func);
 		goto bad;
@@ -4630,18 +5693,41 @@ sr_validate_io(struct sr_workunit *wu, daddr_t *blkno, char *func)
 		    DEVNAME(sd->sd_sc), func, (long long)wu->swu_blk_start,
 		    (long long)wu->swu_blk_end, xs->datalen);
 
+#ifdef MPSTORAGE
+		mtx_enter(&sd->sd_io_mtx);
+#endif
 		sd->sd_scsi_sense.error_code = SSD_ERRCODE_CURRENT |
 		    SSD_ERRCODE_VALID;
 		sd->sd_scsi_sense.flags = SKEY_ILLEGAL_REQUEST;
 		sd->sd_scsi_sense.add_sense_code = 0x21;
 		sd->sd_scsi_sense.add_sense_code_qual = 0x00;
 		sd->sd_scsi_sense.extra_len = 4;
+#ifdef MPSTORAGE
+		mtx_leave(&sd->sd_io_mtx);
+#endif
 		goto bad;
 	}
 
 	rv = 0;
 bad:
 	return (rv);
+}
+
+static void
+sr_rebuild_queue(struct sr_discipline *sd)
+{
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+	if (sd->sd_stopping || sd->sd_reb_active) {
+		mtx_leave(&sd->sd_io_mtx);
+		return;
+	}
+
+	/* This reference includes the deferred start and kthread creation. */
+	sd->sd_reb_active = 1;
+	mtx_leave(&sd->sd_io_mtx);
+#endif
+	kthread_create_deferred(sr_rebuild_start, sd);
 }
 
 void
@@ -4653,10 +5739,21 @@ sr_rebuild_start(void *arg)
 	DNPRINTF(SR_D_REBUILD, "%s: %s starting rebuild thread\n",
 	    DEVNAME(sd->sd_sc), sd->sd_meta->ssd_devname);
 
+#ifdef MPSTORAGE
+	if (READ_ONCE(sd->sd_stopping))
+		goto stopped;
+#endif
 	if (kthread_create(sr_rebuild_thread, sd, &sd->sd_background_proc,
-	    DEVNAME(sc)) != 0)
-		printf("%s: unable to start background operation\n",
-		    DEVNAME(sc));
+	    DEVNAME(sc)) == 0)
+		return;
+	printf("%s: unable to start background operation\n", DEVNAME(sc));
+#ifdef MPSTORAGE
+stopped:
+	mtx_enter(&sd->sd_io_mtx);
+	sd->sd_reb_active = 0;
+	wakeup(&sd->sd_reb_active);
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 }
 
 void
@@ -4667,9 +5764,18 @@ sr_rebuild_thread(void *arg)
 	DNPRINTF(SR_D_REBUILD, "%s: %s rebuild thread started\n",
 	    DEVNAME(sd->sd_sc), sd->sd_meta->ssd_devname);
 
+#ifndef MPSTORAGE
 	sd->sd_reb_active = 1;
+#endif
 	sd->sd_rebuild(sd);
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
 	sd->sd_reb_active = 0;
+#ifdef MPSTORAGE
+	wakeup(&sd->sd_reb_active);
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 
 	kthread_exit(0);
 }
@@ -4684,7 +5790,7 @@ sr_rebuild(struct sr_discipline *sd)
 	struct sr_workunit	*wu_r = NULL, *wu_w = NULL;
 	struct scsi_xfer	xs_r, xs_w;
 	struct scsi_rw_16	*cr, *cw;
-	int			c, s, slept, percent = 0, old_percent = -1;
+	int			c, slept, percent = 0, old_percent = -1;
 	u_int8_t		*buf;
 
 	sec_size = sd->sd_meta->ssdi.ssd_secsize;
@@ -4775,11 +5881,7 @@ sr_rebuild(struct sr_discipline *sd)
 		 * collide with the read io so that we get automatically
 		 * started when the read is done
 		 */
-		wu_w->swu_state = SR_WU_DEFERRED;
-		wu_r->swu_collider = wu_w;
-		s = splbio();
-		TAILQ_INSERT_TAIL(&sd->sd_wu_defq, wu_w, swu_link);
-		splx(s);
+		sr_wu_defer(wu_r, wu_w);
 
 		DNPRINTF(SR_D_REBUILD, "%s: %s rebuild scheduling wu_r %p\n",
 		    DEVNAME(sd->sd_sc), sd->sd_meta->ssd_devname, wu_r);
@@ -4789,13 +5891,33 @@ sr_rebuild(struct sr_discipline *sd)
 
 		/* wait for write completion */
 		slept = 0;
+#ifdef MPSTORAGE
+		mtx_enter(&sd->sd_io_mtx);
+		while ((wu_w->swu_flags & SR_WUF_REBUILDIOCOMP) == 0) {
+			msleep_nsec(wu_w, &sd->sd_io_mtx, PRIBIO,
+			    "sr_rebuild", INFSLP);
+			slept = 1;
+		}
+		mtx_leave(&sd->sd_io_mtx);
+#else
 		while ((wu_w->swu_flags & SR_WUF_REBUILDIOCOMP) == 0) {
 			tsleep_nsec(wu_w, PRIBIO, "sr_rebuild", INFSLP);
 			slept = 1;
 		}
+#endif
 		/* yield if we didn't sleep */
 		if (slept == 0)
 			tsleep_nsec(sc, PWAIT, "sr_yield", MSEC_TO_NSEC(1));
+
+#ifdef MPSTORAGE
+		if (wu_r->swu_ios_failed || wu_w->swu_ios_failed) {
+			WRITE_ONCE(sd->sd_reb_abort, 1);
+			sr_scsi_wu_put(sd, wu_r);
+			sr_scsi_wu_put(sd, wu_w);
+			wu_r = wu_w = NULL;
+			goto abort;
+		}
+#endif
 
 		sr_scsi_wu_put(sd, wu_r);
 		sr_scsi_wu_put(sd, wu_w);
@@ -4813,7 +5935,7 @@ sr_rebuild(struct sr_discipline *sd)
 			old_percent = percent;
 		}
 
-		if (sd->sd_reb_abort)
+		if (READ_ONCE(sd->sd_reb_abort))
 			goto abort;
 	}
 

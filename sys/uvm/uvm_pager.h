@@ -110,7 +110,19 @@ struct uvm_pagerops {
 #define PGO_DOACTCLUST	0x020	/* flag to mk_pcluster to include active */
 #define PGO_LOCKED	0x040	/* fault data structures are locked [get] */
 #define PGO_PDFREECLUST	0x080	/* daemon's free cluster flag [uvm_pager_put] */
+/*
+ * UPC CLEANIT/FREE scans may stop at the work bound with EAGAIN and no saved
+ * continuation. Identical large-range retries need not progress. Use
+ * bounded subranges or a synchronous flush with PGO_NOWAIT clear.
+ */
 #define PGO_NOWAIT	0x200	/* do not wait for inode lock */
+#define PGO_KEEPDIRTY	0x400	/* keep vnode pages if cleaning fails */
+#define PGO_SYNCFILE	0x800	/* finish map cleaning with vnode fsync */
+/* internal, output clears completed slots before returning */
+#define PGO_PUTSYNC	0x1000
+#ifdef UPC
+#define PGO_USER		0x2000	/* userspace fault [get only] */
+#endif
 
 /* page we are not interested in getting */
 #define PGO_DONTCARE ((struct vm_page *) -1L)	/* [get only] */

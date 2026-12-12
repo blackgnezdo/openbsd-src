@@ -79,6 +79,8 @@ struct machine_pci_chipset {
 			    int, struct cpu_info *, int (*)(void *), void *,
 			    char *);
 	void		(*pc_intr_disestablish)(void *, void *);
+	int		pc_msi_node;
+	int		(*pc_msi_affinity)(void *, pci_intr_handle_t);
 };
 
 /*
@@ -136,6 +138,11 @@ int	_pci_intr_map_msi(struct pci_attach_args *, pci_intr_handle_t *);
 int	_pci_intr_map_msivec(struct pci_attach_args *, int,
 	    pci_intr_handle_t *);
 int	_pci_intr_map_msix(struct pci_attach_args *, int, pci_intr_handle_t *);
+
+#define __HAVE_PCI_INTR_MPSAFE
+#define __HAVE_PCI_MSI_AFFINITY_FDT
+#define pci_intr_mpsafe(pc, ih)		1
+int	pci_intr_mpsafe_affinity(pci_chipset_tag_t, pci_intr_handle_t);
 
 #define __HAVE_PCI_MSIX
 

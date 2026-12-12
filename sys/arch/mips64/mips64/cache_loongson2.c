@@ -88,7 +88,7 @@ Loongson2_ConfigCache(struct cpu_info *ci)
 
 	memset(&ci->ci_l3, 0, sizeof(struct cache_info));
 
-	cache_valias_mask = ci->ci_l1inst.setsize & ~PAGE_MASK;
+	cache_valias_mask = (ci->ci_l1inst.setsize - 1) & ~PAGE_MASK;
 
 	/* should not happen as we use 16KB pages */
 	if (cache_valias_mask != 0) {

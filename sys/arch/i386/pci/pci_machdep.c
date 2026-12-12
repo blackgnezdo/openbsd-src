@@ -105,6 +105,9 @@ extern bios_pciinfo_t *bios_pciinfo;
 #include <machine/i82489reg.h>
 #include <machine/i82489var.h>
 #if NIOAPIC > 0
+#if defined(MPSTORAGE_IO) && defined(MULTIPROCESSOR)
+#include <machine/i82093reg.h>
+#endif
 #include <machine/mpbiosvar.h>
 #endif
 
@@ -789,6 +792,49 @@ pci_intr_string(pci_chipset_tag_t pc, pci_intr_handle_t ih)
 void	acpiprt_route_interrupt(int bus, int dev, int pin);
 #endif
 
+#if defined(MPSTORAGE_IO) && defined(MULTIPROCESSOR)
+int
+pci_intr_mpsafe(pci_chipset_tag_t pc, pci_intr_handle_t ih)
+{
+#if NIOAPIC > 0
+	struct ioapic_softc *sc;
+	struct mp_intr_map *map;
+	int id, pin, mode;
+#endif
+
+	if (ih.line == -1)
+		return 0;
+
+	/* pci_intr_establish() directs MSI to the primary CPU. */
+	if (ih.line == APIC_INT_VIA_MSG)
+		return 1;
+#if NIOAPIC > 0
+
+	if (!(ih.line & APIC_INT_VIA_APIC))
+		return 0;
+
+	id = APIC_IRQ_APIC(ih.line);
+	pin = APIC_IRQ_PIN(ih.line);
+	if (id == MPS_ALL_APICS && nioapics != 1)
+		return 0;
+	sc = ioapic_find(id);
+	if (sc == NULL || pin >= sc->sc_apic_sz ||
+	    ioapic_bsp_id != cpu_info_primary.ci_apicid)
+		return 0;
+
+	/* apic_set_redir() routes these modes to the primary CPU. */
+	map = sc->sc_pins[pin].ip_map;
+	if (map == NULL)
+		return 1;
+	mode = (map->redir & IOAPIC_REDLO_DEL_MASK) >>
+	    IOAPIC_REDLO_DEL_SHIFT;
+	return mode == IOAPIC_REDLO_DEL_FIXED || mode == IOAPIC_REDLO_DEL_LOPRI;
+#else
+	return 0;
+#endif
+}
+#endif
+
 extern struct intrhand *apic_intrhand[256];
 extern int apic_maxlevel[256];
 
@@ -899,6 +945,10 @@ pci_intr_disestablish(pci_chipset_tag_t pc, void *cookie)
 
 		apic_maxlevel[ih->ih_vec] = 0;
 		apic_intrhand[ih->ih_vec] = NULL;
+#if defined(MPSTORAGE_IO) && defined(MULTIPROCESSOR)
+		if (ih->ih_flags & IPL_MPSAFE)
+			intr_barrier(ih);
+#endif
 		idt_vec_free(ih->ih_vec);
 
 		evcount_detach(&ih->ih_count);

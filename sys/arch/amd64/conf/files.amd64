@@ -240,6 +240,7 @@ include "dev/gpio/files.gpio"
 include "dev/acpi/files.acpi"
 attach	acpi at bios
 file	arch/amd64/amd64/acpi_machdep.c		acpi
+file	dev/acpi/acpi_srat.c			acpi
 file	arch/amd64/amd64/acpi_wakecode.S	acpi & !small_kernel
 file	dev/acpi/acpi_x86.c			acpi & suspend & !small_kernel
 file	dev/acpi/acpi_apm.c			acpi

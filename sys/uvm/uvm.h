@@ -38,6 +38,9 @@
 #include <uvm/uvm_glue.h>
 #include <uvm/uvm_km.h>
 #include <uvm/uvm_swap.h>
+#ifdef UPC
+#include <uvm/uvm_reclaim.h>
+#endif
 
 #include <uvm/uvm_pmemrange.h>
 
@@ -45,18 +48,13 @@
  * uvm structure (vm global state: collected in one structure for ease
  * of reference...)
  *
- *  Locks used to protect struct members in this file:
- *	Q	uvm.pageqlock
+ * Locks used to protect struct members in this file:
  *	F	uvm.fpageqlock
  */
 struct uvm {
 	/* vm_page related parameters */
 
-	/* vm_page queues */
-	struct pglist page_active;	/* [Q] allocated pages, in use */
-	struct pglist page_inactive;	/* [Q] pages inactive (reclaim/free) */
-	/* Lock order: pageqlock, then fpageqlock. */
-	struct mutex pageqlock;		/* [] lock for active/inactive page q */
+	/* Lock order is the page queue node lock before uvm.fpageqlock. */
 	struct mutex fpageqlock;	/* [] lock for free page q  + pdaemon */
 	boolean_t page_init_done;	/* TRUE if uvm_page_init() finished */
 	struct uvm_pmr_control pmr_control; /* [F] pmemrange data */

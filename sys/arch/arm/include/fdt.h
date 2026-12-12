@@ -40,6 +40,7 @@ extern bus_space_tag_t fdt_cons_bs_tag;
 
 void *fdt_find_cons(const char *);
 
+#define fdt_intr_mpsafe(node, idx)	0
 #define fdt_intr_enable arm_intr_enable
 #define fdt_intr_establish arm_intr_establish_fdt
 #define fdt_intr_establish_cpu arm_intr_establish_fdt_cpu

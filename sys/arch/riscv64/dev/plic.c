@@ -157,6 +157,16 @@ plic_match(struct device *parent, void *cfdata, void *aux)
 	    OF_is_compatible(faa->fa_node, "thead,c900-plic"));
 }
 
+#ifdef MPSTORAGE_IO
+static int
+plic_check_irq(void *cookie, int *spec)
+{
+	struct plic_softc *sc = cookie;
+
+	return spec[0] > 0 && spec[0] <= sc->sc_ndev;
+}
+#endif
+
 void
 plic_attach(struct device *parent, struct device *dev, void *aux)
 {
@@ -310,6 +320,15 @@ plic_attach(struct device *parent, struct device *dev, void *aux)
 	sc->sc_intc.ic_route = plic_intr_route;
 	// sc->sc_intc.ic_cpu_enable = XXX Per-CPU Initialization?
 	sc->sc_intc.ic_barrier = plic_intr_barrier;
+#ifdef MPSTORAGE_IO
+	cpu = cpu_info_primary.ci_cpuid;
+	if (len % (2 * sizeof(*cells)) == 0 &&
+	    sc->sc_contexts[cpu].context_offset != 0 &&
+	    faa->fa_reg[0].size >= PLIC_CLAIM(sc, cpu) + sizeof(uint32_t) &&
+	    faa->fa_reg[0].size >= PLIC_ENABLE(sc, sc->sc_ndev, cpu) +
+	    sizeof(uint32_t))
+		sc->sc_intc.ic_check_irq = plic_check_irq;
+#endif
 
 	riscv_intr_register_fdt(&sc->sc_intc);
 
@@ -330,7 +349,7 @@ plic_irq_handler(void *frame)
 	pending = bus_space_read_4(sc->sc_iot, sc->sc_ioh,
 			PLIC_CLAIM(sc, cpu));
 
-	if (pending >= sc->sc_ndev) {
+	if (pending > sc->sc_ndev) {
 		printf("plic0: pending %x\n", pending);
 		return 0;
 	}
@@ -407,14 +426,16 @@ plic_intr_establish(int irqno, int level, struct cpu_info *ci,
 {
 	struct plic_softc *sc = plic;
 	struct plic_intrhand *ih;
+	struct cpu_info *old;
 	u_long sie;
 
-	if (irqno < 0 || irqno >= PLIC_MAX_IRQS)
-		panic("plic_intr_establish: bogus irqnumber %d: %s",
-		    irqno, name);
+	if (irqno <= 0 || irqno > sc->sc_ndev)
+		return NULL;
 
 	if (ci == NULL)
 		ci = &cpu_info_primary;
+	if (!CPU_IS_PRIMARY(ci))
+		return NULL;
 
 	ih = malloc(sizeof *ih, M_DEVBUF, M_WAITOK);
 	ih->ih_func = func;
@@ -425,6 +446,7 @@ plic_intr_establish(int irqno, int level, struct cpu_info *ci,
 	ih->ih_name = name;
 	ih->ih_ci = ci;
 
+	old = riscv_intr_peg(ci);
 	sie = intr_disable();
 
 	TAILQ_INSERT_TAIL(&sc->sc_isrcs[irqno].is_list, ih, ih_list);
@@ -440,6 +462,7 @@ plic_intr_establish(int irqno, int level, struct cpu_info *ci,
 	plic_calc_mask();
 
 	intr_restore(sie);
+	riscv_intr_unpeg(old);
 	return (ih);
 }
 
@@ -455,16 +478,20 @@ plic_intr_disestablish(void *cookie)
 {
 	struct plic_softc *sc = plic;
 	struct plic_intrhand *ih = cookie;
+	struct cpu_info *old;
 	int irqno = ih->ih_irq;
 	u_long sie;
 
+	old = riscv_intr_peg(ih->ih_ci);
 	sie = intr_disable();
 
 	TAILQ_REMOVE(&sc->sc_isrcs[irqno].is_list, ih, ih_list);
 	if (ih->ih_name != NULL)
 		evcount_detach(&ih->ih_count);
 
+	plic_calc_mask();
 	intr_restore(sie);
+	riscv_intr_unpeg(old);
 
 	free(ih, M_DEVBUF, 0);
 }

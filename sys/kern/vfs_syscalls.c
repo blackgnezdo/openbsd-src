@@ -47,6 +47,7 @@
 #include <sys/stat.h>
 #include <sys/lock.h>
 #include <sys/vnode.h>
+#include <sys/smr.h>
 #include <sys/mount.h>
 #include <sys/proc.h>
 #include <sys/pledge.h>
@@ -63,11 +64,12 @@
 
 static int change_dir(struct nameidata *, struct proc *);
 
-void checkdirs(struct vnode *);
+static void checkdirs(struct vnode *, struct vnode *);
 
 int copyout_statfs(struct statfs *, void *, struct proc *);
 
 int doopenat(struct proc *, int, const char *, int, mode_t, int, register_t *);
+static int getvnode_flags(struct proc *, int, struct file **, int *);
 int domknodat(struct proc *, int, const char *, mode_t, dev_t);
 int dolinkat(struct proc *, int, const char *, int, const char *, int);
 int dosymlinkat(struct proc *, const char *, int, const char *);
@@ -93,6 +95,17 @@ int dounmount_leaf(struct mount *, int, struct proc *);
  */
 
 /*
+ * The covered inode and its namespace writer interval exclude path traversal.
+ */
+static void
+mount_setcover(struct vnode *vp, struct mount *mp)
+{
+	vnode_interlock_enter(vp);
+	SMR_PTR_SET_LOCKED(&vp->v_mountedhere, mp);
+	mtx_leave(&vp->v_interlock);
+}
+
+/*
  * Mount a file system.
  */
 int
@@ -104,7 +117,7 @@ sys_mount(struct proc *p, void *v, register_t *retval)
 		syscallarg(int) flags;
 		syscallarg(void *) data;
 	} */ *uap = v;
-	struct vnode *vp;
+	struct vnode *vp, *syncvp = NULL, *newdp = NULL;
 	struct mount *mp;
 	int error, mntflag = 0;
 	char fstypename[MFSNAMELEN];
@@ -128,6 +141,7 @@ sys_mount(struct proc *p, void *v, register_t *retval)
 	 * Get vnode to be covered
 	 */
 	NDINIT(&nd, LOOKUP, FOLLOW | LOCKLEAF, UIO_SYSSPACE, fspath, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	if ((error = namei(&nd)) != 0)
 		goto fail;
 	vp = nd.ni_vp;
@@ -147,23 +161,49 @@ sys_mount(struct proc *p, void *v, register_t *retval)
 			goto fail;
 		}
 
-		mntflag = mp->mnt_flag;
-		/*
-		 * We only allow the filesystem to be reloaded if it
-		 * is currently mounted read-only.
-		 */
-		if ((flags & MNT_RELOAD) &&
-		    ((mp->mnt_flag & MNT_RDONLY) == 0)) {
-			vput(vp);
-			error = EOPNOTSUPP;	/* Needs translation */
-			goto fail;
-		}
-
 		if ((error = vfs_busy(mp, VB_READ|VB_NOWAIT)) != 0) {
 			vput(vp);
 			goto fail;
 		}
-		mp->mnt_flag |= flags & (MNT_RELOAD | MNT_UPDATE);
+		/*
+		 * A namespace reader can need the root inode. Keep the vnode
+		 * reference and mount alive but unlock the root before
+		 * waiting for existing readers and updaters.
+		 */
+		VOP_UNLOCK(vp);
+		vfs_mount_update_enter(mp);
+		error = vn_lock(vp, LK_EXCLUSIVE);
+		if (error) {
+			vfs_mount_update_leave(mp);
+			vfs_unbusy(mp);
+			vrele(vp);
+			goto fail;
+		}
+		if (vp->v_type != VDIR || (vp->v_flag & VROOT) == 0 ||
+		    vp->v_mount != mp) {
+			vput(vp);
+			vfs_mount_update_leave(mp);
+			vfs_unbusy(mp);
+			error = EINVAL;
+			goto fail;
+		}
+		mntflag = vfs_mount_flags(mp);
+		/*
+		 * Reload permission and rollback use
+		 * the latest committed policy.
+		 */
+		if ((flags & MNT_RELOAD) && (mntflag & MNT_RDONLY) == 0) {
+			vput(vp);
+			vfs_mount_update_leave(mp);
+			vfs_unbusy(mp);
+			error = EOPNOTSUPP;
+			goto fail;
+		}
+		/*
+		 * The writer lock covers installation or restoration of the
+		 * policy.
+		 */
+		atomic_setbits_int(&mp->mnt_flag, flags & (MNT_RELOAD | MNT_UPDATE));
 		goto update;
 	}
 	/*
@@ -204,7 +244,8 @@ sys_mount(struct proc *p, void *v, register_t *retval)
 		goto fail;
 	}
 
-	if (vp->v_mountedhere != NULL) {
+	/* A rename can retain its source while dropping the inode lock. */
+	if (vp->v_mountedhere != NULL || vnode_rename_active(vp)) {
 		vput(vp);
 		error = EBUSY;
 		goto fail;
@@ -221,11 +262,11 @@ update:
 	error = vfs_busy(vp->v_mount, VB_READ|VB_NOWAIT|VB_DUPOK);
 	if (error) {
 		if (mp->mnt_flag & MNT_UPDATE) {
-			mp->mnt_flag = mntflag;
+			vfs_mount_set_flags(mp, mntflag);
+			vfs_mount_update_leave(mp);
 			vfs_unbusy(mp);
 		} else {
-			vfs_unbusy(mp);
-			vfs_mount_free(mp);
+			vfs_mount_discard(mp);
 		}
 		vput(vp);
 		goto fail;
@@ -235,65 +276,116 @@ update:
 	 * Set the mount level flags.
 	 */
 	if (flags & MNT_RDONLY)
-		mp->mnt_flag |= MNT_RDONLY;
+		atomic_setbits_int(&mp->mnt_flag, MNT_RDONLY);
 	else if (mp->mnt_flag & MNT_RDONLY)
-		mp->mnt_flag |= MNT_WANTRDWR;
-	mp->mnt_flag &=~ (MNT_NOSUID | MNT_NOEXEC | MNT_WXALLOWED | MNT_NODEV |
-	    MNT_SYNCHRONOUS | MNT_ASYNC | MNT_NOATIME | MNT_NOPERM | MNT_FORCE);
-	mp->mnt_flag |= flags & (MNT_NOSUID | MNT_NOEXEC | MNT_WXALLOWED |
+		atomic_setbits_int(&mp->mnt_flag, MNT_WANTRDWR);
+	vfs_mount_set_flags(mp,
+	    (vfs_mount_flags(mp) & ~(MNT_NOSUID | MNT_NOEXEC | MNT_WXALLOWED |
 	    MNT_NODEV | MNT_SYNCHRONOUS | MNT_ASYNC | MNT_NOATIME | MNT_NOPERM |
-	    MNT_FORCE);
+	    MNT_FORCE)) | (flags & (MNT_NOSUID | MNT_NOEXEC | MNT_WXALLOWED |
+	    MNT_NODEV | MNT_SYNCHRONOUS | MNT_ASYNC | MNT_NOATIME | MNT_NOPERM |
+	    MNT_FORCE)));
 	/*
 	 * Mount the filesystem.
 	 */
-	error = VFS_MOUNT(mp, fspath, args, &nd, p);
+	if ((flags & MNT_RDONLY) == 0 && mp->mnt_syncer == NULL)
+		error = vfs_get_syncvnode(&syncvp);
+	if (!error)
+		error = VFS_MOUNT(mp, fspath, args, &nd, p);
 	if (!error) {
+		mtx_enter(&mp->mnt_mtx);
 		mp->mnt_stat.f_ctime = gettime();
+		mtx_leave(&mp->mnt_mtx);
 	}
 	if (mp->mnt_flag & MNT_UPDATE) {
+		/*
+		 * Install or restore mount flags before unlocking the root.
+		 */
+		if (mp->mnt_flag & MNT_KEEPRDONLY)
+			mntflag |= MNT_RDONLY;
+		if (mp->mnt_flag & MNT_WANTRDWR)
+			atomic_clearbits_int(&mp->mnt_flag, MNT_RDONLY);
+		atomic_clearbits_int(&mp->mnt_flag, MNT_OP_FLAGS);
+		if (error)
+			vfs_mount_set_flags(mp, mntflag);
 		vfs_unbusy(vp->v_mount);
 		vput(vp);
-		if (mp->mnt_flag & MNT_WANTRDWR)
-			mp->mnt_flag &= ~MNT_RDONLY;
-		mp->mnt_flag &= ~MNT_OP_FLAGS;
-		if (error)
-			mp->mnt_flag = mntflag;
 
-		if ((mp->mnt_flag & MNT_RDONLY) == 0) {
-			if (mp->mnt_syncer == NULL)
-				error = vfs_allocate_syncvnode(mp);
-		} else {
-			if (mp->mnt_syncer != NULL)
-				vgone(mp->mnt_syncer);
-			mp->mnt_syncer = NULL;
-		}
+		vfs_set_syncvnode(mp, syncvp);
 
+		/*
+		 * Install the resulting policy, including flags restored
+		 * after an error.
+		 */
+		vfs_mount_update_leave(mp);
 		vfs_unbusy(mp);
 		goto fail;
 	}
 
-	mp->mnt_flag &= ~MNT_OP_FLAGS;
-	vp->v_mountedhere = mp;
-
-	/*
-	 * Put the new filesystem on the mount list after root.
-	 */
-	cache_purge(vp);
+	atomic_clearbits_int(&mp->mnt_flag, MNT_OP_FLAGS);
 	if (!error) {
-		TAILQ_INSERT_TAIL(&mountlist, mp, mnt_list);
-		checkdirs(vp);
+		cache_fpl_write_begin(vp);
+		mount_setcover(vp, mp);
+	}
+	/*
+	 * With the mount installed, traversal still waits on vp while
+	 * references are counted.
+	 */
+	if (!error && READ_ONCE(vp->v_usecount) > 1) {
+		int undo;
+
+		error = VFS_ROOT(mp, &newdp);
+		if (error) {
+			mount_setcover(vp, NULL);
+			vfs_mount_exclusive(mp);
+			vfs_sync_enter(mp);
+			if ((mp->mnt_flag & MNT_RDONLY) == 0)
+				(void)VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
+			undo = VFS_UNMOUNT(mp, MNT_FORCE, p);
+			vfs_sync_leave(mp);
+			if (undo) {
+				vfs_mount_shared(mp);
+				/*
+				 * The filesystem remains mounted if unmount
+				 * fails.
+				 */
+				printf("mount %s: root error %d, unmount error %d\n",
+				    fspath, error, undo);
+				if ((mp->mnt_flag & MNT_RDONLY) && syncvp != NULL) {
+					vgone(syncvp);
+					syncvp = NULL;
+				}
+				mount_setcover(vp, mp);
+				if (VFS_ROOT(mp, &newdp))
+					newdp = NULL;
+				error = 0;
+			} else
+				cache_fpl_write_end(vp);
+		}
+		if (newdp != NULL && !error)
+			VOP_UNLOCK(newdp);
+	}
+	if (!error) {
+		/*
+		 * Put the new filesystem on the mount list after root.
+		 */
+		cache_purge(vp);
+		cache_fpl_write_end(vp);
+		vfs_mount_insert(mp);
+		if (newdp != NULL)
+			checkdirs(vp, newdp);
 		vfs_unbusy(vp->v_mount);
 		VOP_UNLOCK(vp);
-		if ((mp->mnt_flag & MNT_RDONLY) == 0)
-			error = vfs_allocate_syncvnode(mp);
-		vfs_unbusy(mp);
-		(void) VFS_STATFS(mp, &mp->mnt_stat, p);
+		vfs_set_syncvnode(mp, syncvp);
+		vfs_mount_read_publish(mp);
+		(void) vfs_statfs_refresh(mp, p);
+		vfs_mount_finish(mp);
 		if ((error = VFS_START(mp, 0, p)) != 0)
 			vrele(vp);
 	} else {
-		mp->mnt_vnodecovered->v_mountedhere = NULL;
-		vfs_unbusy(mp);
-		vfs_mount_free(mp);
+		if (syncvp != NULL)
+			vgone(syncvp);
+		vfs_mount_discard(mp);
 		vfs_unbusy(vp->v_mount);
 		vput(vp);
 	}
@@ -312,20 +404,16 @@ fail:
  * it that many times.  This puts off any possible sleeping until
  * we've finished walking the allprocess list.
  */
-void
-checkdirs(struct vnode *olddp)
+static void
+checkdirs(struct vnode *olddp, struct vnode *newdp)
 {
 	struct filedesc *fdp;
-	struct vnode *newdp;
 	struct process *pr;
 	u_int  free_count = 0;
 
-	if (olddp->v_usecount == 1)
-		return;
-	if (VFS_ROOT(olddp->v_mountedhere, &newdp))
-		panic("mount: lost mount");
 	LIST_FOREACH(pr, &allprocess, ps_list) {
 		fdp = pr->ps_fd;
+		mtx_enter(&fdp->fd_dirmtx);
 		if (fdp->fd_cdir == olddp) {
 			free_count++;
 			vref(newdp);
@@ -336,15 +424,21 @@ checkdirs(struct vnode *olddp)
 			vref(newdp);
 			fdp->fd_rdir = newdp;
 		}
+		mtx_leave(&fdp->fd_dirmtx);
 	}
-	if (rootvnode == olddp) {
-		free_count++;
+	if (SMR_PTR_GET_LOCKED(&rootvnode) == olddp) {
 		vref(newdp);
-		rootvnode = newdp;
+		SMR_PTR_SET_LOCKED(&rootvnode, newdp);
+		/*
+		 * The old root stays referenced until readers have acquired
+		 * their references.
+		 */
+		smr_barrier();
+		free_count++;
 	}
 	while (free_count-- > 0)
 		vrele(olddp);
-	vput(newdp);
+	vrele(newdp);
 }
 
 /*
@@ -370,6 +464,7 @@ sys_unmount(struct proc *p, void *v, register_t *retval)
 
 	NDINIT(&nd, LOOKUP, FOLLOW | LOCKLEAF, UIO_USERSPACE,
 	    SCARG(uap, path), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	if ((error = namei(&nd)) != 0)
 		return (error);
 	vp = nd.ni_vp;
@@ -405,7 +500,7 @@ int
 dounmount(struct mount *mp, int flags, struct proc *p)
 {
 	SLIST_HEAD(, mount) mplist;
-	struct mount *nmp;
+	struct mount *nmp, *next;
 	int error;
 
 	SLIST_INIT(&mplist);
@@ -415,7 +510,7 @@ dounmount(struct mount *mp, int flags, struct proc *p)
 	 * Collect nested mount points. This takes advantage of the mount list
 	 * being ordered - nested mount points come after their parent.
 	 */
-	while ((mp = TAILQ_NEXT(mp, mnt_list)) != NULL) {
+	for (mp = vfs_mount_next(mp, 0); mp != NULL; mp = next) {
 		SLIST_FOREACH(nmp, &mplist, mnt_dounmount) {
 			if (mp->mnt_vnodecovered == NULL ||
 			    mp->mnt_vnodecovered->v_mount != nmp)
@@ -423,7 +518,7 @@ dounmount(struct mount *mp, int flags, struct proc *p)
 
 			if ((flags & MNT_FORCE) == 0) {
 				error = EBUSY;
-				goto err;
+				goto err_scan;
 			}
 			error = vfs_busy(mp, VB_WRITE|VB_WAIT|VB_DUPOK);
 			if (error) {
@@ -435,14 +530,17 @@ dounmount(struct mount *mp, int flags, struct proc *p)
 					 * Restart the iteration from the last
 					 * collected busy entry.
 					 */
-					mp = SLIST_FIRST(&mplist);
-					break;
+					next = vfs_mount_next(SLIST_FIRST(&mplist), 0);
+					goto next;
 				}
-				goto err;
+				goto err_scan;
 			}
 			SLIST_INSERT_HEAD(&mplist, mp, mnt_dounmount);
 			break;
 		}
+		next = vfs_mount_next(mp, 0);
+next:
+		vfs_mount_rele(mp);
 	}
 
 	/*
@@ -457,6 +555,8 @@ dounmount(struct mount *mp, int flags, struct proc *p)
 	}
 	return (0);
 
+err_scan:
+	vfs_mount_rele(mp);
 err:
 	while ((mp = SLIST_FIRST(&mplist)) != NULL) {
 		SLIST_REMOVE(&mplist, mp, mount, mnt_dounmount);
@@ -465,51 +565,66 @@ err:
 	return (error);
 }
 
+static int
+dounmount_unveil_vnode(struct vnode *vp, void *arg)
+{
+	unveil_removevnode(vp);
+	return 0;
+}
+
 int
 dounmount_leaf(struct mount *mp, int flags, struct proc *p)
 {
-	struct vnode *coveredvp;
-	struct vnode *vp, *nvp;
+	struct vnode *coveredvp, *syncvp;
 	int error;
-	int hadsyncer = 0;
 
-	mp->mnt_flag &=~ MNT_ASYNC;
+	/* Keep policy closed through the filesystem unmount or its rollback. */
+	vfs_mount_read_block(mp);
+	vfs_sync_enter(mp);
 	cache_purgevfs(mp);	/* remove cache entries for this file sys */
-	if (mp->mnt_syncer != NULL) {
-		hadsyncer = 1;
-		vgone(mp->mnt_syncer);
-		mp->mnt_syncer = NULL;
-	}
+	syncvp = vfs_suspend_syncvnode(mp);
 
 	/*
 	 * Before calling file system unmount, make sure
 	 * all unveils to vnodes in here are dropped.
 	 */
-	TAILQ_FOREACH_SAFE(vp , &mp->mnt_vnodelist, v_mntvnodes, nvp) {
-		unveil_removevnode(vp);
-	}
+	vfs_mount_foreach_vnode(mp, dounmount_unveil_vnode, NULL);
 
 	if (((mp->mnt_flag & MNT_RDONLY) ||
 	    (error = VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p)) == 0) ||
 	    (flags & MNT_FORCE))
 		error = VFS_UNMOUNT(mp, flags, p);
+	vfs_sync_leave(mp);
 
 	if (error && !(flags & MNT_DOOMED)) {
-		if ((mp->mnt_flag & MNT_RDONLY) == 0 && hadsyncer)
-			(void) vfs_allocate_syncvnode(mp);
+		vfs_set_syncvnode(mp, syncvp);
+		vfs_mount_read_publish(mp);
 		vfs_unbusy(mp);
 		return (error);
 	}
 
-	TAILQ_REMOVE(&mountlist, mp, mnt_list);
+	if (syncvp != NULL)
+		vgone(syncvp);
+	vfs_mount_remove(mp);
 	if ((coveredvp = mp->mnt_vnodecovered) != NULL) {
-		coveredvp->v_mountedhere = NULL;
+		/*
+		 * The covering mount pointer is cleared before the final
+		 * release can sleep.
+		 */
+		mp->mnt_vnodecovered = NULL;
+		cache_fpl_write_begin(coveredvp);
+		vnode_interlock_enter(coveredvp);
+		SMR_PTR_SET_LOCKED(&coveredvp->v_mountedhere, NULL);
+		mtx_leave(&coveredvp->v_interlock);
+		cache_fpl_write_end(coveredvp);
 		vrele(coveredvp);
 	}
 
 	if (!TAILQ_EMPTY(&mp->mnt_vnodelist))
 		panic("unmount: dangling vnode");
 
+	/* Block new readers before the final writer wakes waiters. */
+	atomic_setbits_int(&mp->mnt_flag, MNT_UNMOUNT);
 	vfs_unbusy(mp);
 	vfs_mount_free(mp);
 
@@ -522,21 +637,21 @@ dounmount_leaf(struct mount *mp, int flags, struct proc *p)
 int
 sys_sync(struct proc *p, void *v, register_t *retval)
 {
-	struct mount *mp;
-	int asyncflag;
+	struct mount *mp, *next;
+	int busy;
 
-	TAILQ_FOREACH_REVERSE(mp, &mountlist, mntlist, mnt_list) {
-		if (vfs_busy(mp, VB_READ|VB_NOWAIT))
-			continue;
-		if ((mp->mnt_flag & MNT_RDONLY) == 0) {
-			asyncflag = mp->mnt_flag & MNT_ASYNC;
-			mp->mnt_flag &= ~MNT_ASYNC;
+	for (mp = vfs_mount_next(NULL, 1); mp != NULL; mp = next) {
+		busy = vfs_busy(mp, VB_READ|VB_NOWAIT) == 0;
+		if (busy && (READ_ONCE(mp->mnt_flag) & MNT_RDONLY) == 0) {
+			vfs_sync_enter(mp);
 			uvm_vnp_sync(mp);
 			VFS_SYNC(mp, MNT_NOWAIT, 0, p->p_ucred, p);
-			if (asyncflag)
-				mp->mnt_flag |= MNT_ASYNC;
+			vfs_sync_leave(mp);
 		}
-		vfs_unbusy(mp);
+		next = vfs_mount_next(mp, 1);
+		if (busy)
+			vfs_unbusy(mp);
+		vfs_mount_rele(mp);
 	}
 
 	return (0);
@@ -559,13 +674,18 @@ sys_quotactl(struct proc *p, void *v, register_t *retval)
 	struct nameidata nd;
 
 	NDINIT(&nd, LOOKUP, FOLLOW, UIO_USERSPACE, SCARG(uap, path), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_unveil = UNVEIL_READ | UNVEIL_WRITE;
 	if ((error = namei(&nd)) != 0)
 		return (error);
-	mp = nd.ni_vp->v_mount;
+	mp = vfs_vnode_mount_ref(nd.ni_vp);
 	vrele(nd.ni_vp);
-	return (VFS_QUOTACTL(mp, SCARG(uap, cmd), SCARG(uap, uid),
-	    SCARG(uap, arg), p));
+	if (mp == NULL)
+		return ENOENT;
+	error = VFS_QUOTACTL(mp, SCARG(uap, cmd), SCARG(uap, uid),
+	    SCARG(uap, arg), p);
+	vfs_mount_rele(mp);
+	return error;
 }
 
 int
@@ -607,24 +727,33 @@ sys_statfs(struct proc *p, void *v, register_t *retval)
 		syscallarg(struct statfs *) buf;
 	} */ *uap = v;
 	struct mount *mp;
-	struct statfs *sp;
+	struct statfs stat;
 	int error;
 	struct nameidata nd;
 
 	NDINIT(&nd, LOOKUP, FOLLOW | BYPASSUNVEIL, UIO_USERSPACE,
 	    SCARG(uap, path), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
 	if ((error = namei(&nd)) != 0)
 		return (error);
-	mp = nd.ni_vp->v_mount;
-	sp = &mp->mnt_stat;
+	mp = vfs_vnode_mount_ref(nd.ni_vp);
 	vrele(nd.ni_vp);
-	if ((error = VFS_STATFS(mp, sp, p)) != 0)
-		return (error);
-	sp->f_flags = mp->mnt_flag & MNT_VISFLAGMASK;
+	if (mp == NULL)
+		return (ENOENT);
+	if (vfs_busy(mp, VB_READ|VB_NOWAIT) == 0) {
+		error = VFS_STATFS(mp, &stat, p);
+		vfs_unbusy(mp);
+	} else {
+		vfs_statfs_snapshot(mp, &stat);
+		error = 0;
+	}
+	vfs_mount_rele(mp);
+	if (error != 0)
+		return error;
 
-	return (copyout_statfs(sp, SCARG(uap, buf), p));
+	return (copyout_statfs(&stat, SCARG(uap, buf), p));
 }
 
 /*
@@ -639,24 +768,27 @@ sys_fstatfs(struct proc *p, void *v, register_t *retval)
 	} */ *uap = v;
 	struct file *fp;
 	struct mount *mp;
-	struct statfs *sp;
+	struct statfs stat;
 	int error;
 
 	if ((error = getvnode(p, SCARG(uap, fd), &fp)) != 0)
 		return (error);
-	mp = ((struct vnode *)fp->f_data)->v_mount;
-	if (!mp) {
-		FRELE(fp, p);
-		return (ENOENT);
-	}
-	sp = &mp->mnt_stat;
-	error = VFS_STATFS(mp, sp, p);
+	mp = vfs_vnode_mount_ref(fp->f_data);
 	FRELE(fp, p);
+	if (mp == NULL)
+		return (ENOENT);
+	if (vfs_busy(mp, VB_READ|VB_NOWAIT) == 0) {
+		error = VFS_STATFS(mp, &stat, p);
+		vfs_unbusy(mp);
+	} else {
+		vfs_statfs_snapshot(mp, &stat);
+		error = 0;
+	}
+	vfs_mount_rele(mp);
 	if (error)
 		return (error);
-	sp->f_flags = mp->mnt_flag & MNT_VISFLAGMASK;
 
-	return (copyout_statfs(sp, SCARG(uap, buf), p));
+	return (copyout_statfs(&stat, SCARG(uap, buf), p));
 }
 
 /*
@@ -670,42 +802,45 @@ sys_getfsstat(struct proc *p, void *v, register_t *retval)
 		syscallarg(size_t) bufsize;
 		syscallarg(int) flags;
 	} */ *uap = v;
-	struct mount *mp;
-	struct statfs *sp;
+	struct mount *mp, *next;
+	struct statfs stat;
 	struct statfs *sfsp;
 	size_t count, maxcount;
-	int error, flags = SCARG(uap, flags);
+	int busy, error, flags = SCARG(uap, flags);
 
 	maxcount = SCARG(uap, bufsize) / sizeof(struct statfs);
 	sfsp = SCARG(uap, buf);
 	count = 0;
 
-	TAILQ_FOREACH(mp, &mountlist, mnt_list) {
-		if (vfs_busy(mp, VB_READ|VB_NOWAIT))
-			continue;
+	for (mp = vfs_mount_next(NULL, 0); mp != NULL; mp = next) {
+		busy = vfs_busy(mp, VB_READ|VB_NOWAIT) == 0;
+		if (!busy)
+			goto next;
 		if (sfsp && count < maxcount) {
-			sp = &mp->mnt_stat;
-
 			/* Refresh stats unless MNT_NOWAIT is specified */
 			if (flags != MNT_NOWAIT &&
 			    flags != MNT_LAZY &&
 			    (flags == MNT_WAIT ||
-			    flags == 0) &&
-			    (error = VFS_STATFS(mp, sp, p))) {
-				vfs_unbusy(mp);
-				continue;
-			}
+			    flags == 0)) {
+				if (VFS_STATFS(mp, &stat, p) != 0)
+					goto next;
+			} else
+				vfs_statfs_snapshot(mp, &stat);
 
-			sp->f_flags = mp->mnt_flag & MNT_VISFLAGMASK;
-			error = (copyout_statfs(sp, sfsp, p));
+			error = copyout_statfs(&stat, sfsp, p);
 			if (error) {
 				vfs_unbusy(mp);
+				vfs_mount_rele(mp);
 				return (error);
 			}
 			sfsp++;
 		}
 		count++;
-		vfs_unbusy(mp);
+next:
+		next = vfs_mount_next(mp, 0);
+		if (busy)
+			vfs_unbusy(mp);
+		vfs_mount_rele(mp);
 	}
 
 	if (sfsp && count > maxcount)
@@ -743,23 +878,34 @@ sys_fchdir(struct proc *p, void *v, register_t *retval)
 	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
 	error = VOP_ACCESS(vp, VEXEC, p->p_ucred, p);
 
-	while (!error && (mp = vp->v_mountedhere) != NULL) {
-		if (vfs_busy(mp, VB_READ|VB_WAIT))
+	while (!error && (mp = vfs_mountedhere_ref(vp)) != NULL) {
+		error = vfs_busy(mp, VB_READ | VB_WAIT);
+		vfs_mount_rele(mp);
+		if (error) {
+			error = 0;
 			continue;
+		}
+		/*
+		 * The busy reference keeps the mount alive after dropping the
+		 * old inode lock.
+		 */
+		vput(vp);
 		error = VFS_ROOT(mp, &tdp);
 		vfs_unbusy(mp);
 		if (error)
-			break;
-		vput(vp);
+			return (error);
 		vp = tdp;
 	}
 	if (error) {
 		vput(vp);
 		return (error);
 	}
-	VOP_UNLOCK(vp);
+	vref(vp);
+	mtx_enter(&fdp->fd_dirmtx);
 	old_cdir = fdp->fd_cdir;
 	fdp->fd_cdir = vp;
+	mtx_leave(&fdp->fd_dirmtx);
+	vput(vp);
 	vrele(old_cdir);
 	return (0);
 }
@@ -780,12 +926,17 @@ sys_chdir(struct proc *p, void *v, register_t *retval)
 
 	NDINIT(&nd, LOOKUP, FOLLOW | LOCKLEAF, UIO_USERSPACE,
 	    SCARG(uap, path), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
 	if ((error = change_dir(&nd, p)) != 0)
 		return (error);
+	vref(nd.ni_vp);
+	mtx_enter(&fdp->fd_dirmtx);
 	old_cdir = fdp->fd_cdir;
 	fdp->fd_cdir = nd.ni_vp;
+	mtx_leave(&fdp->fd_dirmtx);
+	vput(nd.ni_vp);
 	vrele(old_cdir);
 	return (0);
 }
@@ -808,8 +959,12 @@ sys_chroot(struct proc *p, void *v, register_t *retval)
 		return (error);
 	NDINIT(&nd, LOOKUP, FOLLOW | LOCKLEAF, UIO_USERSPACE,
 	    SCARG(uap, path), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	if ((error = change_dir(&nd, p)) != 0)
 		return (error);
+	old_cdir = old_rdir = NULL;
+	vref(nd.ni_vp);
+	mtx_enter(&fdp->fd_dirmtx);
 	if (fdp->fd_rdir != NULL) {
 		/*
 		 * A chroot() done inside a changed root environment does
@@ -819,10 +974,14 @@ sys_chroot(struct proc *p, void *v, register_t *retval)
 		old_rdir = fdp->fd_rdir;
 		old_cdir = fdp->fd_cdir;
 		fdp->fd_rdir = fdp->fd_cdir = nd.ni_vp;
-		vrele(old_rdir);
-		vrele(old_cdir);
 	} else
 		fdp->fd_rdir = nd.ni_vp;
+	mtx_leave(&fdp->fd_dirmtx);
+	vput(nd.ni_vp);
+	if (old_rdir != NULL)
+		vrele(old_rdir);
+	if (old_cdir != NULL)
+		vrele(old_cdir);
 	atomic_setbits_int(&p->p_p->ps_flags, PS_CHROOT);
 	return (0);
 }
@@ -843,10 +1002,9 @@ change_dir(struct nameidata *ndp, struct proc *p)
 		error = ENOTDIR;
 	else
 		error = VOP_ACCESS(vp, VEXEC, p->p_ucred, p);
+	/* Install the directory while holding the inode lock. */
 	if (error)
 		vput(vp);
-	else
-		VOP_UNLOCK(vp);
 	return (error);
 }
 
@@ -887,6 +1045,7 @@ sys___realpath(struct proc *p, void *v, register_t *retval)
 	if (pathname[0] != '/') {
 		int cwdlen = MAXPATHLEN * 4; /* for vfs_getcwd_common */
 		char *cwdbuf, *bp;
+		struct vnode *cwd;
 
 		cwdbuf = malloc(cwdlen, M_TEMP, M_WAITOK);
 
@@ -894,10 +1053,10 @@ sys___realpath(struct proc *p, void *v, register_t *retval)
 		bp = &cwdbuf[cwdlen - 1];
 		*bp = '\0';
 
-		KERNEL_LOCK();
-		error = vfs_getcwd_common(p->p_fd->fd_cdir, NULL, &bp, cwdbuf,
-		    cwdlen/2, GETCWD_CHECK_ACCESS, p);
-		KERNEL_UNLOCK();
+		cwd = fd_dirref(p->p_fd, 0);
+		error = vfs_getcwd_common(cwd, NULL, &bp, cwdbuf,
+		    cwdlen/2, GETCWD_CHECK_ACCESS | CN_MOUNTWAIT, p);
+		vrele(cwd);
 
 		if (error) {
 			free(cwdbuf, M_TEMP, cwdlen);
@@ -915,22 +1074,19 @@ sys___realpath(struct proc *p, void *v, register_t *retval)
 
 	NDINIT(&nd, LOOKUP, FOLLOW | SAVENAME | REALPATH, UIO_SYSSPACE,
 	    pathname, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 
 	nd.ni_cnd.cn_rpbuf = rpbuf;
 	nd.ni_cnd.cn_rpi = strlen(rpbuf);
 
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
-	KERNEL_LOCK();
-	if ((error = namei(&nd)) != 0) {
-		KERNEL_UNLOCK();
+	if ((error = namei(&nd)) != 0)
 		goto end;
-	}
 
 	/* release reference from namei */
 	if (nd.ni_vp)
 		vrele(nd.ni_vp);
-	KERNEL_UNLOCK();
 
 	error = copyoutstr(nd.ni_cnd.cn_rpbuf, SCARG(uap, resolved),
 	    MAXPATHLEN, NULL);
@@ -1007,6 +1163,7 @@ sys_unveil(struct proc *p, void *v, register_t *retval)
 		NDINIT(&nd, CREATE, FOLLOW | LOCKLEAF | LOCKPARENT | SAVENAME,
 		    UIO_SYSSPACE, pathname, p);
 
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_UNVEIL;
 	if ((error = namei(&nd)) != 0)
 		goto end;
@@ -1103,6 +1260,27 @@ sys_openat(struct proc *p, void *v, register_t *retval)
 	    SCARG(uap, flags), SCARG(uap, mode), 0, retval));
 }
 
+#ifdef UPC
+/* Called before fdinsert(), while this file is still private. */
+static void
+vn_readahead_init(struct file *fp)
+{
+	struct vnode *vp = fp->f_data;
+	struct file_readahead *ra;
+
+	if ((fp->f_flag & FREAD) == 0 || vp->v_type != VREG ||
+	    vp->v_op->vop_pageio_mode != VNODE_PAGEIO_PHYSICAL ||
+	    vp->v_op->vop_readahead == NULL)
+		return;
+	ra = malloc(sizeof(*ra), M_FILEDESC, M_NOWAIT | M_ZERO);
+	if (ra == NULL)
+		return;
+	ra->fra_readnext = ra->fra_next = -1;
+	ra->fra_generation = 1;
+	fp->f_readahead = ra;
+}
+#endif
+
 int
 doopenat(struct proc *p, int fd, const char *path, int oflags, mode_t mode,
     int pledgeopen, register_t *retval)
@@ -1113,6 +1291,9 @@ doopenat(struct proc *p, int fd, const char *path, int oflags, mode_t mode,
 	struct vattr vattr;
 	int flags, fdflags, cmode;
 	int type, indx, error, localtrunc = 0;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	struct flock lf;
 	struct nameidata nd;
 	uint64_t ni_pledge = 0;
@@ -1148,10 +1329,12 @@ doopenat(struct proc *p, int fd, const char *path, int oflags, mode_t mode,
 		ni_unveil |= UNVEIL_CREATE;
 	}
 
-	cmode = ((mode &~ fdp->fd_cmask) & ALLPERMS) &~ S_ISTXT;
+	cmode = ((mode &~ fd_cmask(fdp)) & ALLPERMS) &~ S_ISTXT;
 	if ((p->p_p->ps_flags & PS_PLEDGE))
 		cmode &= ACCESSPERMS;
+retry_lookup:
 	NDINITAT(&nd, 0, 0, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = ni_pledge;
 	nd.ni_unveil = ni_unveil;
 	p->p_dupfd = -1;			/* XXX check for fdopen */
@@ -1159,8 +1342,9 @@ doopenat(struct proc *p, int fd, const char *path, int oflags, mode_t mode,
 		localtrunc = 1;
 		flags &= ~O_TRUNC;	/* Must do truncate ourselves */
 	}
-	KERNEL_LOCK();
 	if ((error = vn_open(&nd, flags, cmode)) != 0) {
+		if (error == EAGAIN && (nd.ni_cnd.cn_flags & CN_CREATEWAIT))
+			goto retry_lookup;
 		fdplock(fdp);
 		if (error == ENODEV &&
 		    p->p_dupfd >= 0 &&			/* XXX from fdopen */
@@ -1205,6 +1389,11 @@ doopenat(struct proc *p, int fd, const char *path, int oflags, mode_t mode,
 		atomic_setbits_int(&fp->f_iflags, FIF_HASLOCK);
 	}
 	if (localtrunc) {
+#ifdef UPC
+		error = vn_io_enter(vp, 1, &ioguard);
+		if (error != 0)
+			goto truncdone;
+#endif
 		if ((fp->f_flag & FWRITE) == 0)
 			error = EACCES;
 		else if (vp->v_mount && (vp->v_mount->mnt_flag & MNT_RDONLY))
@@ -1216,6 +1405,10 @@ doopenat(struct proc *p, int fd, const char *path, int oflags, mode_t mode,
 			vattr.va_size = 0;
 			error = VOP_SETATTR(vp, &vattr, fp->f_cred, p);
 		}
+#ifdef UPC
+truncdone:
+		vn_io_leave(&ioguard);
+#endif
 		if (error) {
 			VOP_UNLOCK(vp);
 			fdplock(fdp);
@@ -1224,8 +1417,10 @@ doopenat(struct proc *p, int fd, const char *path, int oflags, mode_t mode,
 			goto error;
 		}
 	}
+#ifdef UPC
+	vn_readahead_init(fp);
+#endif
 	VOP_UNLOCK(vp);
-	KERNEL_UNLOCK();
 	*retval = indx;
 	fdplock(fdp);
 	fdinsert(fdp, indx, fdflags, fp);
@@ -1233,7 +1428,6 @@ doopenat(struct proc *p, int fd, const char *path, int oflags, mode_t mode,
 	FRELE(fp, p);
 	return (error);
 error:
-	KERNEL_UNLOCK();
 	fdpunlock(fdp);
 	closef(fp, p);
 	return (error);
@@ -1262,6 +1456,7 @@ sys_getfh(struct proc *p, void *v, register_t *retval)
 		return (error);
 	NDINIT(&nd, LOOKUP, FOLLOW | LOCKLEAF, UIO_USERSPACE,
 	    SCARG(uap, fname), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	error = namei(&nd);
 	if (error)
 		return (error);
@@ -1274,6 +1469,36 @@ sys_getfh(struct proc *p, void *v, register_t *retval)
 		return (error);
 	error = copyout(&fh, SCARG(uap, fhp), sizeof(fh));
 	return (error);
+}
+
+/*
+ * File handle syscalls enter with the kernel lock and no locked vnode. A mount
+ * reference keeps the selected mount valid while waiting. If unmount fails,
+ * the saved handle is still usable.
+ */
+static int
+fh_to_vnode(fhandle_t *fhp, struct vnode **vpp)
+{
+	struct mount *mp, *previous;
+	int error;
+
+	KERNEL_ASSERT_LOCKED();
+	*vpp = NULL;
+	mp = vfs_getvfs(&fhp->fh_fsid);
+	if (mp == NULL)
+		return ESTALE;
+	vfs_mount_take(mp);
+	if (vfs_mount_read_wait(mp, NULL) != 0) {
+		vfs_mount_rele(mp);
+		return ESTALE;
+	}
+	previous = curproc->p_vfs_admitted;
+	curproc->p_vfs_admitted = mp;
+	error = VFS_FHTOVP(mp, &fhp->fh_fid, vpp);
+	curproc->p_vfs_admitted = previous;
+	vfs_mount_read_leave(mp);
+	vfs_mount_rele(mp);
+	return error;
 }
 
 /*
@@ -1292,10 +1517,12 @@ sys_fhopen(struct proc *p, void *v, register_t *retval)
 	struct filedesc *fdp = p->p_fd;
 	struct file *fp;
 	struct vnode *vp = NULL;
-	struct mount *mp;
 	struct ucred *cred = p->p_ucred;
 	int flags, fdflags;
 	int type, indx, error=0;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	struct flock lf;
 	struct vattr va;
 	fhandle_t fh;
@@ -1326,15 +1553,16 @@ sys_fhopen(struct proc *p, void *v, register_t *retval)
 	if ((error = copyin(SCARG(uap, fhp), &fh, sizeof(fhandle_t))) != 0)
 		goto bad;
 
-	if ((mp = vfs_getvfs(&fh.fh_fsid)) == NULL) {
-		error = ESTALE;
+	if ((error = fh_to_vnode(&fh, &vp)) != 0) {
+		vp = NULL;
 		goto bad;
 	}
 
-	if ((error = VFS_FHTOVP(mp, &fh.fh_fid, &vp)) != 0) {
-		vp = NULL;	/* most likely unnecessary sanity for bad: */
+#ifdef UPC
+	if ((flags & O_TRUNC) &&
+	    (error = vn_io_enter(vp, 1, &ioguard)) != 0)
 		goto bad;
-	}
+#endif
 
 	/* Now do an effective vn_open */
 
@@ -1368,7 +1596,11 @@ sys_fhopen(struct proc *p, void *v, register_t *retval)
 	if ((error = VOP_OPEN(vp, flags, cred, p)) != 0)
 		goto bad;
 	if (flags & FWRITE)
-		vp->v_writecount++;
+		vwritecount_inc(vp);
+
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 
 	/* done with modified vn_open, now finish what sys_open does. */
 
@@ -1396,6 +1628,9 @@ sys_fhopen(struct proc *p, void *v, register_t *retval)
 		vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
 		atomic_setbits_int(&fp->f_iflags, FIF_HASLOCK);
 	}
+#ifdef UPC
+	vn_readahead_init(fp);
+#endif
 	VOP_UNLOCK(vp);
 	*retval = indx;
 	fdplock(fdp);
@@ -1405,6 +1640,9 @@ sys_fhopen(struct proc *p, void *v, register_t *retval)
 	return (0);
 
 bad:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	if (fp) {
 		fdplock(fdp);
 		fdremove(fdp, indx);
@@ -1426,7 +1664,6 @@ sys_fhstat(struct proc *p, void *v, register_t *retval)
 	struct stat sb;
 	int error;
 	fhandle_t fh;
-	struct mount *mp;
 	struct vnode *vp;
 
 	/*
@@ -1438,10 +1675,8 @@ sys_fhstat(struct proc *p, void *v, register_t *retval)
 	if ((error = copyin(SCARG(uap, fhp), &fh, sizeof(fhandle_t))) != 0)
 		return (error);
 
-	if ((mp = vfs_getvfs(&fh.fh_fsid)) == NULL)
-		return (ESTALE);
-	if ((error = VFS_FHTOVP(mp, &fh.fh_fid, &vp)))
-		return (error);
+	if ((error = fh_to_vnode(&fh, &vp)) != 0)
+		return error;
 	error = vn_stat(vp, &sb, p);
 	vput(vp);
 	if (error)
@@ -1457,7 +1692,7 @@ sys_fhstatfs(struct proc *p, void *v, register_t *retval)
 		syscallarg(const fhandle_t *) fhp;
 		syscallarg(struct statfs *) buf;
 	} */ *uap = v;
-	struct statfs *sp;
+	struct statfs snapshot;
 	fhandle_t fh;
 	struct mount *mp;
 	struct vnode *vp;
@@ -1472,17 +1707,23 @@ sys_fhstatfs(struct proc *p, void *v, register_t *retval)
 	if ((error = copyin(SCARG(uap, fhp), &fh, sizeof(fhandle_t))) != 0)
 		return (error);
 
-	if ((mp = vfs_getvfs(&fh.fh_fsid)) == NULL)
-		return (ESTALE);
-	if ((error = VFS_FHTOVP(mp, &fh.fh_fid, &vp)))
-		return (error);
-	mp = vp->v_mount;
-	sp = &mp->mnt_stat;
+	if ((error = fh_to_vnode(&fh, &vp)) != 0)
+		return error;
+	mp = vfs_vnode_mount_ref(vp);
 	vput(vp);
-	if ((error = VFS_STATFS(mp, sp, p)) != 0)
-		return (error);
-	sp->f_flags = mp->mnt_flag & MNT_VISFLAGMASK;
-	return (copyout(sp, SCARG(uap, buf), sizeof(*sp)));
+	if (mp == NULL)
+		return (ESTALE);
+	if (vfs_busy(mp, VB_READ|VB_NOWAIT) == 0) {
+		error = VFS_STATFS(mp, &snapshot, p);
+		vfs_unbusy(mp);
+	} else {
+		vfs_statfs_snapshot(mp, &snapshot);
+		error = 0;
+	}
+	vfs_mount_rele(mp);
+	if (error != 0)
+		return error;
+	return (copyout(&snapshot, SCARG(uap, buf), sizeof(snapshot)));
 }
 
 /*
@@ -1525,7 +1766,9 @@ domknodat(struct proc *p, int fd, const char *path, mode_t mode, dev_t dev)
 
 	if (dev == VNOVAL)
 		return (EINVAL);
+retry_lookup:
 	NDINITAT(&nd, CREATE, LOCKPARENT, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_DPATH;
 	nd.ni_unveil = UNVEIL_CREATE;
 	if ((error = namei(&nd)) != 0)
@@ -1534,7 +1777,7 @@ domknodat(struct proc *p, int fd, const char *path, mode_t mode, dev_t dev)
 	if (!S_ISFIFO(mode) || dev != 0) {
 		if (!vnoperm(nd.ni_dvp) && (error = suser(p)) != 0)
 			goto out;
-		if (p->p_fd->fd_rdir) {
+		if (fd_ischrooted(p->p_fd)) {
 			error = EINVAL;
 			goto out;
 		}
@@ -1543,7 +1786,7 @@ domknodat(struct proc *p, int fd, const char *path, mode_t mode, dev_t dev)
 		error = EEXIST;
 	else {
 		vattr_null(&vattr);
-		vattr.va_mode = (mode & ALLPERMS) &~ p->p_fd->fd_cmask;
+		vattr.va_mode = (mode & ALLPERMS) &~ fd_cmask(p->p_fd);
 		if ((p->p_p->ps_flags & PS_PLEDGE))
 			vattr.va_mode &= ACCESSPERMS;
 		vattr.va_rdev = dev;
@@ -1576,7 +1819,12 @@ domknodat(struct proc *p, int fd, const char *path, mode_t mode, dev_t dev)
 	}
 out:
 	if (!error) {
+		nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 		error = VOP_MKNOD(nd.ni_dvp, &nd.ni_vp, &nd.ni_cnd, &vattr);
+		if (error == EAGAIN && (nd.ni_cnd.cn_flags & CN_CREATEWAIT)) {
+			vfs_create_wait(nd.ni_dvp);
+			goto retry_lookup;
+		}
 		vput(nd.ni_dvp);
 	} else {
 		VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
@@ -1661,6 +1909,7 @@ dolinkat(struct proc *p, int fd1, const char *path1, int fd2,
 
 	follow = (flag & AT_SYMLINK_FOLLOW) ? FOLLOW : NOFOLLOW;
 	NDINITAT(&nd, LOOKUP, follow, UIO_USERSPACE, fd1, path1, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
 	if ((error = namei(&nd)) != 0)
@@ -1673,6 +1922,7 @@ dolinkat(struct proc *p, int fd1, const char *path1, int fd2,
 	}
 
 	NDINITAT(&nd, CREATE, LOCKPARENT, UIO_USERSPACE, fd2, path2, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_CPATH;
 	nd.ni_unveil = UNVEIL_CREATE;
 	if ((error = namei(&nd)) != 0)
@@ -1741,7 +1991,9 @@ dosymlinkat(struct proc *p, const char *upath, int fd, const char *link)
 	error = copyinstr(upath, path, MAXPATHLEN, NULL);
 	if (error)
 		goto out;
+retry_lookup:
 	NDINITAT(&nd, CREATE, LOCKPARENT, UIO_USERSPACE, fd, link, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_CPATH;
 	nd.ni_unveil = UNVEIL_CREATE;
 	if ((error = namei(&nd)) != 0)
@@ -1757,8 +2009,11 @@ dosymlinkat(struct proc *p, const char *upath, int fd, const char *link)
 		goto out;
 	}
 	vattr_null(&vattr);
-	vattr.va_mode = ACCESSPERMS &~ p->p_fd->fd_cmask;
+	vattr.va_mode = ACCESSPERMS &~ fd_cmask(p->p_fd);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	error = VOP_SYMLINK(nd.ni_dvp, &nd.ni_vp, &nd.ni_cnd, &vattr, path);
+	if (error == EAGAIN && (nd.ni_cnd.cn_flags & CN_CREATEWAIT))
+		goto retry_lookup;
 out:
 	pool_put(&namei_pool, path);
 	return (error);
@@ -1802,6 +2057,7 @@ dounlinkat(struct proc *p, int fd, const char *path, int flag)
 
 	NDINITAT(&nd, DELETE, LOCKPARENT | LOCKLEAF, UIO_USERSPACE,
 	    fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_CPATH;
 	nd.ni_unveil = UNVEIL_CREATE;
 	if ((error = namei(&nd)) != 0)
@@ -1949,6 +2205,7 @@ dofaccessat(struct proc *p, int fd, const char *path, int amode, int flag)
 	}
 
 	NDINITAT(&nd, LOOKUP, FOLLOW | LOCKLEAF, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
 	if (amode & R_OK)
@@ -2016,19 +2273,15 @@ dofstatat(struct proc *p, int fd, const char *path, struct stat *buf, int flag)
 	if (flag & ~AT_SYMLINK_NOFOLLOW)
 		return (EINVAL);
 
-
 	follow = (flag & AT_SYMLINK_NOFOLLOW) ? NOFOLLOW : FOLLOW;
-	NDINITAT(&nd, LOOKUP, follow | LOCKLEAF, UIO_USERSPACE, fd, path, p);
+	NDINITAT(&nd, LOOKUP, follow, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
-	KERNEL_LOCK();
-	if ((error = namei(&nd)) != 0) {
-		KERNEL_UNLOCK();
+	if ((error = namei(&nd)) != 0)
 		return (error);
-	}
 	error = vn_stat(nd.ni_vp, &sb, p);
-	vput(nd.ni_vp);
-	KERNEL_UNLOCK();
+	vrele(nd.ni_vp);
 	if (error)
 		return (error);
 	/* Don't let non-root see generation numbers (for NFS security) */
@@ -2098,6 +2351,7 @@ dopathconfat(struct proc *p, int fd, const char *path, int name, int flag,
 
 	follow = (flag & AT_SYMLINK_NOFOLLOW) ? NOFOLLOW : FOLLOW;
 	NDINITAT(&nd, LOOKUP, follow | LOCKLEAF, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
 	if ((error = namei(&nd)) != 0)
@@ -2148,6 +2402,7 @@ doreadlinkat(struct proc *p, int fd, const char *path, char *buf,
 	struct nameidata nd;
 
 	NDINITAT(&nd, LOOKUP, NOFOLLOW | LOCKLEAF, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
 	if ((error = namei(&nd)) != 0)
@@ -2212,6 +2467,7 @@ dochflagsat(struct proc *p, int fd, const char *path, u_int flags, int atflags)
 
 	follow = (atflags & AT_SYMLINK_NOFOLLOW) ? NOFOLLOW : FOLLOW;
 	NDINITAT(&nd, LOOKUP, follow, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_FATTR | PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_WRITE;
 	if ((error = namei(&nd)) != 0)
@@ -2230,12 +2486,13 @@ sys_fchflags(struct proc *p, void *v, register_t *retval)
 		syscallarg(u_int) flags;
 	} */ *uap = v;
 	struct file *fp;
+	int fdflags;
 	struct vnode *vp;
 	int error;
 
-	if ((error = getvnode(p, SCARG(uap, fd), &fp)) != 0)
+	if ((error = getvnode_flags(p, SCARG(uap, fd), &fp, &fdflags)) != 0)
 		return (error);
-	if (p->p_fd->fd_ofileflags[SCARG(uap, fd)] & UF_PLEDGEOPEN) {
+	if (fdflags & UF_PLEDGEOPEN) {
 		FRELE(fp, p);
 		return (EPERM);
 	}
@@ -2320,6 +2577,7 @@ dofchmodat(struct proc *p, int fd, const char *path, mode_t mode, int flag)
 
 	follow = (flag & AT_SYMLINK_NOFOLLOW) ? NOFOLLOW : FOLLOW;
 	NDINITAT(&nd, LOOKUP, follow, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_FATTR | PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_WRITE;
 	if ((error = namei(&nd)) != 0)
@@ -2350,6 +2608,7 @@ sys_fchmod(struct proc *p, void *v, register_t *retval)
 	struct vattr vattr;
 	struct vnode *vp;
 	struct file *fp;
+	int fdflags;
 	mode_t mode = SCARG(uap, mode);
 	int error;
 
@@ -2358,13 +2617,13 @@ sys_fchmod(struct proc *p, void *v, register_t *retval)
 	if ((p->p_p->ps_flags & PS_PLEDGE))
 		mode &= ACCESSPERMS;
 
-	if ((error = getvnode(p, SCARG(uap, fd), &fp)) != 0)
+	if ((error = getvnode_flags(p, SCARG(uap, fd), &fp, &fdflags)) != 0)
 		return (error);
 	vp = fp->f_data;
 	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
 	if (vp->v_mount && (vp->v_mount->mnt_flag & MNT_RDONLY))
 		error = EROFS;
-	else if (p->p_fd->fd_ofileflags[SCARG(uap, fd)] & UF_PLEDGEOPEN)
+	else if (fdflags & UF_PLEDGEOPEN)
 		error = EPERM;
 	else {
 		vattr_null(&vattr);
@@ -2414,6 +2673,9 @@ dofchownat(struct proc *p, int fd, const char *path, uid_t uid, gid_t gid,
 	struct vnode *vp;
 	struct vattr vattr;
 	int error, follow;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	struct nameidata nd;
 	mode_t mode;
 
@@ -2422,12 +2684,18 @@ dofchownat(struct proc *p, int fd, const char *path, uid_t uid, gid_t gid,
 
 	follow = (flag & AT_SYMLINK_NOFOLLOW) ? NOFOLLOW : FOLLOW;
 	NDINITAT(&nd, LOOKUP, follow, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_CHOWN | PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_WRITE;
 	if ((error = namei(&nd)) != 0)
 		return (error);
 	vp = nd.ni_vp;
 	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
+#ifdef UPC
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0)
+		goto out;
+#endif
+
 	if (vp->v_mount && (vp->v_mount->mnt_flag & MNT_RDONLY))
 		error = EROFS;
 	else {
@@ -2449,6 +2717,9 @@ dofchownat(struct proc *p, int fd, const char *path, uid_t uid, gid_t gid,
 		error = VOP_SETATTR(vp, &vattr, p->p_ucred, p);
 	}
 out:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	vput(vp);
 	return (error);
 }
@@ -2467,18 +2738,27 @@ sys_lchown(struct proc *p, void *v, register_t *retval)
 	struct vnode *vp;
 	struct vattr vattr;
 	int error;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	struct nameidata nd;
 	mode_t mode;
 	uid_t uid = SCARG(uap, uid);
 	gid_t gid = SCARG(uap, gid);
 
 	NDINIT(&nd, LOOKUP, NOFOLLOW, UIO_USERSPACE, SCARG(uap, path), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_CHOWN | PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_WRITE;
 	if ((error = namei(&nd)) != 0)
 		return (error);
 	vp = nd.ni_vp;
 	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
+#ifdef UPC
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0)
+		goto out;
+#endif
+
 	if (vp->v_mount && (vp->v_mount->mnt_flag & MNT_RDONLY))
 		error = EROFS;
 	else {
@@ -2500,6 +2780,9 @@ sys_lchown(struct proc *p, void *v, register_t *retval)
 		error = VOP_SETATTR(vp, &vattr, p->p_ucred, p);
 	}
 out:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	vput(vp);
 	return (error);
 }
@@ -2518,18 +2801,27 @@ sys_fchown(struct proc *p, void *v, register_t *retval)
 	struct vnode *vp;
 	struct vattr vattr;
 	int error;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	struct file *fp;
+	int fdflags;
 	mode_t mode;
 	uid_t uid = SCARG(uap, uid);
 	gid_t gid = SCARG(uap, gid);
 
-	if ((error = getvnode(p, SCARG(uap, fd), &fp)) != 0)
+	if ((error = getvnode_flags(p, SCARG(uap, fd), &fp, &fdflags)) != 0)
 		return (error);
 	vp = fp->f_data;
 	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
+#ifdef UPC
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0)
+		goto out;
+#endif
+
 	if (vp->v_mount && (vp->v_mount->mnt_flag & MNT_RDONLY))
 		error = EROFS;
-	else if (p->p_fd->fd_ofileflags[SCARG(uap, fd)] & UF_PLEDGEOPEN)
+	else if (fdflags & UF_PLEDGEOPEN)
 		error = EPERM;
 	else {
 		if ((error = pledge_chown(p, uid, gid)))
@@ -2550,6 +2842,9 @@ sys_fchown(struct proc *p, void *v, register_t *retval)
 		error = VOP_SETATTR(vp, &vattr, p->p_ucred, p);
 	}
 out:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	VOP_UNLOCK(vp);
 	FRELE(fp, p);
 	return (error);
@@ -2640,6 +2935,7 @@ doutimensat(struct proc *p, int fd, const char *path,
 
 	follow = (flag & AT_SYMLINK_NOFOLLOW) ? NOFOLLOW : FOLLOW;
 	NDINITAT(&nd, LOOKUP, follow, UIO_USERSPACE, fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_FATTR | PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_WRITE;
 	if ((error = namei(&nd)) != 0)
@@ -2787,25 +3083,40 @@ dotruncate(struct proc *p, struct vnode *vp, off_t len)
 {
 	struct vattr vattr;
 	int error;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 
 	if (len < 0)
 		return EINVAL;
-	if (vp->v_type == VDIR)
-		return EISDIR;
-	if ((error = vn_writechk(vp)) != 0)
+#ifdef UPC
+	/* The write lock protects the check of the limit against EOF. */
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0)
 		return error;
+#endif
+	if (vp->v_type == VDIR) {
+		error = EISDIR;
+		goto out;
+	}
+	if ((error = vn_writechk(vp)) != 0)
+		goto out;
 	if (vp->v_type == VREG && len > lim_cur_proc(p, RLIMIT_FSIZE)) {
 		if ((error = VOP_GETATTR(vp, &vattr, p->p_ucred, p)) != 0)
-			return error;
+			goto out;
 		if (len > vattr.va_size) {
-			/* if extending over the limit, send signal and fail */
 			psignal(p, SIGXFSZ);
-			return EFBIG;
+			error = EFBIG;
+			goto out;
 		}
 	}
 	vattr_null(&vattr);
 	vattr.va_size = len;
-	return VOP_SETATTR(vp, &vattr, p->p_ucred, p);
+	error = VOP_SETATTR(vp, &vattr, p->p_ucred, p);
+out:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
+	return error;
 }
 
 /*
@@ -2820,17 +3131,30 @@ sys_truncate(struct proc *p, void *v, register_t *retval)
 	} */ *uap = v;
 	struct vnode *vp;
 	int error;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	struct nameidata nd;
 
 	NDINIT(&nd, LOOKUP, FOLLOW, UIO_USERSPACE, SCARG(uap, path), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_FATTR | PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_WRITE;
 	if ((error = namei(&nd)) != 0)
 		return (error);
 	vp = nd.ni_vp;
 	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
+#ifdef UPC
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0)
+		goto out;
+#endif
+
 	if ((error = VOP_ACCESS(vp, VWRITE, p->p_ucred, p)) == 0)
 		error = dotruncate(p, vp, SCARG(uap, length));
+#ifdef UPC
+out:
+	vn_io_leave(&ioguard);
+#endif
 	vput(vp);
 	return (error);
 }
@@ -2847,14 +3171,15 @@ sys_ftruncate(struct proc *p, void *v, register_t *retval)
 	} */ *uap = v;
 	struct vnode *vp;
 	struct file *fp;
+	int fdflags;
 	int error;
 
-	if ((error = getvnode(p, SCARG(uap, fd), &fp)) != 0)
+	if ((error = getvnode_flags(p, SCARG(uap, fd), &fp, &fdflags)) != 0)
 		return (error);
 	if ((fp->f_flag & FWRITE) == 0) {
 		error = EINVAL;
 		goto bad;
-	} else if (p->p_fd->fd_ofileflags[SCARG(uap, fd)] & UF_PLEDGEOPEN) {
+	} else if (fdflags & UF_PLEDGEOPEN) {
 		error = EPERM;
 		goto bad;
 	}
@@ -2876,17 +3201,12 @@ sys_fsync(struct proc *p, void *v, register_t *retval)
 	struct sys_fsync_args /* {
 		syscallarg(int) fd;
 	} */ *uap = v;
-	struct vnode *vp;
 	struct file *fp;
 	int error;
 
 	if ((error = getvnode(p, SCARG(uap, fd), &fp)) != 0)
 		return (error);
-	vp = fp->f_data;
-	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
-	error = VOP_FSYNC(vp, fp->f_cred, MNT_WAIT, p);
-
-	VOP_UNLOCK(vp);
+	error = vn_fsync_file(fp, p);
 	FRELE(fp, p);
 	return (error);
 }
@@ -2932,6 +3252,7 @@ dorenameat(struct proc *p, int fromfd, const char *from, int tofd,
 
 	NDINITAT(&fromnd, DELETE, WANTPARENT | SAVESTART, UIO_USERSPACE,
 	    fromfd, from, p);
+	fromnd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	fromnd.ni_pledge = PLEDGE_RPATH | PLEDGE_CPATH;
 	fromnd.ni_unveil = UNVEIL_READ | UNVEIL_CREATE;
 	if ((error = namei(&fromnd)) != 0)
@@ -2946,6 +3267,7 @@ dorenameat(struct proc *p, int fromfd, const char *from, int tofd,
 		flags |= STRIPSLASHES;
 
 	NDINITAT(&tond, RENAME, flags, UIO_USERSPACE, tofd, to, p);
+	tond.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	tond.ni_pledge = PLEDGE_CPATH;
 	tond.ni_unveil = UNVEIL_CREATE;
 	if ((error = namei(&tond)) != 0) {
@@ -3038,8 +3360,10 @@ domkdirat(struct proc *p, int fd, const char *path, mode_t mode)
 	int error;
 	struct nameidata nd;
 
+retry_lookup:
 	NDINITAT(&nd, CREATE, LOCKPARENT | STRIPSLASHES, UIO_USERSPACE,
 	    fd, path, p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_CPATH;
 	nd.ni_unveil = UNVEIL_CREATE;
 	if ((error = namei(&nd)) != 0)
@@ -3056,8 +3380,11 @@ domkdirat(struct proc *p, int fd, const char *path, mode_t mode)
 	}
 	vattr_null(&vattr);
 	vattr.va_type = VDIR;
-	vattr.va_mode = (mode & ACCESSPERMS) &~ p->p_fd->fd_cmask;
+	vattr.va_mode = (mode & ACCESSPERMS) &~ fd_cmask(p->p_fd);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	error = VOP_MKDIR(nd.ni_dvp, &nd.ni_vp, &nd.ni_cnd, &vattr);
+	if (error == EAGAIN && (nd.ni_cnd.cn_flags & CN_CREATEWAIT))
+		goto retry_lookup;
 	if (!error)
 		vput(nd.ni_vp);
 	return (error);
@@ -3110,10 +3437,16 @@ sys_getdents(struct proc *p, void *v, register_t *retval)
 		goto bad;
 	}
 
+#ifdef UPC
+	rw_enter_write(&fp->f_offsetlock);
+#endif
 	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
 
 	if (fp->f_offset < 0) {
 		VOP_UNLOCK(vp);
+#ifdef UPC
+		rw_exit_write(&fp->f_offsetlock);
+#endif
 		error = EINVAL;
 		goto bad;
 	}
@@ -3132,6 +3465,9 @@ sys_getdents(struct proc *p, void *v, register_t *retval)
 	fp->f_offset = auio.uio_offset;
 	mtx_leave(&fp->f_mtx);
 	VOP_UNLOCK(vp);
+#ifdef UPC
+	rw_exit_write(&fp->f_offsetlock);
+#endif
 	if (error)
 		goto bad;
 	*retval = buflen - auio.uio_resid;
@@ -3151,10 +3487,10 @@ sys_umask(struct proc *p, void *v, register_t *retval)
 	} */ *uap = v;
 	struct filedesc *fdp = p->p_fd;
 
-	fdplock(fdp);
+	mtx_enter(&fdp->fd_dirmtx);
 	*retval = fdp->fd_cmask;
 	fdp->fd_cmask = SCARG(uap, newmask) & ACCESSPERMS;
-	fdpunlock(fdp);
+	mtx_leave(&fdp->fd_dirmtx);
 	return (0);
 }
 
@@ -3174,6 +3510,7 @@ sys_revoke(struct proc *p, void *v, register_t *retval)
 	struct nameidata nd;
 
 	NDINIT(&nd, LOOKUP, FOLLOW, UIO_USERSPACE, SCARG(uap, path), p);
+	nd.ni_cnd.cn_flags |= CN_MOUNTWAIT;
 	nd.ni_pledge = PLEDGE_RPATH | PLEDGE_TTY;
 	nd.ni_unveil = UNVEIL_READ;
 	if ((error = namei(&nd)) != 0)
@@ -3201,14 +3538,18 @@ out:
  *
  * On return *fpp is FREF:ed.
  */
-int
-getvnode(struct proc *p, int fd, struct file **fpp)
+static int
+getvnode_flags(struct proc *p, int fd, struct file **fpp, int *flagsp)
 {
 	struct file *fp;
 	struct vnode *vp;
 
-	if ((fp = fd_getfile(p->p_fd, fd)) == NULL)
-		return (EBADF);
+	if (flagsp != NULL)
+		fp = fd_getfile_flags(p->p_fd, fd, flagsp);
+	else
+		fp = fd_getfile(p->p_fd, fd);
+	if (fp == NULL)
+		return EBADF;
 
 	if (fp->f_type != DTYPE_VNODE) {
 		FRELE(fp, p);
@@ -3224,6 +3565,12 @@ getvnode(struct proc *p, int fd, struct file **fpp)
 	*fpp = fp;
 
 	return (0);
+}
+
+int
+getvnode(struct proc *p, int fd, struct file **fpp)
+{
+	return getvnode_flags(p, fd, fpp, NULL);
 }
 
 /*

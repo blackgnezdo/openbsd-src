@@ -71,11 +71,155 @@
 #include <sys/proc.h>
 
 #include <machine/bus.h>
+#include <sys/bus_dma.h>
 
 #include <uvm/uvm_extern.h>
+#include <uvm/uvm_page.h>
 
 int	_bus_dmamap_load_buffer(bus_dma_tag_t, bus_dmamap_t, void *,
     bus_size_t, struct proc *, int, paddr_t *, int *, int);
+
+static int
+i386_dmamap_direct(bus_dma_tag_t t)
+{
+	return t != NULL &&
+	    t->_dmamap_create == _bus_dmamap_create &&
+	    t->_dmamap_destroy == _bus_dmamap_destroy &&
+	    t->_dmamap_load == _bus_dmamap_load &&
+	    t->_dmamap_load_mbuf == _bus_dmamap_load_mbuf &&
+	    t->_dmamap_load_uio == _bus_dmamap_load_uio &&
+	    t->_dmamap_load_raw == _bus_dmamap_load_raw &&
+	    t->_dmamap_unload == _bus_dmamap_unload &&
+	    t->_dmamap_sync == _bus_dmamap_sync;
+}
+
+#ifdef MPSTORAGE_IO
+#define I386_DMA_RESTRICTED	(BUS_DMA_24BIT | BUS_DMA_BUS1 | \
+				 BUS_DMA_BUS2 | BUS_DMA_BUS3)
+
+/*
+ * The direct tag maps all i386 RAM, including with PAE enabled.
+ * Extracting a wired kernel address reads the permanent PTE mapping.
+ */
+int
+bus_dmatag_mpsafe(bus_dma_tag_t t, int flags)
+{
+	return i386_dmamap_direct(t) && t->_cookie == NULL &&
+	    (flags & I386_DMA_RESTRICTED) == 0 &&
+	    t->_dmamem_alloc == _bus_dmamem_alloc &&
+	    t->_dmamem_alloc_range == _bus_dmamem_alloc_range &&
+	    t->_dmamem_free == _bus_dmamem_free &&
+	    t->_dmamem_map == _bus_dmamem_map &&
+	    t->_dmamem_unmap == _bus_dmamem_unmap &&
+	    t->_dmamem_mmap == _bus_dmamem_mmap;
+}
+
+int
+bus_dmamap_mpsafe(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return t != NULL && map != NULL && map->_dm_tag == t &&
+	    map->_dm_cookie == NULL;
+}
+
+int
+bus_dmatag_nobounce(bus_dma_tag_t t, int flags)
+{
+	return bus_dmatag_mpsafe(t, flags);
+}
+
+int
+bus_dmamap_nobounce(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return bus_dmamap_mpsafe(t, map);
+}
+
+int
+bus_dmamap_mpsafe_direct(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	bus_size_t left, len;
+	bus_addr_t addr, mask;
+	int i;
+
+	if (!bus_dmamap_mpsafe(t, map) || map->dm_mapsize == 0 ||
+	    map->dm_mapsize > map->_dm_size || map->dm_nsegs <= 0 ||
+	    map->dm_nsegs > map->_dm_segcnt)
+		return 0;
+
+	left = map->dm_mapsize;
+	mask = map->_dm_boundary - 1;
+	for (i = 0; i < map->dm_nsegs; i++) {
+		addr = map->dm_segs[i].ds_addr;
+		len = map->dm_segs[i].ds_len;
+		if (len == 0 || len > left || len > map->_dm_maxsegsz ||
+		    len - 1 > mask - (addr & mask))
+			return 0;
+		left -= len;
+	}
+	return left == 0;
+}
+#endif
+
+/*
+ * The coherent direct DMA tag loads physical pages from the array during this
+ * call.  The caller retains the pages and performs POST synchronization before
+ * unload.
+ */
+int
+bus_dmamap_pages_supported(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return map != NULL && i386_dmamap_direct(t);
+}
+
+int
+bus_dmamap_load_pages(bus_dma_tag_t t, bus_dmamap_t map,
+    struct vm_page *const *pages, int npages, size_t offset, size_t len,
+    int flags)
+{
+	bus_dma_segment_t segs[MAXPHYS / PAGE_SIZE + 1];
+	paddr_t pa;
+	size_t left, n;
+	int i;
+
+	if (!bus_dmamap_pages_supported(t, map))
+		return EOPNOTSUPP;
+
+	KASSERT(map->dm_nsegs == 0);
+
+	if (pages == NULL || npages < 1 || npages > nitems(segs) ||
+	    offset >= PAGE_SIZE || len == 0 || len > MAXPHYS ||
+	    howmany(offset + len, PAGE_SIZE) != npages ||
+	    len > map->_dm_size || map->_dm_maxsegsz < PAGE_SIZE)
+		return EINVAL;
+
+	memset(segs, 0, sizeof(segs));
+	left = len;
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+
+		pa = VM_PAGE_TO_PHYS(pages[i]);
+		n = MIN(left, PAGE_SIZE - offset);
+
+		/*
+		 * A 32-bit direct tag has no bounce provision for unreachable
+		 * pages.
+		 */
+		if (pa < dma_constraint.ucr_low || pa > dma_constraint.ucr_high ||
+		    offset > dma_constraint.ucr_high - pa ||
+		    n - 1 > dma_constraint.ucr_high - pa - offset)
+			return EFBIG;
+
+		segs[i].ds_addr = pa + offset;
+		segs[i].ds_len = n;
+		left -= n;
+		offset = 0;
+	}
+
+	KASSERT(left == 0);
+
+	return _bus_dmamap_load_raw(t, map, segs, npages, len,
+	    flags | BUS_DMA_NOWAIT);
+}
 
 /*
  * Common function for DMA map creation.  May be called by bus-specific
@@ -101,6 +245,11 @@ _bus_dmamap_create(bus_dma_tag_t t, bus_size_t size, int nsegments,
 	 * The bus_dmamap_t includes one bus_dma_segment_t, hence
 	 * the (nsegments - 1).
 	 */
+#ifdef MPSTORAGE_IO
+	if (nsegments <= 0 || (size_t)(nsegments - 1) >
+	    (SIZE_MAX - sizeof(*map)) / sizeof(bus_dma_segment_t))
+		return (EINVAL);
+#endif
 	mapsize = sizeof(struct bus_dmamap) +
 	    (sizeof(bus_dma_segment_t) * (nsegments - 1));
 	if ((mapstore = malloc(mapsize, M_DEVBUF,
@@ -113,6 +262,12 @@ _bus_dmamap_create(bus_dma_tag_t t, bus_size_t size, int nsegments,
 	map->_dm_maxsegsz = maxsegsz;
 	map->_dm_boundary = boundary;
 	map->_dm_flags = flags & ~(BUS_DMA_WAITOK|BUS_DMA_NOWAIT);
+#ifdef MPSTORAGE_IO
+	/* The final tag's methods stay fixed for the life of the map. */
+	if (size != 0 && maxsegsz != 0 &&
+	    powerof2(boundary) && bus_dmatag_mpsafe(t, flags))
+		map->_dm_tag = t;
+#endif
 	map->dm_mapsize = 0;		/* no valid mappings */
 	map->dm_nsegs = 0;
 
@@ -154,6 +309,24 @@ _bus_dmamap_load(bus_dma_tag_t t, bus_dmamap_t map, void *buf,
 	if (buflen > map->_dm_size)
 		return (EINVAL);
 
+#ifdef MPSTORAGE_IO
+	if (flags & BUS_DMA_MPSAFE) {
+		vaddr_t va = (vaddr_t)buf;
+
+		if (p != NULL || !bus_dmamap_mpsafe(t, map) ||
+		    (flags & (BUS_DMA_NOWAIT | I386_DMA_RESTRICTED)) !=
+		    BUS_DMA_NOWAIT)
+			return (EOPNOTSUPP);
+		if (buflen == 0)
+			return (EINVAL);
+		if (va < VM_MIN_KERNEL_ADDRESS || va >= VM_MAX_KERNEL_ADDRESS ||
+		    buflen > VM_MAX_KERNEL_ADDRESS - va)
+			return (EFAULT);
+	} else if (p == NULL && (flags & BUS_DMA_NOWAIT) &&
+	    bus_dmamap_mpsafe(t, map))
+		flags |= BUS_DMA_MPSAFE;
+#endif
+
 	seg = 0;
 	error = _bus_dmamap_load_buffer(t, map, buf, buflen, p, flags,
 	    &lastaddr, &seg, 1);
@@ -180,6 +353,9 @@ _bus_dmamap_load_mbuf(bus_dma_tag_t t, bus_dmamap_t map, struct mbuf *m0,
 	 */
 	map->dm_mapsize = 0;
 	map->dm_nsegs = 0;
+
+	if (flags & BUS_DMA_MPSAFE)
+		return (EOPNOTSUPP);
 
 #ifdef DIAGNOSTIC
 	if ((m0->m_flags & M_PKTHDR) == 0)
@@ -225,6 +401,9 @@ _bus_dmamap_load_uio(bus_dma_tag_t t, bus_dmamap_t map, struct uio *uio,
 	 */
 	map->dm_mapsize = 0;
 	map->dm_nsegs = 0;
+
+	if (flags & BUS_DMA_MPSAFE)
+		return (EOPNOTSUPP);
 
 	resid = uio->uio_resid;
 	iov = uio->uio_iov;
@@ -282,6 +461,9 @@ _bus_dmamap_load_raw(bus_dma_tag_t t, bus_dmamap_t map, bus_dma_segment_t *segs,
 	 */
 	map->dm_mapsize = 0;
 	map->dm_nsegs = 0;
+
+	if (flags & BUS_DMA_MPSAFE)
+		return (EOPNOTSUPP);
 
 	if (nsegs > map->_dm_segcnt || size > map->_dm_size)
 		return (EINVAL);
@@ -553,7 +735,9 @@ _bus_dmamap_load_buffer(bus_dma_tag_t t, bus_dmamap_t map, void *buf,
 		/*
 		 * Get the physical address for this segment.
 		 */
-		pmap_extract(pmap, vaddr, (paddr_t *)&curaddr);
+		if (!pmap_extract(pmap, vaddr, &curaddr) &&
+		    (flags & BUS_DMA_MPSAFE))
+			return (EFAULT);
 
 		/*
 		 * Compute the segment size, and adjust counts.
@@ -561,6 +745,8 @@ _bus_dmamap_load_buffer(bus_dma_tag_t t, bus_dmamap_t map, void *buf,
 		sgsize = PAGE_SIZE - ((u_long)vaddr & PGOFSET);
 		if (buflen < sgsize)
 			sgsize = buflen;
+		if ((flags & BUS_DMA_MPSAFE) && sgsize > map->_dm_maxsegsz)
+			sgsize = map->_dm_maxsegsz;
 
 		/*
 		 * Make sure we don't cross any boundaries.
@@ -581,6 +767,7 @@ _bus_dmamap_load_buffer(bus_dma_tag_t t, bus_dmamap_t map, void *buf,
 			first = 0;
 		} else {
 			if (curaddr == lastaddr &&
+			    (curaddr != 0 || !(flags & BUS_DMA_MPSAFE)) &&
 			    (map->dm_segs[seg].ds_len + sgsize) <=
 			     map->_dm_maxsegsz &&
 			    (map->_dm_boundary == 0 ||

@@ -40,6 +40,7 @@
 #include <sys/atomic.h>
 
 #include <uvm/uvm.h>
+#include <uvm/uvm_vnode.h>
 
 const struct uvm_pagerops *uvmpagerops[] = {
 	&aobj_pager,
@@ -331,27 +332,19 @@ uvm_pagermapout(vaddr_t kva, int npages)
 }
 
 /*
- * uvm_mk_pcluster
+ * uvm_mk_pcluster builds a pageout cluster. A pager can use this routine,
+ * supply its own pgo_mk_pcluster, or leave the hook NULL to disable clustering.
+ * The caller write-locks the object, marks the center page busy, write-protects
+ * it and enters with no page queue node lock. Each neighbouring page's deferred
+ * queue operations use its own node lock. The object stays locked through pmap
+ * operations and return. The cluster pages are returned busy. If the caller
+ * drops the object lock it must check PG_WANTED and PG_RELEASED when making
+ * them available again.
  *
- * generic "make 'pager put' cluster" function.  a pager can either
- * [1] set pgo_mk_pcluster to NULL (never cluster), [2] set it to this
- * generic function, or [3] set it to a pager specific function.
- *
- * => caller must lock object _and_ pagequeues (since we need to look
- *    at active vs. inactive bits, etc.)
- * => caller must make center page busy and write-protect it
- * => we mark all cluster pages busy for the caller
- * => the caller must unbusy all pages (and check wanted/released
- *    status if it drops the object lock)
- * => flags:
- *      PGO_ALLPAGES:  all pages in object are valid targets
- *      !PGO_ALLPAGES: use "lo" and "hi" to limit range of cluster
- *      PGO_DOACTCLUST: include active pages in cluster.
- *	PGO_FREE: set the PG_RELEASED bits on the cluster so they'll be freed
- *		in async io (caller must clean on error).
- *        NOTE: the caller should clear PG_CLEANCHK bits if PGO_DOACTCLUST.
- *              PG_CLEANCHK is only a hint, but clearing will help reduce
- *		the number of calls we make to the pmap layer.
+ * PGO_ALLPAGES allows any offset in the object. Otherwise lo and hi bound the
+ * range. PGO_DOACTCLUST includes active pages. PGO_FREE marks pages PG_RELEASED
+ * for asynchronous disposal and the caller must clean up on error. Clearing the
+ * PG_CLEANCHK hint when using PGO_DOACTCLUST reduces unnecessary pmap calls.
  */
 
 struct vm_page **
@@ -360,7 +353,9 @@ uvm_mk_pcluster(struct uvm_object *uobj, struct vm_page **pps, int *npages,
 {
 	struct vm_page **ppsp, *pclust;
 	voff_t lo, hi, curoff;
-	int center_idx, forward, incr;
+	int center_idx, forward, incr, modified;
+
+	KASSERT(rw_write_held(uobj->vmobjlock));
 
 	/* 
 	 * center page should already be busy and write protected.  XXX:
@@ -409,9 +404,17 @@ uvm_mk_pcluster(struct uvm_object *uobj, struct vm_page **pps, int *npages,
 			if (pclust == NULL) {
 				break;			/* no page */
 			}
+			/*
+			 * Wired pages cannot be added to the cluster. Their
+			 * mappings must survive until unwire, and a protection
+			 * fault would acquire another wire.
+			 */
+			if (pclust->wire_count != 0 ||
+			    (pclust->pg_flags & PG_WRITEIMAGE))
+				break;
 			/* handle active pages */
 			/* NOTE: inactive pages don't have pmap mappings */
-			if ((pclust->pg_flags & PQ_INACTIVE) == 0) {
+			if ((uvm_pageq_state(pclust) & PQ_INACTIVE) == 0) {
 				if ((flags & PGO_DOACTCLUST) == 0) {
 					/* dont want mapped pages at all */
 					break;
@@ -420,11 +423,13 @@ uvm_mk_pcluster(struct uvm_object *uobj, struct vm_page **pps, int *npages,
 				/* make sure "clean" bit is sync'd */
 				if ((pclust->pg_flags & PG_CLEANCHK) == 0) {
 					if ((pclust->pg_flags & (PG_CLEAN|PG_BUSY))
-					   == PG_CLEAN &&
-					   pmap_is_modified(pclust))
-						atomic_clearbits_int(
-						    &pclust->pg_flags,
-						    PG_CLEAN);
+					   == PG_CLEAN) {
+						modified = pmap_is_modified(pclust);
+						if (modified)
+							atomic_clearbits_int(
+							    &pclust->pg_flags,
+							    PG_CLEAN);
+					}
 					/* now checked */
 					atomic_setbits_int(&pclust->pg_flags,
 					    PG_CLEANCHK);
@@ -437,18 +442,20 @@ uvm_mk_pcluster(struct uvm_object *uobj, struct vm_page **pps, int *npages,
 			}
 
 			/* yes!   enroll the page in our array */
-			atomic_setbits_int(&pclust->pg_flags, PG_BUSY);
+			uvm_page_busy_enter(pclust);
 			UVM_PAGE_OWN(pclust, "uvm_mk_pcluster");
 
 			/*
 			 * If we want to free after io is done, and we're
 			 * async, set the released flag
 			 */
-			if ((flags & (PGO_FREE|PGO_SYNCIO)) == PGO_FREE)
+			if ((flags & (PGO_FREE|PGO_SYNCIO|PGO_PUTSYNC)) == PGO_FREE)
 				atomic_setbits_int(&pclust->pg_flags,
 				    PG_RELEASED);
 
-			/* XXX: protect wired page?   see above comment. */
+			/*
+			 * The object lock and BUSY state retain this neighbor.
+			 */
 			pmap_page_protect(pclust, PROT_READ);
 			if (!forward) {
 				ppsp--;			/* back up one page */
@@ -468,32 +475,19 @@ uvm_mk_pcluster(struct uvm_object *uobj, struct vm_page **pps, int *npages,
 }
 
 /*
- * uvm_pager_put: high level pageout routine
+ * uvm_pager_put writes the dirty, busy center page pg to backing storage for
+ * uobj, clustering neighbouring pages where possible. The caller holds the
+ * center page's node lock and supplies ppsp_ptr with space for npages pointers.
+ * PGO_ALLPAGES selects the whole object. Otherwise start and stop limit the
+ * range. PGO_DOACTCLUST includes active pages. PGO_SYNCIO requests synchronous
+ * I/O. PGO_PDFREECLUST drops the cluster after success for the pagedaemon.
+ * PGO_FREE requests that asynchronous completion free the pages.
  *
- * we want to pageout page "pg" to backing store, clustering if
- * possible.
- *
- * => page queues must be locked by caller
- * => "uobj" points to the object backing it.
- * => "pg" should be PG_BUSY (by caller), and !PG_CLEAN
- * => "ppsp_ptr" should point to an array of npages vm_page pointers
- *	for possible cluster building
- * => flags
- *	PGO_ALLPAGES: all pages in uobj are valid targets
- *	PGO_DOACTCLUST: include "PQ_ACTIVE" pages as valid targets
- *	PGO_SYNCIO: do SYNC I/O (no async)
- *	PGO_PDFREECLUST: pagedaemon: drop cluster on successful I/O
- *	PGO_FREE: tell the aio daemon to free pages in the async case.
- * => start/stop: if !PGO_ALLPAGES limit targets to this range
- * => return state:
- *	1. we return the VM_PAGER status code of the pageout
- *	2. we return with the page queues unlocked
- *	3. on errors we always drop the cluster.   thus, if we return
- *		!PEND, !OK, then the caller only has to worry about
- *		un-busying the main page (not the cluster pages).
- *	4. on success, if !PGO_PDFREECLUST, we return the cluster
- *		with all pages busy (caller must un-busy and check
- *		wanted/released flags).
+ * The routine returns the pager status with the page queues unlocked. An error
+ * other than VM_PAGER_PEND or VM_PAGER_OK drops the cluster, leaving only the
+ * center page for the caller to unbusy. On success without PGO_PDFREECLUST, the
+ * caller receives busy pages and handles wanted and released pages when
+ * unbusying them.
  */
 int
 uvm_pager_put(struct uvm_object *uobj, struct vm_page *pg,
@@ -503,10 +497,18 @@ uvm_pager_put(struct uvm_object *uobj, struct vm_page *pg,
 	int result;
 	struct vm_page **ppsp = *ppsp_ptr;
 
-	/*
-	 * note that the page queues must be locked to cluster.
-	 */
 	KASSERT(uobj != NULL && pg != NULL);
+	KASSERT(rw_write_held(uobj->vmobjlock));
+	/* Neighbors can belong to other nodes. Never nest node locks. */
+	uvm_pageq_unlock(uvm_pageq_nodeof(pg));
+
+	/* Synchronous return is distinct from permission to wait for KVA. */
+	if (UVM_OBJ_IS_VNODE(uobj)
+#ifdef UPC
+	    && ((((struct uvm_vnode *)uobj)->u_flags & UVM_VNODE_PC) == 0)
+#endif
+	    )
+		flags |= PGO_PUTSYNC;
 
 	/*
 	 * attempt to build a cluster for pageout using its
@@ -521,8 +523,6 @@ uvm_pager_put(struct uvm_object *uobj, struct vm_page *pg,
 		*npages = 1;
 	}
 
-	/* now that we've clustered we can unlock the page queues */
-	uvm_unlock_pageq();
 
 	/*
 	 * now attempt the I/O.   if we have a failure and we are
@@ -601,8 +601,7 @@ uvm_pager_dropcluster(struct uvm_object *uobj, struct vm_page **ppsp,
 			 * if we were planning on async io then we would
 			 * have PG_RELEASED set, clear that with the others.
 			 */
-			atomic_clearbits_int(&ppsp[lcv]->pg_flags,
-			    PG_BUSY|PG_WANTED|PG_FAKE|PG_RELEASED);
+			uvm_page_busy_leave(ppsp[lcv], PG_BUSY|PG_WANTED|PG_FAKE|PG_RELEASED);
 			UVM_PAGE_OWN(ppsp[lcv], NULL);
 		}
 
@@ -611,6 +610,10 @@ uvm_pager_dropcluster(struct uvm_object *uobj, struct vm_page **ppsp,
 		 * had a successful pageout update the page!
 		 */
 		if (flags & PGO_PDFREECLUST) {
+#ifdef UPC
+			/* UPC retains the dirty charge until its output completes. */
+			KASSERT((ppsp[lcv]->pg_flags & PG_FILECACHE) == 0);
+#endif
 			pmap_clear_reference(ppsp[lcv]);
 			pmap_clear_modify(ppsp[lcv]);
 			atomic_setbits_int(&ppsp[lcv]->pg_flags, PG_CLEAN);
@@ -700,7 +703,7 @@ uvm_swap_dropcluster(struct vm_page **pgs, int npages, int error, vaddr_t kva)
 			/* IO failed, decrypt the page before unbusying it. */
 			if (error != ENOMEM && (pg->pg_flags & PQ_ENCRYPT)) {
 				caddr_t data;
-				int rv;
+				int rv __unused;
 
 				if (sdp == NULL)
 					sdp = uvm_swap_getsdp(slot);
@@ -778,7 +781,5 @@ uvm_aio_aiodone(struct buf *bp)
 		/* XXX daddr_t -> int */
 		uvm_swap_markbad(slot, npages);
 	}
-	if (bp->b_vp)
-		brelvp(bp);
-	pool_put(&bufpool, bp);
+	uvm_swap_buf_put(bp);
 }

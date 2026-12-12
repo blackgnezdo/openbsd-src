@@ -49,6 +49,7 @@
 #include <sys/systm.h>
 #include <sys/namei.h>
 #include <sys/proc.h>
+#include <sys/rwlock.h>
 #include <sys/errno.h>
 #include <sys/limits.h>
 #include <sys/buf.h>
@@ -59,6 +60,8 @@
 #include <sys/disk.h>
 #include <sys/stat.h>
 #include <sys/vnode.h>
+#include <sys/lock.h>
+#include <sys/mount.h>
 #include <sys/fcntl.h>
 #include <sys/uio.h>
 #include <sys/conf.h>
@@ -68,6 +71,10 @@
 #include <crypto/blf.h>
 
 #include <dev/vndioctl.h>
+#ifdef UPC
+#include <uvm/uvm_extern.h>
+#include <uvm/uvm_pc_io.h>
+#endif
 
 #ifdef VNDDEBUG
 int vnddebug = 0x00;
@@ -79,6 +86,12 @@ int vnddebug = 0x00;
 #define	DNPRINTF(f, p...)	/* nothing */
 #endif	/* VNDDEBUG */
 
+/*
+ * Locks used to protect struct members in struct vnd_softc:
+ *	C	set during configuration and stable while in use
+ *	K	kernel lock
+ *	r	sc_cryptlock protects the transfer buffer contents
+ */
 struct vnd_softc {
 	struct device	 sc_dev;
 	struct disk	 sc_dk;
@@ -93,14 +106,28 @@ struct vnd_softc {
 	struct vnode	*sc_vp;			/* vnode */
 	struct ucred	*sc_cred;		/* credentials */
 	blf_ctx		*sc_keyctx;		/* key context */
+	struct rwlock	 sc_cryptlock;		/* encrypted transfer buffer */
+	caddr_t		 sc_cryptbuf;		/* [r] */
+	u_int		 sc_active;		/* [K] active data operations */
+#ifdef UPC
+	/* backing-device rank while configured */
+	unsigned int	 sc_backing_class;	/* [C] */
+	int		 sc_ioflags;		/* [C] backing-file I/O flags */
+#endif
 };
 
 /* sc_flags */
 #define	VNF_INITED	0x0001
 #define	VNF_HAVELABEL	0x0002
 #define	VNF_READONLY	0x0004
+#define	VNF_DYING	0x0008
 
 #define	VNDRW(v)	((v)->sc_flags & VNF_READONLY ? FREAD : FREAD|FWRITE)
+#ifdef UPC
+#define VND_IOFLAGS(sc)	((sc)->sc_ioflags)
+#else
+#define VND_IOFLAGS(sc)	(IO_NOCACHE | IO_SYNC | IO_NOLIMIT | IO_BACKING_FILE)
+#endif
 
 struct vnd_softc *vnd_softc;
 int numvnd = 0;
@@ -113,8 +140,41 @@ int	vndsetcred(struct proc *p, struct vnode *, struct vnd_ioctl *,
 	    struct ucred **);
 int	vndgetdisklabel(dev_t, struct vnd_softc *, struct disklabel *, int);
 void	vndencrypt(struct vnd_softc *, caddr_t, size_t, daddr_t, int);
-void	vndencryptbuf(struct vnd_softc *, struct buf *, int);
 size_t	vndbdevsize(struct vnode *, struct proc *);
+static int vnd_bio_iopending(struct vnode *);
+const struct bio_device_ops vnd_bio_ops = {
+	.bdo_iopending = vnd_bio_iopending,
+#ifdef UPC
+	.bdo_minphys = minphys,
+#endif
+};
+
+int	vnd_enter(struct vnd_softc *);
+void	vnd_leave(struct vnd_softc *);
+
+int	vndcrypt_io(struct vnd_softc *, struct buf *, off_t);
+int	vndcheckbacking(struct vnode *);
+#ifdef UPC
+static int vnd_check_backing_class(struct vnode *, unsigned int *);
+unsigned int vnd_backing_class(dev_t);
+#endif
+
+/*
+ * An active operation retains its backing vnode through nested file I/O.
+ * This also includes backing-lock and encrypted-buffer waits. Shutdown does
+ * not recurse into that filesystem to classify the dependency.
+ */
+static int
+vnd_bio_iopending(struct vnode *vp)
+{
+	u_int unit = DISKUNIT(vp->v_rdev);
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (unit >= numvnd)
+		return 0;
+	return vnd_softc[unit].sc_active != 0;
+}
 
 void
 vndencrypt(struct vnd_softc *sc, caddr_t addr, size_t size, daddr_t off,
@@ -138,10 +198,73 @@ vndencrypt(struct vnd_softc *sc, caddr_t addr, size_t size, daddr_t off,
 	}
 }
 
-void
-vndencryptbuf(struct vnd_softc *sc, struct buf *bp, int encrypt)
+/*
+ * Data producers never take disk_lock, which the clearer holds while draining.
+ */
+int
+vnd_enter(struct vnd_softc *sc)
 {
-	vndencrypt(sc, bp->b_data, bp->b_bcount, bp->b_blkno, encrypt);
+	KERNEL_ASSERT_LOCKED();
+	if (!ISSET(sc->sc_flags, VNF_HAVELABEL) ||
+	    ISSET(sc->sc_flags, VNF_DYING))
+		return (ENXIO);
+	sc->sc_active++;
+	return (0);
+}
+
+void
+vnd_leave(struct vnd_softc *sc)
+{
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(sc->sc_active != 0);
+	if (--sc->sc_active == 0)
+		wakeup(&sc->sc_active);
+}
+
+/*
+ * Encrypted transfers use storage allocated when the unit was configured.
+ * In particular, a write never encrypts the caller's mapped file pages.
+ * The active reference protects the key and buffer while this lock sleeps.
+ */
+int
+vndcrypt_io(struct vnd_softc *sc, struct buf *bp, off_t off)
+{
+	size_t done;
+	int error, rw;
+
+	if (bp->b_bcount > MAXPHYS || bp->b_bcount % DEV_BSIZE != 0) {
+		bp->b_resid = bp->b_bcount;
+		return (EINVAL);
+	}
+	rw = ISSET(bp->b_flags, B_READ) ? UIO_READ : UIO_WRITE;
+	rw_enter_write(&sc->sc_cryptlock);
+	if (rw == UIO_WRITE) {
+		memcpy(sc->sc_cryptbuf, bp->b_data, bp->b_bcount);
+		vndencrypt(sc, sc->sc_cryptbuf, bp->b_bcount,
+		    bp->b_blkno, 1);
+	}
+	error = vn_rdwr(rw, sc->sc_vp, sc->sc_cryptbuf, bp->b_bcount,
+	    off, UIO_SYSSPACE, VND_IOFLAGS(sc),
+	    sc->sc_cred, &bp->b_resid, curproc);
+	if (bp->b_resid > bp->b_bcount) {
+		bp->b_resid = bp->b_bcount;
+		error = EIO;
+	}
+	if (rw == UIO_READ) {
+		done = bp->b_bcount - bp->b_resid;
+		if (done % DEV_BSIZE != 0) {
+			/* A partial ciphertext sector cannot be returned. */
+			bp->b_resid += done % DEV_BSIZE;
+			done -= done % DEV_BSIZE;
+			if (error == 0)
+				error = EIO;
+		}
+		vndencrypt(sc, sc->sc_cryptbuf, done, bp->b_blkno, 0);
+		memcpy(bp->b_data, sc->sc_cryptbuf, done);
+	}
+	explicit_bzero(sc->sc_cryptbuf, bp->b_bcount);
+	rw_exit_write(&sc->sc_cryptlock);
+	return (error);
 }
 
 void
@@ -166,6 +289,7 @@ vndattach(int num)
 		snprintf(sc->sc_dev.dv_xname, sizeof(sc->sc_dev.dv_xname),
 		    "vnd%d", i);
 		disk_construct(&sc->sc_dk);
+		rw_init(&sc->sc_cryptlock, "vndcrypt");
 		device_ref(&sc->sc_dev);
 	}
 	numvnd = num;
@@ -270,11 +394,11 @@ void
 vndstrategy(struct buf *bp)
 {
 	int unit = DISKUNIT(bp->b_dev);
-	struct vnd_softc *sc;
+	struct vnd_softc *sc = NULL;
 	struct partition *p;
 	off_t off;
 	long origbcount;
-	int s;
+	int active = 0, s;
 
 	DNPRINTF(VDB_FOLLOW, "vndstrategy(%p): unit %d\n", bp, unit);
 
@@ -284,10 +408,9 @@ vndstrategy(struct buf *bp)
 	}
 	sc = &vnd_softc[unit];
 
-	if ((sc->sc_flags & VNF_HAVELABEL) == 0) {
-		bp->b_error = ENXIO;
+	if ((bp->b_error = vnd_enter(sc)) != 0)
 		goto bad;
-	}
+	active = 1;
 
 	/*
 	 * Many of the distrib scripts assume they can issue arbitrary
@@ -329,9 +452,6 @@ vndstrategy(struct buf *bp)
 	off = DL_GETPOFFSET(p) * sc->sc_dk.dk_label->d_secsize +
 	    (u_int64_t)bp->b_blkno * DEV_BSIZE;
 
-	if (sc->sc_keyctx && !(bp->b_flags & B_READ))
-		vndencryptbuf(sc, bp, 1);
-
 	/*
 	 * Use IO_NOLIMIT because upper layer has already checked I/O
 	 * for limits, so there is no need to do it again.
@@ -339,15 +459,15 @@ vndstrategy(struct buf *bp)
 	 * We use IO_NOCACHE because this data should be cached at the
 	 * upper layer, so there is no need to cache it again.
 	 */
-	bp->b_error = vn_rdwr((bp->b_flags & B_READ) ? UIO_READ : UIO_WRITE,
-	    sc->sc_vp, bp->b_data, bp->b_bcount, off, UIO_SYSSPACE,
-	    IO_NOCACHE | IO_SYNC | IO_NOLIMIT, sc->sc_cred, &bp->b_resid, curproc);
+	if (sc->sc_keyctx != NULL)
+		bp->b_error = vndcrypt_io(sc, bp, off);
+	else
+		bp->b_error = vn_rdwr((bp->b_flags & B_READ) ?
+		    UIO_READ : UIO_WRITE, sc->sc_vp, bp->b_data, bp->b_bcount,
+		    off, UIO_SYSSPACE, VND_IOFLAGS(sc),
+		    sc->sc_cred, &bp->b_resid, curproc);
 	if (bp->b_error)
 		bp->b_flags |= B_ERROR;
-
-	/* Data in buffer cache needs to be in clear */
-	if (sc->sc_keyctx)
-		vndencryptbuf(sc, bp, 0);
 
 	goto done;
 
@@ -358,18 +478,144 @@ vndstrategy(struct buf *bp)
 	s = splbio();
 	biodone(bp);
 	splx(s);
+	if (active)
+		vnd_leave(sc);
+}
+
+/*
+ * Gather a write without advancing the caller past data the backing
+ * file may reject. uiomove updates only the private iovec.
+ */
+static int
+vndcopyin(struct uio *uio, caddr_t data, size_t *lenp)
+{
+	struct uio copy = *uio;
+	struct iovec iov;
+	size_t len = *lenp, n;
+	int i, error;
+
+	copy.uio_iov = &iov;
+	copy.uio_iovcnt = 1;
+	for (i = 0; len != 0; i++) {
+		KASSERT(i < uio->uio_iovcnt);
+		iov = uio->uio_iov[i];
+		n = MIN(iov.iov_len, len);
+		if ((error = uiomove(data, n, &copy)) != 0) {
+			*lenp -= len;
+			return (error);
+		}
+		data += n;
+		len -= n;
+	}
+	return (0);
+}
+
+static void
+vndskip(struct uio *uio, size_t len)
+{
+	struct iovec *iov;
+	size_t n;
+
+	uio->uio_offset += len;
+	uio->uio_resid -= len;
+	while (len != 0) {
+		iov = uio->uio_iov;
+		n = MIN(len, iov->iov_len);
+		iov->iov_base = (char *)iov->iov_base + n;
+		iov->iov_len -= n;
+		if (iov->iov_len == 0) {
+			uio->uio_iov++;
+			uio->uio_iovcnt--;
+		}
+		len -= n;
+	}
+}
+
+static int
+vndrw(dev_t dev, struct uio *uio)
+{
+	struct vnd_softc *sc;
+	struct buf *bp;
+	size_t size, count, done;
+	int copyerror, error = 0, unit = DISKUNIT(dev);
+
+	if (uio->uio_offset < 0 || uio->uio_offset % DEV_BSIZE != 0 ||
+	    uio->uio_resid > LLONG_MAX - uio->uio_offset)
+		return (EINVAL);
+	if (uio->uio_resid == 0)
+		return (0);
+	if (unit >= numvnd)
+		return (ENXIO);
+	sc = &vnd_softc[unit];
+	KERNEL_ASSERT_LOCKED();
+	if (uio->uio_rw == UIO_WRITE && ISSET(sc->sc_flags, VNF_READONLY))
+		return (EROFS);
+	if ((error = vnd_enter(sc)) != 0)
+		return (error);
+
+	/* User copies must run outside the backing vnode operation. */
+	size = MIN(uio->uio_resid, MAXPHYS);
+	bp = malloc(sizeof(*bp) + size, M_DEVBUF, M_WAITOK | M_ZERO);
+	bp->b_data = (caddr_t)(bp + 1);
+	bp->b_dev = dev;
+	bp->b_proc = curproc;
+	while (uio->uio_resid != 0) {
+		count = MIN(size, uio->uio_resid);
+		bp->b_flags = B_BUSY | B_RAW;
+		copyerror = 0;
+		if (uio->uio_rw == UIO_READ)
+			bp->b_flags |= B_READ;
+		else if ((copyerror = vndcopyin(uio, bp->b_data, &count))) {
+			if (sc->sc_keyctx)
+				count -= count % sc->sc_dk.dk_label->d_secsize;
+			if (count == 0) {
+				error = copyerror;
+				break;
+			}
+		}
+		bp->b_blkno = btodb(uio->uio_offset);
+		bp->b_bcount = count;
+		bp->b_error = 0;
+		vndstrategy(bp);
+		error = biowait(bp);
+		done = bp->b_bcount - bp->b_resid;
+		if (done > count) {
+			error = EIO;
+			break;
+		}
+		if (uio->uio_rw == UIO_READ) {
+			if (sc->sc_keyctx && done % DEV_BSIZE != 0) {
+				done -= done % DEV_BSIZE;
+				if (error == 0)
+					error = EIO;
+			}
+			copyerror = uiomove(bp->b_data, done, uio);
+			if (error == 0)
+				error = copyerror;
+		} else {
+			vndskip(uio, done);
+			if (error == 0 && done == count)
+				error = copyerror;
+		}
+		if (error || done < count)
+			break;
+	}
+	explicit_bzero(bp->b_data, size);
+	free(bp, M_DEVBUF, sizeof(*bp) + size);
+	vnd_leave(sc);
+	return (error);
 }
 
 int
 vndread(dev_t dev, struct uio *uio, int flags)
 {
-	return (physio(vndstrategy, dev, B_READ, minphys, uio));
+	return (vndrw(dev, uio));
 }
 
 int
 vndwrite(dev_t dev, struct uio *uio, int flags)
 {
-	return (physio(vndstrategy, dev, B_WRITE, minphys, uio));
+	return (vndrw(dev, uio));
 }
 
 size_t
@@ -391,6 +637,126 @@ vndbdevsize(struct vnode *vp, struct proc *p)
 }
 
 int
+vndcheckbacking(struct vnode *vp)
+{
+	struct vnode *bvp = vp;
+	struct bdevsw *bsw;
+	int error;
+
+	KASSERT((vp->v_flag & VLOCKSWORK) == 0 || VOP_ISLOCKED(vp));
+
+	if (vp->v_type == VREG) {
+		error = VOP_BMAP(vp, 0, &bvp, NULL, NULL);
+		/* Not every filesystem exposes a block-device provider. */
+		if (error == EOPNOTSUPP)
+			return (0);
+		if (error != 0)
+			return (error);
+	}
+	if (bvp == NULL || bvp->v_type != VBLK)
+		return (0);
+
+	/* MFS uses a synthetic device number outside the switch table. */
+	if ((u_int)major(bvp->v_rdev) >= nblkdev)
+		return (0);
+	bsw = bdevsw_lookup(bvp->v_rdev);
+	if (bsw != NULL && bsw->d_strategy == vndstrategy) {
+#ifdef UPC
+		/*
+		 * Two direct layers are supported by separate ranked workers.
+		 */
+		if (vp->v_type != VREG ||
+		    vnd_backing_class(bvp->v_rdev) >= UVM_PC_IO_VND2)
+#endif
+			return (EINVAL);
+	}
+	return (0);
+}
+
+#ifdef UPC
+/* KERNEL_LOCK and an open provider keep this configured rank stable. */
+unsigned int
+vnd_backing_class(dev_t dev)
+{
+	struct vnd_softc *sc;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (DISKUNIT(dev) >= numvnd)
+		return UVM_PC_IO_CLASSES;
+	sc = &vnd_softc[DISKUNIT(dev)];
+	if (!(sc->sc_flags & VNF_INITED) || (sc->sc_flags & VNF_DYING))
+		return UVM_PC_IO_CLASSES;
+	return sc->sc_backing_class;
+}
+
+/*
+ * Take the backing device's rank while its configuration is stable. An open
+ * device or mounted backing filesystem prevents the lower layer from being
+ * cleared. The new unit cannot form a cycle before VNF_INITED is set. Under
+ * UPC, softraid rejects vnd chunks because sd would hide their rank. A device
+ * major alone cannot identify the backing stack.
+ */
+static int
+vnd_check_backing_class(struct vnode *vp, unsigned int *classp)
+{
+	struct vnode *bvp = vp;
+	struct bdevsw *bsw;
+	dev_t dev;
+	unsigned int c;
+	int error;
+
+	KASSERT(vn_pageio_mode(vp) == VNODE_PAGEIO_NONE ||
+	    VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+
+	*classp = UVM_PC_IO_CLASSES;
+
+	/* A raw character-vnd alias is not an independent leaf provider. */
+	if (vp->v_type == VCHR) {
+		dev = chrtoblk(vp->v_rdev);
+		if (dev != NODEV && (u_int)major(dev) < nblkdev) {
+			bsw = bdevsw_lookup(dev);
+			if (bsw != NULL && bsw->d_strategy == vndstrategy)
+				return EINVAL;
+		}
+	}
+
+	/*
+	 * A local filesystem can still issue its block requests to vnd. A
+	 * backing file without physical page I/O is eligible as a leaf only
+	 * after its block device is checked.
+	 */
+	if (vp->v_type == VREG) {
+		error = VOP_BMAP(vp, 0, &bvp, NULL, NULL);
+		if (error == EOPNOTSUPP &&
+		    vn_pageio_mode(vp) != VNODE_PAGEIO_PHYSICAL) {
+			/*
+			 * An error must not conceal an already exposed
+			 * provider.
+			 */
+			if (bvp != NULL && bvp->v_type == VBLK)
+				return error;
+			bvp = NULL;
+		} else if (error != 0)
+			return error;
+	}
+	if (bvp == NULL || bvp->v_type != VBLK) {
+		/* Physical page I/O needs a backing block device. */
+		if (vn_pageio_mode(vp) == VNODE_PAGEIO_PHYSICAL)
+			return EOPNOTSUPP;
+		*classp = UVM_PC_IO_VND;
+		return 0;
+	}
+	c = uvm_pc_provider_class(bvp);
+	if (c >= UVM_PC_IO_VND2 ||
+	    (c == UVM_PC_IO_VND && vp->v_type != VREG))
+		return EINVAL;
+	*classp = c == UVM_PC_IO_VND ? UVM_PC_IO_VND2 : UVM_PC_IO_VND;
+	return 0;
+}
+#endif
+
+int
 vndioctl(dev_t dev, u_long cmd, caddr_t addr, int flag, struct proc *p)
 {
 	int unit = DISKUNIT(dev);
@@ -399,6 +765,7 @@ vndioctl(dev_t dev, u_long cmd, caddr_t addr, int flag, struct proc *p)
 	struct vnd_ioctl *vio;
 	struct vnd_user *vnu;
 	struct vattr vattr;
+	struct vnode *vp;
 	uint64_t pmask;
 	int error, part;
 
@@ -422,6 +789,10 @@ vndioctl(dev_t dev, u_long cmd, caddr_t addr, int flag, struct proc *p)
 		struct ucred *cred = NULL;
 		size_t size;
 		int vplocked;
+#ifdef UPC
+		int claimed = 0;
+		unsigned int backing_class;
+#endif
 		int rw;
 
 		if (sc->sc_flags & VNF_INITED)
@@ -469,6 +840,10 @@ vndioctl(dev_t dev, u_long cmd, caddr_t addr, int flag, struct proc *p)
 		error = VOP_GETATTR(nd.ni_vp, &vattr, p->p_ucred, p);
 		if (error) {
 fail:
+#ifdef UPC
+			if (claimed)
+				vn_backing_release(nd.ni_vp);
+#endif
 			if (vplocked)
 				VOP_UNLOCK(nd.ni_vp);
 			vn_close(nd.ni_vp, rw, p->p_ucred, p);
@@ -477,12 +852,32 @@ fail:
 			return (error);
 		}
 
-		/* Cannot put a vnd on top of a vnd */
-		if (major(vattr.va_fsid) == major(dev)) {
-			error = EINVAL;
+		/*
+		 * The block device identifies the provider. A filesystem ID can
+		 * instead name a character device.
+		 */
+		if ((error = vndcheckbacking(nd.ni_vp)) != 0)
 			goto fail;
-		}
 
+#ifdef UPC
+		/*
+		 * Register physical backing before making it available. Logical
+		 * files use vnode I/O and its cache serialization.
+		 */
+		if (vn_pageio_mode(nd.ni_vp) == VNODE_PAGEIO_PHYSICAL) {
+			if ((error = vn_backing_claim(nd.ni_vp)) != 0)
+				goto fail;
+			claimed = vn_is_backing_file(nd.ni_vp);
+		}
+		/*
+		 * A write can change the backing file's size while the claim
+		 * waits.
+		 */
+		if ((error = VOP_GETATTR(nd.ni_vp, &vattr, p->p_ucred, p)) != 0)
+			goto fail;
+		if ((error = vnd_check_backing_class(nd.ni_vp, &backing_class)) != 0)
+			goto fail;
+#endif
 		if ((error = vndsetcred(p, nd.ni_vp, vio, &cred)) != 0)
 			goto fail;
 
@@ -520,12 +915,20 @@ fail:
 		if (vio->vnd_keylen > 0) {
 			sc->sc_keyctx = malloc(sizeof(*sc->sc_keyctx), M_DEVBUF,
 			    M_WAITOK);
+			sc->sc_cryptbuf = malloc(MAXPHYS, M_DEVBUF,
+			    M_WAITOK | M_ZERO);
 			blf_key(sc->sc_keyctx, key, vio->vnd_keylen);
 			explicit_bzero(key, vio->vnd_keylen);
 		} else
 			sc->sc_keyctx = NULL;
 
 		sc->sc_vp = nd.ni_vp;
+#ifdef UPC
+		sc->sc_backing_class = backing_class;
+		sc->sc_ioflags = IO_NOCACHE | IO_SYNC | IO_NOLIMIT;
+		if (claimed)
+			sc->sc_ioflags |= IO_BACKING_FILE;
+#endif
 		sc->sc_cred = cred;
 		vio->vnd_size = sc->sc_size * sc->sc_secsize;
 		sc->sc_flags |= VNF_INITED;
@@ -563,6 +966,27 @@ fail:
 			return (EBUSY);
 		}
 
+#ifdef UPC
+		/*
+		 * A mounted lower layer keeps its configured rank. The
+		 * openmask counts partition types and cannot distinguish a
+		 * mount from vnconfig opening the same block partition.
+		 */
+		if (vfinddev(dev, VBLK, &vp) && vfs_mountedon(vp) != 0) {
+			disk_unlock(&sc->sc_dk);
+			return EBUSY;
+		}
+#endif
+		SET(sc->sc_flags, VNF_DYING);
+		while (sc->sc_active != 0) {
+			error = tsleep_nsec(&sc->sc_active, PRIBIO | PCATCH,
+			    "vnddrain", INFSLP);
+			if (error) {
+				CLR(sc->sc_flags, VNF_DYING);
+				disk_unlock(&sc->sc_dk);
+				return (error);
+			}
+		}
 		vndclear(sc);
 		DNPRINTF(VDB_INIT, "vndioctl: CLRed\n");
 
@@ -570,6 +994,10 @@ fail:
 		if (sc->sc_keyctx) {
 			explicit_bzero(sc->sc_keyctx, sizeof(*sc->sc_keyctx));
 			free(sc->sc_keyctx, M_DEVBUF, sizeof(*sc->sc_keyctx));
+			sc->sc_keyctx = NULL;
+			explicit_bzero(sc->sc_cryptbuf, MAXPHYS);
+			free(sc->sc_cryptbuf, M_DEVBUF, MAXPHYS);
+			sc->sc_cryptbuf = NULL;
 		}
 
 		/* Detach the disk. */
@@ -590,12 +1018,18 @@ fail:
 		sc = &vnd_softc[vnu->vnu_unit];
 
 		if (sc->sc_flags & VNF_INITED) {
-			error = VOP_GETATTR(sc->sc_vp, &vattr, p->p_ucred, p);
-			if (error)
-				return (error);
-
+			/*
+			 * A vnode reference and a copy of its name preserve the
+			 * selected configuration across a sleep.
+			 */
+			vp = sc->sc_vp;
+			vref(vp);
 			strlcpy(vnu->vnu_file, sc->sc_file,
 			    sizeof(vnu->vnu_file));
+			error = VOP_GETATTR(vp, &vattr, p->p_ucred, p);
+			vrele(vp);
+			if (error)
+				return (error);
 			vnu->vnu_dev = vattr.va_fsid;
 			vnu->vnu_ino = vattr.va_fileid;
 		} else {
@@ -606,19 +1040,22 @@ fail:
 		break;
 
 	case DIOCRLDINFO:
-		if ((sc->sc_flags & VNF_HAVELABEL) == 0)
-			return (ENOTTY);
-		lp = malloc(sizeof(*lp), M_TEMP, M_WAITOK);
-		vndgetdisklabel(dev, sc, lp, 0);
-		*(sc->sc_dk.dk_label) = *lp;
-		free(lp, M_TEMP, sizeof(*lp));
-		return (0);
-
 	case DIOCGPDINFO:
 		if ((sc->sc_flags & VNF_HAVELABEL) == 0)
 			return (ENOTTY);
-		vndgetdisklabel(dev, sc, (struct disklabel *)addr, 1);
-		return (0);
+		if ((error = vnd_enter(sc)) != 0)
+			return (error);
+		if (cmd == DIOCRLDINFO) {
+			lp = malloc(sizeof(*lp), M_TEMP, M_WAITOK);
+			error = vndgetdisklabel(dev, sc, lp, 0);
+			if (error == 0)
+				*(sc->sc_dk.dk_label) = *lp;
+			free(lp, M_TEMP, sizeof(*lp));
+		} else
+			error = vndgetdisklabel(dev, sc,
+			    (struct disklabel *)addr, 1);
+		vnd_leave(sc);
+		return (error);
 
 	case DIOCGDINFO:
 		if ((sc->sc_flags & VNF_HAVELABEL) == 0)
@@ -643,6 +1080,10 @@ fail:
 
 		if ((error = disk_lock(&sc->sc_dk)) != 0)
 			return (error);
+		if ((sc->sc_flags & VNF_HAVELABEL) == 0) {
+			disk_unlock(&sc->sc_dk);
+			return (ENOTTY);
+		}
 
 		error = setdisklabel(sc->sc_dk.dk_label,
 		    (struct disklabel *)addr, /* sc->sc_dk.dk_openmask */ 0);
@@ -682,7 +1123,9 @@ vndsetcred(struct proc *p, struct vnode *vp, struct vnd_ioctl *vio,
 	size = DEV_BSIZE;
 
 	/* XXX: Horrible kludge to establish credentials for NFS */
-	error = vn_rdwr(UIO_READ, vp, buf, size, 0, UIO_SYSSPACE, 0,
+	KASSERT((vp->v_flag & VLOCKSWORK) == 0 ||
+	    VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+	error = vn_rdwr(UIO_READ, vp, buf, size, 0, UIO_SYSSPACE, IO_NODELOCKED,
 	    new, NULL, curproc);
 
 	free(buf, M_TEMP, DEV_BSIZE);
@@ -703,6 +1146,14 @@ vndclear(struct vnd_softc *sc)
 
 	if (vp == NULL)
 		panic("vndioctl: null vp");
+	/* VNDIOCGET must not acquire a reference after vn_close drops ours. */
+	CLR(sc->sc_flags, VNF_INITED);
+#ifdef UPC
+	/* Strategy, raw I/O and disklabel requests have drained. */
+	if (sc->sc_ioflags & IO_BACKING_FILE)
+		vn_backing_release(vp);
+	sc->sc_ioflags = 0;
+#endif
 	(void) vn_close(vp, VNDRW(sc), sc->sc_cred, p);
 	crfree(sc->sc_cred);
 	sc->sc_flags = 0;

@@ -70,6 +70,9 @@
 #include <uvm/uvm_extern.h>
 
 #include <machine/bus.h>
+#ifdef MPSTORAGE_IO
+#include <dev/ofw/openfirm.h>
+#endif
 #include <machine/cpu.h>
 #include <machine/cpufunc.h>
 
@@ -126,6 +129,146 @@ bus_dma_init(void)
 	kstat_install(ks);
 #endif
 }
+
+#ifdef MPSTORAGE_IO
+int
+riscv_dma_ranges_direct(const uint32_t *ranges, int len, int acells,
+    int pacells, int scells)
+{
+	const uint32_t *range;
+	uint64_t child, parent;
+	int rlen, rone;
+
+	if (ranges == NULL)
+		return len <= 0;
+	if (len <= 0 || acells < 1 || acells > 2 ||
+	    pacells < 1 || pacells > 2 || scells < 1 || scells > 2)
+		return 0;
+
+	rone = acells + pacells + scells;
+	if (len % (rone * sizeof(uint32_t)) != 0)
+		return 0;
+
+	rlen = len / sizeof(uint32_t);
+	for (range = ranges; rlen > 0; range += rone, rlen -= rone) {
+		child = range[0];
+		if (acells == 2)
+			child = (child << 32) | range[1];
+		parent = range[acells];
+		if (pacells == 2)
+			parent = (parent << 32) | range[acells + 1];
+		if (child != parent)
+			return 0;
+	}
+
+	return 1;
+}
+
+/* Record restrictions inherited from a bus or device node. */
+bus_dma_tag_t
+riscv_dma_restrict_tag(bus_dma_tag_t parent, int node, int pacells,
+    int pscells)
+{
+	bus_dma_tag_t t;
+	uint32_t *ranges;
+	int acells, scells, len, direct;
+
+	if (parent->_dma_ranges)
+		return parent;
+
+	if (OF_getproplen(node, "iommu-map") <= 0 &&
+	    OF_getproplen(node, "iommus") <= 0) {
+		len = OF_getproplen(node, "dma-ranges");
+		if (len <= 0)
+			return parent;
+		if (len % sizeof(uint32_t) == 0) {
+			acells = OF_getpropint(node, "#address-cells", pacells);
+			scells = OF_getpropint(node, "#size-cells", pscells);
+			ranges = malloc(len, M_TEMP, M_WAITOK);
+			direct = OF_getpropintarray(node, "dma-ranges", ranges,
+			    len) == len && riscv_dma_ranges_direct(ranges, len,
+			    acells, pacells, scells);
+			free(ranges, M_TEMP, len);
+			if (direct)
+				return parent;
+		}
+	}
+
+	t = malloc(sizeof(*t), M_DEVBUF, M_WAITOK);
+	*t = *parent;
+	t->_dma_ranges = 1;
+	return t;
+}
+
+static int
+riscv_dma_direct(bus_dma_tag_t t)
+{
+	while (t != NULL && (t->_flags & BUS_DMA_COHERENT) &&
+	    t->_low == 0 && t->_high == (paddr_t)-1 &&
+	    t->_dma_mask == 0 && !t->_dma_ranges &&
+	    t->_dmamap_create == _dmamap_create &&
+	    t->_dmamap_load == _dmamap_load &&
+	    t->_dmamap_load_raw == _dmamap_load_raw &&
+	    t->_dmamap_sync == _dmamap_sync &&
+	    t->_dmamap_unload == _dmamap_unload) {
+		if (t->_dmamap_load_buffer == _dmamap_load_buffer)
+			return 1;
+		if (t->_dma_parent == NULL)
+			break;
+		t = t->_dma_parent(t);
+	}
+
+	return 0;
+}
+
+int
+bus_dmatag_mpsafe(bus_dma_tag_t t, int flags)
+{
+	return riscv_dma_direct(t) &&
+	    ((flags & BUS_DMA_64BIT) ||
+	    (riscv_dma32_ram && bus_dma_high_pages == 0));
+}
+
+int
+bus_dmamap_mpsafe(bus_dma_tag_t t, bus_dmamap_t m)
+{
+	return m != NULL && m->_dm_tag == t &&
+	    bus_dmatag_mpsafe(t, m->_dm_flags) &&
+	    m->_dm_low == 0 && m->_dm_high == (paddr_t)-1 &&
+	    m->_dm_pages == NULL && m->_dm_pgva == 0 && m->_dm_npages == 0;
+}
+
+int
+bus_dmatag_nobounce(bus_dma_tag_t t, int flags)
+{
+	return bus_dmatag_mpsafe(t, flags);
+}
+
+int
+bus_dmamap_nobounce(bus_dma_tag_t t, bus_dmamap_t m)
+{
+	return bus_dmamap_mpsafe(t, m);
+}
+
+int
+bus_dmamap_mpsafe_direct(bus_dma_tag_t t, bus_dmamap_t m)
+{
+	int i;
+
+	if (m == NULL || m->_dm_tag != t || !riscv_dma_direct(t) ||
+	    m->dm_mapsize == 0 || m->dm_nsegs <= 0 || m->_dm_nused != 0)
+		return 0;
+
+	if ((m->_dm_flags & BUS_DMA_64BIT) == 0) {
+		for (i = 0; i < m->dm_nsegs; i++) {
+			if (!riscv_dma32_range(m->dm_segs[i].ds_addr,
+			    m->dm_segs[i].ds_len))
+				return 0;
+		}
+	}
+	return 1;
+}
+#endif
 
 /*
  * Common function for DMA map creation.  May be called by bus-specific
@@ -190,6 +333,9 @@ _dmamap_create(bus_dma_tag_t t, bus_size_t size, int nsegments,
 		return (ENOMEM);
 
 	map = (struct machine_bus_dmamap *)mapstore;
+#ifdef MPSTORAGE_IO
+	map->_dm_tag = t;
+#endif
 	map->_dm_size = size;
 	map->_dm_segcnt = nsegments;
 	map->_dm_maxsegsz = maxsegsz;

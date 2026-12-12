@@ -941,6 +941,7 @@ ampintc_msi_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_ic.ic_node = faa->fa_node;
 	sc->sc_ic.ic_cookie = sc;
 	sc->sc_ic.ic_establish_msi = ampintc_intr_establish_msi;
+	sc->sc_ic.ic_msi_affinity = 1;
 	sc->sc_ic.ic_disestablish = ampintc_intr_disestablish_msi;
 	sc->sc_ic.ic_barrier = ampintc_intr_barrier_msi;
 	arm_intr_register_fdt(&sc->sc_ic);

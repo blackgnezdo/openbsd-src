@@ -306,6 +306,14 @@ data_abort_handler(trapframe_t *tf)
 #endif
 	}
 
+	/* A pinned copy must return to its recovery PC before uvm_fault. */
+	if (!user && map != kernel_map && curcpu()->ci_inatomic != 0 &&
+	    pcb->pcb_onfault != NULL) {
+		tf->tf_r0 = EFAULT;
+		tf->tf_pc = (register_t)pcb->pcb_onfault;
+		return;
+	}
+
 	ftype = fsr & FAULT_WNR ? PROT_WRITE : PROT_READ;
 
 	if (__predict_false(curcpu()->ci_idepth > 0)) {
@@ -321,7 +329,7 @@ data_abort_handler(trapframe_t *tf)
 	onfault = pcb->pcb_onfault;
 	pcb->pcb_onfault = NULL;
 	KERNEL_LOCK();
-	error = uvm_fault(map, va, 0, ftype);
+	error = uvm_fault(map, va, user ? VM_FAULT_USER : 0, ftype);
 	KERNEL_UNLOCK();
 	pcb->pcb_onfault = onfault;
 
@@ -574,7 +582,7 @@ prefetch_abort_handler(trapframe_t *tf)
 #endif
 
 	KERNEL_LOCK();
-	error = uvm_fault(map, va, 0, PROT_EXEC);
+	error = uvm_fault(map, va, VM_FAULT_USER, PROT_EXEC);
 	KERNEL_UNLOCK();
 
 	if (error == 0) {

@@ -50,6 +50,7 @@
 #ifndef	_SCSI_SCSICONF_H
 #define _SCSI_SCSICONF_H
 
+#include <sys/mpstorage.h>
 #include <sys/queue.h>
 #include <sys/timeout.h>
 #include <sys/mutex.h>
@@ -233,7 +234,13 @@ struct scsi_adapter {
 };
 
 struct scsi_iopool;
+struct scsi_link;
 
+/*
+ * Locks used to protect struct members in struct scsi_iohandler:
+ *	C	set during configuration and stable while in use
+ *	m	pool->mtx
+ */
 struct scsi_iohandler {
 	TAILQ_ENTRY(scsi_iohandler) q_entry;
 	u_int q_state;
@@ -241,9 +248,24 @@ struct scsi_iohandler {
 	struct scsi_iopool *pool;
 	void (*handler)(void *, void *);
 	void *cookie;
+	/*
+	 * The callback flags are fixed at setup. pool->mtx protects active,
+	 * blocked and closed.
+	 */
+	u_int flags;		/* [C] */
+#define SCSI_IOH_MPSAFE		0x01
+	/* [m] callbacks and queue insertions in progress */
+	u_int active;
+	u_int blocked;		/* [m] overlapping cancellations and drains */
+	u_int closed;		/* [m] handler closed to new requests */
 };
 TAILQ_HEAD(scsi_runq, scsi_iohandler);
 
+/*
+ * Locks used to protect struct members in struct scsi_iopool:
+ *	C	set during configuration and stable while in use
+ *	m	mtx
+ */
 struct scsi_iopool {
 	/* access to the IOs */
 	void	*iocookie;
@@ -254,14 +276,78 @@ struct scsi_iopool {
 	 * without being io_put(), first.
 	 */
 	void	*(*io_get)(void *);
+	/* optional cold allocation under the kernel lock */
+	void	*(*io_get_polled)(void *);	/* [C] */
+	/*
+	 * False suppresses timed retries. The backend must kick on new
+	 * capacity.
+	 */
+	int	 (*io_retry)(void *);	/* [C] */
 	void	 (*io_put)(void *, void *);
+	/* UPC also uses the locked leaf/page-vector capabilities below. */
+	/* Pool flags are set before first use. */
+	u_int flags;			/* [C] */
+#define SCSI_IOPOOL_MPSAFE	0x01	/* backend callbacks only */
+#define SCSI_IOPOOL_NODUMP	0x02	/* no stopped-CPU emergency protocol */
+/* opted-in asynchronous page I/O */
+#define SCSI_IOPOOL_MPSAFE_SUBMIT	0x04
+/*
+ * The adapter reports that the hardware has no volatile cache. Disabling a
+ * cache does not set this flag.
+ */
+#define SCSI_IOPOOL_NOVOLATILECACHE 0x08
+#define SCSI_IOPOOL_UNMAPPED	0x10	/* borrowed PAGEIO page vector */
+#define SCSI_IOPOOL_MAPPED_BIO	0x40	/* mapped buffer I/O */
+#define SCSI_IOPOOL_NONROTATIONAL 0x100	/* nonrotating media */
+/*
+ * Leaf completion needs only driver and hardware resources. It cannot depend on
+ * filesystem or user I/O.
+ */
+#define SCSI_IOPOOL_LEAF		0x20
+#ifdef UPC
+#define SCSI_IOPOOL_WB_OPENINGS 0x400	/* link openings bound write-behind */
+#endif
+/* stacked device with a held child transfer */
+#define SCSI_IOPOOL_ACYCLIC 0x200
 
 	/* the runqueue */
 	struct scsi_runq queue;
-	/* runqueue semaphore */
+	/* 0 idle, 1 running, 2 coalesced rerun (mtx) */
 	u_int running;
-	/* protection for the runqueue and its semaphore */
+	/* protection for the runqueue and runner */
 	struct mutex mtx;
+	/*
+	 * Optional preallocated transfer storage, set up before the pool
+	 * opens. Called with exclusive access to the I/O and cannot sleep or
+	 * fail. io_put() can make the storage available to another caller
+	 * immediately.
+	 */
+	struct scsi_xfer *(*io_xs)(void *, void *);	/* [C] */
+	/*
+	 * Stopped-CPU dump: physical sectors, bounded kernel buffer, no pool
+	 * use.
+	 */
+	/* [C] */
+	int (*io_dump)(struct scsi_link *, uint64_t, caddr_t, size_t, u_int32_t);
+	/* pause allocation and dispatch under pool->mtx */
+	u_int blocked;			/* [m] */
+	u_int closed;			/* [m] permanently closed to requests */
+	/* [m] stop self-requeue after xfer allocation failure */
+	u_int retry;
+	/* cancel and drain before destruction */
+	struct timeout retry_tmo;
+	/* [m] retry pending for a kernel-locked callback */
+	u_int legacy_retry;
+	/* kernel-locked process timeout drained at destruction */
+	struct timeout legacy_tmo;
+	u_int getters;			/* [m] */
+	u_int pause_waiters;		/* [m] */
+	/* Hardware queue assignments are fixed before the children attach. */
+	u_int io_nlanes;		/* [C] zero selects the default pool */
+	u_int io_openings;		/* [C] credits assigned to this queue */
+	struct scsi_iopool *(*io_lane)(void *, u_int);	/* [C] */
+	/* CPU to hardware lane, no allocation */
+	u_int (*io_lane_select)(void *);	/* [C] */
 };
 
 struct scsi_xshandler {
@@ -271,15 +357,27 @@ struct scsi_xshandler {
 	void (*handler)(struct scsi_xfer *);
 };
 
+static __inline int
+scsi_xsh_mpsafe(const struct scsi_xshandler *xsh)
+{
+	return ((xsh->ioh.flags & SCSI_IOH_MPSAFE) != 0);
+}
+
 /*
  * This structure describes the connection between an adapter driver and
  * a device driver, and is used by each to call services provided by
  * the other, and to allow generic scsi glue code to call these services
  * as well.
  */
+/*
+ * Locks used to protect struct members in struct scsi_link:
+ *	C	set during configuration and stable while in use
+ *	m	pool->mtx
+ */
 struct scsi_link {
 	SLIST_ENTRY(scsi_link)	bus_list;
 
+	/* [m] permanent closure under pool->mtx */
 	u_int		state;
 #define SDEV_S_DYING		(1<<1)
 
@@ -317,10 +415,30 @@ struct scsi_link {
 	struct  devid *id;
 
 	struct	scsi_runq queue;
+	/* [m] 0 idle, 1 running, 2 rerun pending */
 	u_int	running;
-	u_short	pending;
+	u_short	pending;		/* [m] number of reserved commands */
 
 	struct	scsi_iopool *pool;
+	/* callbacks, insertions and refill operations */
+	u_int	dispatching;		/* [m] */
+	u_int	waiters;		/* [m] waiters retain link storage */
+	/*
+	 * Each dispatch link has its own openings and handlers. xs->sc_link
+	 * names the device. io_parent points to the device link with the sense
+	 * routine and geometry.
+	 */
+	struct scsi_link *io_parent;	/* [C] */
+	struct scsi_link *io_lanes;	/* [C] */
+	u_int io_nlanes;		/* [C] */
+	/* [C] immutable upper-layer lane, until shutdown */
+	void *io_cookie;
+	uint64_t io_nocredit;		/* [m] pool->mtx, including on ILP32 */
+	/*
+	 * Cancelling queued adapter requests allows the outstanding commands to
+	 * drain.
+	 */
+	void (*io_shutdown)(struct scsi_link *);	/* [C] */
 };
 
 int	scsiprint(void *, const char *);
@@ -388,6 +506,10 @@ struct scsi_attach_args {
  * device and adapter for which the command is destined.
  * (via the scsi_link structure)
  */
+/*
+ * Locks used to protect struct members in struct scsi_xfer:
+ *	x	exclusive access to this transfer
+ */
 struct scsi_xfer {
 	SIMPLEQ_ENTRY(scsi_xfer) xfer_list;
 	int	flags;
@@ -398,6 +520,12 @@ struct scsi_xfer {
 	int	cmdlen;			/* how long it is */
 	u_char	*data;			/* dma address OR a uio address */
 	int	datalen;		/* data len (blank if uio)    */
+#ifdef UPC
+	/* [x] only opted-in sd READ/WRITE */
+	struct vm_page *const *data_pages;
+	size_t data_offset;		/* [x] */
+	int data_npages;		/* [x] */
+#endif
 	size_t	resid;			/* how much buffer was not touched */
 	int	error;			/* an error value	*/
 	struct	buf *bp;		/* If we need to associate with a buf */
@@ -411,6 +539,8 @@ struct scsi_xfer {
 	void (*done)(struct scsi_xfer *);
 
 	void *io;			/* adapter io resource */
+	/* link retaining the opening for this transfer */
+	struct scsi_link *io_link;	/* [x] */
 };
 SIMPLEQ_HEAD(scsi_xfer_list, scsi_xfer);
 
@@ -430,6 +560,16 @@ SIMPLEQ_HEAD(scsi_xfer_list, scsi_xfer);
 #define	SCSI_DATA_OUT	0x01000	/* expect data to flow OUT of memory	*/
 #define	SCSI_TARGET	0x02000	/* This defines a TARGET mode op.	*/
 #define	SCSI_ESCAPE	0x04000	/* Escape operation			*/
+/*
+ * The flag is set before execution. The callback takes any locks needed for
+ * fallback.
+ */
+#define SCSI_MPSAFE_DONE	0x08000
+/*
+ * The adapter must support unlocked submission independently of completion.
+ */
+#define SCSI_MPSAFE_SUBMIT	0x100000
+#define SCSI_DUMP	0x200000	/* dump transfer */
 #define	SCSI_PRIVATE	0xf0000	/* private to each HBA flags */
 
 /*
@@ -537,9 +677,25 @@ void			scsi_xs_put(struct scsi_xfer *);
  */
 void	scsi_iopool_init(struct scsi_iopool *, void *,
 	    void *(*)(void *), void (*)(void *, void *));
+/* Both callbacks must be MP-safe, non-sleeping and independent of runqueues. */
+void	scsi_iopool_init_mpsafe(struct scsi_iopool *, void *,
+	    void *(*)(void *), void (*)(void *, void *));
+/*
+ * Blocking is safe in interrupt context. A barrier or pause requires process
+ * context and the kernel lock.
+ */
+void	scsi_iopool_block(struct scsi_iopool *);
+void	scsi_iopool_barrier(struct scsi_iopool *);
+void	scsi_iopool_pause(struct scsi_iopool *);
+void	scsi_iopool_resume(struct scsi_iopool *);
 void	scsi_iopool_run(struct scsi_iopool *);
 void	scsi_iopool_destroy(struct scsi_iopool *);
+int	scsi_link_iopending(struct scsi_link *);
 void	scsi_link_shutdown(struct scsi_link *);
+int	scsi_link_lanes_init(struct scsi_link *);
+void	scsi_link_lanes_close(struct scsi_link *);
+void	scsi_link_lanes_free(struct scsi_link *);
+struct scsi_link *scsi_link_lane(struct scsi_link *);
 
 void *	scsi_io_get(struct scsi_iopool *, int);
 void	scsi_io_put(struct scsi_iopool *, void *);
@@ -560,8 +716,24 @@ int	scsi_ioh_add(struct scsi_iohandler *);
 
 void	scsi_xsh_set(struct scsi_xshandler *, struct scsi_link *,
 	    void (*)(struct scsi_xfer *));
+/*
+ * A device or handler reference keeps the link valid. Closing all queues
+ * prevents new work while existing requests drain.
+ */
+int	scsi_xsh_enter(struct scsi_xshandler *);
+void	scsi_xsh_leave(struct scsi_xshandler *);
 int	scsi_xsh_add(struct scsi_xshandler *);
 int	scsi_xsh_del(struct scsi_xshandler *);
+void	scsi_xsh_set_mpsafe(struct scsi_xshandler *, struct scsi_link *,
+	    void (*)(struct scsi_xfer *));
+/* Requires the kernel lock and a closed link. Returns without waiting. */
+void	scsi_xsh_close(struct scsi_xshandler *);
+/*
+ * The kernel lock protects the transition that stops new device requests before
+ * the drain.
+ */
+void	scsi_xsh_barrier(struct scsi_xshandler *);
+void	scsi_xsh_shutdown(struct scsi_xshandler *);
 
 /*
  * utility functions

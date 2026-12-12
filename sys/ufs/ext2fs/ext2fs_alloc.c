@@ -103,7 +103,7 @@ ext2fs_alloc(struct inode *ip, u_int32_t lbn, u_int32_t bpref,
 	bno = ext2fs_hashalloc(ip, cg, bpref, fs->e2fs_bsize, ext2fs_alloccg);
 	if (bno > 0) {
 		ip->i_e2fs_nblock += btodb(fs->e2fs_bsize);
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 		*bnp = bno;
 		return (0);
 	}

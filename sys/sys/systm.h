@@ -212,6 +212,7 @@ int	copyin(const void *, void *, size_t)
 int	_copyin(const void *, void *, size_t)
 		__attribute__ ((__bounded__(__buffer__,2,3)));
 int	copyout(const void *, void *, size_t);
+int	copyin_check(struct proc *, const void *, size_t);
 int	copyin32(const uint32_t *, uint32_t *);
 
 void	random_start(int);
@@ -280,6 +281,7 @@ cond_signal(struct cond *c)
 
 struct mutex;
 struct rwlock;
+int	sleepq_haswaiters(const volatile void *);
 void    wakeup_n(const volatile void *, int);
 void    wakeup(const volatile void *);
 #define wakeup_one(c) wakeup_n((c), 1)

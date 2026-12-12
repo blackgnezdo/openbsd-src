@@ -20,6 +20,7 @@
 #include "bio.h"
 
 #include <sys/param.h>
+#include <sys/pool.h>
 #include <sys/systm.h>
 #include <sys/buf.h>
 #include <sys/device.h>
@@ -34,6 +35,13 @@
 #include <machine/bus.h>
 
 #include <scsi/scsi_all.h>
+#include <sys/mpstorage.h>
+#include <sys/atomic.h>
+#ifdef MPSTORAGE
+#include <sys/bus_dma.h>
+#include <machine/cpu.h>
+#include <scsi/scsi_disk.h>
+#endif
 #include <scsi/scsiconf.h>
 
 #include <dev/biovar.h>
@@ -85,7 +93,8 @@ void			mpi_push_reply(struct mpi_softc *, struct mpi_rcb *);
 void			mpi_start(struct mpi_softc *, struct mpi_ccb *);
 int			mpi_poll(struct mpi_softc *, struct mpi_ccb *, int);
 void			mpi_poll_done(struct mpi_ccb *);
-void			mpi_reply(struct mpi_softc *, u_int32_t);
+static void		mpi_poll_free(struct mpi_ccb *);
+static int		mpi_reply(struct mpi_softc *);
 
 void			mpi_wait(struct mpi_softc *sc, struct mpi_ccb *);
 void			mpi_wait_done(struct mpi_ccb *);
@@ -102,6 +111,13 @@ int			mpi_cfg_fc(struct mpi_softc *);
 
 void			mpi_timeout_xs(void *);
 int			mpi_load_xs(struct mpi_ccb *);
+#ifdef MPSTORAGE
+static void		mpi_mp_init(struct mpi_softc *);
+static struct scsi_xfer *mpi_io_xs(void *, void *);
+static int		mpi_dump(struct scsi_link *, uint64_t, caddr_t, size_t,
+			    u_int32_t);
+static void		mpi_dump_done(struct mpi_ccb *);
+#endif
 
 u_int32_t		mpi_read(struct mpi_softc *, bus_size_t);
 void			mpi_write(struct mpi_softc *, bus_size_t, u_int32_t);
@@ -132,7 +148,7 @@ int			mpi_manufacturing(struct mpi_softc *);
 int			mpi_scsi_probe_virtual(struct scsi_link *);
 
 int			mpi_eventnotify(struct mpi_softc *);
-void			mpi_eventnotify_done(struct mpi_ccb *);
+static void		mpi_event_process(struct mpi_softc *, struct mpi_rcb *);
 void			mpi_eventnotify_free(struct mpi_softc *,
 			    struct mpi_rcb *);
 void			mpi_eventack(void *, void *);
@@ -211,11 +227,13 @@ int
 mpi_attach(struct mpi_softc *sc)
 {
 	struct scsibus_attach_args	saa;
-	struct mpi_ccb			*ccb;
+	int i;
 
 	printf("\n");
 
 	rw_init(&sc->sc_lock, "mpi_lock");
+	mtx_init(&sc->sc_reply_mtx, IPL_BIO);
+	SIMPLEQ_INIT(&sc->sc_events);
 	task_set(&sc->sc_evt_rescan, mpi_fc_rescan, sc);
 
 	/* disable interrupts */
@@ -242,9 +260,14 @@ mpi_attach(struct mpi_softc *sc)
 		goto free_ccbs;
 	}
 
+#ifdef MPSTORAGE
+	if (sc->sc_intr_mpsafe)
+		mpi_mp_init(sc);
+#endif
+
 	if (mpi_iocinit(sc) != 0) {
 		printf("%s: unable to send iocinit\n", DEVNAME(sc));
-		goto free_ccbs;
+		goto free_replies;
 	}
 
 	/* spin until we're operational */
@@ -253,7 +276,7 @@ mpi_attach(struct mpi_softc *sc)
 		printf("%s: state: 0x%08x\n", DEVNAME(sc),
 		    mpi_read_db(sc) & MPI_DOORBELL_STATE);
 		printf("%s: operational state timeout\n", DEVNAME(sc));
-		goto free_ccbs;
+		goto free_replies;
 	}
 
 	mpi_push_replies(sc);
@@ -374,6 +397,8 @@ mpi_attach(struct mpi_softc *sc)
 		mpi_run_ppr(sc);
 
 	/* enable interrupts */
+	membar_producer();
+	atomic_store_int(&sc->sc_intr_ready, 1);
 	mpi_write(sc, MPI_INTR_MASK, MPI_INTR_MASK_DOORBELL);
 
 #if NBIO > 0
@@ -385,12 +410,31 @@ mpi_attach(struct mpi_softc *sc)
 	return (0);
 
 free_replies:
+	/* The IOC may still access a request or a posted reply frame. */
+	if (mpi_reset_soft(sc) != 0) {
+		printf("%s: reset failed, keeping DMA memory\n", DEVNAME(sc));
+		sc->sc_dma_pinned = 1;
+		return (1);
+	}
+	if (sc->sc_fw != NULL)
+		mpi_dmamem_free(sc, sc->sc_fw);
 	bus_dmamap_sync(sc->sc_dmat, MPI_DMA_MAP(sc->sc_replies), 0,
 	    sc->sc_repq * MPI_REPLY_SIZE, BUS_DMASYNC_POSTREAD);
 	mpi_dmamem_free(sc, sc->sc_replies);
+	free(sc->sc_rcbs, M_DEVBUF, 0);
 free_ccbs:
-	while ((ccb = mpi_get_ccb(sc)) != NULL)
-		bus_dmamap_destroy(sc->sc_dmat, ccb->ccb_dmamap);
+#ifdef MPSTORAGE
+	if (sc->sc_dump_ccb != NULL) {
+		mpi_put_ccb(sc, sc->sc_dump_ccb);
+		sc->sc_dump_ccb = NULL;
+		mpi_dmamem_free(sc, sc->sc_dump_mem);
+		sc->sc_dump_mem = NULL;
+	}
+#endif
+	for (i = 0; i < sc->sc_maxcmds; i++)
+		bus_dmamap_destroy(sc->sc_dmat, sc->sc_ccbs[i].ccb_dmamap);
+	dma_free(sc->sc_pollbuf, MAXPHYS);
+	sc->sc_pollbuf = NULL;
 	mpi_dmamem_free(sc, sc->sc_requests);
 	free(sc->sc_ccbs, M_DEVBUF, 0);
 
@@ -903,37 +947,54 @@ mpi_cfg_fc(struct mpi_softc *sc)
 void
 mpi_detach(struct mpi_softc *sc)
 {
-
+	if (sc->sc_pollbuf != NULL) {
+		dma_free(sc->sc_pollbuf, MAXPHYS);
+		sc->sc_pollbuf = NULL;
+	}
+#ifdef MPSTORAGE
+	if (sc->sc_dump_ccb != NULL) {
+		mpi_put_ccb(sc, sc->sc_dump_ccb);
+		sc->sc_dump_ccb = NULL;
+		mpi_dmamem_free(sc, sc->sc_dump_mem);
+		sc->sc_dump_mem = NULL;
+	}
+#endif
 }
 
 int
 mpi_intr(void *arg)
 {
 	struct mpi_softc		*sc = arg;
-	u_int32_t			reg;
 	int				rv = 0;
 
+	if (!atomic_load_int(&sc->sc_intr_ready))
+		return 0;
+	membar_consumer();
 	if ((mpi_read_intr(sc) & MPI_INTR_STATUS_REPLY) == 0)
 		return (rv);
 
-	while ((reg = mpi_pop_reply(sc)) != 0xffffffff) {
-		mpi_reply(sc, reg);
+	while (mpi_reply(sc))
 		rv = 1;
-	}
 
 	return (rv);
 }
 
-void
-mpi_reply(struct mpi_softc *sc, u_int32_t reg)
+static int
+mpi_reply(struct mpi_softc *sc)
 {
 	struct mpi_ccb			*ccb;
 	struct mpi_rcb			*rcb = NULL;
 	struct mpi_msg_reply		*reply = NULL;
-	u_int32_t			reply_dva;
+	u_int32_t			reg, reply_dva;
 	int				id;
 	int				i;
 
+	mtx_enter(&sc->sc_reply_mtx);
+	reg = mpi_pop_reply(sc);
+	if (reg == 0xffffffff) {
+		mtx_leave(&sc->sc_reply_mtx);
+		return 0;
+	}
 	DNPRINTF(MPI_D_INTR, "%s: mpi_reply reg: 0x%08x\n", DEVNAME(sc), reg);
 
 	if (reg & MPI_REPLY_QUEUE_ADDRESS) {
@@ -965,6 +1026,23 @@ mpi_reply(struct mpi_softc *sc, u_int32_t reg)
 	    DEVNAME(sc), id, reply);
 
 	ccb = &sc->sc_ccbs[id];
+	if (ccb == sc->sc_evt_ccb && rcb != NULL) {
+		/* One notification command receives a separate frame per event. */
+		SIMPLEQ_INSERT_TAIL(&sc->sc_events, rcb, rcb_link);
+		if (!sc->sc_event_busy) {
+			sc->sc_event_busy = 1;
+			while ((rcb = SIMPLEQ_FIRST(&sc->sc_events)) != NULL) {
+				SIMPLEQ_REMOVE_HEAD(&sc->sc_events, rcb_link);
+				mtx_leave(&sc->sc_reply_mtx);
+				mpi_event_process(sc, rcb);
+				mtx_enter(&sc->sc_reply_mtx);
+			}
+			sc->sc_event_busy = 0;
+		}
+		mtx_leave(&sc->sc_reply_mtx);
+		return 1;
+	}
+	mtx_leave(&sc->sc_reply_mtx);
 
 	bus_dmamap_sync(sc->sc_dmat, MPI_DMA_MAP(sc->sc_requests),
 	    ccb->ccb_offset, MPI_REQUEST_SIZE,
@@ -973,6 +1051,7 @@ mpi_reply(struct mpi_softc *sc, u_int32_t reg)
 	ccb->ccb_rcb = rcb;
 
 	ccb->ccb_done(ccb);
+	return 1;
 }
 
 struct mpi_dmamem *
@@ -1059,6 +1138,13 @@ mpi_alloc_ccbs(struct mpi_softc *sc)
 	cmd = MPI_DMA_KVA(sc->sc_requests);
 	memset(cmd, 0, MPI_REQUEST_SIZE * sc->sc_maxcmds);
 
+	/* Panic dumps must not allocate a private polled data buffer. */
+	sc->sc_pollbuf = dma_alloc(MAXPHYS, PR_NOWAIT | PR_ZERO);
+	if (sc->sc_pollbuf == NULL) {
+		printf("%s: unable to allocate polled data buffer\n", DEVNAME(sc));
+		goto free_requests;
+	}
+
 	for (i = 0; i < sc->sc_maxcmds; i++) {
 		ccb = &sc->sc_ccbs[i];
 
@@ -1096,6 +1182,9 @@ free_maps:
 	while ((ccb = mpi_get_ccb(sc)) != NULL)
 		bus_dmamap_destroy(sc->sc_dmat, ccb->ccb_dmamap);
 
+	dma_free(sc->sc_pollbuf, MAXPHYS);
+	sc->sc_pollbuf = NULL;
+free_requests:
 	mpi_dmamem_free(sc, sc->sc_requests);
 free_ccbs:
 	free(sc->sc_ccbs, M_DEVBUF, 0);
@@ -1128,6 +1217,13 @@ mpi_put_ccb(void *xsc, void *io)
 	struct mpi_softc		*sc = xsc;
 	struct mpi_ccb			*ccb = io;
 
+	mtx_enter(&sc->sc_ccb_mtx);
+	if (ccb->ccb_extra_put) {
+		ccb->ccb_extra_put = 0;
+		mtx_leave(&sc->sc_ccb_mtx);
+		return;
+	}
+
 	DNPRINTF(MPI_D_CCB, "%s: mpi_put_ccb %p\n", DEVNAME(sc), ccb);
 
 #ifdef DIAGNOSTIC
@@ -1139,7 +1235,6 @@ mpi_put_ccb(void *xsc, void *io)
 	ccb->ccb_cookie = NULL;
 	ccb->ccb_done = NULL;
 	memset(ccb->ccb_cmd, 0, MPI_REQUEST_SIZE);
-	mtx_enter(&sc->sc_ccb_mtx);
 	SLIST_INSERT_HEAD(&sc->sc_ccb_free, ccb, ccb_link);
 	mtx_leave(&sc->sc_ccb_mtx);
 }
@@ -1212,52 +1307,79 @@ mpi_start(struct mpi_softc *sc, struct mpi_ccb *ccb)
 	    MPI_REQ_QUEUE, ccb->ccb_cmd_dva);
 }
 
+#define MPI_POLL_WAITING	0
+#define MPI_POLL_DONE		1
+#define MPI_POLL_LATE		2
+
+static void
+mpi_poll_free(struct mpi_ccb *ccb)
+{
+	struct mpi_softc *sc = ccb->ccb_sc;
+	void *buf = ccb->ccb_pollbuf;
+
+	ccb->ccb_pollbuf = NULL;
+	if (buf == sc->sc_pollbuf) {
+		membar_exit_before_atomic();
+		atomic_store_int(&sc->sc_poll_busy, 0);
+	} else
+		dma_free(buf, ccb->ccb_pollsize);
+}
+
 int
 mpi_poll(struct mpi_softc *sc, struct mpi_ccb *ccb, int timeout)
 {
-	void				(*done)(struct mpi_ccb *);
-	void				*cookie;
-	int				rv = 1;
-	u_int32_t			reg;
+	void (*done)(struct mpi_ccb *) = ccb->ccb_done;
+	void *cookie = ccb->ccb_cookie;
+	int i;
 
-	DNPRINTF(MPI_D_INTR, "%s: mpi_poll timeout %d\n", DEVNAME(sc),
-	    timeout);
-
-	done = ccb->ccb_done;
-	cookie = ccb->ccb_cookie;
-
+	ccb->ccb_cookie = NULL;
 	ccb->ccb_done = mpi_poll_done;
-	ccb->ccb_cookie = &rv;
-
+	atomic_store_int(&ccb->ccb_polled, MPI_POLL_WAITING);
+	atomic_inc_int(&sc->sc_polls);
 	mpi_start(sc, ccb);
-	while (rv == 1) {
-		reg = mpi_pop_reply(sc);
-		if (reg == 0xffffffff) {
-			if (timeout-- == 0) {
-				printf("%s: timeout\n", DEVNAME(sc));
-				goto timeout;
-			}
-
-			delay(1000);
-			continue;
+	while (atomic_load_int(&ccb->ccb_polled) == MPI_POLL_WAITING) {
+		for (i = 0; i < sc->sc_repq && mpi_reply(sc); i++) {
+			if (atomic_load_int(&ccb->ccb_polled) == MPI_POLL_DONE)
+				break;
 		}
-
-		mpi_reply(sc, reg);
+		if (atomic_load_int(&ccb->ccb_polled) == MPI_POLL_DONE)
+			break;
+		if (timeout-- <= 0) {
+			if (atomic_cas_uint(&ccb->ccb_polled, MPI_POLL_WAITING,
+			    MPI_POLL_LATE) == MPI_POLL_WAITING)
+				return ETIMEDOUT;
+			break;
+		}
+		delay(1000);
 	}
-
+	membar_consumer();
+	ccb->ccb_done = done;
 	ccb->ccb_cookie = cookie;
 	done(ccb);
-
-timeout:
-	return (rv);
+	atomic_dec_int(&sc->sc_polls);
+	return 0;
 }
 
 void
 mpi_poll_done(struct mpi_ccb *ccb)
 {
-	int				*rv = ccb->ccb_cookie;
+	struct mpi_softc *sc = ccb->ccb_sc;
 
-	*rv = 0;
+	membar_producer();
+	if (atomic_swap_uint(&ccb->ccb_polled, MPI_POLL_DONE) != MPI_POLL_LATE)
+		return;
+
+	/* The caller timed out. Only driver-allocated storage is mapped. */
+	if (ccb->ccb_pollbuf != NULL) {
+		bus_dmamap_sync(sc->sc_dmat, ccb->ccb_dmamap, 0,
+		    ccb->ccb_pollsize, ccb->ccb_postsync);
+		bus_dmamap_unload(sc->sc_dmat, ccb->ccb_dmamap);
+		mpi_poll_free(ccb);
+	}
+	if (ccb->ccb_rcb != NULL)
+		mpi_push_reply(sc, ccb->ccb_rcb);
+	scsi_io_put(&sc->sc_iopool, ccb);
+	atomic_dec_int(&sc->sc_polls);
 }
 
 void
@@ -1303,10 +1425,12 @@ mpi_scsi_cmd(struct scsi_xfer *xs)
 	struct mpi_ccb			*ccb;
 	struct mpi_ccb_bundle		*mcb;
 	struct mpi_msg_scsi_io		*io;
+	int				 locked = !ISSET(xs->flags, SCSI_MPSAFE_SUBMIT);
 
 	DNPRINTF(MPI_D_CMD, "%s: mpi_scsi_cmd\n", DEVNAME(sc));
 
-	KERNEL_UNLOCK();
+	if (locked)
+		KERNEL_UNLOCK();
 
 	if (xs->cmdlen > MPI_CDB_LEN) {
 		DNPRINTF(MPI_D_CMD, "%s: CBD too big %d\n",
@@ -1320,6 +1444,31 @@ mpi_scsi_cmd(struct scsi_xfer *xs)
 	}
 
 	ccb = xs->io;
+	if (ISSET(xs->flags, SCSI_POLL)) {
+		if (xs->datalen != 0) {
+			if (ISSET(xs->flags, SCSI_DUMP)) {
+				if (xs->datalen > MAXPHYS || sc->sc_pollbuf == NULL ||
+				    atomic_cas_uint(&sc->sc_poll_busy, 0, 1) != 0) {
+					xs->error = XS_BUSY;
+					goto done;
+				}
+				membar_enter_after_atomic();
+				ccb->ccb_pollbuf = sc->sc_pollbuf;
+				memset(ccb->ccb_pollbuf, 0, xs->datalen);
+			} else
+				ccb->ccb_pollbuf = dma_alloc(xs->datalen,
+				    PR_NOWAIT | PR_ZERO);
+			if (ccb->ccb_pollbuf == NULL) {
+				xs->error = XS_BUSY;
+				goto done;
+			}
+			ccb->ccb_pollsize = xs->datalen;
+			ccb->ccb_postsync = ISSET(xs->flags, SCSI_DATA_IN) ?
+			    BUS_DMASYNC_POSTREAD : BUS_DMASYNC_POSTWRITE;
+			if (ISSET(xs->flags, SCSI_DATA_OUT))
+				memcpy(ccb->ccb_pollbuf, xs->data, xs->datalen);
+		}
+	}
 
 	DNPRINTF(MPI_D_CMD, "%s: ccb_id: %d xs->flags: 0x%x\n",
 	    DEVNAME(sc), ccb->ccb_id, xs->flags);
@@ -1368,24 +1517,37 @@ mpi_scsi_cmd(struct scsi_xfer *xs)
 	htolem32(&io->sense_buf_low_addr, ccb->ccb_cmd_dva +
 	    offsetof(struct mpi_ccb_bundle, mcb_sense));
 
-	if (mpi_load_xs(ccb) != 0)
-		goto stuffup;
+	if (mpi_load_xs(ccb) != 0) {
+		if (ccb->ccb_pollbuf != NULL)
+			mpi_poll_free(ccb);
+		xs->error = XS_DRIVER_STUFFUP;
+		goto done;
+	}
 
 	timeout_set(&xs->stimeout, mpi_timeout_xs, ccb);
 
 	if (xs->flags & SCSI_POLL) {
-		if (mpi_poll(sc, ccb, xs->timeout) != 0)
-			goto stuffup;
+		/* Keep the CCB until both the caller and the IOC release it. */
+		mtx_enter(&sc->sc_ccb_mtx);
+		ccb->ccb_extra_put = 1;
+		mtx_leave(&sc->sc_ccb_mtx);
+		if (mpi_poll(sc, ccb, xs->timeout) != 0) {
+			/* The IOC may still execute the command. */
+			printf("%s: polled command timed out\n", DEVNAME(sc));
+			xs->error = XS_DRIVER_STUFFUP;
+			goto done;
+		}
 	} else
 		mpi_start(sc, ccb);
 
-	KERNEL_LOCK();
+	if (locked)
+		KERNEL_LOCK();
 	return;
 
-stuffup:
-	xs->error = XS_DRIVER_STUFFUP;
 done:
-	KERNEL_LOCK();
+	xs->resid = xs->datalen;
+	if (locked)
+		KERNEL_LOCK();
 	scsi_done(xs);
 }
 
@@ -1411,12 +1573,8 @@ mpi_scsi_cmd_done(struct mpi_ccb *ccb)
 	xs->resid = 0;
 
 	if (ccb->ccb_rcb == NULL) {
-		/* no scsi error, we're ok so drop out early */
 		xs->status = SCSI_OK;
-		KERNEL_LOCK();
-		scsi_done(xs);
-		KERNEL_UNLOCK();
-		return;
+		goto done;
 	}
 
 	sie = ccb->ccb_rcb->rcb_reply;
@@ -1506,10 +1664,254 @@ mpi_scsi_cmd_done(struct mpi_ccb *ccb)
 	    xs->error, xs->status);
 
 	mpi_push_reply(sc, ccb->ccb_rcb);
-	KERNEL_LOCK();
+done:
+	if (ISSET(xs->flags, SCSI_POLL)) {
+		if (ccb->ccb_pollbuf != NULL) {
+			if (ccb->ccb_postsync == BUS_DMASYNC_POSTREAD &&
+			    (xs->error == XS_NOERROR || xs->error == XS_SENSE) &&
+			    (unsigned int)xs->resid <= (unsigned int)xs->datalen)
+				memcpy(xs->data, ccb->ccb_pollbuf,
+				    xs->datalen - xs->resid);
+			mpi_poll_free(ccb);
+		}
+		scsi_io_put(&sc->sc_iopool, ccb);
+	}
 	scsi_done(xs);
-	KERNEL_UNLOCK();
 }
+
+#ifdef MPSTORAGE
+static struct scsi_xfer *
+mpi_io_xs(void *cookie, void *io)
+{
+	struct mpi_ccb *ccb = io;
+
+	return &ccb->ccb_xs;
+}
+
+static void
+mpi_mp_init(struct mpi_softc *sc)
+{
+	struct mpi_dmamem *mem;
+	int i;
+
+	if (sc->sc_maxcmds < 3 ||
+	    !bus_dmatag_mpsafe(sc->sc_dmat, BUS_DMA_ALLOCNOW) ||
+	    !bus_dmamap_mpsafe_direct(sc->sc_dmat,
+	    MPI_DMA_MAP(sc->sc_requests)) ||
+	    !bus_dmamap_mpsafe_direct(sc->sc_dmat,
+	    MPI_DMA_MAP(sc->sc_replies)))
+		return;
+	for (i = 0; i < sc->sc_maxcmds; i++) {
+		if (!bus_dmamap_mpsafe(sc->sc_dmat, sc->sc_ccbs[i].ccb_dmamap))
+			return;
+	}
+	mem = mpi_dmamem_alloc(sc, MAXPHYS);
+	if (mem == NULL)
+		return;
+	if (!bus_dmamap_mpsafe_direct(sc->sc_dmat, MPI_DMA_MAP(mem))) {
+		mpi_dmamem_free(sc, mem);
+		return;
+	}
+
+	sc->sc_dump_ccb = mpi_get_ccb(sc);
+	KASSERT(sc->sc_dump_ccb != NULL);
+	sc->sc_dump_mem = mem;
+	sc->sc_iopool.io_xs = mpi_io_xs;
+	sc->sc_iopool.io_dump = mpi_dump;
+	sc->sc_iopool.flags |= SCSI_IOPOOL_MPSAFE | SCSI_IOPOOL_MPSAFE_SUBMIT |
+	    SCSI_IOPOOL_MAPPED_BIO | SCSI_IOPOOL_LEAF;
+}
+
+static void
+mpi_dump_done(struct mpi_ccb *ccb)
+{
+	struct mpi_softc *sc = ccb->ccb_sc;
+	struct mpi_msg_scsi_io_error *sie;
+	struct mpi_msg_scsi_io *req = ccb->ccb_cmd;
+	int error = 0;
+
+	if (ccb->ccb_rcb != NULL) {
+		sie = ccb->ccb_rcb->rcb_reply;
+		if (lemtoh16(&sie->ioc_status) != MPI_IOCSTATUS_SUCCESS ||
+		    sie->scsi_status != SCSI_OK ||
+		    ISSET(sie->scsi_state, MPI_SCSIIO_ERR_STATE_NO_SCSI_STATUS |
+		    MPI_SCSIIO_ERR_STATE_TERMINATED) ||
+		    sie->transfer_count != req->data_length)
+			error = EIO;
+		mpi_push_reply(sc, ccb->ccb_rcb);
+	}
+	membar_producer();
+	atomic_store_int(&sc->sc_dump_result, error);
+}
+
+/* A stopped CPU may hold a lock needed by a regular reply. */
+static int
+mpi_dump_live(void)
+{
+#if defined(MULTIPROCESSOR) && defined(__HAVE_MPSTORAGE_CPU_TOPOLOGY)
+	struct cpu_info *ci;
+	u_int i;
+
+	for (i = 0; i < MAXCPUS; i++) {
+		ci = MPSTORAGE_CPU_INFO(i);
+		if (ci != NULL && ci != curcpu() &&
+		    READ_ONCE(ci->ci_ddb_paused) != CI_DDB_RUNNING)
+			return 0;
+	}
+#endif
+	return 1;
+}
+
+static int
+mpi_dump(struct scsi_link *link, uint64_t lba, caddr_t data, size_t len,
+    u_int32_t secsize)
+{
+	struct mpi_softc *sc = link->bus->sb_adapter_softc;
+	struct mpi_ccb *ccb;
+	struct mpi_ccb_bundle *mcb;
+	struct mpi_msg_scsi_io *io;
+	struct mpi_sge *sge;
+	struct mpi_dmamem *mem;
+	struct scsi_rw_10 *rw10;
+	struct scsi_rw_16 *rw16;
+	struct mpi_rcb *rcb;
+	struct mpi_msg_reply *reply;
+	u_int32_t reg, dva, base, id, blocks;
+	size_t n;
+	int error = 0, stopped, t;
+
+	if (!cold || secsize == 0 || secsize > MAXPHYS ||
+	    len % secsize != 0 || lba > UINT64_MAX - len / secsize)
+		return EINVAL;
+
+	error = cpu_dump_park();
+	if (error == EINVAL && panicstr == NULL && !db_active) {
+		if (!mpi_dump_live())
+			return EBUSY;
+		stopped = 0;
+		error = 0;
+	} else if (error != 0)
+		return error;
+	else
+		stopped = 1;
+
+	if (atomic_cas_uint(&sc->sc_dump_busy, 0, 1) != 0)
+		return EBUSY;
+	membar_enter();
+	ccb = sc->sc_dump_ccb;
+	mcb = ccb->ccb_cmd;
+	io = &mcb->mcb_io;
+	sge = mcb->mcb_sgl;
+	mem = sc->sc_dump_mem;
+	base = (u_int32_t)MPI_DMA_DVA(sc->sc_replies);
+
+	while (len != 0) {
+		n = MIN(len, MAXPHYS);
+		n -= n % secsize;
+		blocks = n / secsize;
+		memcpy(MPI_DMA_KVA(mem), data, n);
+		memset(mcb, 0, sizeof(*mcb));
+		io->function = MPI_FUNCTION_SCSI_IO_REQUEST;
+		io->sense_buf_len = sizeof(struct scsi_sense_data);
+		io->msg_flags = MPI_SCSIIO_SENSE_BUF_ADDR_WIDTH_64;
+		htolem32(&io->sense_buf_low_addr, ccb->ccb_cmd_dva +
+		    offsetof(struct mpi_ccb_bundle, mcb_sense));
+		io->target_id = link->target;
+		htobem16(&io->lun[0], link->lun);
+		io->direction = MPI_SCSIIO_DIR_WRITE;
+		io->tagging = ISSET(link->quirks, SDEV_NOTAGS) ?
+		    MPI_SCSIIO_ATTR_UNTAGGED : MPI_SCSIIO_ATTR_ORDERED_Q;
+		if (lba + blocks - 1 <= UINT32_MAX && blocks <= UINT16_MAX) {
+			rw10 = (struct scsi_rw_10 *)io->cdb;
+			io->cdb_length = sizeof(*rw10);
+			rw10->opcode = WRITE_10;
+			if (stopped)
+				rw10->byte2 = SRWB_FUA;
+			_lto4b(lba, rw10->addr);
+			_lto2b(blocks, rw10->length);
+		} else {
+			rw16 = (struct scsi_rw_16 *)io->cdb;
+			io->cdb_length = sizeof(*rw16);
+			rw16->opcode = WRITE_16;
+			if (stopped)
+				rw16->byte2 = SRWB_FUA;
+			_lto8b(lba, rw16->addr);
+			_lto4b(blocks, rw16->length);
+		}
+		htolem32(&io->data_length, n);
+		htolem32(&sge->sg_hdr, MPI_SGE_FL_TYPE_SIMPLE | MPI_SGE_FL_SIZE_64 |
+		    MPI_SGE_FL_DIR_OUT | MPI_SGE_FL_LAST | MPI_SGE_FL_EOB |
+		    MPI_SGE_FL_EOL | n);
+		mpi_dvatosge(sge, MPI_DMA_DVA(mem));
+		bus_dmamap_sync(sc->sc_dmat, MPI_DMA_MAP(mem), 0, n,
+		    BUS_DMASYNC_PREWRITE);
+
+		ccb->ccb_done = mpi_dump_done;
+		atomic_store_int(&sc->sc_dump_result, EINPROGRESS);
+		mpi_start(sc, ccb);
+		for (t = 0; t < 1000000; t++) {
+			error = atomic_load_int(&sc->sc_dump_result);
+			if (error != EINPROGRESS)
+				break;
+			if (!stopped) {
+				if (!mpi_reply(sc))
+					delay(10);
+				continue;
+			}
+			reg = mpi_pop_reply(sc);
+			if (reg == 0xffffffff) {
+				delay(10);
+				continue;
+			}
+			rcb = NULL;
+			if (reg & MPI_REPLY_QUEUE_ADDRESS) {
+				dva = (reg & MPI_REPLY_QUEUE_ADDRESS_MASK) << 1;
+				if (dva - base >= sc->sc_repq * MPI_REPLY_SIZE ||
+				    (dva - base) % MPI_REPLY_SIZE != 0)
+					return EIO;
+				rcb = &sc->sc_rcbs[(dva - base) / MPI_REPLY_SIZE];
+				bus_dmamap_sync(sc->sc_dmat,
+				    MPI_DMA_MAP(sc->sc_replies), rcb->rcb_offset,
+				    MPI_REPLY_SIZE, BUS_DMASYNC_POSTREAD);
+				reply = rcb->rcb_reply;
+				id = lemtoh32(&reply->msg_context);
+			} else {
+				if ((reg & MPI_REPLY_QUEUE_TYPE_MASK) !=
+				    MPI_REPLY_QUEUE_TYPE_INIT)
+					return EIO;
+				id = reg & MPI_REPLY_QUEUE_CONTEXT;
+			}
+			if (id == ccb->ccb_id) {
+				bus_dmamap_sync(sc->sc_dmat,
+				    MPI_DMA_MAP(sc->sc_requests), ccb->ccb_offset,
+				    MPI_REQUEST_SIZE, BUS_DMASYNC_POSTREAD |
+				    BUS_DMASYNC_POSTWRITE);
+				ccb->ccb_rcb = rcb;
+				mpi_dump_done(ccb);
+			} else if (rcb != NULL)
+				mpi_push_reply(sc, rcb);
+		}
+
+		error = atomic_load_int(&sc->sc_dump_result);
+		if (error == EINPROGRESS)
+			/* The IOC can still write the CCB. */
+			return ETIMEDOUT;
+		membar_consumer();
+		bus_dmamap_sync(sc->sc_dmat, MPI_DMA_MAP(mem), 0, n,
+		    BUS_DMASYNC_POSTWRITE);
+		if (error)
+			break;
+
+		lba += blocks;
+		data += n;
+		len -= n;
+	}
+
+	membar_exit();
+	atomic_store_int(&sc->sc_dump_busy, 0);
+	return error;
+}
+#endif
 
 void
 mpi_timeout_xs(void *arg)
@@ -1538,7 +1940,8 @@ mpi_load_xs(struct mpi_ccb *ccb)
 	}
 
 	error = bus_dmamap_load(sc->sc_dmat, dmap,
-	    xs->data, xs->datalen, NULL, BUS_DMA_STREAMING |
+	    ccb->ccb_pollbuf != NULL ? ccb->ccb_pollbuf : xs->data,
+	    xs->datalen, NULL, BUS_DMA_STREAMING |
 	    ((xs->flags & SCSI_NOSLEEP) ? BUS_DMA_NOWAIT : BUS_DMA_WAITOK));
 	if (error) {
 		printf("%s: error %d loading dmamap\n", DEVNAME(sc), error);
@@ -2161,7 +2564,7 @@ mpi_portfacts(struct mpi_softc *sc)
 
 	if (mpi_poll(sc, ccb, 50000) != 0) {
 		DNPRINTF(MPI_D_MISC, "%s: mpi_portfacts poll\n", DEVNAME(sc));
-		goto err;
+		return (1);
 	}
 
 	if (ccb->ccb_rcb == NULL) {
@@ -2265,7 +2668,7 @@ mpi_eventnotify(struct mpi_softc *sc)
 	scsi_ioh_set(&sc->sc_evt_ack_handler, &sc->sc_iopool,
 	    mpi_eventack, sc);
 
-	ccb->ccb_done = mpi_eventnotify_done;
+	ccb->ccb_done = mpi_empty_done;
 	enq = ccb->ccb_cmd;
 
 	enq->function = MPI_FUNCTION_EVENT_NOTIFICATION;
@@ -2276,14 +2679,12 @@ mpi_eventnotify(struct mpi_softc *sc)
 	return (0);
 }
 
-void
-mpi_eventnotify_done(struct mpi_ccb *ccb)
+static void
+mpi_event_process(struct mpi_softc *sc, struct mpi_rcb *rcb)
 {
-	struct mpi_softc			*sc = ccb->ccb_sc;
-	struct mpi_rcb				*rcb = ccb->ccb_rcb;
 	struct mpi_msg_event_reply		*enp = rcb->rcb_reply;
 
-	DNPRINTF(MPI_D_EVT, "%s: mpi_eventnotify_done\n", DEVNAME(sc));
+	DNPRINTF(MPI_D_EVT, "%s: mpi_event_process\n", DEVNAME(sc));
 
 	DNPRINTF(MPI_D_EVT, "%s:  function: 0x%02x msg_length: %d "
 	    "data_length: %d\n", DEVNAME(sc), enp->function, enp->msg_length,
@@ -2645,8 +3046,8 @@ mpi_fwupload(struct mpi_softc *sc)
 	mpi_dvatosge(&bundle->sge, MPI_DMA_DVA(sc->sc_fw));
 
 	if (mpi_poll(sc, ccb, 50000) != 0) {
-		DNPRINTF(MPI_D_MISC, "%s: mpi_cfg_header poll\n", DEVNAME(sc));
-		goto err;
+		DNPRINTF(MPI_D_MISC, "%s: mpi_fwupload poll\n", DEVNAME(sc));
+		return (1);
 	}
 
 	if (ccb->ccb_rcb == NULL)
@@ -2663,6 +3064,7 @@ mpi_fwupload(struct mpi_softc *sc)
 
 err:
 	mpi_dmamem_free(sc, sc->sc_fw);
+	sc->sc_fw = NULL;
 	return (1);
 }
 

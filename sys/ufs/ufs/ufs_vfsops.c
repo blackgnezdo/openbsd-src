@@ -38,6 +38,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/buf.h>
 #include <sys/mbuf.h>
 #include <sys/mount.h>
 #include <sys/vnode.h>
@@ -52,6 +53,12 @@
 #include <ufs/ufs/dir.h>
 #include <ufs/ufs/dirhash.h>
 #endif
+
+int
+ufs_iopending(struct mount *mp)
+{
+	return (bio_device_iopending(VFSTOUFS(mp)->um_devvp));
+}
 
 /*
  * Make a filesystem operational.
@@ -132,7 +139,7 @@ ufs_fhtovp(struct mount *mp, struct ufid *ufhp, struct vnode **vpp)
 	struct vnode *nvp;
 	int error;
 
-	if ((error = VFS_VGET(mp, ufhp->ufid_ino, &nvp)) != 0) {
+	if ((error = VFS_FHGET(mp, ufhp->ufid_ino, &nvp)) != 0) {
 		*vpp = NULL;
 		return (error);
 	}

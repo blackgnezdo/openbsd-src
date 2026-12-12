@@ -461,11 +461,13 @@ i_memory(int *stats)
 
 		move(y_mem, 0);
 		clrtoeol();
-		addstrp("Memory: ");
+		strlcpy(memory_buffer, "Memory: ", sizeof(memory_buffer));
 
-		/* format and print the memory summary */
-		summary_format(memory_buffer, sizeof(memory_buffer), stats,
-		    memory_names);
+		/* Format and print the memory summary. */
+		summary_format(memory_buffer + 8, sizeof(memory_buffer) - 8,
+		    stats, memory_names);
+		if (smart_terminal)
+			memory_buffer[display_width] = '\0';
 		addstrp(memory_buffer);
 		putn();
 	}
@@ -714,6 +716,25 @@ string_count(char **pp)
 		left -= len;				\
 	} while (0)
 
+/* Cache values use the next unit at each power of 1024. */
+static char *
+format_cache(unsigned int amt)
+{
+	static char result[16];
+	char tag = 'K';
+
+	if (amt >= 1024) {
+		amt = (amt + 512) / 1024;
+		tag = 'M';
+		if (amt >= 1024) {
+			amt = (amt + 512) / 1024;
+			tag = 'G';
+		}
+	}
+	snprintf(result, sizeof(result), "%u%c", amt, tag);
+	return (result);
+}
+
 static void
 summary_format(char *buf, size_t left, int *numbers, char **names)
 {
@@ -729,14 +750,12 @@ summary_format(char *buf, size_t left, int *numbers, char **names)
 
 		if (num >= 0) {
 			/* is this number in kilobytes? */
-			if (thisname[0] == 'K') {
-				/* yes: format it as a memory value */
-				COPYLEFT(p, format_k(num));
+			if (thisname[0] == 'K' || thisname[0] == 'k') {
+				/* Lowercase k selects compact cache units. */
+				COPYLEFT(p, thisname[0] == 'k' ?
+				    format_cache(num) : format_k(num));
 
-				/*
-				 * skip over the K, since it was included by
-				 * format_k
-				 */
+				/* Skip the unit marker already included above. */
 				COPYLEFT(p, thisname + 1);
 			} else if (num > 0) {
 				len = snprintf(p, left, "%d%s", num, thisname);

@@ -57,6 +57,10 @@
 #include <sys/specdev.h>
 #include <sys/unistd.h>
 
+#ifdef UPC
+#include <sys/atomic.h>
+#endif
+
 #include <miscfs/fifofs/fifo.h>
 
 #include <ufs/ufs/quota.h>
@@ -70,6 +74,9 @@
 #include <ufs/ext2fs/ext2fs_extern.h>
 
 #include <uvm/uvm_extern.h>
+#ifdef UPC
+#include <ufs/ffs/fs.h>
+#endif
 
 int ufs_chmod(struct vnode *, int, struct ucred *);
 int ufs_chown(struct vnode *, uid_t, gid_t, struct ucred *);
@@ -87,52 +94,161 @@ static const struct dirtemplate mastertemplate = {
 };
 
 /*
- * Update the times in the inode
+ * FFS timestamp consumers claim their pending bits before materializing them.
+ * i_mtx serializes that claim and the image with other consumers/snapshots. A
+ * timestamp bit set after the claim stays pending for the next update. The same
+ * flag-word protocol applies with and without UPC.
  */
-void
-ufs_itimes(struct vnode *vp)
+static u_int
+ufs_itimes_claim(struct vnode *vp, u_int mntflags)
 {
-	struct inode *ip;
-	struct timespec ts;
+	struct inode *ip = VTOI(vp);
+	u_int flags, pending, next;
 
-	ip = VTOI(vp);
-	if ((ip->i_flag & (IN_ACCESS | IN_CHANGE | IN_UPDATE)) == 0)
-		return;
+	MUTEX_ASSERT_LOCKED(&ip->i_mtx);
 
-	if (vp->v_mount->mnt_flag & MNT_RDONLY)
-		goto out;
-
-#ifdef EXT2FS
-	if (IS_EXT2_VNODE(ip->i_vnode)) {
-		EXT2FS_ITIMES(ip);
-		goto out;
+	for (;;) {
+		flags = UFS_INODE_FLAGS(ip);
+		pending = flags & (IN_ACCESS | IN_CHANGE | IN_UPDATE);
+		if (pending == 0)
+			return (0);
+		next = flags & ~(IN_ACCESS | IN_CHANGE | IN_UPDATE);
+		/*
+		 * The timestamp claim also marks the inode as needing
+		 * writeback.
+		 */
+		if (!(mntflags & MNT_RDONLY)) {
+			if (vp->v_type == VBLK || vp->v_type == VCHR)
+				next |= IN_LAZYMOD;
+			else
+				next |= IN_MODIFIED;
+		}
+		if (atomic_cas_uint(&vp->v_attrflags, flags, next) == flags)
+			break;
 	}
-#endif
+	return (pending);
+}
 
-	if ((vp->v_type == VBLK || vp->v_type == VCHR))
-		ip->i_flag |= IN_LAZYMOD;
-	else
-		ip->i_flag |= IN_MODIFIED;
+/* The FFS caller holds i_mtx and has checked the mount policy. */
+u_int
+ufs_itimes_locked(struct vnode *vp, u_int mntflags)
+{
+	struct inode *ip = VTOI(vp);
+	struct timespec ts;
+	u_int pending;
+
+	MUTEX_ASSERT_LOCKED(&ip->i_mtx);
+	KASSERT(vp->v_tag == VT_UFS);
+
+	pending = ufs_itimes_claim(vp, mntflags);
+	if (pending == 0 || (mntflags & MNT_RDONLY))
+		return (pending);
 
 	getnanotime(&ts);
-	if (ip->i_flag & IN_ACCESS) {
+	if (pending & IN_ACCESS) {
 		DIP_ASSIGN(ip, atime, ts.tv_sec);
 		DIP_ASSIGN(ip, atimensec, ts.tv_nsec);
 	}
-	if (ip->i_flag & IN_UPDATE) {
+	if (pending & IN_UPDATE) {
 		DIP_ASSIGN(ip, mtime, ts.tv_sec);
 		DIP_ASSIGN(ip, mtimensec, ts.tv_nsec);
 	}
-	if (ip->i_flag & IN_CHANGE) {
+	if (pending & IN_CHANGE) {
 		DIP_ASSIGN(ip, ctime, ts.tv_sec);
 		DIP_ASSIGN(ip, ctimensec, ts.tv_nsec);
 		ip->i_modrev++;
 	}
-
- out:
-	ip->i_flag &= ~(IN_ACCESS | IN_CHANGE | IN_UPDATE);
+	return (pending);
 }
 
+/*
+ * The exclusive inode or thread draining the vnode retains the private
+ * image. Serialize mount policy changes with the timestamp update. A closed
+ * policy uses the legacy boundary without waiting for a writer under the
+ * inode.
+ */
+void
+ufs_itimes(struct vnode *vp)
+{
+	struct inode *ip = VTOI(vp);
+	u_int mntflags = 0;
+	int held = 0, policy = 0;
+
+#ifdef EXT2FS
+	/* The kernel lock protects access to the Ext2 inode. */
+	if (IS_EXT2_VNODE(vp)) {
+		KERNEL_ASSERT_LOCKED();
+		if (vp->v_mount->mnt_flag & MNT_RDONLY)
+			UFS_INODE_CLEAR(ip, IN_ACCESS | IN_CHANGE | IN_UPDATE);
+		else
+			EXT2FS_ITIMES(ip);
+		return;
+	}
+#endif
+	if ((UFS_INODE_FLAGS(ip) & (IN_ACCESS | IN_CHANGE | IN_UPDATE)) == 0)
+		return;
+#ifdef MULTIPROCESSOR
+	if (!_kernel_lock_held()) {
+		KASSERT(rrw_status(&ip->i_lock) == RW_WRITE ||
+		    vnode_reclaiming(vp));
+		policy = vfs_mount_read_enter(vp->v_mount, &mntflags);
+		if (!policy)
+			held = vfs_kernel_enter();
+	}
+#endif
+	if (!policy) {
+		KERNEL_ASSERT_LOCKED();
+		mntflags = vp->v_mount->mnt_flag;
+	}
+	mtx_enter(&ip->i_mtx);
+	(void)ufs_itimes_locked(vp, mntflags);
+	mtx_leave(&ip->i_mtx);
+	if (policy)
+		vfs_mount_read_leave(vp->v_mount);
+	if (held)
+		KERNEL_UNLOCK();
+}
+
+/*
+ * Directory operations hold the inode lock through the update. The metadata
+ * mutex also serializes the change with getattr. The READ_ONCE used to check
+ * the effective link count before taking the inode lock pairs with this store.
+ * Separate increments preserve the update order of the directory entry and
+ * on-disk link count.
+ */
+void
+ufs_link_adjust(struct inode *ip, int effective, int ondisk)
+{
+	int ext2 = ip->i_ump->um_fstype == UM_EXT2FS;
+
+	KASSERT(VOP_ISLOCKED(ITOV(ip)) == LK_EXCLUSIVE);
+
+	if (ext2)
+		KERNEL_ASSERT_LOCKED();
+	else
+		mtx_enter(&ip->i_mtx);
+	WRITE_ONCE(ip->i_effnlink, ip->i_effnlink + effective);
+	DIP_ADD(ip, nlink, ondisk);
+	if (!ext2)
+		mtx_leave(&ip->i_mtx);
+}
+
+void
+ufs_link_set(struct inode *ip, int count)
+{
+	int ext2 = ip->i_ump->um_fstype == UM_EXT2FS;
+
+	KASSERT(VOP_ISLOCKED(ITOV(ip)) == LK_EXCLUSIVE);
+
+	if (ext2)
+		KERNEL_ASSERT_LOCKED();
+	else
+		mtx_enter(&ip->i_mtx);
+	WRITE_ONCE(ip->i_effnlink, count);
+	DIP_ASSIGN(ip, nlink, count);
+	if (!ext2)
+		mtx_leave(&ip->i_mtx);
+}
 
 /*
  * Create a regular file
@@ -142,6 +258,8 @@ ufs_create(void *v)
 {
 	struct vop_create_args *ap = v;
 	int error;
+
+	KASSERT(VOP_ISLOCKED(ap->a_dvp) == LK_EXCLUSIVE);
 
 	error =
 	    ufs_makeinode(MAKEIMODE(ap->a_vap->va_type, ap->a_vap->va_mode),
@@ -161,7 +279,9 @@ ufs_mknod(void *v)
 	struct vattr *vap = ap->a_vap;
 	struct vnode **vpp = ap->a_vpp;
 	struct inode *ip;
-	int error;
+	int error, kernel;
+
+	KASSERT(VOP_ISLOCKED(ap->a_dvp) == LK_EXCLUSIVE);
 
 	if ((error =
 	    ufs_makeinode(MAKEIMODE(vap->va_type, vap->va_mode),
@@ -169,7 +289,7 @@ ufs_mknod(void *v)
 		return (error);
 	VN_KNOTE(ap->a_dvp, NOTE_WRITE);
 	ip = VTOI(*vpp);
-	ip->i_flag |= IN_ACCESS | IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(ip, IN_ACCESS | IN_CHANGE | IN_UPDATE);
 	if (vap->va_rdev != VNOVAL) {
 		/*
 		 * Want to be able to use this to make badblock
@@ -182,11 +302,15 @@ ufs_mknod(void *v)
 	 * checked to see if it is an alias of an existing entry in
 	 * the inode cache.
 	 */
+	/* Reclaim the old vnode alias through the existing vnode path. */
+	kernel = vfs_kernel_enter();
 	VOP_UNLOCK(*vpp);
 	(*vpp)->v_type = VNON;
 	vgone(*vpp);
 	vrele(*vpp);
 	*vpp = NULL;
+	if (kernel)
+		KERNEL_UNLOCK();
 	return (0);
 }
 
@@ -209,7 +333,7 @@ ufs_open(void *v)
 		return (EPERM);
 
 	if (ap->a_mode & O_TRUNC)
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 
 	return (0);
 }
@@ -225,7 +349,7 @@ ufs_close(void *v)
 	struct vop_close_args *ap = v;
 	struct vnode *vp = ap->a_vp;
 
-	if (vp->v_usecount > 1)
+	if (READ_ONCE(vp->v_usecount) > 1)
 		ufs_itimes(vp);
 	return (0);
 }
@@ -282,15 +406,10 @@ ufs_access(void *v)
 	    mode, ap->a_cred));
 }
 
-int
-ufs_getattr(void *v)
+static void
+ufs_getattr_values(struct vnode *vp, struct vattr *vap, long iosize)
 {
-	struct vop_getattr_args *ap = v;
-	struct vnode *vp = ap->a_vp;
 	struct inode *ip = VTOI(vp);
-	struct vattr *vap = ap->a_vap;
-
-	ufs_itimes(vp);
 
 	/*
 	 * Copy from inode table
@@ -317,11 +436,104 @@ ufs_getattr(void *v)
 	else if (vp->v_type == VCHR)
 		vap->va_blocksize = MAXBSIZE;
 	else
-		vap->va_blocksize = vp->v_mount->mnt_stat.f_iosize;
+		vap->va_blocksize = iosize;
 	vap->va_bytes = dbtob((u_quad_t) DIP(ip, blocks));
 	vap->va_type = vp->v_type;
 	vap->va_filerev = ip->i_modrev;
+}
+
+/*
+ * Unlocked callers retain vnode identity and the inode lock. A mount
+ * policy read reference excludes remount during the snapshot. Older callers
+ * hold the kernel lock and may enter without the vnode lock. i_mtx serializes
+ * timestamp updates and the dinode copy with concurrent getters and writeback.
+ */
+int
+ufs_getattr(void *v)
+{
+	struct vop_getattr_args *ap = v;
+	struct vnode *vp = ap->a_vp;
+	struct inode *ip = VTOI(vp);
+	struct mount *mp;
+	u_int mntflags;
+	long iosize;
+#ifdef UPC
+	int admitted = ap->a_flags & VGETATTR_ADMITTED;
+
+	KASSERT((ap->a_flags & ~VGETATTR_ADMITTED) == 0);
+	if (admitted) {
+		const struct vn_lock_guard *guard __unused = ap->a_guard;
+
+		KERNEL_ASSERT_UNLOCKED();
+		KASSERT(VOP_ISLOCKED(vp) == LK_SHARED ||
+		    VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+		KASSERT(guard != NULL && guard->vg_vp == vp &&
+		    guard->vg_ops == vp->v_op);
+		KASSERT(vn_identity_held(vp));
+		if (!uvm_pc_enabled(vp) ||
+		    (mp = vp->v_mount) == NULL || ip->i_din1 == NULL ||
+		    DIP(ip, mode) == 0 || !vfs_mount_read_enter(mp, &mntflags)) {
+			/*
+			 * Failure here leaves timestamps and the caller's
+			 * attributes untouched.
+			 */
+
+			return (EAGAIN);
+		}
+		iosize = ip->i_fs->fs_bsize;
+	} else {
+		KERNEL_ASSERT_LOCKED();
+		mp = vp->v_mount;
+		mntflags = mp->mnt_flag;
+		iosize = mp->mnt_stat.f_iosize;
+	}
+#else
+	KERNEL_ASSERT_LOCKED();
+	mp = vp->v_mount;
+	mntflags = mp->mnt_flag;
+	iosize = mp->mnt_stat.f_iosize;
+#endif
+
+	/* Getattr and writeback both take i_mtx. */
+	mtx_enter(&ip->i_mtx);
+	(void)ufs_itimes_locked(vp, mntflags);
+	ufs_getattr_values(vp, ap->a_vap, iosize);
+	mtx_leave(&ip->i_mtx);
+#ifdef UPC
+	if (admitted)
+		vfs_mount_read_leave(mp);
+#endif
 	return (0);
+}
+
+/* Materialize pending times before explicit per-field overrides. */
+static void
+ufs_settimes(struct vnode *vp, const struct vattr *vap)
+{
+	struct inode *ip = VTOI(vp);
+
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+
+	mtx_enter(&ip->i_mtx);
+	if (vap->va_mtime.tv_nsec != VNOVAL)
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
+	else if (vap->va_vaflags & VA_UTIMES_CHANGE)
+		UFS_INODE_SET(ip, IN_CHANGE);
+	if (vap->va_atime.tv_nsec != VNOVAL) {
+		if (!(vp->v_mount->mnt_flag & MNT_NOATIME) ||
+		    (UFS_INODE_FLAGS(ip) & (IN_CHANGE | IN_UPDATE)))
+			UFS_INODE_SET(ip, IN_ACCESS);
+	}
+	(void)ufs_itimes_locked(vp, vp->v_mount->mnt_flag);
+	if (vap->va_mtime.tv_nsec != VNOVAL) {
+		DIP_ASSIGN(ip, mtime, vap->va_mtime.tv_sec);
+		DIP_ASSIGN(ip, mtimensec, vap->va_mtime.tv_nsec);
+	}
+	if (vap->va_atime.tv_nsec != VNOVAL) {
+		DIP_ASSIGN(ip, atime, vap->va_atime.tv_sec);
+		DIP_ASSIGN(ip, atimensec, vap->va_atime.tv_nsec);
+	}
+	mtx_leave(&ip->i_mtx);
 }
 
 /*
@@ -359,15 +571,19 @@ ufs_setattr(void *v)
 			if ((DIP(ip, flags) & (SF_IMMUTABLE | SF_APPEND)) &&
 			    securelevel > 0)
 				return (EPERM);
+			mtx_enter(&ip->i_mtx);
 			DIP_ASSIGN(ip, flags, vap->va_flags);
+			mtx_leave(&ip->i_mtx);
 		} else {
 			if (DIP(ip, flags) & (SF_IMMUTABLE | SF_APPEND) ||
 			    (vap->va_flags & UF_SETTABLE) != vap->va_flags)
 				return (EPERM);
+			mtx_enter(&ip->i_mtx);
 			DIP_AND(ip, flags, SF_SETTABLE);
 			DIP_OR(ip, flags, vap->va_flags & UF_SETTABLE);
+			mtx_leave(&ip->i_mtx);
 		}
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 		if (vap->va_flags & (IMMUTABLE | APPEND))
 			return (0);
 	}
@@ -417,24 +633,7 @@ ufs_setattr(void *v)
 		    ((vap->va_vaflags & VA_UTIMES_NULL) == 0 || 
 		    (error = VOP_ACCESS(vp, VWRITE, cred, ap->a_p))))
 			return (error);
-		if (vap->va_mtime.tv_nsec != VNOVAL)
-			ip->i_flag |= IN_CHANGE | IN_UPDATE;
-		else if (vap->va_vaflags & VA_UTIMES_CHANGE)
-			ip->i_flag |= IN_CHANGE;
-		if (vap->va_atime.tv_nsec != VNOVAL) {
-			if (!(vp->v_mount->mnt_flag & MNT_NOATIME) ||
-			    (ip->i_flag & (IN_CHANGE | IN_UPDATE)))
-				ip->i_flag |= IN_ACCESS;
-		}
-		ufs_itimes(vp);
-		if (vap->va_mtime.tv_nsec != VNOVAL) {
-			DIP_ASSIGN(ip, mtime, vap->va_mtime.tv_sec);
-			DIP_ASSIGN(ip, mtimensec, vap->va_mtime.tv_nsec);
-		}
-		if (vap->va_atime.tv_nsec != VNOVAL) {
-			DIP_ASSIGN(ip, atime, vap->va_atime.tv_sec);
-			DIP_ASSIGN(ip, atimensec, vap->va_atime.tv_nsec);
-		}
+		ufs_settimes(vp, vap);
 		error = UFS_UPDATE(ip, 0);
 		if (error)
 			return (error);
@@ -469,11 +668,15 @@ ufs_chmod(struct vnode *vp, int mode, struct ucred *cred)
 		if (!groupmember(DIP(ip, gid), cred) && (mode & ISGID))
 			return (EPERM);
 	}
+	mtx_enter(&ip->i_mtx);
 	DIP_AND(ip, mode, ~ALLPERMS);
 	DIP_OR(ip, mode, mode & ALLPERMS);
-	ip->i_flag |= IN_CHANGE;
-	if ((vp->v_flag & VTEXT) && (DIP(ip, mode) & S_ISTXT) == 0)
-		(void) uvm_vnp_uncache(vp);
+	mtx_leave(&ip->i_mtx);
+	UFS_INODE_SET(ip, IN_CHANGE);
+	if ((READ_ONCE(vp->v_flag) & VTEXT) &&
+	    (DIP(ip, mode) & S_ISTXT) == 0) {
+		(void)uvm_vnp_uncache(vp);
+	}
 	return (0);
 }
 
@@ -521,8 +724,10 @@ ufs_chown(struct vnode *vp, uid_t uid, gid_t gid, struct ucred *cred)
 	(void) ufs_quota_free_inode2(ip, cred, quota_flags);
 	(void) ufs_quota_delete(ip);
 
+	mtx_enter(&ip->i_mtx);
 	DIP_ASSIGN(ip, gid, gid);
 	DIP_ASSIGN(ip, uid, uid);
+	mtx_leave(&ip->i_mtx);
 
 	if ((error = getinoquota(ip)) != 0)
 		goto error;
@@ -542,20 +747,24 @@ ufs_chown(struct vnode *vp, uid_t uid, gid_t gid, struct ucred *cred)
 		panic("chown: lost quota");
 
 	if (ouid != uid || ogid != gid)
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 	if (!vnoperm(vp)) {
+		mtx_enter(&ip->i_mtx);
 		if (ouid != uid && cred->cr_uid != 0)
 			DIP_AND(ip, mode, ~ISUID);
 		if (ogid != gid && cred->cr_uid != 0)
 			DIP_AND(ip, mode, ~ISGID);
+		mtx_leave(&ip->i_mtx);
 	}
 	return (0);
 
 error:
 	(void) ufs_quota_delete(ip);
 
+	mtx_enter(&ip->i_mtx);
 	DIP_ASSIGN(ip, gid, ogid);
 	DIP_ASSIGN(ip, uid, ouid);
+	mtx_leave(&ip->i_mtx);
 
 	if (getinoquota(ip) == 0) {
 		(void) ufs_quota_alloc_blocks2(ip, change, cred, 
@@ -586,6 +795,9 @@ ufs_remove(void *v)
 	struct vnode *dvp = ap->a_dvp;
 	int error;
 
+	KASSERT(VOP_ISLOCKED(dvp) == LK_EXCLUSIVE);
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+
 	ip = VTOI(vp);
 	if (vp->v_type == VDIR || (DIP(ip, flags) & (IMMUTABLE | APPEND)) ||
 	    (DIP(VTOI(dvp), flags) & APPEND)) {
@@ -597,6 +809,33 @@ ufs_remove(void *v)
 	VN_KNOTE(dvp, NOTE_WRITE);
  out:
 	return (error);
+}
+
+/*
+ * Locking a dead vnode can succeed after its filesystem data is gone.
+ * v_interlock protects the choice of inode. Once acquired, the corresponding
+ * inode lock keeps that inode valid.
+ */
+static int
+ufs_source_inode(struct vnode *vp, struct mount *mp, ino_t ino,
+    struct inode **ipp)
+{
+	struct inode *ip;
+	int error = ENOENT;
+
+	vnode_interlock_enter(vp);
+	if (vp->v_mount == mp && vp->v_data != NULL &&
+	    vp->v_op->vop_lock == ufs_lock &&
+	    vp->v_op->vop_islocked == ufs_islocked) {
+		ip = VTOI(vp);
+		KASSERT(rrw_status(&ip->i_lock) == RW_WRITE);
+		if (ino == 0 || ip->i_number == ino) {
+			*ipp = ip;
+			error = 0;
+		}
+	}
+	mtx_leave(&vp->v_interlock);
+	return error;
 }
 
 /*
@@ -613,6 +852,8 @@ ufs_link(void *v)
 	struct direct newdir;
 	int error;
 
+	KASSERT(VOP_ISLOCKED(dvp) == LK_EXCLUSIVE);
+
 #ifdef DIAGNOSTIC
 	if ((cnp->cn_flags & HASBUF) == 0)
 		panic("ufs_link: no name");
@@ -621,7 +862,10 @@ ufs_link(void *v)
 		VOP_ABORTOP(dvp, cnp);
 		goto out2;
 	}
-	ip = VTOI(vp);
+	if ((error = ufs_source_inode(vp, dvp->v_mount, 0, &ip)) != 0) {
+		VOP_ABORTOP(dvp, cnp);
+		goto out1;
+	}
 	if ((nlink_t) DIP(ip, nlink) >= LINK_MAX) {
 		VOP_ABORTOP(dvp, cnp);
 		error = EMLINK;
@@ -632,17 +876,15 @@ ufs_link(void *v)
 		error = EPERM;
 		goto out1;
 	}
-	ip->i_effnlink++;
-	DIP_ADD(ip, nlink, 1);
-	ip->i_flag |= IN_CHANGE;
+	ufs_link_adjust(ip, 1, 1);
+	UFS_INODE_SET(ip, IN_CHANGE);
 	if ((error = UFS_UPDATE(ip, 1)) == 0) {
 		ufs_makedirentry(ip, cnp, &newdir);
 		error = ufs_direnter(dvp, vp, &newdir, cnp, NULL);
 	}
 	if (error) {
-		ip->i_effnlink--;
-		DIP_ADD(ip, nlink, -1);
-		ip->i_flag |= IN_CHANGE;
+		ufs_link_adjust(ip, -1, -1);
+		UFS_INODE_SET(ip, IN_CHANGE);
 	}
 	pool_put(&namei_pool, cnp->cn_pnbuf);
 	VN_KNOTE(vp, NOTE_LINK);
@@ -679,8 +921,375 @@ out2:
  *    is different from the source, patch the ".." entry in the
  *    directory.
  */
+/*
+ * Rename keeps the mount referenced and reserves both names in slot order.
+ * Waiters hold no inode lock. Directory moves across parents serialize
+ * ancestry checks. Other operations keep their inode locks. Both names are
+ * rechecked after reservation because an earlier lookup may be stale. A
+ * separate source reference keeps v_rename valid through completion.
+ * v_interlock protects changes to the marker. Mount setup requires the
+ * exclusive vnode lock.
+ */
+static int ufs_rename_do(void *, struct mount *, ino_t, ino_t, int *);
+
+struct ufs_rename_mount {
+	struct mount *rm_mount;
+	int rm_kernel;
+	int rm_reference;
+	int rm_read;
+	struct mount *rm_previous;
+};
+
+/*
+ * Success transfers mount state and any new rm_kernel level to the caller,
+ * which must call ufs_rename_mount_leave once. Failure releases its local
+ * level here. Incoming kernel-lock levels are preserved.
+ */
+static int
+ufs_rename_mount(struct vop_rename_args *ap, struct ufs_rename_mount *state)
+{
+	struct componentname *fcnp = ap->a_fcnp, *tcnp = ap->a_tcnp;
+	struct vnode *fdvp = ap->a_fdvp, *fvp = ap->a_fvp;
+	struct vnode *tdvp = ap->a_tdvp, *tvp = ap->a_tvp;
+	struct mount *mp;
+	int error = 0, kernel = 0;
+
+	memset(state, 0, sizeof(*state));
+	mp = ap->a_ns_mount;
+	if (mp == NULL) {
+		kernel = vfs_kernel_enter();
+		mp = fvp->v_mount;
+	}
+	if (mp == NULL || fdvp->v_mount != mp || tdvp->v_mount != mp ||
+	    (tvp != NULL && tvp->v_mount != mp)) {
+		error = EXDEV;
+		goto out;
+	}
+	if ((fcnp->cn_flags | tcnp->cn_flags) & ISDOTDOT ||
+	    (fcnp->cn_namelen == 1 && fcnp->cn_nameptr[0] == '.') ||
+	    (tcnp->cn_namelen == 1 && tcnp->cn_nameptr[0] == '.') ||
+	    fvp == tdvp) {
+		error = EINVAL;
+		goto out;
+	}
+	if (mp->mnt_flag & MNT_UNMOUNT) {
+		error = EBUSY;
+		goto out;
+	}
+	state->rm_mount = mp;
+
+	/* The outer namespace reader spans the complete rename callback. */
+	if (ap->a_ns_mount == mp)
+		goto out;
+
+	/* This thread's mount writer supplies the same lifetime boundary. */
+	if (rw_write_held(&mp->mnt_lock) ||
+	    rw_write_held(&mp->mnt_updtlock)) {
+		state->rm_kernel = kernel;
+		return 0;
+	}
+	if (vfs_mount_read_enter(mp, NULL)) {
+		state->rm_read = 1;
+		state->rm_previous = curproc->p_vfs_admitted;
+		curproc->p_vfs_admitted = mp;
+		goto out;
+	}
+	if (mp->mnt_flag & MNT_UNMOUNT) {
+		error = EBUSY;
+		goto out;
+	}
+
+	/*
+	 * The destination inodes remain referenced while their locks are
+	 * dropped for the wait.
+	 */
+	vfs_mount_take(mp);
+	state->rm_reference = 1;
+	state->rm_kernel = kernel;
+	return 0;
+out:
+	if (kernel)
+		KERNEL_UNLOCK();
+	return error;
+}
+
+/* Consume successful mount state and only the level recorded in rm_kernel. */
+static void
+ufs_rename_mount_leave(struct ufs_rename_mount *state)
+{
+	if (state->rm_read) {
+		curproc->p_vfs_admitted = state->rm_previous;
+		vfs_mount_read_leave(state->rm_mount);
+	}
+
+	if (state->rm_reference)
+		vfs_mount_rele(state->rm_mount);
+	if (state->rm_kernel)
+		KERNEL_UNLOCK();
+}
+
+/*
+ * Another process may have completed the same rename while we were
+ * looking up the target. In that case the source and target vnodes
+ * can be identical even though the names were never linked. Look up
+ * the source again and check that it still names the expected vnode.
+ */
+static int
+ufs_rename_source(struct vnode *dvp, struct vnode *expected,
+    struct componentname *cnp, ino_t *parent, ino_t *source, int *marked)
+{
+	struct vnode *vp = NULL;
+	struct inode *ip;
+	int error;
+
+	cnp->cn_flags &= ~MODMASK;
+	cnp->cn_flags |= LOCKPARENT | LOCKLEAF;
+
+	/* relookup consumes its incoming reference on error. */
+	vref(dvp);
+	error = vfs_relookup(dvp, &vp, cnp);
+	if (error)
+		return error;
+
+	/* On success SAVESTART acquired another parent reference. */
+	vrele(dvp);
+	ip = VTOI(dvp);
+	if (vp != expected || ip->i_effnlink == 0 || DIP(ip, nlink) == 0)
+		error = ENOENT;
+	else if (vp->v_type == VDIR && vp->v_mountedhere != NULL)
+		error = EBUSY;
+	else if (DIP(ip, flags) & (IMMUTABLE | APPEND))
+		error = EPERM;
+	if (error == 0) {
+		KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+		if (vp->v_type == VDIR) {
+			error = vnode_rename_enter(vp);
+			*marked = error == 0;
+		}
+		if (error == 0) {
+			*parent = ip->i_number;
+			*source = VTOI(vp)->i_number;
+		}
+	}
+	if (vp == dvp)
+		vrele(vp);
+	else if (vp != NULL)
+		vput(vp);
+	vput(dvp);
+	return error;
+}
+
+static int
+ufs_rename_target(struct vnode *dvp, struct vnode *vp, ino_t parent)
+{
+	struct inode *dp = VTOI(dvp);
+
+	KASSERT(VOP_ISLOCKED(dvp) == LK_EXCLUSIVE);
+
+	if (dvp->v_type != VDIR || dp->i_number != parent ||
+	    dp->i_effnlink == 0 || DIP(dp, nlink) == 0)
+		return ENOENT;
+
+	/* Raw relookup does not cross a newly mounted filesystem. */
+	if (vp != NULL) {
+		KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+		if (vp->v_type == VDIR && vp->v_mountedhere != NULL)
+			return EBUSY;
+	}
+	if (DIP(dp, flags) & IMMUTABLE)
+		return EPERM;
+	if (vp != NULL && ((DIP(dp, flags) & APPEND) ||
+	    (DIP(VTOI(vp), flags) & (IMMUTABLE | APPEND))))
+		return EPERM;
+	return 0;
+}
+
+static int
+ufs_rename_parent(struct vnode *dvp, struct vnode *fvp, struct vnode *tdvp,
+    struct vnode *tvp, ino_t parent)
+{
+	struct inode *dp;
+	int held, error = 0;
+
+	held = dvp == fvp || dvp == tdvp || dvp == tvp;
+	if (!held && (error = vn_lock(dvp, LK_EXCLUSIVE | LK_NOWAIT)) != 0)
+		return error;
+	error = ufs_source_inode(dvp, tdvp->v_mount, parent, &dp);
+	if (error != 0)
+		goto out;
+	if (dvp->v_type != VDIR ||
+	    dp->i_effnlink == 0 || DIP(dp, nlink) == 0)
+		error = ENOENT;
+	else if (DIP(dp, flags) & (IMMUTABLE | APPEND))
+		error = EPERM;
+out:
+	if (!held)
+		VOP_UNLOCK(dvp);
+	return error;
+}
+
+/*
+ * A temporary link keeps the on-disk inode allocated across revocation. If the
+ * vnode has lost its inode, the code tries once to reacquire that inode.
+ * Neither wait holds a directory lock. This routine consumes the supplied
+ * reference.
+ */
+static int
+ufs_rename_rollback(struct vnode *vp, struct mount *mp, ino_t ino)
+{
+	struct vnode *rvp = vp;
+	struct inode *ip;
+	int error;
+
+	error = vn_lock(vp, LK_EXCLUSIVE);
+	if (error == 0) {
+		error = ufs_source_inode(vp, mp, ino, &ip);
+		if (error)
+			VOP_UNLOCK(vp);
+	}
+	if (error) {
+		error = VFS_VGET(mp, ino, &rvp);
+		vrele(vp);
+		if (error)
+			return error;
+		error = ufs_source_inode(rvp, mp, ino, &ip);
+	}
+	if (error == 0) {
+		ufs_link_adjust(ip, -1, -1);
+		UFS_INODE_SET(ip, IN_CHANGE);
+		UFS_INODE_CLEAR(ip, IN_RENAME);
+	}
+	vput(rvp);
+	return error;
+}
+
+/* Overlapping names stay reserved across the transaction's inode lock gaps. */
+static u_int
+ufs_rename_slot(struct vnode *dvp, struct componentname *cnp)
+{
+	u_int hash = (uintptr_t)dvp >> 6;
+	long i;
+
+	for (i = 0; i < cnp->cn_namelen; i++)
+		hash = hash * 33 + (u_char)cnp->cn_nameptr[i];
+	return hash & (UFS_RENAME_NAMES - 1);
+}
+
 int
 ufs_rename(void *v)
+{
+	struct vop_rename_args *ap = v, args = *ap;
+	struct componentname *fcnp = args.a_fcnp, *tcnp = args.a_tcnp;
+	struct vnode *fdvp = args.a_fdvp, *fvp = args.a_fvp;
+	struct vnode *tdvp = args.a_tdvp, *tvp = args.a_tvp;
+	struct mount *mp;
+	struct ufs_rename_mount state;
+	struct ufsmount *ump;
+	ino_t sourceparent = 0, sourceino = 0;
+	u_int srcslot, dstslot, first, last;
+	int error, topology, marked = 0;
+
+	KASSERT((fcnp->cn_flags & SAVESTART) != 0);
+	KASSERT((tcnp->cn_flags & SAVESTART) != 0);
+
+	ap->a_purge = 0;
+	error = ufs_rename_mount(&args, &state);
+	if (error != 0)
+		goto abort_locked;
+	mp = state.rm_mount;
+	/* No source lock was supplied. Drop every destination inode lock. */
+	if (tvp == tdvp)
+		vrele(tvp);
+	else if (tvp != NULL)
+		vput(tvp);
+	VOP_UNLOCK(tdvp);
+	args.a_tvp = NULL;
+	if (state.rm_reference) {
+		/* Drop the inode locks before waiting for the mount. */
+		error = vfs_mount_read_wait(mp, NULL);
+		if (error != 0)
+			goto abort_unlocked;
+		state.rm_read = 1;
+		state.rm_previous = curproc->p_vfs_admitted;
+		curproc->p_vfs_admitted = mp;
+		vfs_mount_rele(mp);
+		state.rm_reference = 0;
+		if (fdvp->v_mount != mp || fvp->v_mount != mp ||
+		    tdvp->v_mount != mp || mp->mnt_data == NULL) {
+			error = EXDEV;
+			goto abort_unlocked;
+		}
+	}
+	ump = VFSTOUFS(mp);
+	topology = fdvp != tdvp && READ_ONCE(fvp->v_type) == VDIR;
+	if (topology)
+		rw_enter_write(&ump->um_rename);
+	srcslot = ufs_rename_slot(fdvp, fcnp);
+	dstslot = ufs_rename_slot(tdvp, tcnp);
+	first = MIN(srcslot, dstslot);
+	last = MAX(srcslot, dstslot);
+	rw_enter_write(&ump->um_names[first]);
+	if (first != last)
+		rw_enter(&ump->um_names[last], RW_WRITE | RW_DUPOK);
+
+	/* The VOP consumes its source reference before returning here. */
+	vref(fvp);
+	error = ufs_rename_source(fdvp, fvp, fcnp, &sourceparent, &sourceino, &marked);
+	if (error) {
+		VOP_ABORTOP(tdvp, tcnp);
+		vrele(tdvp);
+		goto abort_source;
+	}
+	error = vfs_relookup(tdvp, &args.a_tvp, tcnp);
+	if (error)
+		/* relookup consumed the target-parent reference */
+		goto abort_source;
+	vrele(tdvp); /* drop the extra SAVESTART reference */
+	error = ufs_rename_do(&args, mp, sourceparent, sourceino, &ap->a_purge);
+	goto done;
+
+abort_source:
+	VOP_ABORTOP(fdvp, fcnp);
+	vrele(fdvp);
+	vrele(fvp);
+done:
+	if (marked)
+		vnode_rename_leave(fvp);
+	if (first != last)
+		rw_exit_write(&ump->um_names[last]);
+	rw_exit_write(&ump->um_names[first]);
+	if (topology)
+		rw_exit_write(&ump->um_rename);
+	vrele(fvp);
+	ufs_rename_mount_leave(&state);
+	return error;
+
+abort_unlocked:
+	VOP_ABORTOP(tdvp, tcnp);
+	vrele(tdvp);
+	VOP_ABORTOP(fdvp, fcnp);
+	vrele(fdvp);
+	vrele(fvp);
+	ufs_rename_mount_leave(&state);
+	return error;
+
+abort_locked:
+	VOP_ABORTOP(tdvp, tcnp);
+	if (tdvp == tvp)
+		vrele(tdvp);
+	else
+		vput(tdvp);
+	if (tvp != NULL)
+		vput(tvp);
+	VOP_ABORTOP(fdvp, fcnp);
+	vrele(fdvp);
+	vrele(fvp);
+	return error;
+}
+
+static int
+ufs_rename_do(void *v, struct mount *mp, ino_t sourceparent, ino_t sourceino,
+    int *purge)
 {
 	struct vop_rename_args *ap = v;
 	struct vnode *tvp = ap->a_tvp;
@@ -691,8 +1300,14 @@ ufs_rename(void *v)
 	struct componentname *fcnp = ap->a_fcnp;
 	struct inode *ip, *xp, *dp;
 	struct direct newdir;
-	int doingdirectory = 0, oldparent = 0, newparent = 0;
-	int error = 0;
+	struct vnode *waitvp;
+	dev_t sourcedev;
+	ino_t oldparent = 0, newparent = 0, parent, targetparent;
+	int doingdirectory = 0, marked = 0;
+	int error = 0, error2;
+
+	KASSERT(fdvp == tdvp || fvp->v_type != VDIR ||
+	    rw_write_held(&VFSTOUFS(mp)->um_rename));
 
 #ifdef DIAGNOSTIC
 	if ((tcnp->cn_flags & HASBUF) == 0 ||
@@ -702,8 +1317,7 @@ ufs_rename(void *v)
 	/*
 	 * Check for cross-device rename.
 	 */
-	if ((fvp->v_mount != tdvp->v_mount) ||
-	    (tvp && (fvp->v_mount != tvp->v_mount))) {
+	if (tdvp->v_mount != mp || (tvp != NULL && tvp->v_mount != mp)) {
 		error = EXDEV;
 abortit:
 		VOP_ABORTOP(tdvp, tcnp);
@@ -719,66 +1333,80 @@ abortit:
 		return (error);
 	}
 
-	if (tvp && ((DIP(VTOI(tvp), flags) & (IMMUTABLE | APPEND)) ||
-	    (DIP(VTOI(tdvp), flags) & APPEND))) {
-		error = EPERM;
+	targetparent = VTOI(tdvp)->i_number;
+target_retry:
+	if ((error = ufs_rename_target(tdvp, tvp, targetparent)) != 0)
 		goto abortit;
-	}
-
 	/*
-	 * Check if just deleting a link name or if we've lost a race.
-	 * If another process completes the same rename after we've looked
-	 * up the source and have blocked looking up the target, then the
-	 * source and target inodes may be identical now although the
-	 * names were never linked.
+	 * Same-inode rename is a no-op.
+	 * Never relookup then remove a replacement.
 	 */
-	if (fvp == tvp) {
-		if (fvp->v_type == VDIR) {
-			/*
-			 * Linked directories are impossible, so we must
-			 * have lost the race.  Pretend that the rename
-			 * completed before the lookup.
-			 */
-			error = ENOENT;
-			goto abortit;
-		}
-
-		/* Release destination completely. */
-		VOP_ABORTOP(tdvp, tcnp);
-		vput(tdvp);
-		vput(tvp);
-
-		/*
-		 * Delete source.  There is another race now that everything
-		 * is unlocked, but this doesn't cause any new complications.
-		 * relookup() may find a file that is unrelated to the
-		 * original one, or it may fail.  Too bad.
-		 */
-		vrele(fvp);
-		fcnp->cn_flags &= ~MODMASK;
-		fcnp->cn_flags |= LOCKPARENT | LOCKLEAF;
-		if ((fcnp->cn_flags & SAVESTART) == 0)
-			panic("ufs_rename: lost from startdir");
-		fcnp->cn_nameiop = DELETE;
-		if ((error = vfs_relookup(fdvp, &fvp, fcnp)) != 0)
-			return (error);		/* relookup did vrele() */
-		vrele(fdvp);
-		return (VOP_REMOVE(fdvp, fvp, fcnp));
-	}
-
-	if ((error = vn_lock(fvp, LK_EXCLUSIVE)) != 0)
+	if (fvp == tvp)
 		goto abortit;
+	/*
+	 * Never wait for either source lock while holding the destination
+	 * locks.
+	 */
+	waitvp = fvp;
+	error = vn_lock(fvp, LK_EXCLUSIVE | LK_NOWAIT);
+	if (error == 0) {
+		error = ufs_source_inode(fvp, mp, sourceino, &ip);
+		if (error == 0)
+			error = ufs_rename_parent(fdvp, fvp, tdvp, tvp, sourceparent);
+		if (error == 0)
+			goto source_ready;
+		VOP_UNLOCK(fvp);
+		waitvp = fdvp;
+	}
+	if (error != EBUSY)
+		goto abortit;
+	/*
+	 * The wait holds no inode lock. The target policy and name are checked
+	 * again afterward.
+	 */
+	if (tvp == tdvp)
+		vrele(tvp);
+	else if (tvp != NULL)
+		vput(tvp);
+	tvp = NULL;
+	VOP_UNLOCK(tdvp);
+	error = vn_lock(waitvp, LK_EXCLUSIVE);
+	if (error) {
+		VOP_ABORTOP(tdvp, tcnp);
+		vrele(tdvp);
+	} else {
+		VOP_UNLOCK(waitvp);
+		error = vfs_relookup(tdvp, &tvp, tcnp);
+		if (!error) {
+			vrele(tdvp);
+			goto target_retry;
+		}
+	}
+	VOP_ABORTOP(fdvp, fcnp);
+	vrele(fdvp);
+	vrele(fvp);
+	return error;
 
+source_ready:
 	/* fvp, tdvp, tvp now locked */
-	dp = VTOI(fdvp);
-	ip = VTOI(fvp);
+	/* The source helper released this lock before the target lookup. */
+	if (fvp->v_type == VDIR && fvp->v_mountedhere != NULL) {
+		VOP_UNLOCK(fvp);
+		error = EBUSY;
+		goto abortit;
+	}
+	if (ip->i_effnlink == 0 || DIP(ip, nlink) == 0) {
+		VOP_UNLOCK(fvp);
+		error = ENOENT;
+		goto abortit;
+	}
 	if ((nlink_t) DIP(ip, nlink) >= LINK_MAX) {
 		VOP_UNLOCK(fvp);
 		error = EMLINK;
 		goto abortit;
 	}
-	if ((DIP(ip, flags) & (IMMUTABLE | APPEND)) ||
-	    (DIP(dp, flags) & APPEND)) {
+	/* The source parent was locked when its permissions were checked. */
+	if (DIP(ip, flags) & (IMMUTABLE | APPEND)) {
 		VOP_UNLOCK(fvp);
 		error = EPERM;
 		goto abortit;
@@ -796,18 +1424,32 @@ abortit:
 		 * Avoid ".", "..", and aliases of "." for obvious reasons.
 		 */
 		if ((fcnp->cn_namelen == 1 && fcnp->cn_nameptr[0] == '.') ||
-		    dp == ip ||
+		    fdvp == fvp ||
 		    (fcnp->cn_flags & ISDOTDOT) ||
 		    (tcnp->cn_flags & ISDOTDOT) ||
-		    (ip->i_flag & IN_RENAME)) {
+		    (UFS_INODE_FLAGS(ip) & IN_RENAME)) {
 			VOP_UNLOCK(fvp);
 			error = EINVAL;
 			goto abortit;
 		}
-		ip->i_flag |= IN_RENAME;
-		oldparent = dp->i_number;
+		oldparent = sourceparent;
+		error = ufs_dirparent(ip, &parent, fcnp->cn_cred);
+		if (error || parent != oldparent) {
+			VOP_UNLOCK(fvp);
+			if (!error)
+				error = ENOENT;
+			goto abortit;
+		}
+		UFS_INODE_SET(ip, IN_RENAME);
+		marked = 1;
 		doingdirectory = 1;
 	}
+	/*
+	 * The source inode number and directory-entry copy remain valid across
+	 * unlock.
+	 */
+	sourcedev = ip->i_dev;
+	ufs_makedirentry(ip, tcnp, &newdir);
 	VN_KNOTE(fdvp, NOTE_WRITE);		/* XXX right place? */
 
 	/*
@@ -825,12 +1467,15 @@ abortit:
 	 *    completing our work, the link count
 	 *    may be wrong, but correctable.
 	 */
-	ip->i_effnlink++;
-	DIP_ADD(ip, nlink, 1);
-	ip->i_flag |= IN_CHANGE;
+	ufs_link_adjust(ip, 1, 1);
+	UFS_INODE_SET(ip, IN_CHANGE);
 	if ((error = UFS_UPDATE(ip, 1)) != 0) {
+		/* A failed source image may not contain the temporary link. */
+		ufs_link_adjust(ip, -1, -1);
+		UFS_INODE_SET(ip, IN_CHANGE);
+		UFS_INODE_CLEAR(ip, IN_RENAME);
 		VOP_UNLOCK(fvp);
-		goto bad;
+		goto abortit;
 	}
 
 	/*
@@ -859,7 +1504,7 @@ abortit:
 		 */
 		vref(tdvp);
 		/* Only tdvp is locked */
-		if ((error = ufs_checkpath(ip, dp, tcnp->cn_cred)) != 0) {
+		if ((error = ufs_checkpath(mp, newdir.d_ino, dp, tcnp->cn_cred)) != 0) {
 			vrele(tdvp);
 			goto out;
 		}
@@ -874,6 +1519,15 @@ abortit:
 			xp = VTOI(tvp);
 	}
 	/*
+	 * checkpath/relookup may have slept: validate the current target again.
+	 */
+	if ((error = ufs_rename_target(tdvp, tvp, targetparent)) != 0)
+		goto bad;
+	if (fvp == tvp) {
+		error = 0;
+		goto bad; /* undo only our temporary source-link reservation */
+	}
+	/*
 	 * 2) If target doesn't exist, link the target
 	 *    to the source and unlink the source. 
 	 *    Otherwise, rewrite the target directory
@@ -881,7 +1535,7 @@ abortit:
 	 *    expunge the original entry's existence.
 	 */
 	if (xp == NULL) {
-		if (dp->i_dev != ip->i_dev)
+		if (dp->i_dev != sourcedev)
 			panic("rename: EXDEV");
 		/*
 		 * Account for ".." in new directory.
@@ -893,23 +1547,20 @@ abortit:
 				error = EMLINK;
 				goto bad;
 			}
-			dp->i_effnlink++;
-			DIP_ADD(dp, nlink, 1);
-			dp->i_flag |= IN_CHANGE;
+			ufs_link_adjust(dp, 1, 1);
+			UFS_INODE_SET(dp, IN_CHANGE);
 			if ((error = UFS_UPDATE(dp, 1)) 
 			    != 0) {
-				dp->i_effnlink--;
-				DIP_ADD(dp, nlink, -1);
-				dp->i_flag |= IN_CHANGE;
+				ufs_link_adjust(dp, -1, -1);
+				UFS_INODE_SET(dp, IN_CHANGE);
 				goto bad;
 			}
 		}
-		ufs_makedirentry(ip, tcnp, &newdir);
+		*purge = 1;
 		if ((error = ufs_direnter(tdvp, NULL, &newdir, tcnp, NULL)) != 0) {
 			if (doingdirectory && newparent) {
-				dp->i_effnlink--;
-				DIP_ADD(dp, nlink, -1);
-				dp->i_flag |= IN_CHANGE;
+				ufs_link_adjust(dp, -1, -1);
+				UFS_INODE_SET(dp, IN_CHANGE);
 				(void)UFS_UPDATE(dp, 1);
 			}
 			goto bad;
@@ -917,12 +1568,12 @@ abortit:
 		VN_KNOTE(tdvp, NOTE_WRITE);
 		vput(tdvp);
 	} else {
-		if (xp->i_dev != dp->i_dev || xp->i_dev != ip->i_dev)
+		if (xp->i_dev != dp->i_dev || xp->i_dev != sourcedev)
 			panic("rename: EXDEV");
 		/*
 		 * Short circuit rename(foo, foo).
 		 */
-		if (xp->i_number == ip->i_number)
+		if (xp->i_number == newdir.d_ino)
 			panic("ufs_rename: same file");
 		/*
 		 * If the parent directory is "sticky", then the user must
@@ -958,15 +1609,16 @@ abortit:
 			goto bad;
 		}
 
-		if ((error = ufs_dirrewrite(dp, xp, ip->i_number,
-		    IFTODT(DIP(ip, mode)), (doingdirectory && newparent) ?
-		    newparent : doingdirectory)) != 0)
+		*purge = 1;
+		if ((error = ufs_dirrewrite(dp, xp, newdir.d_ino,
+		    newdir.d_type, (doingdirectory && newparent) ?
+		    newparent : (ino_t)doingdirectory)) != 0)
 			goto bad;
 		if (doingdirectory) {
 			if (!newparent) {
-				dp->i_effnlink--;
+				ufs_link_adjust(dp, -1, 0);
 			}
-			xp->i_effnlink--;
+			ufs_link_adjust(xp, -1, 0);
 		}
 		if (doingdirectory) {
 			/*
@@ -981,12 +1633,12 @@ abortit:
 			* them now.
 			*/
 			if (!newparent) {
-				DIP_ADD(dp, nlink, -1);
-				dp->i_flag |= IN_CHANGE;
+				ufs_link_adjust(dp, 0, -1);
+				UFS_INODE_SET(dp, IN_CHANGE);
 			}
 
-			DIP_ADD(xp, nlink, -1);
-			xp->i_flag |= IN_CHANGE;
+			ufs_link_adjust(xp, 0, -1);
+			UFS_INODE_SET(xp, IN_CHANGE);
 			if ((error = UFS_TRUNCATE(VTOI(tvp), (off_t)0, IO_SYNC,
 			    tcnp->cn_cred)) != 0)
 				goto bad;
@@ -1005,19 +1657,13 @@ abortit:
 	fcnp->cn_flags |= LOCKPARENT | LOCKLEAF;
 	if ((fcnp->cn_flags & SAVESTART) == 0)
 		panic("ufs_rename: lost from startdir");
-	if ((error = vfs_relookup(fdvp, &fvp, fcnp)) != 0) {
-		vrele(ap->a_fvp);
-		return (error);
-	}
+	if ((error = vfs_relookup(fdvp, &fvp, fcnp)) != 0)
+		goto source_rele;
 	vrele(fdvp);
 	if (fvp == NULL) {
-		/*
-		 * From name has disappeared.
-		 */
-		if (doingdirectory)
-			panic("ufs_rename: lost dir entry");
-		vrele(ap->a_fvp);
-		return (0);
+		vput(fdvp);
+		error = doingdirectory ? ENOENT : 0;
+		goto source_rele;
 	}
 
 	xp = VTOI(fvp);
@@ -1032,9 +1678,13 @@ abortit:
 	 * flag ensures that it cannot be moved by another rename or removed
 	 * by a rmdir.
 	 */
-	if (xp != ip) {
+	if (xp->i_number != sourceino) {
 		if (doingdirectory)
-			panic("ufs_rename: lost dir entry");
+			error = ENOENT;
+	} else if (fvp->v_type == VDIR && fvp->v_mountedhere != NULL) {
+		error = EBUSY;
+	} else if ((DIP(dp, flags) | DIP(xp, flags)) & (IMMUTABLE | APPEND)) {
+		error = EPERM;
 	} else {
 		/*
 		 * If the source is a directory with a
@@ -1042,19 +1692,37 @@ abortit:
 		 * parent directory must be decremented
 		 * and ".." set to point to the new parent.
 		 */
+		if (doingdirectory) {
+			error = ufs_dirparent(xp, &parent, fcnp->cn_cred);
+			if (!error && (parent != oldparent || dp->i_number != oldparent))
+				error = ENOENT;
+			if (error)
+				goto source_done;
+		}
 		if (doingdirectory && newparent) {
 			xp->i_offset = mastertemplate.dot_reclen;
-			ufs_dirrewrite(xp, dp, newparent, DT_DIR, 0);
+			error = ufs_dirrewrite(xp, dp, newparent, DT_DIR, 0);
+			if (error)
+				goto source_done;
 			cache_purge(fdvp);
 		}
 		error = ufs_dirremove(fdvp, xp, fcnp->cn_flags, 0);
-		xp->i_flag &= ~IN_RENAME;
+		UFS_INODE_CLEAR(xp, IN_RENAME);
+		marked = 0;
 	}
+source_done:
 	VN_KNOTE(fvp, NOTE_RENAME);
 	if (dp)
 		vput(fdvp);
 	if (xp)
 		vput(fvp);
+source_rele:
+	/* No parent/leaf lock may span this final original-source wait. */
+	if (marked && vn_lock(ap->a_fvp, LK_EXCLUSIVE) == 0) {
+		if (ufs_source_inode(ap->a_fvp, mp, sourceino, &ip) == 0)
+			UFS_INODE_CLEAR(ip, IN_RENAME);
+		VOP_UNLOCK(ap->a_fvp);
+	}
 	vrele(ap->a_fvp);
 	return (error);
 
@@ -1064,16 +1732,9 @@ bad:
 	vput(ITOV(dp));
 out:
 	vrele(fdvp);
-	if (doingdirectory)
-		ip->i_flag &= ~IN_RENAME;
-	if (vn_lock(fvp, LK_EXCLUSIVE) == 0) {
-		ip->i_effnlink--;
-		DIP_ADD(ip, nlink, -1);
-		ip->i_flag |= IN_CHANGE;
-		ip->i_flag &= ~IN_RENAME;
-		vput(fvp);
-	} else
-		vrele(fvp);
+	error2 = ufs_rename_rollback(fvp, mp, sourceino);
+	if (error == 0)
+		error = error2;
 	return (error);
 }
 
@@ -1093,6 +1754,8 @@ ufs_mkdir(void *v)
 	struct direct newdir;
 	struct dirtemplate dirtemplate;
 	int error, dmode;
+
+	KASSERT(VOP_ISLOCKED(dvp) == LK_EXCLUSIVE);
 
 #ifdef DIAGNOSTIC
 	if ((cnp->cn_flags & HASBUF) == 0)
@@ -1118,8 +1781,10 @@ ufs_mkdir(void *v)
 	DIP_ASSIGN(ip, uid, cnp->cn_cred->cr_uid);
 	DIP_ASSIGN(ip, gid, DIP(dp, gid));
 
-	if ((error = getinoquota(ip)) ||
-	    (error = ufs_quota_alloc_inode(ip, cnp->cn_cred))) {
+	/* FFS already reserved and attached this inode's quota charge. */
+	if (ip->i_ump->um_fstype == UM_EXT2FS &&
+	    ((error = getinoquota(ip)) ||
+	    (error = ufs_quota_alloc_inode(ip, cnp->cn_cred)))) {
 		pool_put(&namei_pool, cnp->cn_pnbuf);
 		UFS_INODE_FREE(ip, ip->i_number, dmode);
 		vput(tvp);
@@ -1127,20 +1792,18 @@ ufs_mkdir(void *v)
 		return (error);
 	}
 
-	ip->i_flag |= IN_ACCESS | IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(ip, IN_ACCESS | IN_CHANGE | IN_UPDATE);
 	DIP_ASSIGN(ip, mode, dmode);
 	tvp->v_type = VDIR;	/* Rest init'd in getnewvnode(). */
-	ip->i_effnlink = 2;
-	DIP_ASSIGN(ip, nlink, 2);
+	ufs_link_set(ip, 2);
 
 	/*
 	 * Bump link count in parent directory to reflect work done below.
 	 * Should be done before reference is create so cleanup is 
 	 * possible if we crash.
 	 */
-	dp->i_effnlink++;
-	DIP_ADD(dp, nlink, 1);
-	dp->i_flag |= IN_CHANGE;
+	ufs_link_adjust(dp, 1, 1);
+	UFS_INODE_SET(dp, IN_CHANGE);
 	if ((error = UFS_UPDATE(dp, 1)) != 0)
 		goto bad;
 
@@ -1154,8 +1817,8 @@ ufs_mkdir(void *v)
 	if ((error = UFS_BUF_ALLOC(ip, (off_t)0, DIRBLKSIZ, cnp->cn_cred,
 	    B_CLRBUF, &bp)) != 0)
 		goto bad;
-	DIP_ASSIGN(ip, size, DIRBLKSIZ);
-	ip->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_SET_SIZE(ip, DIRBLKSIZ);
+	UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	uvm_vnp_setsize(tvp, DIP(ip, size));
 	memcpy(bp->b_data, &dirtemplate, sizeof(dirtemplate));
 	if ((error = UFS_UPDATE(ip, 1)) != 0) {
@@ -1184,16 +1847,14 @@ bad:
 		VN_KNOTE(dvp, NOTE_WRITE | NOTE_LINK);
 		*ap->a_vpp = tvp;
 	} else {
-		dp->i_effnlink--;
-		DIP_ADD(dp, nlink, -1);
-		dp->i_flag |= IN_CHANGE;
+		ufs_link_adjust(dp, -1, -1);
+		UFS_INODE_SET(dp, IN_CHANGE);
 		/*
 		 * No need to do an explicit VOP_TRUNCATE here, vrele will
 		 * do this for us because we set the link count to 0.
 		 */
-		ip->i_effnlink = 0;
-		DIP_ASSIGN(ip, nlink, 0);
-		ip->i_flag |= IN_CHANGE;
+		ufs_link_set(ip, 0);
+		UFS_INODE_SET(ip, IN_CHANGE);
 		vput(tvp);
 	}
 out:
@@ -1216,6 +1877,9 @@ ufs_rmdir(void *v)
 	struct inode *ip, *dp;
 	int error;
 
+	KASSERT(VOP_ISLOCKED(dvp) == LK_EXCLUSIVE);
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+
 	ip = VTOI(vp);
 	dp = VTOI(dvp);
 	/*
@@ -1225,7 +1889,7 @@ ufs_rmdir(void *v)
 	 * and thus be non-empty.
 	 */
 	error = 0;
-	if (ip->i_flag & IN_RENAME) {
+	if (UFS_INODE_FLAGS(ip) & IN_RENAME) {
 		error = EINVAL;
 		goto out;
 	}
@@ -1244,11 +1908,11 @@ ufs_rmdir(void *v)
 	 * inode.  If we crash in between, the directory
 	 * will be reattached to lost+found,
 	 */
-	dp->i_effnlink--;
-	ip->i_effnlink--;
+	ufs_link_adjust(dp, -1, 0);
+	ufs_link_adjust(ip, -1, 0);
 	if ((error = ufs_dirremove(dvp, ip, cnp->cn_flags, 1)) != 0) {
-		dp->i_effnlink++;
-		ip->i_effnlink++;
+		ufs_link_adjust(dp, 1, 0);
+		ufs_link_adjust(ip, 1, 0);
 		goto out;
 	}
 
@@ -1259,10 +1923,10 @@ ufs_rmdir(void *v)
 	 * "..". The "." reference is inconsequential since we are quashing
 	 * it.
 	 */
-	DIP_ADD(dp, nlink, -1);
-	dp->i_flag |= IN_CHANGE;
-	DIP_ADD(ip, nlink, -1);
-	ip->i_flag |= IN_CHANGE;
+	ufs_link_adjust(dp, 0, -1);
+	UFS_INODE_SET(dp, IN_CHANGE);
+	ufs_link_adjust(ip, 0, -1);
+	UFS_INODE_SET(ip, IN_CHANGE);
 	error = UFS_TRUNCATE(ip, (off_t)0, DOINGASYNC(vp) ? 0 : IO_SYNC,
 	    cnp->cn_cred);
 
@@ -1291,6 +1955,8 @@ ufs_symlink(void *v)
 	struct inode *ip;
 	int len, error;
 
+	KASSERT(VOP_ISLOCKED(ap->a_dvp) == LK_EXCLUSIVE);
+
 	error = ufs_makeinode(IFLNK | ap->a_vap->va_mode, ap->a_dvp,
 	    vpp, ap->a_cnp);
 	if (error) {
@@ -1304,8 +1970,8 @@ ufs_symlink(void *v)
 	len = strlen(ap->a_target);
 	if (len < ip->i_ump->um_maxsymlinklen) {
 		memcpy(SHORTLINK(ip), ap->a_target, len);
-		DIP_ASSIGN(ip, size, len);
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_SET_SIZE(ip, len);
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	} else
 		error = vn_rdwr(UIO_WRITE, vp, ap->a_target, len, (off_t)0,
 		    UIO_SYSSPACE, IO_NODELOCKED, ap->a_cnp->cn_cred, NULL,
@@ -1441,8 +2107,8 @@ ufs_readdir(void *v)
 	*ap->a_eofflag = DIP(ip, size) <= off;
 
 	if (!(vp->v_mount->mnt_flag & MNT_NOATIME) ||
-	    (ip->i_flag & (IN_CHANGE | IN_UPDATE)))
-		ip->i_flag |= IN_ACCESS;
+	    (UFS_INODE_FLAGS(ip) & (IN_CHANGE | IN_UPDATE)))
+		UFS_INODE_SET(ip, IN_ACCESS);
 
 	return (error);
 }
@@ -1496,8 +2162,19 @@ int
 ufs_islocked(void *v)
 {
 	struct vop_islocked_args *ap = v;
+	struct inode *ip;
+	int status;
 
-	return rrw_status(&VTOI(ap->a_vp)->i_lock);
+	/*
+	 * A vnode reference prevents recycling, but forced reclaim can detach
+	 * its inode. FFS frees that storage after these readers finish.
+	 * Legacy UFS vectors also retain the caller's kernel lock.
+	 */
+	smr_read_enter();
+	ip = SMR_PTR_GET(&ap->a_vp->v_data);
+	status = ip == NULL ? 0 : rrw_status(&ip->i_lock);
+	smr_read_leave();
+	return status;
 }
 
 /*
@@ -1539,6 +2216,11 @@ ufs_strategy(void *v)
 	}
 	vp = ip->i_devvp;
 	bp->b_dev = vp->v_rdev;
+	/* The indirect buffer remains claimed until I/O completes. */
+	if (bio_provider_prepare(bp)) {
+		bio_provider_submit(bp);
+		return (0);
+	}
 	VOP_STRATEGY(vp, bp);
 	return (0);
 }
@@ -1554,13 +2236,23 @@ ufs_print(void *v)
 
 	struct vnode *vp = ap->a_vp;
 	struct inode *ip = VTOI(vp);
+	off_t size;
 
+	/* DDB or panic can stop another CPU while it holds i_mtx. */
+	if (db_active || panicstr != NULL ||
+	    ip->i_ump->um_fstype == UM_EXT2FS)
+		size = DIP(ip, size);
+	else {
+		mtx_enter(&ip->i_mtx);
+		size = DIP(ip, size);
+		mtx_leave(&ip->i_mtx);
+	}
 	printf("tag VT_UFS, ino %u, on dev %d, %d", ip->i_number,
 		major(ip->i_dev), minor(ip->i_dev));
 	printf(" flags 0x%x, effnlink %d, nlink %d\n",
-	   ip->i_flag, ip->i_effnlink, DIP(ip, nlink));
+	   UFS_INODE_FLAGS(ip), ip->i_effnlink, DIP(ip, nlink));
 	printf("\tmode 0%o, owner %d, group %d, size %lld",
-	    DIP(ip, mode), DIP(ip, uid), DIP(ip, gid), DIP(ip, size));
+	    DIP(ip, mode), DIP(ip, uid), DIP(ip, gid), size);
 
 #ifdef FIFO
 	if (vp->v_type == VFIFO)
@@ -1583,7 +2275,7 @@ ufsspec_read(void *v)
 	/*
 	 * Set access flag.
 	 */
-	VTOI(ap->a_vp)->i_flag |= IN_ACCESS;
+	UFS_INODE_SET(VTOI(ap->a_vp), IN_ACCESS);
 	return (spec_read(ap));
 }
 
@@ -1598,7 +2290,7 @@ ufsspec_write(void *v)
 	/*
 	 * Set update and change flags.
 	 */
-	VTOI(ap->a_vp)->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(VTOI(ap->a_vp), IN_CHANGE | IN_UPDATE);
 	return (spec_write(ap));
 }
 
@@ -1630,7 +2322,7 @@ ufsfifo_read(void *v)
 	/*
 	 * Set access flag.
 	 */
-	VTOI(ap->a_vp)->i_flag |= IN_ACCESS;
+	UFS_INODE_SET(VTOI(ap->a_vp), IN_ACCESS);
 	return (fifo_read(ap));
 }
 
@@ -1645,7 +2337,7 @@ ufsfifo_write(void *v)
 	/*
 	 * Set update and change flags.
 	 */
-	VTOI(ap->a_vp)->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(VTOI(ap->a_vp), IN_CHANGE | IN_UPDATE);
 	return (fifo_write(ap));
 }
 
@@ -1673,6 +2365,7 @@ int
 ufs_pathconf(void *v)
 {
 	struct vop_pathconf_args *ap = v;
+	struct mount *mp = ap->a_vp->v_mount;
 	int error = 0;
 
 	switch (ap->a_name) {
@@ -1689,19 +2382,25 @@ ufs_pathconf(void *v)
 		*ap->a_retval = 1;
 		break;
 	case _PC_ALLOC_SIZE_MIN:
-		*ap->a_retval = ap->a_vp->v_mount->mnt_stat.f_bsize;
+		mtx_enter(&mp->mnt_mtx);
+		*ap->a_retval = mp->mnt_stat.f_bsize;
+		mtx_leave(&mp->mnt_mtx);
 		break;
 	case _PC_FILESIZEBITS:
 		*ap->a_retval = 64;
 		break;
 	case _PC_REC_INCR_XFER_SIZE:
-		*ap->a_retval = ap->a_vp->v_mount->mnt_stat.f_iosize;
+		mtx_enter(&mp->mnt_mtx);
+		*ap->a_retval = mp->mnt_stat.f_iosize;
+		mtx_leave(&mp->mnt_mtx);
 		break;
 	case _PC_REC_MAX_XFER_SIZE:
 		*ap->a_retval = -1; /* means ``unlimited'' */
 		break;
 	case _PC_REC_MIN_XFER_SIZE:
-		*ap->a_retval = ap->a_vp->v_mount->mnt_stat.f_iosize;
+		mtx_enter(&mp->mnt_mtx);
+		*ap->a_retval = mp->mnt_stat.f_iosize;
+		mtx_leave(&mp->mnt_mtx);
 		break;
 	case _PC_REC_XFER_ALIGN:
 		*ap->a_retval = PAGE_SIZE;
@@ -1730,10 +2429,33 @@ int
 ufs_advlock(void *v)
 {
 	struct vop_advlock_args *ap = v;
-	struct inode *ip = VTOI(ap->a_vp);
+	struct vnode *vp = ap->a_vp;
+	struct inode *ip;
+	struct lockf_state **slot;
+	off_t size;
+	int held;
 
-	return (lf_advlock(&ip->i_lockf, DIP(ip, size), ap->a_id, ap->a_op,
-	    ap->a_fl, ap->a_flags));
+	held = vfs_kernel_enter();
+	if (vp->v_op->vop_advlock != ufs_advlock || vp->v_data == NULL) {
+		if (held)
+			KERNEL_UNLOCK();
+		return EBADF;
+	}
+	if (vn_lock_pin(vp) != 0) {
+		if (held)
+			KERNEL_UNLOCK();
+		return EBADF;
+	}
+	ip = VTOI(vp);
+	slot = &ip->i_lockf;
+	mtx_enter(&ip->i_mtx);
+	size = DIP(ip, size);
+	mtx_leave(&ip->i_mtx);
+	if (held)
+		KERNEL_UNLOCK();
+	/* lf_advlock_admitted consumes the vnode pin before it can sleep. */
+	return lf_advlock_admitted(vp, slot, size, ap->a_id, ap->a_op,
+	    ap->a_fl, ap->a_flags);
 }
 
 /*
@@ -1747,6 +2469,8 @@ ufs_makeinode(int mode, struct vnode *dvp, struct vnode **vpp,
 	struct direct newdir;
 	struct vnode *tvp;
 	int error;
+
+	KASSERT(VOP_ISLOCKED(dvp) == LK_EXCLUSIVE);
 
 	pdir = VTOI(dvp);
 #ifdef DIAGNOSTIC
@@ -1767,19 +2491,20 @@ ufs_makeinode(int mode, struct vnode *dvp, struct vnode **vpp,
 	DIP_ASSIGN(ip, gid, DIP(pdir, gid));
 	DIP_ASSIGN(ip, uid, cnp->cn_cred->cr_uid);
 
-	if ((error = getinoquota(ip)) ||
-	    (error = ufs_quota_alloc_inode(ip, cnp->cn_cred))) {
+	/* FFS already reserved and attached this inode's quota charge. */
+	if (ip->i_ump->um_fstype == UM_EXT2FS &&
+	    ((error = getinoquota(ip)) ||
+	    (error = ufs_quota_alloc_inode(ip, cnp->cn_cred)))) {
 		pool_put(&namei_pool, cnp->cn_pnbuf);
 		UFS_INODE_FREE(ip, ip->i_number, mode);
 		vput(tvp);
 		return (error);
 	}
 
-	ip->i_flag |= IN_ACCESS | IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(ip, IN_ACCESS | IN_CHANGE | IN_UPDATE);
 	DIP_ASSIGN(ip, mode, mode);
 	tvp->v_type = IFTOVT(mode);	/* Rest init'd in getnewvnode(). */
-	ip->i_effnlink = 1;
-	DIP_ASSIGN(ip, nlink, 1);
+	ufs_link_set(ip, 1);
 	if ((DIP(ip, mode) & ISGID) &&
 		!groupmember(DIP(ip, gid), cnp->cn_cred) &&
 	    !vnoperm(dvp) &&
@@ -1807,14 +2532,231 @@ bad:
 	 * or the directory so must deallocate the inode.
 	 */
 	pool_put(&namei_pool, cnp->cn_pnbuf);
-	ip->i_effnlink = 0;
-	DIP_ASSIGN(ip, nlink, 0);
-	ip->i_flag |= IN_CHANGE;
+	ufs_link_set(ip, 0);
+	UFS_INODE_SET(ip, IN_CHANGE);
 	tvp->v_type = VNON;
 	vput(tvp);
 
 	return (error);
 }
+
+/*
+ * A file reference or the notifying caller keeps vnode storage alive. As
+ * with VOP queries, events can inspect the inode during inactive, but foreign
+ * reclaim blocks new private-data pins and drains existing ones. New filter
+ * attachment also refuses VXLOCK. A non-NULL result transfers one pin to
+ * the caller for one vn_lock_unpin. NULL transfers none. Drop that pin
+ * before waiting on a vnode. The kernel-lock nesting is unchanged.
+ */
+static struct inode *
+ufs_event_pin(struct vnode *vp, int attaching)
+{
+	struct inode *ip;
+
+	KERNEL_ASSERT_LOCKED();
+
+	vnode_interlock_enter(vp);
+	if ((attaching && (vp->v_lflag & VXLOCK)) ||
+	    ((vp->v_lflag & VRECLAIM) &&
+	    (vp->v_reclaimproc == NULL || vp->v_reclaimproc != curproc))) {
+		mtx_leave(&vp->v_interlock);
+		return NULL;
+	}
+	ip = VTOI(vp);
+	if (ip != NULL) {
+		if (vp->v_lockcount == UINT_MAX)
+			panic("ufs_event_pin: pin overflow");
+		vp->v_lockcount++;
+	}
+	mtx_leave(&vp->v_interlock);
+	return ip;
+}
+
+#ifdef UPC
+/*
+ * Older writers hold the kernel lock and the caller's vnode locks. Resident
+ * overwrites preserve EOF and call vn_event_notify after the data copy. MP
+ * filter callbacks never follow a filesystem-private pointer.
+ */
+void
+ufs_knote(struct vnode *vp, long hint)
+{
+	struct inode *ip;
+	int pinned;
+
+	KERNEL_ASSERT_LOCKED();
+
+	pinned = !vn_identity_held(vp);
+	ip = pinned ? ufs_event_pin(vp, 0) : VTOI(vp);
+	if (ip == NULL) {
+		vn_event_notify(vp, NOTE_REVOKE, 0);
+		return;
+	}
+	KASSERT(uvm_pc_enabled(vp));
+
+	/* Keep the size sample and its event update ordered with setters. */
+	mtx_enter(&ip->i_mtx);
+	vn_event_notify(vp, hint, DIP(ip, size));
+	mtx_leave(&ip->i_mtx);
+	if (pinned)
+		vn_lock_unpin(vp);
+}
+
+static void
+filt_ufsdetach_mpsafe(struct knote *kn)
+{
+	struct vnode *vp = kn->kn_hook;
+
+	vn_event_detach(vp, kn);
+}
+
+static int
+filt_ufsread_mpsafe(struct knote *kn, long hint)
+{
+	struct vnode *vp = kn->kn_hook;
+	struct vnode_event *ve = vp->v_event;
+
+	MUTEX_ASSERT_LOCKED(&ve->ve_mtx);
+
+	if (ve->ve_revoked) {
+		kn->kn_flags |= EV_EOF | EV_ONESHOT;
+		return 1;
+	}
+	kn->kn_data = ve->ve_size - foffset(kn->kn_fp);
+	if (kn->kn_data == 0 && (kn->kn_sfflags & NOTE_EOF)) {
+		kn->kn_fflags |= NOTE_EOF;
+		return 1;
+	}
+	if (kn->kn_flags & (__EV_POLL | __EV_SELECT))
+		return 1;
+	return kn->kn_data != 0;
+}
+
+static int
+filt_ufswrite_mpsafe(struct knote *kn, long hint)
+{
+	struct vnode *vp = kn->kn_hook;
+	struct vnode_event *ve = vp->v_event;
+
+	MUTEX_ASSERT_LOCKED(&ve->ve_mtx);
+
+	if (ve->ve_revoked)
+		kn->kn_flags |= EV_EOF | EV_ONESHOT;
+	else
+		kn->kn_data = 0;
+	return 1;
+}
+
+static int
+filt_ufsvnode_mpsafe(struct knote *kn, long hint)
+{
+	struct vnode *vp = kn->kn_hook;
+	struct vnode_event *ve = vp->v_event;
+
+	MUTEX_ASSERT_LOCKED(&ve->ve_mtx);
+
+	if (kn->kn_sfflags & hint)
+		kn->kn_fflags |= hint;
+	if (ve->ve_revoked) {
+		kn->kn_flags |= EV_EOF;
+		return 1;
+	}
+	return kn->kn_fflags != 0;
+}
+
+static int
+filt_ufsmodify_mpsafe(struct kevent *kev, struct knote *kn)
+{
+	struct vnode *vp = kn->kn_hook;
+	struct vnode_event *ve = vp->v_event;
+	int active;
+
+	mtx_enter(&ve->ve_mtx);
+	active = knote_modify(kev, kn);
+	mtx_leave(&ve->ve_mtx);
+	return active;
+}
+
+static int
+filt_ufsprocess_mpsafe(struct knote *kn, struct kevent *kev)
+{
+	struct vnode *vp = kn->kn_hook;
+	struct vnode_event *ve = vp->v_event;
+	int active;
+
+	mtx_enter(&ve->ve_mtx);
+	active = knote_process(kn, kev);
+	mtx_leave(&ve->ve_mtx);
+	return active;
+}
+
+static const struct filterops ufsread_mpsafe_filtops = {
+	.f_flags = FILTEROP_ISFD | FILTEROP_MPSAFE,
+	.f_attach = NULL,
+	.f_detach = filt_ufsdetach_mpsafe,
+	.f_event = filt_ufsread_mpsafe,
+	.f_modify = filt_ufsmodify_mpsafe,
+	.f_process = filt_ufsprocess_mpsafe,
+};
+
+static const struct filterops ufswrite_mpsafe_filtops = {
+	.f_flags = FILTEROP_ISFD | FILTEROP_MPSAFE,
+	.f_attach = NULL,
+	.f_detach = filt_ufsdetach_mpsafe,
+	.f_event = filt_ufswrite_mpsafe,
+	.f_modify = filt_ufsmodify_mpsafe,
+	.f_process = filt_ufsprocess_mpsafe,
+};
+
+static const struct filterops ufsvnode_mpsafe_filtops = {
+	.f_flags = FILTEROP_ISFD | FILTEROP_MPSAFE,
+	.f_attach = NULL,
+	.f_detach = filt_ufsdetach_mpsafe,
+	.f_event = filt_ufsvnode_mpsafe,
+	.f_modify = filt_ufsmodify_mpsafe,
+	.f_process = filt_ufsprocess_mpsafe,
+};
+
+/*
+ * Allocate while the caller pins private data, before taking i_mtx.
+ * The size snapshot and insertion hold i_mtx, the vnode interlock and
+ * the event mutex, in that order. Earlier events are reflected in the
+ * snapshot and later events reach the new knote. No callback waits on
+ * the inode lock. The caller releases its pin on every return.
+ */
+static int
+ufs_kqfilter_regular(struct vnode *vp, struct inode *ip, struct knote *kn)
+{
+	struct vnode_event *allocated;
+	const struct filterops *fops;
+
+	KERNEL_ASSERT_LOCKED();
+
+	switch (kn->kn_filter) {
+	case EVFILT_READ:
+		fops = &ufsread_mpsafe_filtops;
+		break;
+	case EVFILT_WRITE:
+		fops = &ufswrite_mpsafe_filtops;
+		break;
+	case EVFILT_VNODE:
+		fops = &ufsvnode_mpsafe_filtops;
+		break;
+	default:
+		return EINVAL;
+	}
+
+	allocated = vn_event_alloc();
+	kn->kn_fop = fops;
+	kn->kn_hook = vp;
+	mtx_enter(&ip->i_mtx);
+	allocated = vn_event_attach(vp, allocated, kn, DIP(ip, size));
+	mtx_leave(&ip->i_mtx);
+	if (allocated != NULL)
+		vn_event_free(allocated);
+	return 0;
+}
+#endif
 
 const struct filterops ufsread_filtops = {
 	.f_flags	= FILTEROP_ISFD,
@@ -1843,6 +2785,21 @@ ufs_kqfilter(void *v)
 	struct vop_kqfilter_args *ap = v;
 	struct vnode *vp = ap->a_vp;
 	struct knote *kn = ap->a_kn;
+	struct inode *ip;
+	int error = 0;
+
+	KERNEL_ASSERT_LOCKED();
+
+	ip = ufs_event_pin(vp, 1);
+	if (ip == NULL)
+		return EIO;
+
+#ifdef UPC
+	if (uvm_pc_enabled(vp)) {
+		error = ufs_kqfilter_regular(vp, ip, kn);
+		goto out;
+	}
+#endif
 
 	switch (kn->kn_filter) {
 	case EVFILT_READ:
@@ -1855,14 +2812,17 @@ ufs_kqfilter(void *v)
 		kn->kn_fop = &ufsvnode_filtops;
 		break;
 	default:
-		return (EINVAL);
+		error = EINVAL;
+		goto out;
 	}
 
 	kn->kn_hook = (caddr_t)vp;
 
 	klist_insert_locked(&vp->v_klist, kn);
 
-	return (0);
+out:
+	vn_lock_unpin(vp);
+	return (error);
 }
 
 void
@@ -1877,23 +2837,27 @@ int
 filt_ufsread(struct knote *kn, long hint)
 {
 	struct vnode *vp = (struct vnode *)kn->kn_hook;
-	struct inode *ip = VTOI(vp);
+	struct inode *ip;
+	off_t size;
 
-	/*
-	 * filesystem is gone, so set the EOF flag and schedule 
-	 * the knote for deletion.
-	 */
-	if (hint == NOTE_REVOKE) {
+	/* A closed reclaim gate is terminal, even before the revoke event. */
+	KERNEL_ASSERT_LOCKED();
+	if (hint == NOTE_REVOKE || (ip = ufs_event_pin(vp, 0)) == NULL) {
 		kn->kn_flags |= (EV_EOF | EV_ONESHOT);
 		return (1);
 	}
-
 #ifdef EXT2FS
 	if (IS_EXT2_VNODE(ip->i_vnode))
-		kn->kn_data = ext2fs_size(ip) - foffset(kn->kn_fp);
+		size = ext2fs_size(ip);
 	else
 #endif
-		kn->kn_data = DIP(ip, size) - foffset(kn->kn_fp);
+	{
+		mtx_enter(&ip->i_mtx);
+		size = DIP(ip, size);
+		mtx_leave(&ip->i_mtx);
+	}
+	vn_lock_unpin(vp);
+	kn->kn_data = size - foffset(kn->kn_fp);
 	if (kn->kn_data == 0 && kn->kn_sfflags & NOTE_EOF) {
 		kn->kn_fflags |= NOTE_EOF;
 		return (1);

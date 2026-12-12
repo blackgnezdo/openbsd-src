@@ -67,15 +67,36 @@ and
 should be used by programs that require a file to be in a known state,
 for example, in building a simple transaction facility.
 .Pp
-If
+Delayed write errors belong to the file and can be reported through any
+open file description for that file, regardless of which description
+initiated the failed write.
+Each open file description keeps its own error-observation cursor.
+Descriptors obtained through
+.Xr dup 2
+or inherited through
+.Xr fork 2
+share that cursor; independent opens have independent cursors.
+.Pp
+After attempting the filesystem synchronization,
 .Fn fsync
-or
+and
 .Fn fdatasync
-fail with
-.Er EIO ,
-the state of the on-disk data may have been only partially written.
-To guard against potential inconsistency, future calls will continue failing
-until all references to the file are closed.
+advance the description's cursor and report a newly observed write error.
+A filesystem error from the current synchronization takes precedence,
+but the cursor still advances.
+A retained event is reported at most once per open file description.
+Further calls can report a later write error or another synchronization error.
+.Pp
+Errors that occur before anyone observes them can coalesce into one event;
+the first error code is retained.
+Opening a file while such an event is unobserved allows the new description
+to report it.
+Opening after an event has already been observed does not replay that event.
+Closing a descriptor does not itself acknowledge or report a pending event.
+.Pp
+A failed write can leave the on-disk data only partially updated.
+Acknowledging an error does not repair that data, and a later successful
+synchronization does not establish that the failed data reached storage.
 .Sh RETURN VALUES
 .Rv -std fsync fdatasync
 .Sh ERRORS
@@ -94,7 +115,14 @@ does not refer to a file which can be synchronized.
 .It Bq Er EIO
 An I/O error occurred while reading from or writing to the file system.
 .El
+.Pp
+A delayed write or filesystem synchronization can also report another
+error supplied by the filesystem.
 .Sh SEE ALSO
+.Xr close 2 ,
+.Xr dup 2 ,
+.Xr fork 2 ,
+.Xr msync 2 ,
 .Xr sync 2 ,
 .Xr sync 8
 .Sh STANDARDS
@@ -113,6 +141,15 @@ and the
 .Fn fdatasync
 function has been available since
 .Ox 5.4 .
+.Sh CAVEATS
+Pending write errors survive the absence of open descriptors while the
+cached file identity is retained.
+They can be lost when that identity is reclaimed.
+The observation history is bounded: a sufficiently stale cursor can compare
+equal again after 2^23 observed events and miss an error.
+Mapping observations made by
+.Xr msync 2
+are independent of open file descriptions.
 .Sh BUGS
 The
 .Fn fdatasync

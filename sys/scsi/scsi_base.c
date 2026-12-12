@@ -36,6 +36,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/kernel.h>
 #include <sys/uio.h>
@@ -48,6 +49,9 @@
 #include <scsi/scsi_debug.h>
 #include <scsi/scsi_disk.h>
 #include <scsi/scsiconf.h>
+
+#include <sys/atomic.h>
+#include <sys/malloc.h>
 
 static __inline void asc2ascii(u_int8_t, u_int8_t ascq, char *result,
     size_t len);
@@ -77,17 +81,28 @@ void	scsi_plug_detach(void *);
 
 struct scsi_xfer *	scsi_xs_io(struct scsi_link *, void *, int);
 
-int			scsi_ioh_pending(struct scsi_iopool *);
-struct scsi_iohandler *	scsi_ioh_deq(struct scsi_iopool *);
-
 void			scsi_xsh_runqueue(struct scsi_link *);
 void			scsi_xsh_ioh(void *, void *);
+static int		scsi_xsh_remove(struct scsi_xshandler *);
+static int		scsi_xsh_finish(struct scsi_link *);
+static void		scsi_ioh_hold(struct scsi_iohandler *);
+static void		scsi_ioh_invoke(struct scsi_iohandler *, void *);
+static void		scsi_xsh_drain(struct scsi_xshandler *, int);
 
 int			scsi_link_open(struct scsi_link *);
 void			scsi_link_close(struct scsi_link *);
 
-void *			scsi_iopool_get(struct scsi_iopool *);
+static void *scsi_iopool_get(struct scsi_iopool *, int);
 void			scsi_iopool_put(struct scsi_iopool *, void *);
+static void *scsi_iopool_alloc(struct scsi_iopool *, int);
+static void scsi_iopool_get_done(struct scsi_iopool *);
+static void scsi_iopool_retry(struct scsi_iopool *);
+static void scsi_iopool_legacy_retry(struct scsi_iopool *);
+static void scsi_iopool_legacy_timeout(void *);
+static void scsi_iopool_retry_timeout(void *);
+static void scsi_link_wakeup(struct scsi_link *);
+static int scsi_iopool_start(struct scsi_iopool *);
+static int scsi_iopool_finish(struct scsi_iopool *);
 
 /* Various helper functions for scsi_do_mode_sense() */
 int			scsi_mode_sense(struct scsi_link *, int,
@@ -214,9 +229,8 @@ scsi_pending_start(struct mutex *mtx, u_int *running)
 	int rv = 1;
 
 	mtx_enter(mtx);
-	(*running)++;
-	if ((*running) > 1)
-		rv = 0;
+	rv = (*running == 0);
+	*running = rv ? 1 : 2;
 	mtx_leave(mtx);
 
 	return rv;
@@ -228,11 +242,9 @@ scsi_pending_finish(struct mutex *mtx, u_int *running)
 	int rv = 1;
 
 	mtx_enter(mtx);
-	(*running)--;
-	if ((*running) > 0) {
-		(*running) = 1;
-		rv = 0;
-	}
+	KASSERT(*running == 1 || *running == 2);
+	rv = (*running == 1);
+	*running = rv ? 0 : 1;
 	mtx_leave(mtx);
 
 	return rv;
@@ -244,31 +256,368 @@ scsi_iopool_init(struct scsi_iopool *iopl, void *iocookie,
 {
 	iopl->iocookie = iocookie;
 	iopl->io_get = io_get;
+	iopl->io_get_polled = NULL;
+	iopl->io_retry = NULL;
 	iopl->io_put = io_put;
+	iopl->flags = 0;
+	iopl->io_xs = NULL;
+	iopl->io_dump = NULL;
+	iopl->io_nlanes = iopl->io_openings = 0;
+	iopl->io_lane = NULL;
+	iopl->io_lane_select = NULL;
+	iopl->blocked = iopl->getters = iopl->pause_waiters = 0;
+	iopl->closed = iopl->retry = iopl->legacy_retry = 0;
+	timeout_set_flags(&iopl->legacy_tmo, scsi_iopool_legacy_timeout,
+	    iopl, KCLOCK_NONE, TIMEOUT_PROC);
+	timeout_set_flags(&iopl->retry_tmo, scsi_iopool_retry_timeout, iopl,
+	    KCLOCK_NONE, TIMEOUT_PROC | TIMEOUT_MPSAFE);
 
 	TAILQ_INIT(&iopl->queue);
 	iopl->running = 0;
 	mtx_init(&iopl->mtx, IPL_BIO);
 }
 
-void *
-scsi_iopool_get(struct scsi_iopool *iopl)
+void
+scsi_iopool_init_mpsafe(struct scsi_iopool *iopl, void *iocookie,
+    void *(*io_get)(void *), void (*io_put)(void *, void *))
+{
+	scsi_iopool_init(iopl, iocookie, io_get, io_put);
+	iopl->flags = SCSI_IOPOOL_MPSAFE;
+}
+
+/* Drop the pool mutex before invoking the backend. */
+static void *
+scsi_iopool_alloc(struct scsi_iopool *iopl, int polled)
 {
 	void *io;
 
+	if (polled && iopl->io_get_polled != NULL) {
+		KERNEL_ASSERT_LOCKED();
+		KASSERT(cold);
+		return iopl->io_get_polled(iopl->iocookie);
+	}
+
+	if (ISSET(iopl->flags, SCSI_IOPOOL_MPSAFE))
+		return iopl->io_get(iopl->iocookie);
 	KERNEL_LOCK();
 	io = iopl->io_get(iopl->iocookie);
 	KERNEL_UNLOCK();
-
 	return io;
+}
+
+static void
+scsi_iopool_get_done(struct scsi_iopool *iopl)
+{
+	MUTEX_ASSERT_LOCKED(&iopl->mtx);
+	KASSERT(iopl->getters > 0);
+	iopl->getters--;
+	if (iopl->pause_waiters != 0 && iopl->getters == 0 &&
+	    iopl->running == 0)
+		wakeup(&iopl->running);
+}
+
+/*
+ * Pause waits for both allocation paths. Issued, recovery and control commands
+ * retain their own references. A credit obtained during closure is returned
+ * before the allocator count is decremented. Cold polling can bypass a
+ * temporary pause but cannot bypass permanent closure.
+ */
+static void *
+scsi_iopool_get(struct scsi_iopool *iopl, int polled)
+{
+	void *io;
+
+	if (polled) {
+		KERNEL_ASSERT_LOCKED();
+		KASSERT(cold);
+	}
+	mtx_enter(&iopl->mtx);
+	if (iopl->closed || (!polled && iopl->blocked != 0)) {
+		mtx_leave(&iopl->mtx);
+		return NULL;
+	}
+	iopl->getters++;
+	mtx_leave(&iopl->mtx);
+
+	io = scsi_iopool_alloc(iopl, polled);
+	mtx_enter(&iopl->mtx);
+	if ((iopl->closed || (!polled && iopl->blocked != 0)) && io != NULL) {
+		mtx_leave(&iopl->mtx);
+		scsi_iopool_put(iopl, io);
+		mtx_enter(&iopl->mtx);
+		io = NULL;
+	}
+	scsi_iopool_get_done(iopl);
+	mtx_leave(&iopl->mtx);
+	return io;
+}
+
+/*
+ * One runner and one coalesced rerun request (paused work stays on the queue).
+ */
+static int
+scsi_iopool_start(struct scsi_iopool *iopl)
+{
+	int run = 0;
+
+	mtx_enter(&iopl->mtx);
+	if (!iopl->closed && iopl->blocked == 0 && !iopl->retry && !iopl->legacy_retry) {
+		run = (iopl->running == 0);
+		iopl->running = run ? 1 : 2;
+	}
+	mtx_leave(&iopl->mtx);
+	return run;
+}
+
+static int
+scsi_iopool_finish(struct scsi_iopool *iopl)
+{
+	int done;
+
+	mtx_enter(&iopl->mtx);
+	KASSERT(iopl->running == 1 || iopl->running == 2);
+	done = (iopl->running == 1 || iopl->blocked != 0 ||
+	    iopl->closed || iopl->retry || iopl->legacy_retry);
+	iopl->running = done ? 0 : 1;
+	if (done && iopl->pause_waiters != 0 && iopl->getters == 0)
+		wakeup(&iopl->running);
+	mtx_leave(&iopl->mtx);
+	return done;
+}
+
+/*
+ * Global transfer allocation can fail even when an adapter credit is available.
+ * The runner yields after one such failure. A separate cancellable timer
+ * permits another try even when no command can return a transfer.
+ */
+static void
+scsi_iopool_retry(struct scsi_iopool *iopl)
+{
+	/* Take the kernel lock before allocating from a legacy backend. */
+	if (!ISSET(iopl->flags, SCSI_IOPOOL_MPSAFE)) {
+		scsi_iopool_legacy_retry(iopl);
+		return;
+	}
+
+	mtx_enter(&iopl->mtx);
+	if (!iopl->closed) {
+		iopl->retry = 1;
+		timeout_add(&iopl->retry_tmo, 1);
+	}
+	mtx_leave(&iopl->mtx);
+}
+
+static void
+scsi_iopool_retry_timeout(void *cookie)
+{
+	struct scsi_iopool *iopl = cookie;
+
+	mtx_enter(&iopl->mtx);
+	if (iopl->closed) {
+		mtx_leave(&iopl->mtx);
+		return;
+	}
+
+	/*
+	 * An early timeout cannot restart the runner that is still handling the
+	 * allocation failure.
+	 */
+	if (iopl->running != 0) {
+		timeout_add(&iopl->retry_tmo, 1);
+		mtx_leave(&iopl->mtx);
+		return;
+	}
+	iopl->retry = 0;
+	mtx_leave(&iopl->mtx);
+	scsi_iopool_run(iopl);
+
+	/* The timeout must have finished before pool storage can be freed. */
+}
+
+/*
+ * Legacy callbacks use a process timeout separate from the MP softclock worker.
+ * pool->mtx protects scheduling and closure. Teardown stops scheduling and
+ * allocating before waiting for both timeouts.
+ */
+static void
+scsi_iopool_legacy_retry(struct scsi_iopool *iopl)
+{
+	mtx_enter(&iopl->mtx);
+
+	/* An existing retry keeps its original deadline. */
+	if (!iopl->closed && !iopl->legacy_retry) {
+		iopl->legacy_retry = 1;
+		timeout_add(&iopl->legacy_tmo, 1);
+	}
+	mtx_leave(&iopl->mtx);
+}
+
+static void
+scsi_iopool_legacy_timeout(void *cookie)
+{
+	struct scsi_iopool *iopl = cookie;
+
+	KERNEL_ASSERT_LOCKED();
+
+	mtx_enter(&iopl->mtx);
+	if (iopl->closed) {
+		mtx_leave(&iopl->mtx);
+		return;
+	}
+	if (iopl->running != 0) {
+		timeout_add(&iopl->legacy_tmo, 1);
+		mtx_leave(&iopl->mtx);
+		return;
+	}
+	iopl->legacy_retry = 0;
+	mtx_leave(&iopl->mtx);
+	scsi_iopool_run(iopl);
+}
+
+/*
+ * Allocate only while a handler is queued. The runner keeps the pool alive
+ * through the callback. Legacy callbacks require the caller's kernel lock.
+ * An unlocked runner schedules them on the process timeout.
+ */
+static struct scsi_iohandler *
+scsi_iopool_dispatch(struct scsi_iopool *iopl, void **iop)
+{
+	struct scsi_iohandler *ioh;
+	void *io;
+
+	mtx_enter(&iopl->mtx);
+	if (iopl->closed || iopl->blocked != 0 || iopl->retry ||
+	    iopl->legacy_retry ||
+	    TAILQ_EMPTY(&iopl->queue)) {
+		mtx_leave(&iopl->mtx);
+		return NULL;
+	}
+	iopl->getters++;
+	mtx_leave(&iopl->mtx);
+
+	io = scsi_iopool_alloc(iopl, 0);
+	mtx_enter(&iopl->mtx);
+	if (io == NULL) {
+		ioh = TAILQ_FIRST(&iopl->queue);
+		if (ioh != NULL && ioh->handler == scsi_xsh_ioh)
+			((struct scsi_xshandler *)ioh)->link->io_nocredit++;
+		if (ISSET(iopl->flags, SCSI_IOPOOL_ACYCLIC)) {
+			/*
+			 * A backend with no paths supplies its own attach
+			 * wakeup.
+			 */
+			mtx_leave(&iopl->mtx);
+			if (iopl->io_retry == NULL ||
+			    iopl->io_retry(iopl->iocookie))
+				scsi_iopool_retry(iopl);
+			mtx_enter(&iopl->mtx);
+		}
+		scsi_iopool_get_done(iopl);
+		mtx_leave(&iopl->mtx);
+		return NULL;
+	}
+	ioh = TAILQ_FIRST(&iopl->queue);
+	if (iopl->closed || iopl->blocked != 0 || ioh == NULL) {
+		mtx_leave(&iopl->mtx);
+		scsi_iopool_put(iopl, io);
+		mtx_enter(&iopl->mtx);
+		scsi_iopool_get_done(iopl);
+		mtx_leave(&iopl->mtx);
+		return NULL;
+	}
+#ifdef MULTIPROCESSOR
+	if (!ISSET(ioh->flags, SCSI_IOH_MPSAFE) && !_kernel_lock_held()) {
+		mtx_leave(&iopl->mtx);
+		scsi_iopool_put(iopl, io);
+		scsi_iopool_legacy_retry(iopl);
+		mtx_enter(&iopl->mtx);
+		scsi_iopool_get_done(iopl);
+		mtx_leave(&iopl->mtx);
+		return NULL;
+	}
+#endif
+	TAILQ_REMOVE(&iopl->queue, ioh, q_entry);
+	ioh->q_state = RUNQ_IDLE;
+	if (ISSET(ioh->flags, SCSI_IOH_MPSAFE) ||
+	    ioh->handler == scsi_xsh_ioh)
+		scsi_ioh_hold(ioh);
+	scsi_iopool_get_done(iopl);
+	mtx_leave(&iopl->mtx);
+	*iop = io;
+	return ioh;
+}
+
+void
+scsi_iopool_run(struct scsi_iopool *iopl)
+{
+	struct scsi_iohandler *ioh;
+	void *io;
+
+	if (!scsi_iopool_start(iopl))
+		return;
+	do {
+		while ((ioh = scsi_iopool_dispatch(iopl, &io)) != NULL)
+			scsi_ioh_invoke(ioh, io);
+	} while (!scsi_iopool_finish(iopl));
 }
 
 void
 scsi_iopool_put(struct scsi_iopool *iopl, void *io)
 {
+	if (ISSET(iopl->flags, SCSI_IOPOOL_MPSAFE)) {
+		iopl->io_put(iopl->iocookie, io);
+		return;
+	}
 	KERNEL_LOCK();
 	iopl->io_put(iopl->iocookie, io);
 	KERNEL_UNLOCK();
+}
+
+void
+scsi_iopool_block(struct scsi_iopool *iopl)
+{
+	mtx_enter(&iopl->mtx);
+	iopl->blocked++;
+	mtx_leave(&iopl->mtx);
+}
+
+/*
+ * The caller must hold a blocker and must not be the running callback of this
+ * pool.
+ */
+void
+scsi_iopool_barrier(struct scsi_iopool *iopl)
+{
+	KERNEL_ASSERT_LOCKED();
+
+	mtx_enter(&iopl->mtx);
+	KASSERT(iopl->blocked > 0);
+	iopl->pause_waiters++;
+	while (iopl->running != 0 || iopl->getters != 0)
+		msleep_nsec(&iopl->running, &iopl->mtx, PRIBIO,
+		    "iopldrain", INFSLP);
+	iopl->pause_waiters--;
+	mtx_leave(&iopl->mtx);
+}
+
+void
+scsi_iopool_pause(struct scsi_iopool *iopl)
+{
+	scsi_iopool_block(iopl);
+	scsi_iopool_barrier(iopl);
+}
+
+void
+scsi_iopool_resume(struct scsi_iopool *iopl)
+{
+	int run;
+
+	mtx_enter(&iopl->mtx);
+	KASSERT(iopl->blocked > 0);
+	run = (--iopl->blocked == 0 && !iopl->closed);
+	mtx_leave(&iopl->mtx);
+	if (run)
+		scsi_iopool_run(iopl);
 }
 
 void
@@ -277,6 +626,15 @@ scsi_iopool_destroy(struct scsi_iopool *iopl)
 	struct scsi_runq	 sleepers = TAILQ_HEAD_INITIALIZER(sleepers);
 	struct scsi_iohandler	*ioh = NULL;
 
+	/*
+	 * New waiters are excluded before the last allocation callback drains.
+	 */
+	mtx_enter(&iopl->mtx);
+	iopl->closed = 1;
+	mtx_leave(&iopl->mtx);
+	scsi_iopool_pause(iopl);
+	timeout_del_barrier(&iopl->retry_tmo);
+	timeout_del_barrier(&iopl->legacy_tmo);
 	mtx_enter(&iopl->mtx);
 	while ((ioh = TAILQ_FIRST(&iopl->queue)) != NULL) {
 		TAILQ_REMOVE(&iopl->queue, ioh, q_entry);
@@ -324,6 +682,10 @@ scsi_ioh_set(struct scsi_iohandler *ioh, struct scsi_iopool *iopl,
 	ioh->pool = iopl;
 	ioh->handler = handler;
 	ioh->cookie = cookie;
+	ioh->flags = 0;
+	ioh->active = 0;
+	ioh->blocked = 0;
+	ioh->closed = 0;
 }
 
 int
@@ -333,6 +695,15 @@ scsi_ioh_add(struct scsi_iohandler *ioh)
 	int			 rv = 0;
 
 	mtx_enter(&iopl->mtx);
+	/*
+	 * An opening reserved for this link cannot be queued after the shutdown
+	 * scan.
+	 */
+	if (iopl->closed || (ioh->handler == scsi_xs_get_done &&
+	    ISSET(((struct scsi_xshandler *)ioh)->link->state, SDEV_S_DYING))) {
+		mtx_leave(&iopl->mtx);
+		return (0);
+	}
 	switch (ioh->q_state) {
 	case RUNQ_IDLE:
 		TAILQ_INSERT_TAIL(&iopl->queue, ioh, q_entry);
@@ -354,61 +725,19 @@ scsi_ioh_add(struct scsi_iohandler *ioh)
 	return rv;
 }
 
-/*
- * internal iopool runqueue handling.
- */
-
-struct scsi_iohandler *
-scsi_ioh_deq(struct scsi_iopool *iopl)
+/* Called under pool->mtx, before the dequeued callback becomes visible. */
+static void
+scsi_ioh_hold(struct scsi_iohandler *ioh)
 {
-	struct scsi_iohandler *ioh = NULL;
+	struct scsi_xshandler *xsh = (struct scsi_xshandler *)ioh;
 
-	mtx_enter(&iopl->mtx);
-	ioh = TAILQ_FIRST(&iopl->queue);
-	if (ioh != NULL) {
-		TAILQ_REMOVE(&iopl->queue, ioh, q_entry);
-		ioh->q_state = RUNQ_IDLE;
-	}
-	mtx_leave(&iopl->mtx);
+	MUTEX_ASSERT_LOCKED(&ioh->pool->mtx);
+	KASSERT(ioh->handler == scsi_xsh_ioh);
+	KASSERT(!ISSET(ioh->flags, SCSI_IOH_MPSAFE) ||
+	    ISSET(ioh->pool->flags, SCSI_IOPOOL_MPSAFE));
 
-	return ioh;
-}
-
-int
-scsi_ioh_pending(struct scsi_iopool *iopl)
-{
-	int rv;
-
-	mtx_enter(&iopl->mtx);
-	rv = !TAILQ_EMPTY(&iopl->queue);
-	mtx_leave(&iopl->mtx);
-
-	return rv;
-}
-
-void
-scsi_iopool_run(struct scsi_iopool *iopl)
-{
-	struct scsi_iohandler	*ioh;
-	void			*io;
-
-	if (!scsi_pending_start(&iopl->mtx, &iopl->running))
-		return;
-	do {
-		while (scsi_ioh_pending(iopl)) {
-			io = scsi_iopool_get(iopl);
-			if (io == NULL)
-				break;
-
-			ioh = scsi_ioh_deq(iopl);
-			if (ioh == NULL) {
-				scsi_iopool_put(iopl, io);
-				break;
-			}
-
-			ioh->handler(ioh->cookie, io);
-		}
-	} while (!scsi_pending_finish(&iopl->mtx, &iopl->running));
+	ioh->active++;
+	xsh->link->dispatching++;
 }
 
 /*
@@ -448,7 +777,7 @@ scsi_io_get(struct scsi_iopool *iopl, int flags)
 	void			*io;
 
 	/* try and sneak an io off the backend immediately */
-	io = scsi_iopool_get(iopl);
+	io = scsi_iopool_get(iopl, 0);
 	if (io != NULL)
 		return io;
 	else if (ISSET(flags, SCSI_NOSLEEP))
@@ -456,7 +785,8 @@ scsi_io_get(struct scsi_iopool *iopl, int flags)
 
 	/* otherwise sleep until we get one */
 	scsi_ioh_set(&ioh, iopl, scsi_io_get_done, &m);
-	scsi_ioh_add(&ioh);
+	if (!scsi_ioh_add(&ioh))
+		return (NULL);
 	scsi_move(&m);
 
 	return m.io;
@@ -489,17 +819,108 @@ scsi_xsh_set(struct scsi_xshandler *xsh, struct scsi_link *link,
 	xsh->handler = handler;
 }
 
+void
+scsi_xsh_set_mpsafe(struct scsi_xshandler *xsh, struct scsi_link *link,
+    void (*handler)(struct scsi_xfer *))
+{
+	KASSERT((link->pool->flags & (SCSI_IOPOOL_MPSAFE |
+	    SCSI_IOPOOL_MPSAFE_SUBMIT)) ==
+	    (SCSI_IOPOOL_MPSAFE | SCSI_IOPOOL_MPSAFE_SUBMIT));
+	KASSERT(link->pool->io_xs != NULL);
+	scsi_xsh_set(xsh, link, handler);
+	xsh->ioh.flags = SCSI_IOH_MPSAFE;
+}
+
+/*
+ * Waiters must hold the link and pool until they return. Only the caller
+ * responsible for teardown can free them.
+ */
+static void
+scsi_link_wakeup(struct scsi_link *link)
+{
+	MUTEX_ASSERT_LOCKED(&link->pool->mtx);
+	if (link->waiters != 0 && link->pending == 0 &&
+	    link->running == 0 && link->dispatching == 0)
+		wakeup(&link->pending);
+}
+
+/*
+ * The caller keeps the handler and device alive. A separate reference covers
+ * insertion and notification because cancellation or completion can run in the
+ * meantime. Closing the queue before waiting allows blocked insertions to
+ * return.
+ */
+int
+scsi_xsh_enter(struct scsi_xshandler *xsh)
+{
+	struct scsi_link *link = xsh->link;
+	struct scsi_iopool *iopl = link->pool;
+	int entered = 0;
+
+	mtx_enter(&iopl->mtx);
+	if (!ISSET(link->state, SDEV_S_DYING) && !iopl->closed &&
+	    !xsh->ioh.closed && xsh->ioh.blocked == 0) {
+		xsh->ioh.active++;
+		link->dispatching++;
+		entered = 1;
+	}
+	mtx_leave(&iopl->mtx);
+	return entered;
+}
+
+void
+scsi_xsh_leave(struct scsi_xshandler *xsh)
+{
+	struct scsi_link *link = xsh->link;
+	struct scsi_iopool *iopl = link->pool;
+
+	mtx_enter(&iopl->mtx);
+	KASSERT(xsh->ioh.active > 0 && link->dispatching > 0);
+	xsh->ioh.active--;
+	link->dispatching--;
+	if (xsh->ioh.active == 0 && xsh->ioh.blocked != 0)
+		wakeup(&xsh->ioh.active);
+	scsi_link_wakeup(link);
+	mtx_leave(&iopl->mtx);
+
+	/* The waiting caller may now free the handler and link. */
+}
+
+static void
+scsi_ioh_invoke(struct scsi_iohandler *ioh, void *io)
+{
+	int held = (ioh->handler == scsi_xsh_ioh);
+
+	if (!ISSET(ioh->flags, SCSI_IOH_MPSAFE))
+		KERNEL_ASSERT_LOCKED();
+	if (!held) {
+		/*
+		 * A synchronous waiter can discard this stack handler
+		 * immediately.
+		 */
+		ioh->handler(ioh->cookie, io);
+		return;
+	}
+	ioh->handler(ioh->cookie, io);
+
+	/*
+	 * The callback reference covers all its accesses to the submitted
+	 * request.
+	 */
+	scsi_xsh_leave((struct scsi_xshandler *)ioh);
+}
+
 int
 scsi_xsh_add(struct scsi_xshandler *xsh)
 {
 	struct scsi_link	*link = xsh->link;
 	int			 rv = 0;
 
-	if (ISSET(link->state, SDEV_S_DYING))
-		return 0;
-
 	mtx_enter(&link->pool->mtx);
-	if (xsh->ioh.q_state == RUNQ_IDLE) {
+	if (!ISSET(link->state, SDEV_S_DYING) &&
+	    !link->pool->closed &&
+	    !xsh->ioh.closed && xsh->ioh.blocked == 0 &&
+	    xsh->ioh.q_state == RUNQ_IDLE) {
 		TAILQ_INSERT_TAIL(&link->queue, &xsh->ioh, q_entry);
 		xsh->ioh.q_state = RUNQ_LINKQ;
 		rv = 1;
@@ -516,9 +937,23 @@ int
 scsi_xsh_del(struct scsi_xshandler *xsh)
 {
 	struct scsi_link	*link = xsh->link;
-	int			 rv = 1;
+	int			 rv;
 
 	mtx_enter(&link->pool->mtx);
+	rv = scsi_xsh_remove(xsh);
+	mtx_leave(&link->pool->mtx);
+
+	return rv;
+}
+
+static int
+scsi_xsh_remove(struct scsi_xshandler *xsh)
+{
+	struct scsi_link *link = xsh->link;
+	int rv = 1;
+
+	MUTEX_ASSERT_LOCKED(&link->pool->mtx);
+
 	switch (xsh->ioh.q_state) {
 	case RUNQ_IDLE:
 		rv = 0;
@@ -529,16 +964,86 @@ scsi_xsh_del(struct scsi_xshandler *xsh)
 	case RUNQ_POOLQ:
 		TAILQ_REMOVE(&link->pool->queue, &xsh->ioh, q_entry);
 		link->pending--;
-		if (ISSET(link->state, SDEV_S_DYING) && link->pending == 0)
-			wakeup_one(&link->pending);
+		scsi_link_wakeup(link);
 		break;
 	default:
 		panic("unexpected xsh state %u", xsh->ioh.q_state);
 	}
 	xsh->ioh.q_state = RUNQ_IDLE;
-	mtx_leave(&link->pool->mtx);
 
 	return rv;
+}
+
+/*
+ * The caller has stopped new link requests and keeps the handler alive until
+ * shutdown drains it. Closure returns without waiting or running another
+ * handler because the parent may need to cancel hardware commands after child
+ * deactivation.
+ */
+void
+scsi_xsh_close(struct scsi_xshandler *xsh)
+{
+	struct scsi_link *link = xsh->link;
+	struct scsi_iopool *iopl = link->pool;
+
+	KERNEL_ASSERT_LOCKED();
+
+	mtx_enter(&iopl->mtx);
+	KASSERT(ISSET(link->state, SDEV_S_DYING) || iopl->closed);
+	xsh->ioh.closed = 1;
+	scsi_xsh_remove(xsh);
+	mtx_leave(&iopl->mtx);
+}
+
+/*
+ * Hold the kernel lock and stop new device requests first. Closing the
+ * handler prevents an active callback from queueing it again. msleep()
+ * releases the kernel lock so legacy callbacks can finish.
+ */
+static void
+scsi_xsh_drain(struct scsi_xshandler *xsh, int close)
+{
+	struct scsi_link *link = xsh->link;
+	struct scsi_iopool *iopl = link->pool;
+	struct scsi_iohandler *ioh = &xsh->ioh;
+
+	KERNEL_ASSERT_LOCKED();
+
+	mtx_enter(&iopl->mtx);
+	ioh->blocked++;
+	if (close)
+		ioh->closed = 1;
+	link->dispatching++;
+	scsi_xsh_remove(xsh);
+	mtx_leave(&iopl->mtx);
+
+	/*
+	 * Cancellation may have released the only opening for a waiting peer.
+	 */
+	scsi_xsh_runqueue(link);
+
+	mtx_enter(&iopl->mtx);
+	while (ioh->active != 0)
+		msleep_nsec(&ioh->active, &iopl->mtx, PRIBIO, "xshdrain",
+		    INFSLP);
+	KASSERT(ioh->q_state == RUNQ_IDLE && ioh->blocked > 0);
+	ioh->blocked--;
+	KASSERT(link->dispatching > 0);
+	link->dispatching--;
+	scsi_link_wakeup(link);
+	mtx_leave(&iopl->mtx);
+}
+
+void
+scsi_xsh_barrier(struct scsi_xshandler *xsh)
+{
+	scsi_xsh_drain(xsh, 0);
+}
+
+void
+scsi_xsh_shutdown(struct scsi_xshandler *xsh)
+{
+	scsi_xsh_drain(xsh, 1);
 }
 
 /*
@@ -557,7 +1062,10 @@ scsi_xsh_runqueue(struct scsi_link *link)
 		runq = 0;
 
 		mtx_enter(&link->pool->mtx);
+		if (link->pending >= link->openings && !TAILQ_EMPTY(&link->queue))
+			link->io_nocredit++;
 		while (!ISSET(link->state, SDEV_S_DYING) &&
+		    !link->pool->closed &&
 		    link->pending < link->openings &&
 		    ((ioh = TAILQ_FIRST(&link->queue)) != NULL)) {
 			link->pending++;
@@ -572,7 +1080,29 @@ scsi_xsh_runqueue(struct scsi_link *link)
 
 		if (runq)
 			scsi_iopool_run(link->pool);
-	} while (!scsi_pending_finish(&link->pool->mtx, &link->running));
+	} while (!scsi_xsh_finish(link));
+}
+
+/*
+ * A runner can still reference the pool after the last command is returned.
+ */
+static int
+scsi_xsh_finish(struct scsi_link *link)
+{
+	struct scsi_iopool *iopl = link->pool;
+	int done;
+
+	mtx_enter(&iopl->mtx);
+	KASSERT(link->running == 1 || link->running == 2);
+	done = (link->running == 1);
+	link->running = done ? 0 : 1;
+	scsi_link_wakeup(link);
+	mtx_leave(&iopl->mtx);
+
+	/*
+	 * The final release may let scsi_link_shutdown free link immediately.
+	 */
+	return done;
 }
 
 void
@@ -584,16 +1114,15 @@ scsi_xsh_ioh(void *cookie, void *io)
 	xs = scsi_xs_io(xsh->link, io, SCSI_NOSLEEP);
 	if (xs == NULL) {
 		/*
-		 * in this situation we should queue things waiting for an
-		 * xs and then give them xses when they were supposed be to
-		 * returned to the pool.
+		 * Both credits have been returned. The work stays pending for
+		 * another attempt.
 		 */
-
-		printf("scsi_xfer pool exhausted!\n");
-		scsi_xsh_add(xsh);
+		scsi_iopool_retry(xsh->link->pool);
+		(void)scsi_xsh_add(xsh);
 		return;
 	}
 
+	xs->cookie = xsh->link->io_cookie;
 	xsh->handler(xs);
 }
 
@@ -621,19 +1150,37 @@ scsi_xs_get(struct scsi_link *link, int flags)
 		if (ISSET(flags, SCSI_NOSLEEP))
 			return NULL;
 
-		scsi_xsh_add(&xsh);
+		if (!scsi_xsh_add(&xsh))
+			return NULL;
 		scsi_move(&m);
 		if (m.io == NULL)
 			return NULL;
 
 		io = m.io;
-	} else if ((io = scsi_iopool_get(iopl)) == NULL) {
+	} else {
+		/*
+		 * During suspend, resume and powerdown, sd can issue cold
+		 * polled commands even when normal dispatch is frozen. The
+		 * opening and the allocator count remain reserved through
+		 * allocation. Permanent closure still applies. The operation
+		 * leaves queued handlers asleep.
+		 */
+		if (cold && (flags & SCSI_AUTOCONF) == SCSI_AUTOCONF &&
+		    ISSET(iopl->flags, SCSI_IOPOOL_MPSAFE))
+			io = scsi_iopool_get(iopl, 1);
+		else
+			io = scsi_iopool_get(iopl, 0);
+		if (io != NULL)
+			return scsi_xs_io(link, io, flags);
 		if (ISSET(flags, SCSI_NOSLEEP)) {
 			scsi_link_close(link);
 			return NULL;
 		}
 
-		scsi_ioh_add(&xsh.ioh);
+		if (!scsi_ioh_add(&xsh.ioh)) {
+			scsi_link_close(link);
+			return (NULL);
+		}
 		scsi_move(&m);
 		if (m.io == NULL)
 			return NULL;
@@ -650,6 +1197,102 @@ scsi_xs_get_done(void *cookie, void *io)
 	scsi_move_done(cookie, io);
 }
 
+/* The parent allocates and retains the lanes before attaching sd. */
+int
+scsi_link_lanes_init(struct scsi_link *link)
+{
+	struct scsi_iopool *pool = link->pool, *lp;
+	struct scsi_link *lane;
+	u_int i, credits, remaining = link->openings;
+	u_int n = MAX(1, pool->io_nlanes);
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(link->io_parent == NULL && link->io_lanes == NULL);
+
+	if (n > 64 || (pool->io_nlanes != 0 && pool->io_lane == NULL))
+		return EINVAL;
+
+	/* Hardware credits cannot override a target's tagged-command budget. */
+	if (ISSET(link->quirks, SDEV_NOTAGS))
+		return ENOTSUP;
+	lane = mallocarray(n, sizeof(*lane), M_DEVBUF,
+	    (cold ? M_NOWAIT : M_WAITOK) | M_ZERO | M_CANFAIL);
+	if (lane == NULL)
+		return ENOMEM;
+	for (i = 0; i < n; i++) {
+		lp = pool->io_lane != NULL ?
+		    pool->io_lane(pool->iocookie, i) : pool;
+		KASSERT(lp != NULL && lp->io_xs != NULL);
+		KASSERT((lp->flags & (SCSI_IOPOOL_MPSAFE |
+		    SCSI_IOPOOL_MPSAFE_SUBMIT)) ==
+		    (SCSI_IOPOOL_MPSAFE | SCSI_IOPOOL_MPSAFE_SUBMIT));
+		credits = lp->io_openings != 0 ?
+		    lp->io_openings : link->openings;
+		if (credits == 0 || credits > remaining) {
+			free(lane, M_DEVBUF, n * sizeof(*lane));
+			return ENOTSUP;
+		}
+		remaining -= credits;
+		lane[i].pool = lp;
+		lane[i].openings = credits;
+		lane[i].io_parent = link;
+		TAILQ_INIT(&lane[i].queue);
+	}
+	link->io_lanes = lane;
+	link->io_nlanes = n;
+	return 0;
+}
+
+struct scsi_link *
+scsi_link_lane(struct scsi_link *link)
+{
+	struct scsi_iopool *pool = link->pool;
+	u_int lane = 0;
+
+	if (link->io_nlanes == 0)
+		return link;
+	if (pool->io_lane_select != NULL)
+		lane = pool->io_lane_select(pool->iocookie);
+	KASSERT(lane < link->io_nlanes);
+	return &link->io_lanes[lane];
+}
+
+/* All lanes close before teardown waits on any device handler or queue. */
+void
+scsi_link_lanes_close(struct scsi_link *link)
+{
+	struct scsi_link *lane;
+	u_int i;
+
+	KERNEL_ASSERT_LOCKED();
+
+	for (i = 0; i < link->io_nlanes; i++) {
+		lane = &link->io_lanes[i];
+		mtx_enter(&lane->pool->mtx);
+		atomic_setbits_int(&lane->state, SDEV_S_DYING);
+		mtx_leave(&lane->pool->mtx);
+	}
+}
+
+void
+scsi_link_lanes_free(struct scsi_link *link)
+{
+	u_int i;
+
+	KERNEL_ASSERT_LOCKED();
+
+	for (i = 0; i < link->io_nlanes; i++) {
+		KASSERT(link->io_lanes[i].pending == 0);
+		KASSERT(link->io_lanes[i].running == 0);
+		KASSERT(link->io_lanes[i].dispatching == 0);
+		KASSERT(TAILQ_EMPTY(&link->io_lanes[i].queue));
+	}
+	free(link->io_lanes, M_DEVBUF,
+	    link->io_nlanes * sizeof(*link->io_lanes));
+	link->io_lanes = NULL;
+	link->io_nlanes = 0;
+}
+
 void
 scsi_link_shutdown(struct scsi_link *link)
 {
@@ -657,6 +1300,14 @@ scsi_link_shutdown(struct scsi_link *link)
 	struct scsi_iopool	*iopl = link->pool;
 	struct scsi_iohandler	*ioh;
 	struct scsi_xshandler	*xsh;
+	u_int lane;
+
+	/* All lanes have been closed and their device queues canceled first. */
+	for (lane = 0; lane < link->io_nlanes; lane++)
+		scsi_link_shutdown(&link->io_lanes[lane]);
+
+	if (link->io_shutdown != NULL)
+		link->io_shutdown(link);
 
 	mtx_enter(&iopl->mtx);
 	while ((ioh = TAILQ_FIRST(&link->queue)) != NULL) {
@@ -692,9 +1343,14 @@ scsi_link_shutdown(struct scsi_link *link)
 		}
 	}
 
-	while (link->pending > 0)
+	scsi_link_wakeup(link);
+	link->waiters++;
+	while (link->pending > 0
+	    || link->running > 0 || link->dispatching > 0
+	    )
 		msleep_nsec(&link->pending, &iopl->mtx, PRIBIO, "pendxs",
 		    INFSLP);
+	link->waiters--;
 	mtx_leave(&iopl->mtx);
 
 	while ((ioh = TAILQ_FIRST(&sleepers)) != NULL) {
@@ -703,13 +1359,40 @@ scsi_link_shutdown(struct scsi_link *link)
 	}
 }
 
+/*
+ * Shutdown also observes commands without buffer-queue credits, including
+ * cache flushes. The caller retains the device and holds the kernel lock.
+ */
+int
+scsi_link_iopending(struct scsi_link *link)
+{
+	struct scsi_link *lane;
+	u_int i;
+	int pending;
+
+	KERNEL_ASSERT_LOCKED();
+
+	mtx_enter(&link->pool->mtx);
+	pending = link->pending != 0 || !TAILQ_EMPTY(&link->queue);
+	mtx_leave(&link->pool->mtx);
+	for (i = 0; !pending && i < link->io_nlanes; i++) {
+		lane = &link->io_lanes[i];
+		mtx_enter(&lane->pool->mtx);
+		pending = lane->pending != 0 || !TAILQ_EMPTY(&lane->queue);
+		mtx_leave(&lane->pool->mtx);
+	}
+	return pending;
+}
+
 int
 scsi_link_open(struct scsi_link *link)
 {
 	int open = 0;
 
 	mtx_enter(&link->pool->mtx);
-	if (link->pending < link->openings) {
+	if (!ISSET(link->state, SDEV_S_DYING) &&
+	    !link->pool->closed &&
+	    link->pending < link->openings) {
 		link->pending++;
 		open = 1;
 	}
@@ -721,13 +1404,62 @@ scsi_link_open(struct scsi_link *link)
 void
 scsi_link_close(struct scsi_link *link)
 {
-	mtx_enter(&link->pool->mtx);
-	link->pending--;
-	if (ISSET(link->state, SDEV_S_DYING) && link->pending == 0)
-		wakeup_one(&link->pending);
-	mtx_leave(&link->pool->mtx);
+	struct scsi_iopool *iopl = link->pool;
+	struct scsi_iohandler *ioh;
 
-	scsi_xsh_runqueue(link);
+	/*
+	 * The link mutex protects updates to an empty or dying link. Dropping
+	 * the last pending command can release the link, so it cannot be
+	 * dereferenced after that. scsi_link_shutdown() drains runners
+	 * separately.
+	 */
+	mtx_enter(&iopl->mtx);
+	KASSERT(link->pending > 0);
+	if (ISSET(link->state, SDEV_S_DYING) || TAILQ_EMPTY(&link->queue)) {
+		link->pending--;
+		scsi_link_wakeup(link);
+		mtx_leave(&iopl->mtx);
+		return;
+	}
+	ioh = TAILQ_FIRST(&link->queue);
+	if (ISSET(iopl->flags, SCSI_IOPOOL_MPSAFE) &&
+	    ISSET(ioh->flags, SCSI_IOH_MPSAFE)) {
+		/* A link reference spans return of the last command. */
+		link->dispatching++;
+		link->pending--;
+		mtx_leave(&iopl->mtx);
+		scsi_xsh_runqueue(link);
+
+		mtx_enter(&iopl->mtx);
+		KASSERT(link->dispatching > 0);
+		link->dispatching--;
+		scsi_link_wakeup(link);
+		mtx_leave(&iopl->mtx);
+		return;
+	}
+	/*
+	 * The queued handler receives the credit before the link reference is
+	 * dropped.
+	 */
+	TAILQ_REMOVE(&link->queue, ioh, q_entry);
+	TAILQ_INSERT_TAIL(&iopl->queue, ioh, q_entry);
+	ioh->q_state = RUNQ_POOLQ;
+	link->dispatching++;
+	mtx_leave(&iopl->mtx);
+	/*
+	 * The queued handler can run now if the caller holds the kernel lock.
+	 */
+#ifdef MULTIPROCESSOR
+	if (!_kernel_lock_held())
+		scsi_iopool_legacy_retry(iopl);
+	else
+#endif
+		scsi_iopool_run(iopl);
+	mtx_enter(&iopl->mtx);
+	KASSERT(link->dispatching != 0);
+	link->dispatching--;
+	scsi_link_wakeup(link);
+	mtx_leave(&iopl->mtx);
 }
 
 struct scsi_xfer *
@@ -735,14 +1467,25 @@ scsi_xs_io(struct scsi_link *link, void *io, int flags)
 {
 	struct scsi_xfer *xs;
 
-	xs = pool_get(&scsi_xfer_pool, PR_ZERO |
-	    (ISSET(flags, SCSI_NOSLEEP) ? PR_NOWAIT : PR_WAITOK));
+	if (link->pool->io_xs != NULL) {
+		/*
+		 * io_get reserved this transfer along with the backend credit.
+		 */
+		xs = link->pool->io_xs(link->pool->iocookie, io);
+		KASSERT(xs != NULL);
+		memset(xs, 0, sizeof(*xs));
+	} else
+		xs = pool_get(&scsi_xfer_pool, PR_ZERO |
+		    (ISSET(flags, SCSI_NOSLEEP) ? PR_NOWAIT : PR_WAITOK));
 	if (xs == NULL) {
 		scsi_io_put(link->pool, io);
 		scsi_link_close(link);
 	} else {
 		xs->flags = flags;
 		xs->sc_link = link;
+		xs->io_link = link;
+		if (link->io_parent != NULL)
+			xs->sc_link = link->io_parent;
 		xs->retries = SCSI_RETRIES;
 		xs->timeout = 10000;
 		xs->io = io;
@@ -757,8 +1500,12 @@ scsi_xs_put(struct scsi_xfer *xs)
 	struct scsi_link	*link = xs->sc_link;
 	void			*io = xs->io;
 
-	pool_put(&scsi_xfer_pool, xs);
+	if (xs->io_link != NULL)
+		link = xs->io_link;
+	if (link->pool->io_xs == NULL)
+		pool_put(&scsi_xfer_pool, xs);
 
+	/* Returning io can immediately reuse a reserved xs on another link. */
 	scsi_io_put(link->pool, io);
 	scsi_link_close(link);
 }
@@ -1434,6 +2181,17 @@ scsi_xs_exec(struct scsi_xfer *xs)
 #endif /* SCSIDEBUG */
 
 	/* The adapter's scsi_cmd() is responsible for calling scsi_done(). */
+	if (ISSET(xs->flags, SCSI_MPSAFE_SUBMIT)) {
+		KASSERT(ISSET(xs->flags, SCSI_NOSLEEP));
+		KASSERT(ISSET(xs->flags, SCSI_MPSAFE_DONE));
+		KASSERT(!ISSET(xs->flags, SCSI_POLL));
+		KASSERT((xs->sc_link->pool->flags & (SCSI_IOPOOL_MPSAFE |
+		    SCSI_IOPOOL_MPSAFE_SUBMIT)) ==
+		    (SCSI_IOPOOL_MPSAFE | SCSI_IOPOOL_MPSAFE_SUBMIT));
+		xs->sc_link->bus->sb_adapter->scsi_cmd(xs);
+		/* The adapter can complete and recycle xs before returning. */
+		return;
+	}
 	KERNEL_LOCK();
 	xs->sc_link->bus->sb_adapter->scsi_cmd(xs);
 	KERNEL_UNLOCK();
@@ -1465,15 +2223,21 @@ scsi_copy_internal_data(struct scsi_xfer *xs, void *data, size_t datalen)
 void
 scsi_done(struct scsi_xfer *xs)
 {
+	SET(xs->flags, ITSDONE);
+	if (ISSET(xs->flags, SCSI_MPSAFE_DONE)) {
+		KASSERT(!ISSET(xs->flags, SCSI_POLL));
+		xs->done(xs);
+		return;
+	}
+	KERNEL_LOCK();
 #ifdef SCSIDEBUG
 	if (ISSET(xs->sc_link->flags, SDEV_DB1)) {
-		if (xs->datalen && ISSET(xs->flags, SCSI_DATA_IN))
+		if (xs->data != NULL && xs->datalen &&
+		    ISSET(xs->flags, SCSI_DATA_IN))
 			scsi_show_mem(xs->data, min(64, xs->datalen));
 	}
 #endif /* SCSIDEBUG */
 
-	SET(xs->flags, ITSDONE);
-	KERNEL_LOCK();
 	xs->done(xs);
 	KERNEL_UNLOCK();
 }
@@ -1760,7 +2524,6 @@ scsi_interpret_sense(struct scsi_xfer *xs)
 /*
  * Utility routines often used in SCSI stuff
  */
-
 
 /*
  * Print out the scsi_link structure's address info.
@@ -2792,7 +3555,8 @@ scsi_show_xs(struct scsi_xfer *xs)
 	} else
 		printf("-RESET-\n");
 
-	if (xs->datalen && ISSET(xs->flags, SCSI_DATA_OUT))
+	if (xs->data != NULL && xs->datalen &&
+	    ISSET(xs->flags, SCSI_DATA_OUT))
 		scsi_show_mem(xs->data, min(64, xs->datalen));
 }
 

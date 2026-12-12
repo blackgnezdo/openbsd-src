@@ -28,6 +28,7 @@
 
 #include <machine/simplebusvar.h>
 
+int simplebus_dma_direct(bus_dma_tag_t);
 int simplebus_match(struct device *, void *, void *);
 void simplebus_attach(struct device *, struct device *, void *);
 
@@ -107,6 +108,7 @@ simplebus_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_dma._dmamap_load_buffer = simplebus_dmamap_load_buffer;
 	sc->sc_dma._dmamap_load_raw = simplebus_dmamap_load_raw;
 	sc->sc_dma._cookie = sc;
+	sc->sc_dma._dma_direct = simplebus_dma_direct;
 
 	sc->sc_dmarangeslen = OF_getproplen(sc->sc_node, "dma-ranges");
 	if (sc->sc_dmarangeslen > 0 &&
@@ -379,6 +381,56 @@ simplebus_bs_mmap(bus_space_tag_t t, bus_addr_t bpa, off_t off,
 	}
 
 	return -1;
+}
+
+/*
+ * Test the effective methods and the entire load path. An identity
+ * simplebus forwards both loads to its parent without translating segments.
+ */
+int
+simplebus_dma_direct(bus_dma_tag_t t)
+{
+	struct simplebus_softc *sc;
+	uint32_t *range;
+	uint64_t child, parent;
+	int rlen, rone;
+
+	if (t == NULL ||
+	    t->_dmamap_load_buffer != simplebus_dmamap_load_buffer ||
+	    t->_dmamap_load_raw != simplebus_dmamap_load_raw)
+		return 0;
+
+	sc = t->_cookie;
+	if (sc == NULL || !arm64_dma_direct(sc->sc_dmat))
+		return 0;
+	if (sc->sc_dmaranges == NULL)
+		return sc->sc_dmarangeslen <= 0;
+
+	if (sc->sc_dmarangeslen <= 0 ||
+	    sc->sc_acells < 1 || sc->sc_acells > 2 ||
+	    sc->sc_pacells < 1 || sc->sc_pacells > 3 ||
+	    sc->sc_scells < 1 || sc->sc_scells > 2)
+		return 0;
+
+	rone = sc->sc_acells + sc->sc_pacells + sc->sc_scells;
+	if (sc->sc_dmarangeslen % (rone * sizeof(uint32_t)) != 0)
+		return 0;
+
+	rlen = sc->sc_dmarangeslen / sizeof(uint32_t);
+	for (range = sc->sc_dmaranges; rlen > 0; range += rone, rlen -= rone) {
+		child = range[0];
+		if (sc->sc_acells == 2)
+			child = (child << 32) | range[1];
+		parent = range[sc->sc_acells];
+		if (sc->sc_pacells > 1)
+			parent = (parent << 32) | range[sc->sc_acells + 1];
+		if (sc->sc_pacells > 2)
+			parent = (parent << 32) | range[sc->sc_acells + 2];
+		if (child != parent)
+			return 0;
+	}
+
+	return 1;
 }
 
 int

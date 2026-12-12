@@ -56,13 +56,93 @@
 #include <ufs/ufs/ufsmount.h>
 #include <ufs/ufs/ufs_extern.h>
 
-extern	struct nchstats nchstats;
-
 #ifdef DIAGNOSTIC
 int	dirchk = 1;
 #else
 int	dirchk = 0;
 #endif
+
+/* A changed parent restarts the lookup with the child locked exclusively. */
+#define UFS_LOOKUP_RETRY (-1)
+
+static int ufs_dirparent_read(struct inode *, struct dirtemplate *,
+    struct ucred *);
+
+/*
+ * Prevent deadlock by locking directories from the root down. When
+ * following ".." we must unlock the current directory before getting
+ * its parent. A rename can change the parent while we sleep, so check
+ * the entry again with both directories locked.
+ */
+static int
+ufs_lookup_dotdot(struct vnode *dvp, struct vnode **vpp,
+    struct componentname *cnp, ufsino_t ino)
+{
+	struct mount *mp = dvp->v_mount;
+	struct vnode *vp;
+	struct dirtemplate dirbuf;
+	struct inode *ip;
+	u_long id = READ_ONCE(dvp->v_id);
+	int error, lockerror;
+
+	*vpp = NULL;
+	VOP_UNLOCK(dvp);
+	cnp->cn_flags |= PDIRUNLOCK;
+	error = VFS_VGET(mp, ino, &vp);
+	if (error != 0)
+		goto relock;
+	if (vp != dvp) {
+		error = vn_lock(dvp, LK_EXCLUSIVE | LK_NOWAIT);
+		if (error != 0) {
+			vput(vp);
+			error = UFS_LOOKUP_RETRY;
+			goto relock;
+		}
+	}
+	cnp->cn_flags &= ~PDIRUNLOCK;
+
+	/*
+	 * With both vnodes locked, the parent relation can be checked again.
+	 */
+	if (dvp->v_mount != mp || dvp->v_type != VDIR || VTOI(dvp) == NULL)
+		error = ENOENT;
+	else if (READ_ONCE(dvp->v_id) != id)
+		error = UFS_LOOKUP_RETRY;
+	else
+		error = ufs_dirparent_read(VTOI(dvp), &dirbuf, cnp->cn_cred);
+	if (error == 0 && dirbuf.dotdot_ino != ino)
+		error = UFS_LOOKUP_RETRY;
+	if (error == 0 && vp->v_type != VDIR)
+		error = ENOTDIR;
+	if (error == 0)
+		error = VOP_ACCESS(dvp, VEXEC, cnp->cn_cred, cnp->cn_proc);
+	if (error != 0) {
+		if (vp == dvp)
+			vrele(vp);
+		else
+			vput(vp);
+		return (error);
+	}
+
+	/*
+	 * An intervening lookup may have replaced
+	 * every directory scratch field.
+	 */
+	ip = VTOI(dvp);
+	ip->i_offset = dirbuf.dot_reclen;
+	ip->i_count = dirbuf.dot_reclen;
+	ip->i_ino = dirbuf.dotdot_ino;
+	ip->i_reclen = dirbuf.dotdot_reclen;
+	*vpp = vp;
+	return (0);
+
+relock:
+	/* Drop the target lock before waiting for the child lock. */
+	lockerror = vn_lock(dvp, LK_EXCLUSIVE | LK_RETRY);
+	if (lockerror == 0)
+		cnp->cn_flags &= ~PDIRUNLOCK;
+	return (lockerror != 0 ? lockerror : error);
+}
 
 /*
  * Convert a component of a pathname into a pointer to a locked inode.
@@ -114,7 +194,6 @@ ufs_lookup(void *v)
 	int numdirpasses;		/* strategy for directory search */
 	doff_t endsearch;		/* offset to end directory search */
 	doff_t prevoff;			/* prev entry dp->i_offset */
-	struct vnode *pdp;		/* saved dp during symlink work */
 	struct vnode *tdp;		/* returned by VFS_VGET */
 	doff_t enduseful;		/* pointer past last used dir slot */
 	u_long bmask;			/* block offset mask */
@@ -124,9 +203,10 @@ ufs_lookup(void *v)
 	struct vnode **vpp = ap->a_vpp;
 	struct componentname *cnp = ap->a_cnp;
 	struct ucred *cred = cnp->cn_cred;
-	int flags;
+	int flags, cache_retry = 0;
 	int nameiop = cnp->cn_nameiop;
 
+restart:
 	cnp->cn_flags &= ~PDIRUNLOCK;
 	flags = cnp->cn_flags;
 
@@ -134,6 +214,9 @@ ufs_lookup(void *v)
 	slotoffset = -1;
 	*vpp = NULL;
 	vdp = ap->a_dvp;
+	KASSERT(VOP_ISLOCKED(vdp) == LK_EXCLUSIVE);
+	if (vdp->v_type != VDIR || VTOI(vdp) == NULL)
+		return (ENOTDIR);
 	dp = VTOI(vdp);
 	lockparent = flags & LOCKPARENT;
 	wantparent = flags & (LOCKPARENT|WANTPARENT);
@@ -143,6 +226,7 @@ ufs_lookup(void *v)
 	 */
 	if ((DIP(dp, mode) & IFMT) != IFDIR)
 		return (ENOTDIR);
+	cache_fpl_publish(vdp, DIP(dp, mode), DIP(dp, uid), DIP(dp, gid));
 	if ((error = VOP_ACCESS(vdp, VEXEC, cred, cnp->cn_proc)) != 0)
 		return (error);
 
@@ -157,8 +241,18 @@ ufs_lookup(void *v)
 	 * check the name cache to see if the directory/name pair
 	 * we are looking for is known already.
 	 */
-	if ((error = cache_lookup(vdp, vpp, cnp)) >= 0)
-		return (error);
+	/* Final removals and renames need a directory slot and write checks. */
+	if (!cache_retry && !((flags & ISLASTCN) &&
+	    (nameiop == DELETE || nameiop == RENAME))) {
+		error = cache_lookup(vdp, vpp, cnp);
+		if (error == CACHE_LOOKUP_RETRY) {
+			cache_retry = 1;
+			goto restart;
+		}
+		if (error >= 0)
+			return (error);
+	}
+	cache_retry = 0;
 
 	/*
 	 * Suppress search for slots unless creating
@@ -239,7 +333,7 @@ ufs_lookup(void *v)
 		    (error = UFS_BUFATOFF(dp, (off_t)dp->i_offset, NULL, &bp)))
 			return (error);
 		numdirpasses = 2;
-		nchstats.ncs_2passes++;
+		cache_nchstats_pass(vdp, 0);
 	}
 	prevoff = dp->i_offset;
 	endsearch = roundup(DIP(dp, size), DIRBLKSIZ);
@@ -425,16 +519,21 @@ notfound:
 	return (ENOENT);
 
 found:
+	if ((flags & ISDOTDOT) &&
+	    dp->i_offset != (doff_t)(sizeof(struct dirtemplate) / 2)) {
+		brelse(bp);
+		return (ENOTDIR);
+	}
 	if (numdirpasses == 2)
-		nchstats.ncs_pass2++;
+		cache_nchstats_pass(vdp, 1);
 	/*
 	 * Check that directory length properly reflects presence
 	 * of this entry.
 	 */
 	if (dp->i_offset + DIRSIZ(ep) > DIP(dp, size)) {
 		ufs_dirbad(dp, dp->i_offset, "i_ffs_size too small");
-		DIP_ASSIGN(dp, size, dp->i_offset + DIRSIZ(ep));
-		dp->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_SET_SIZE(dp, dp->i_offset + DIRSIZ(ep));
+		UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 	}
 	brelse(bp);
 
@@ -475,9 +574,23 @@ found:
 			*vpp = vdp;
 			return (0);
 		}
-		error = VFS_VGET(vdp->v_mount, dp->i_ino, &tdp);
-		if (error)
-			return (error);
+		if (flags & ISDOTDOT) {
+			error = ufs_lookup_dotdot(vdp, &tdp, cnp, dp->i_ino);
+			if (error == UFS_LOOKUP_RETRY)
+				goto restart;
+			if (error != 0)
+				return (error);
+			dp = VTOI(vdp);
+			error = VOP_ACCESS(vdp, VWRITE, cred, cnp->cn_proc);
+			if (error != 0) {
+				vput(tdp);
+				return (error);
+			}
+		} else {
+			error = VFS_VGET(vdp->v_mount, dp->i_ino, &tdp);
+			if (error)
+				return (error);
+		}
 		/*
 		 * If directory is "sticky", then user must own
 		 * the directory, or the file in it, else she
@@ -517,9 +630,23 @@ found:
 		 */
 		if (dp->i_number == dp->i_ino)
 			return (EISDIR);
-		error = VFS_VGET(vdp->v_mount, dp->i_ino, &tdp);
-		if (error)
-			return (error);
+		if (flags & ISDOTDOT) {
+			error = ufs_lookup_dotdot(vdp, &tdp, cnp, dp->i_ino);
+			if (error == UFS_LOOKUP_RETRY)
+				goto restart;
+			if (error != 0)
+				return (error);
+			dp = VTOI(vdp);
+			error = VOP_ACCESS(vdp, VWRITE, cred, cnp->cn_proc);
+			if (error != 0) {
+				vput(tdp);
+				return (error);
+			}
+		} else {
+			error = VFS_VGET(vdp->v_mount, dp->i_ino, &tdp);
+			if (error)
+				return (error);
+		}
 		*vpp = tdp;
 		cnp->cn_flags |= SAVENAME;
 		if (!lockparent) {
@@ -530,61 +657,32 @@ found:
 	}
 
 	/*
-	 * Step through the translation in the name.  We do not `vput' the
-	 * directory because we may need it again if a symbolic link
-	 * is relative to the current directory.  Instead we save it
-	 * unlocked as "pdp".  We must get the target inode before unlocking
-	 * the directory to insure that the inode will not be removed
-	 * before we get it.  We prevent deadlock by always fetching
-	 * inodes from the root, moving down the directory tree. Thus
-	 * when following backward pointers ".." we must unlock the
-	 * parent directory before getting the requested directory.
-	 * There is a potential race condition here if both the current
-	 * and parent directories are removed before the VFS_VGET for the
-	 * inode associated with ".." returns.  We hope that this occurs
-	 * infrequently since we cannot avoid this race condition without
-	 * implementing a sophisticated deadlock detection algorithm.
-	 * Note also that this simple deadlock detection scheme will not
-	 * work if the file system has any hard links other than ".."
-	 * that point backwards in the directory structure.
+	 * The child lock keeps the directory entry valid while checking its
+	 * inode number.
 	 */
-	pdp = vdp;
 	if (flags & ISDOTDOT) {
-		VOP_UNLOCK(pdp);	/* race to get the inode */
-		cnp->cn_flags |= PDIRUNLOCK;
-		error = VFS_VGET(vdp->v_mount, dp->i_ino, &tdp);
-		if (error) {
-			if (vn_lock(pdp, LK_EXCLUSIVE | LK_RETRY) == 0)
-				cnp->cn_flags &= ~PDIRUNLOCK;
+		error = ufs_lookup_dotdot(vdp, vpp, cnp, dp->i_ino);
+		if (error == UFS_LOOKUP_RETRY)
+			goto restart;
+		if (error != 0)
 			return (error);
-		}
-		if (lockparent && (flags & ISLASTCN)) {
-			if ((error = vn_lock(pdp, LK_EXCLUSIVE))) {
-				vput(tdp);
-				return (error);
-			}
-			cnp->cn_flags &= ~PDIRUNLOCK;
-		}
-		*vpp = tdp;
 	} else if (dp->i_number == dp->i_ino) {
-		vref(vdp);	/* we want ourself, ie "." */
+		vref(vdp);
 		*vpp = vdp;
 	} else {
 		error = VFS_VGET(vdp->v_mount, dp->i_ino, &tdp);
 		if (error)
 			return (error);
-		if (!lockparent || !(flags & ISLASTCN)) {
-			VOP_UNLOCK(pdp);
-			cnp->cn_flags |= PDIRUNLOCK;
-		}
 		*vpp = tdp;
 	}
 
-	/*
-	 * Insert name into cache if appropriate.
-	 */
+	/* The directory stays locked while the result is recorded. */
 	if (cnp->cn_flags & MAKEENTRY)
 		cache_enter(vdp, *vpp, cnp);
+	if (*vpp != vdp && (!lockparent || !(flags & ISLASTCN))) {
+		VOP_UNLOCK(vdp);
+		cnp->cn_flags |= PDIRUNLOCK;
+	}
 	return (0);
 }
 
@@ -596,7 +694,7 @@ ufs_dirbad(struct inode *ip, doff_t offset, char *how)
 	mp = ITOV(ip)->v_mount;
 	(void)printf("%s: bad dir ino %u at offset %d: %s\n",
 	    mp->mnt_stat.f_mntonname, ip->i_number, offset, how);
-	if ((mp->mnt_flag & MNT_RDONLY) == 0)
+	if ((READ_ONCE(mp->mnt_flag) & MNT_RDONLY) == 0)
 		panic("bad dir");
 }
 
@@ -611,11 +709,8 @@ ufs_dirbad(struct inode *ip, doff_t offset, char *how)
 int
 ufs_dirbadentry(struct vnode *vdp, struct direct *ep, int entryoffsetinblock)
 {
-	struct inode *dp;
 	int i;
 	int namlen;
-
-	dp = VTOI(vdp);
 
 	namlen = ep->d_namlen;
 	if ((ep->d_reclen & 0x3) != 0 ||
@@ -675,7 +770,6 @@ ufs_direnter(struct vnode *dvp, struct vnode *tvp, struct direct *dirp,
     struct componentname *cnp, struct buf *newdirbp)
 {
 	struct ucred *cr;
-	struct proc *p;
 	int newentrysize;
 	struct inode *dp;
 	struct buf *bp;
@@ -686,7 +780,6 @@ ufs_direnter(struct vnode *dvp, struct vnode *tvp, struct direct *dirp,
 
 	error = 0;
 	cr = cnp->cn_cred;
-	p = cnp->cn_proc;
 	dp = VTOI(dvp);
 	newentrysize = DIRSIZ(dirp);
 
@@ -705,12 +798,13 @@ ufs_direnter(struct vnode *dvp, struct vnode *tvp, struct direct *dirp,
 		    cr, flags, &bp)) != 0) {
 			return (error);
 		}
-		DIP_ASSIGN(dp, size, dp->i_offset + DIRBLKSIZ);
-		dp->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_SET_SIZE(dp, dp->i_offset + DIRBLKSIZ);
+		UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 		uvm_vnp_setsize(dvp, DIP(dp, size));
 		dirp->d_reclen = DIRBLKSIZ;
 		blkoff = dp->i_offset &
 		    (VFSTOUFS(dvp->v_mount)->um_mountp->mnt_stat.f_iosize - 1);
+		cache_withdraw_name(dvp, dirp->d_name, dirp->d_namlen);
 		memcpy(bp->b_data + blkoff, dirp, newentrysize);
 
 #ifdef UFS_DIRHASH
@@ -746,7 +840,7 @@ ufs_direnter(struct vnode *dvp, struct vnode *tvp, struct direct *dirp,
 	 * N.B. - THIS IS AN ARTIFACT OF 4.2 AND SHOULD NEVER HAPPEN.
 	 */
 	if (dp->i_offset + dp->i_count > DIP(dp, size))
-		DIP_ASSIGN(dp, size, dp->i_offset + dp->i_count);
+		UFS_SET_SIZE(dp, dp->i_offset + dp->i_count);
 	/*
 	 * Get the block containing the space for the new directory entry.
 	 */
@@ -760,6 +854,7 @@ ufs_direnter(struct vnode *dvp, struct vnode *tvp, struct direct *dirp,
 	 * arranged that compacting the region dp->i_offset to
 	 * dp->i_offset + dp->i_count would yield the space.
 	 */
+	cache_withdraw_name(dvp, dirp->d_name, dirp->d_namlen);
 	ep = (struct direct *)dirbuf;
 	dsize = ep->d_ino ? DIRSIZ(ep) : 0;
 	spacefree = ep->d_reclen - dsize;
@@ -831,7 +926,7 @@ ufs_direnter(struct vnode *dvp, struct vnode *tvp, struct direct *dirp,
 #endif
 
 	error = VOP_BWRITE(bp);
-	dp->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 
 	/*
 	 * If all went well, and the directory can be shortened, proceed
@@ -871,7 +966,7 @@ int
 ufs_dirremove(struct vnode *dvp, struct inode *ip, int flags, int isrmdir)
 {
 	struct inode *dp;
-	struct direct *ep;
+	struct direct *ep, *removed;
 	struct buf *bp;
 	int error;
 
@@ -880,14 +975,16 @@ ufs_dirremove(struct vnode *dvp, struct inode *ip, int flags, int isrmdir)
 	if ((error = UFS_BUFATOFF(dp,
 	    (off_t)(dp->i_offset - dp->i_count), (char **)&ep, &bp)) != 0)
 		return (error);
-#ifdef UFS_DIRHASH
 	/*
-	 * Remove the dirhash entry. This is complicated by the fact
-	 * that `ep' is the previous entry when dp->i_count != 0.
+	 * If i_count is nonzero, ep points to the previous entry.
+	 * Find the name to remove before merging the two records.
 	 */
+	removed = dp->i_count == 0 ? ep :
+	    (struct direct *)((char *)ep + ep->d_reclen);
+	cache_withdraw_name(dvp, removed->d_name, removed->d_namlen);
+#ifdef UFS_DIRHASH
 	if (dp->i_dirhash != NULL)
-		ufsdirhash_remove(dp, (dp->i_count == 0) ? ep :
-		(struct direct *)((char *)ep + ep->d_reclen), dp->i_offset);
+		ufsdirhash_remove(dp, removed, dp->i_offset);
 #endif
 
 	if (dp->i_count == 0) {
@@ -908,9 +1005,8 @@ ufs_dirremove(struct vnode *dvp, struct inode *ip, int flags, int isrmdir)
 		    dp->i_offset & ~(DIRBLKSIZ - 1));
 #endif
 	if (ip) {
-		ip->i_effnlink--;
-		DIP_ADD(ip, nlink, -1);
-		ip->i_flag |= IN_CHANGE;
+		ufs_link_adjust(ip, -1, -1);
+		UFS_INODE_SET(ip, IN_CHANGE);
 	}
 	if (DOINGASYNC(dvp) && dp->i_count != 0) {
 		bdwrite(bp);
@@ -918,7 +1014,7 @@ ufs_dirremove(struct vnode *dvp, struct inode *ip, int flags, int isrmdir)
 	} else
 		error = bwrite(bp);
 
-	dp->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 	return (error);
 }
 
@@ -939,18 +1035,18 @@ ufs_dirrewrite(struct inode *dp, struct inode *oip, ufsino_t newinum,
 	error = UFS_BUFATOFF(dp, (off_t)dp->i_offset, (char **)&ep, &bp);
 	if (error)
 		return (error);
+	cache_withdraw_name(vdp, ep->d_name, ep->d_namlen);
 	ep->d_ino = newinum;
 	ep->d_type = newtype;
-	oip->i_effnlink--;
-	DIP_ADD(oip, nlink, -1);
-	oip->i_flag |= IN_CHANGE;
+	ufs_link_adjust(oip, -1, -1);
+	UFS_INODE_SET(oip, IN_CHANGE);
 	if (DOINGASYNC(vdp)) {
 		bdwrite(bp);
 		error = 0;
 	} else {
 		error = VOP_BWRITE(bp);
 	}
-	dp->i_flag |= IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(dp, IN_CHANGE | IN_UPDATE);
 	return (error);
 }
 
@@ -958,17 +1054,14 @@ ufs_dirrewrite(struct inode *dp, struct inode *oip, ufsino_t newinum,
  * Check if a directory is empty or not.
  * Inode supplied must be locked.
  *
- * Using a struct dirtemplate here is not precisely
- * what we want, but better than using a struct direct.
- *
  * NB: does not handle corrupted directories.
  */
 int
 ufs_dirempty(struct inode *ip, ufsino_t parentino, struct ucred *cred)
 {
 	off_t off, m;
-	struct dirtemplate dbuf;
-	struct direct *dp = (struct direct *)&dbuf;
+	struct direct dbuf;
+	struct direct *dp = &dbuf;
 	int error, namlen;
 	size_t count;
 #define	MINDIRSIZ (sizeof (struct dirtemplate) / 2)
@@ -976,7 +1069,8 @@ ufs_dirempty(struct inode *ip, ufsino_t parentino, struct ucred *cred)
 	m = DIP(ip, size);
 	for (off = 0; off < m; off += dp->d_reclen) {
 		error = vn_rdwr(UIO_READ, ITOV(ip), (caddr_t)dp, MINDIRSIZ, off,
-		   UIO_SYSSPACE, IO_NODELOCKED, cred, &count, curproc);
+		   UIO_SYSSPACE, IO_NODELOCKED | IO_DIRREAD, cred, &count,
+		   curproc);
 		/*
 		 * Since we read MINDIRSIZ, residual must
 		 * be 0 unless we're at end of file.
@@ -1014,15 +1108,84 @@ ufs_dirempty(struct inode *ip, ufsino_t parentino, struct ucred *cred)
  * Target is supplied locked, source is unlocked.
  * The target is always vput before returning.
  */
+/*
+ * A shared directory lock protects the check that the inode and its parent
+ * still match. A vnode reference alone cannot establish that.
+ */
+static int
+ufs_dirparent_read(struct inode *ip, struct dirtemplate *dirbuf,
+    struct ucred *cred)
+{
+	struct vnode *vp = ITOV(ip);
+	size_t resid;
+	int error;
+
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+
+	if (vp->v_type != VDIR)
+		return ENOTDIR;
+	if (ip->i_effnlink == 0 || DIP(ip, nlink) == 0)
+		return ENOENT;
+	error = vn_rdwr(UIO_READ, vp, (caddr_t)dirbuf, sizeof(*dirbuf),
+	    (off_t)0, UIO_SYSSPACE, IO_NODELOCKED | IO_DIRREAD, cred,
+	    &resid, curproc);
+	if (error)
+		return error;
+	if (resid != 0)
+		return EIO;
+	if (dirbuf->dot_ino != ip->i_number || dirbuf->dot_namlen != 1 ||
+	    dirbuf->dot_name[0] != '.' || dirbuf->dot_name[1] != '\0' ||
+	    dirbuf->dot_reclen != sizeof(*dirbuf) / 2 ||
+	    dirbuf->dotdot_namlen != 2 || dirbuf->dotdot_name[0] != '.' ||
+	    dirbuf->dotdot_name[1] != '.' || dirbuf->dotdot_name[2] != '\0' ||
+	    dirbuf->dotdot_reclen < (int)sizeof(*dirbuf) / 2 ||
+	    dirbuf->dotdot_reclen > DIRBLKSIZ - dirbuf->dot_reclen ||
+	    (dirbuf->dotdot_reclen & 3) != 0 ||
+	    dirbuf->dotdot_ino == 0)
+		return ENOTDIR;
+	return 0;
+}
+
 int
-ufs_checkpath(struct inode *source, struct inode *target, struct ucred *cred)
+ufs_dirparent(struct inode *ip, ino_t *parent, struct ucred *cred)
+{
+	struct dirtemplate dirbuf;
+	int error;
+
+	error = ufs_dirparent_read(ip, &dirbuf, cred);
+	if (error == 0)
+		*parent = dirbuf.dotdot_ino;
+	return (error);
+}
+
+int
+ufs_checkpath(struct mount *mp, ino_t sourceino, struct inode *target,
+    struct ucred *cred)
 {
 	struct vnode *nextvp, *vp;
-	int error, rootino, namlen;
-	struct dirtemplate dirbuf;
+	ino_t parent, anchor, rootino;
+	uint64_t power = 1, span = 0;
+	int error, busy = 0, kernel = 0;
 
 	vp = ITOV(target);
-	if (target->i_number == source->i_number) {
+	/*
+	 * Rename holds either a read busy reference or the mount write lock.
+	 */
+	if (mp == NULL || vp->v_mount != mp) {
+		error = EXDEV;
+		goto out;
+	}
+	if (rw_write_held(&mp->mnt_lock) ||
+	    vfs_busy(mp, VB_READ | VB_NOWAIT | VB_DUPOK) != 0) {
+		kernel = vfs_kernel_enter();
+	}
+	else
+		busy = 1;
+	if (mp->mnt_flag & MNT_UNMOUNT) {
+		error = EBUSY;
+		goto out;
+	}
+	if (target->i_number == sourceino) {
 		error = EEXIST;
 		goto out;
 	}
@@ -1031,31 +1194,40 @@ ufs_checkpath(struct inode *source, struct inode *target, struct ucred *cred)
 	if (target->i_number == rootino)
 		goto out;
 
+	anchor = target->i_number;
 	for (;;) {
 		if (vp->v_type != VDIR) {
 			error = ENOTDIR;
 			break;
 		}
-		error = vn_rdwr(UIO_READ, vp, (caddr_t)&dirbuf,
-			sizeof (struct dirtemplate), (off_t)0, UIO_SYSSPACE,
-			IO_NODELOCKED, cred, NULL, curproc);
-		if (error != 0)
+		error = ufs_dirparent(VTOI(vp), &parent, cred);
+		if (error)
 			break;
-		namlen = dirbuf.dotdot_namlen;
-		if (namlen != 2 ||
-		    dirbuf.dotdot_name[0] != '.' ||
-		    dirbuf.dotdot_name[1] != '.') {
-			error = ENOTDIR;
-			break;
-		}
-		if (dirbuf.dotdot_ino == source->i_number) {
+		if (parent == sourceino) {
 			error = EINVAL;
 			break;
 		}
-		if (dirbuf.dotdot_ino == rootino)
+		if (parent == rootino)
 			break;
+		/*
+		 * Brent cycle detection: O(1) state, no arbitrary depth cutoff.
+		 */
+		if (parent == anchor) {
+			error = ELOOP;
+			break;
+		}
+		if (++span == power) {
+			anchor = parent;
+			span = 0;
+			if (power > UINT64_MAX / 2) {
+				error = ELOOP;
+				break;
+			}
+			power *= 2;
+		}
 		VOP_UNLOCK(vp);
-		error = VFS_VGET(vp->v_mount, dirbuf.dotdot_ino, &nextvp);
+		/* Release the child before waiting for its parent. */
+		error = VFS_VGET(mp, parent, &nextvp);
 		vrele(vp);
 		if (error) {
 			vp = NULL;
@@ -1069,5 +1241,9 @@ out:
 		printf("checkpath: .. not a directory\n");
 	if (vp != NULL)
 		vput(vp);
+	if (busy)
+		vfs_unbusy(mp);
+	if (kernel)
+		KERNEL_UNLOCK();
 	return (error);
 }

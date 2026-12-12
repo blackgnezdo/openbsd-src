@@ -19,6 +19,8 @@
 #ifndef _SYS_PERCPU_H_
 #define _SYS_PERCPU_H_
 
+#include <sys/param.h>
+
 #ifndef CACHELINESIZE
 #define CACHELINESIZE 64
 #endif

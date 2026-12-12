@@ -49,11 +49,11 @@ bdev_decl(wd);
 struct bdevsw bdevsw[] =
 {
 	bdev_swap_init(1,sw),		/* 0: swap pseudo-device */
-	bdev_disk_init(NVND,vnd),	/* 1: vnode disk driver */
+	bdev_disk_bio(NVND,vnd),	/* 1: vnode disk driver */
 	bdev_disk_init(NRD,rd),		/* 2: ram disk driver */
-	bdev_disk_init(NSD,sd),		/* 3: SCSI disk */
-	bdev_disk_init(NCD,cd),		/* 4: SCSI CD-ROM */
-	bdev_disk_init(NWD,wd),		/* 5: ST506/ESDI/IDE disk */
+	bdev_disk_bio(NSD,sd),		/* 3: SCSI disk */
+	bdev_disk_bio(NCD,cd),		/* 4: SCSI CD-ROM */
+	bdev_disk_bio(NWD,wd),		/* 5: ST506/ESDI/IDE disk */
 	bdev_notdef(),
 };
 int	nblkdev = nitems(bdevsw);

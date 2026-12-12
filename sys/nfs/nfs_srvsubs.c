@@ -43,6 +43,7 @@
  */
 #include <sys/param.h>
 #include <sys/systm.h>
+#include <sys/proc.h>
 #include <sys/mount.h>
 #include <sys/vnode.h>
 #include <sys/namei.h>
@@ -69,10 +70,11 @@ extern const nfstype nfsv3_type[9];
  * Set up nameidata for a lookup() call and do it
  */
 int
-nfs_namei(struct nameidata *ndp, fhandle_t *fhp, int len,
-    struct nfssvc_sock *slp, struct mbuf *nam, struct mbuf **mdp,
-    caddr_t *dposp, struct vnode **retdirp, struct proc *p)
+nfs_namei(struct nfsrv_descript *nd, struct nameidata *ndp, fhandle_t *fhp,
+    int len, struct nfssvc_sock *slp, struct vnode **retdirp, struct proc *p)
 {
+	struct mbuf **mdp = &nd->nd_md;
+	caddr_t *dposp = &nd->nd_dpos;
 	int i, rem;
 	struct mbuf *md;
 	char *fromcp, *tocp;
@@ -122,8 +124,7 @@ nfs_namei(struct nameidata *ndp, fhandle_t *fhp, int len,
 	/*
 	 * Extract and set starting directory.
 	 */
-	error = nfsrv_fhtovp(fhp, 0, &dp, ndp->ni_cnd.cn_cred, slp,
-	    nam, &rdonly);
+	error = nfsrv_fhtovp(nd, fhp, 0, &dp, slp, &rdonly);
 	if (error)
 		goto out;
 	if (dp->v_type != VDIR) {
@@ -314,44 +315,20 @@ nfsm_srvfattr(struct nfsrv_descript *nfsd, struct vattr *vap,
 }
 
 /*
- * nfsrv_fhtovp() - convert a fh to a vnode ptr (optionally locked)
- * 	- look up fsid in mount list (if not found ret error)
- *	- get vp and export rights by calling VFS_FHTOVP() and VFS_CHECKEXP()
- *	- if cred->cr_uid == 0 or MNT_EXPORTANON set it to credanon
- *	- if not lockflag unlock it with VOP_UNLOCK()
+ * The mount update path drains policy readers before changing the
+ * export table. Map root to the anonymous credential and map all users
+ * if MNT_EXPORTANON is set. Copy the identity before VFS_FHTOVP() can
+ * sleep. LINK and RENAME use the same mapping for both file handles.
  */
-int
-nfsrv_fhtovp(fhandle_t *fhp, int lockflag, struct vnode **vpp,
-    struct ucred *cred, struct nfssvc_sock *slp, struct mbuf *nam,
-    int *rdonlyp)
+static int
+nfsrv_export(struct nfsrv_descript *nd, struct mount *mp)
 {
-	struct mount *mp;
-	int i;
-	struct ucred *credanon;
-	int error, exflags;
-	struct sockaddr_in *saddr;
+	struct ucred *cred = nd->nd_cr, *credanon;
+	int error, exflags, i;
 
-	*vpp = NULL;
-	mp = vfs_getvfs(&fhp->fh_fsid);
-
-	if (!mp)
-		return (ESTALE);
-	error = VFS_CHECKEXP(mp, nam, &exflags, &credanon);
+	error = VFS_CHECKEXP(mp, nd->nd_nam, &exflags, &credanon);
 	if (error)
-		return (error);
-	error = VFS_FHTOVP(mp, &fhp->fh_fid, vpp);
-	if (error)
-		return (error);
-
-	saddr = mtod(nam, struct sockaddr_in *);
-	if (saddr->sin_family == AF_INET &&
-	    (ntohs(saddr->sin_port) >= IPPORT_RESERVED ||
-	    (slp->ns_so->so_type == SOCK_STREAM && ntohs(saddr->sin_port) == 20))) {
-		vput(*vpp);
-		return (NFSERR_AUTHERR | AUTH_TOOWEAK);
-	}
-
-	/* Check/setup credentials. */
+		return error;
 	if (cred->cr_uid == 0 || (exflags & MNT_EXPORTANON)) {
 		cred->cr_uid = credanon->cr_uid;
 		cred->cr_gid = credanon->cr_gid;
@@ -360,13 +337,68 @@ nfsrv_fhtovp(fhandle_t *fhp, int lockflag, struct vnode **vpp,
 		cred->cr_ngroups = i;
 	}
 	if (exflags & MNT_EXRDONLY)
-		*rdonlyp = 1;
-	else
-		*rdonlyp = 0;
-	if (!lockflag)
-		VOP_UNLOCK(*vpp);
+		nd->nd_flag |= ND_EXRDONLY;
+	return 0;
+}
 
-	return (0);
+/*
+ * Convert a file handle to a vnode and unlock it unless lockflag is set.
+ * Look up the first handle's fsid in the mount list and check the export.
+ * Later handles must use the same mount and honor any export error.
+ *
+ * Dispatch drops the mount reference after the procedure has released
+ * all vnodes, including on error. A second mount wait could deadlock
+ * with an update waiting for this request to finish.
+ */
+int
+nfsrv_fhtovp(struct nfsrv_descript *nd, fhandle_t *fhp, int lockflag,
+    struct vnode **vpp, struct nfssvc_sock *slp, int *rdonlyp)
+{
+	struct mount *mp = nd->nd_mount;
+	struct sockaddr_in *saddr;
+	int error, held = 0;
+
+	*vpp = NULL;
+	if (nd->nd_exerror)
+		return nd->nd_exerror;
+	if (mp == NULL) {
+		saddr = mtod(nd->nd_nam, struct sockaddr_in *);
+		if (saddr->sin_family == AF_INET &&
+		    (ntohs(saddr->sin_port) >= IPPORT_RESERVED ||
+		    (slp->ns_so->so_type == SOCK_STREAM &&
+		    ntohs(saddr->sin_port) == 20)))
+			return NFSERR_AUTHERR | AUTH_TOOWEAK;
+
+		mp = vfs_getvfs_read(&fhp->fh_fsid);
+		if (mp == NULL)
+			return ESTALE;
+		curproc->p_vfs_admitted = mp;
+	} else if (memcmp(&mp->mnt_stat.f_fsid, &fhp->fh_fsid,
+	    sizeof(fhp->fh_fsid)) != 0) {
+		if (nd->nd_procnum == NFSPROC_RENAME &&
+		    !(nd->nd_flag & ND_NFSV3))
+			return ENOTEMPTY;
+		return EXDEV;
+	}
+
+	if (!(mp->mnt_op->vfs_flags & VFS_FH_MPSAFE))
+		held = vfs_kernel_enter();
+	if (nd->nd_mount == NULL) {
+		nd->nd_mount = mp;
+		error = nfsrv_export(nd, mp);
+		if (error) {
+			nd->nd_exerror = error;
+			goto out;
+		}
+	}
+	*rdonlyp = (nd->nd_flag & ND_EXRDONLY) != 0;
+	error = VFS_FHTOVP(mp, &fhp->fh_fid, vpp);
+	if (!error && !lockflag)
+		VOP_UNLOCK(*vpp);
+out:
+	if (held)
+		KERNEL_UNLOCK();
+	return error;
 }
 
 /*

@@ -29,6 +29,11 @@
 #include <sys/user.h>
 #include <sys/conf.h>
 #include <sys/kcore.h>
+#include <sys/mpstorage.h>
+#ifdef MPSTORAGE
+#include <sys/diskdump.h>
+#include <machine/kcore.h>
+#endif
 #include <sys/msgbuf.h>
 #include <sys/buf.h>
 #include <sys/sensors.h>
@@ -76,6 +81,9 @@ struct vm_map *exec_map = NULL;
 struct vm_map *phys_map = NULL;
 
 int physmem;
+#ifdef MPSTORAGE_IO
+int riscv_dma32_ram;
+#endif
 
 caddr_t msgbufaddr;
 paddr_t msgbufphys;
@@ -350,6 +358,10 @@ cpu_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 	/* NOTREACHED */
 }
 
+#ifdef MPSTORAGE
+static void dumpsys(void);
+#endif
+
 int	waittime = -1;
 
 __dead void
@@ -381,11 +393,23 @@ boot(int howto)
 	splhigh();
 	cold = 1;
 
+#ifdef MPSTORAGE
+	if (howto & RB_DUMP)
+		dumpsys();
+#else
 	if ((howto & RB_DUMP) != 0)
 		printf("no dump so far\n");
+#endif
 
 haltsys:
+#ifdef MPSTORAGE
+	if (cpu_dump_parked())
+		goto halted;
+#endif
 	config_suspend_all(DVACT_POWERDOWN);
+#ifdef MPSTORAGE
+halted:
+#endif
 
 	if ((howto & RB_HALT) != 0) {
 		if ((howto & RB_POWERDOWN) != 0) {
@@ -449,6 +473,52 @@ need_resched(struct cpu_info *ci)
 
 
 /*
+ * These variables are needed by /sbin/savecore
+ */
+u_long	dumpmag = 0x8fca0101;	/* magic number */
+int	dumpsize = 0;		/* pages */
+long	dumplo = 0;		/* blocks */
+
+#ifdef MPSTORAGE
+static phys_ram_seg_t dump_segs[VM_PHYSSEG_MAX + 1];
+static unsigned int ndumpsegs;
+extern paddr_t pmap_cached_start, pmap_uncached_start, pmap_uncached_end;
+
+void
+dumpconf(void)
+{
+	diskdump_conf(dump_segs, ndumpsegs);
+}
+
+static void
+dumpsys(void)
+{
+	cpu_kcore_hdr_t hdr;
+	int error;
+
+	if (dumpdev == NODEV || dumpsize == 0)
+		return;
+
+	memset(&hdr, 0, sizeof(hdr));
+	hdr.magic = RISCV64_KCORE_MAGIC;
+	hdr.version = RISCV64_KCORE_VERSION;
+	hdr.satp = pmap_kernel()->pm_satp;
+	hdr.cached_start = pmap_cached_start;
+	hdr.uncached_start = pmap_uncached_start;
+	hdr.uncached_end = pmap_uncached_end;
+	hdr.nmemsegs = ndumpsegs;
+	__asm volatile("auipc %0, 0" : "=r" (hdr.pc));
+	__asm volatile("mv %0, sp" : "=r" (hdr.sp));
+	__asm volatile("mv %0, s0" : "=r" (hdr.fp));
+
+	error = diskdump_write(&hdr, sizeof(hdr), dump_segs, ndumpsegs);
+	if (error)
+		printf("dump error %d\n", error);
+	else
+		printf("dump succeeded\n");
+}
+#else
+/*
  * Size of memory segments, before any memory is stolen.
  */
 phys_ram_seg_t mem_clusters[VM_PHYSSEG_MAX];
@@ -475,13 +545,6 @@ cpu_dump_mempagecnt(void)
 {
 	return 0;
 }
-
-/*
- * These variables are needed by /sbin/savecore
- */
-u_long	dumpmag = 0x8fca0101;	/* magic number */
-int	dumpsize = 0;		/* pages */
-long	dumplo = 0;		/* blocks */
 
 /*
  * This is called by main to set dumplo and dumpsize.
@@ -516,6 +579,8 @@ dumpconf(void)
 	/* dumpsize is in page units, and doesn't include headers. */
 	dumpsize = cpu_dump_mempagecnt();
 }
+
+#endif
 
 int
 sys_sysarch(struct proc *p, void *v, register_t *retval)
@@ -587,6 +652,9 @@ initriscv(struct riscv_bootparams *rbp)
 	/* The bootloader has loaded us into a 64MB block. */
 	memstart = rbp->kern_phys;
 	memend = memstart + 64 * 1024 * 1024;
+#ifdef MPSTORAGE_IO
+	riscv_dma32_ram = riscv_dma32_range(memstart, memend - memstart);
+#endif
 
 	/* Bootstrap enough of pmap to enter the kernel proper. */
 	vstart = pmap_bootstrap(rbp->kern_phys - KERNBASE, rbp->kern_l1pt,
@@ -812,11 +880,10 @@ initriscv(struct riscv_bootparams *rbp)
 	if (node) {
 		for (node = fdt_child_node(node); node;
 		    node = fdt_next_node(node)) {
-			if (fdt_get_reg(node, 0, &reg))
-				continue;
-			if (reg.size == 0)
-				continue;
-			memreg_remove(&reg);
+			for (i = 0; fdt_get_reg(node, i, &reg) == 0; i++) {
+				if (reg.size != 0)
+					memreg_remove(&reg);
+			}
 		}
 	}
 
@@ -824,10 +891,23 @@ initriscv(struct riscv_bootparams *rbp)
 	reg.addr = memstart;
 	reg.size = memend - memstart;
 	memreg_remove(&reg);
+#ifdef MPSTORAGE
+	/* The loader reserved this block for the kernel and its page tables. */
+	dump_segs[ndumpsegs].start = memstart;
+	dump_segs[ndumpsegs++].size = memend - memstart;
+#endif
 
 	for (i = 0; i < nmemreg; i++) {
 		paddr_t start = memreg[i].addr;
 		paddr_t end = start + memreg[i].size;
+#ifdef MPSTORAGE
+		paddr_t lo = round_page(start), hi = trunc_page(end);
+
+		if (lo < hi) {
+			dump_segs[ndumpsegs].start = lo;
+			dump_segs[ndumpsegs++].size = hi - lo;
+		}
+#endif
 
 		uvm_page_physload(atop(start), atop(end),
 		    atop(start), atop(end), 0);
@@ -972,6 +1052,11 @@ void
 memreg_add(const struct fdt_reg *reg)
 {
 	int i;
+
+#ifdef MPSTORAGE_IO
+	if (!riscv_dma32_range(reg->addr, reg->size))
+		riscv_dma32_ram = 0;
+#endif
 
 	for (i = 0; i < nmemreg; i++) {
 		if (reg->addr == memreg[i].addr + memreg[i].size) {

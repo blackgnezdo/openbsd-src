@@ -81,7 +81,6 @@
 extern u_int32_t nfs_xdrneg1;
 extern u_int32_t nfs_false, nfs_true;
 extern const enum vtype nv3tov_type[8];
-extern struct nfsstats nfsstats;
 
 int nfsrv_access(struct vnode *, int, struct ucred *, int, struct proc *, int);
 
@@ -146,9 +145,8 @@ int
 nfsrv3_access(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct vnode *vp;
 	nfsfh_t nfh;
 	fhandle_t *fhp;
@@ -167,7 +165,7 @@ nfsrv3_access(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	tl = (uint32_t *)nfsd_dissect(nfsd, NFSX_UNSIGNED, &error);
 	if (tl == NULL)
 		goto nfsmout;
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 		    NFSX_UNSIGNED) != 0)
@@ -214,9 +212,8 @@ int
 nfsrv_getattr(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct nfs_fattr *fp;
 	struct vattr va;
 	struct vnode *vp;
@@ -231,7 +228,7 @@ nfsrv_getattr(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	fhp = &nfh.fh_generic;
 	if (nfsm_srvmtofh2(nfsd, fhp, &error) != 0)
 		goto nfsmout;
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb,
 		    error, 0) != 0)
@@ -261,13 +258,15 @@ int
 nfsrv_setattr(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct vattr va, preat;
 	struct nfsv2_sattr *sp;
 	struct nfs_fattr *fp;
 	struct vnode *vp;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	nfsfh_t nfh;
 	fhandle_t *fhp;
 	u_int32_t *tl;
@@ -339,7 +338,7 @@ nfsrv_setattr(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	/*
 	 * Now that we have all the fields, lets do it.
 	 */
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 		    2 * NFSX_UNSIGNED) != 0)
@@ -348,6 +347,14 @@ nfsrv_setattr(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		error = 0;
 		goto nfsmout;
 	}
+#ifdef UPC
+	/*
+	 * The guarded ctime and access checks must remain valid through
+	 * SETATTR.
+	 */
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0)
+		goto out;
+#endif
 	if (v3) {
 		error = preat_ret = VOP_GETATTR(vp, &preat, cred, procp);
 		if (!error && gcheck &&
@@ -355,6 +362,9 @@ nfsrv_setattr(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			 preat.va_ctime.tv_nsec != guard.tv_nsec))
 			error = NFSERR_NOT_SYNC;
 		if (error) {
+#ifdef UPC
+			vn_io_leave(&ioguard);
+#endif
 			vput(vp);
 			if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 			    NFSX_WCCDATA(v3)) != 0)
@@ -371,7 +381,7 @@ nfsrv_setattr(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	 * just check for a read only file system.
 	 */
 	if (va.va_size == ((u_quad_t)((quad_t) -1))) {
-		if (rdonly || (vp->v_mount->mnt_flag & MNT_RDONLY)) {
+		if (rdonly || (READ_ONCE(vp->v_mount->mnt_flag) & MNT_RDONLY)) {
 			error = EROFS;
 			goto out;
 		}
@@ -388,6 +398,9 @@ nfsrv_setattr(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	if (!error)
 		error = postat_ret;
 out:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	vput(vp);
 	if (nfsm_reply(nfsd, slp, mrq, &mb, error, NFSX_WCCORFATTR(v3)) != 0)
 		return 0;
@@ -425,6 +438,40 @@ nfsm_srvnamesiz(struct nfsrv_descript *nfsd, int *lenp, int *errorp)
 	return 0;
 }
 
+/* Both callbacks use the mount selected by the request's first handle. */
+static int
+nfsrv_vptofh(struct nfsrv_descript *nd, struct vnode *vp, fhandle_t *fhp)
+{
+	struct mount *mp = nd->nd_mount;
+	int error, held = 0;
+
+	if (!(mp->mnt_op->vfs_flags & VFS_FH_MPSAFE))
+		held = vfs_kernel_enter();
+	if (vp->v_mount != mp)
+		error = ESTALE;
+	else {
+		fhp->fh_fsid = mp->mnt_stat.f_fsid;
+		error = VFS_VPTOFH(vp, &fhp->fh_fid);
+	}
+	if (held)
+		KERNEL_UNLOCK();
+	return error;
+}
+
+static int
+nfsrv_vget(struct nfsrv_descript *nd, ino_t ino, struct vnode **vpp)
+{
+	struct mount *mp = nd->nd_mount;
+	int error, held = 0;
+
+	if (!(mp->mnt_op->vfs_flags & VFS_FH_MPSAFE))
+		held = vfs_kernel_enter();
+	error = VFS_FHGET(mp, ino, vpp);
+	if (held)
+		KERNEL_UNLOCK();
+	return error;
+}
+
 /*
  * nfs lookup rpc
  */
@@ -432,9 +479,8 @@ int
 nfsrv_lookup(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct nfs_fattr *fp;
 	struct nameidata nd;
 	struct vnode *vp, *dirp;
@@ -465,7 +511,7 @@ nfsrv_lookup(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 
 	NDINIT(&nd, LOOKUP, LOCKLEAF | SAVESTART, UIO_SYSSPACE, NULL, procp);
 	nd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&nd, fhp, len, slp, nam, &nfsd->nd_md, &nfsd->nd_dpos, &dirp, procp);
+	error = nfs_namei(nfsd, &nd, fhp, len, slp, &dirp, procp);
 	if (dirp) {
 		if (v3)
 			dirattr_ret = VOP_GETATTR(dirp, &dirattr, cred,
@@ -483,8 +529,7 @@ nfsrv_lookup(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 	vp = nd.ni_vp;
 	memset(fhp, 0, sizeof(nfh));
-	fhp->fh_fsid = vp->v_mount->mnt_stat.f_fsid;
-	error = VFS_VPTOFH(vp, &fhp->fh_fid);
+	error = nfsrv_vptofh(nfsd, vp, fhp);
 	if (!error)
 		error = VOP_GETATTR(vp, &va, cred, procp);
 	vput(vp);
@@ -515,9 +560,8 @@ int
 nfsrv_readlink(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct iovec iov;
 	struct mbuf *mp = NULL;
 	u_int32_t *tl;
@@ -540,7 +584,7 @@ nfsrv_readlink(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	fhp = &nfh.fh_generic;
 	if (nfsm_srvmtofh2(nfsd, fhp, &error) != 0)
 		goto nfsmout;
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 		    2 * NFSX_UNSIGNED) != 0)
@@ -608,9 +652,8 @@ int
 nfsrv_read(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct mbuf *m;
 	struct nfs_fattr *fp;
 	u_int32_t *tl;
@@ -618,6 +661,9 @@ nfsrv_read(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	int error = 0, rdonly, cnt, len, left, siz, tlen, getret = 1;
 	struct mbuf *m2;
 	struct vnode *vp;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	nfsfh_t nfh;
 	fhandle_t *fhp;
 	struct uio io, *uiop = &io;
@@ -657,9 +703,16 @@ nfsrv_read(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			return 0;
 	}
 
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error)
 		goto bad;
+#ifdef UPC
+	/* The vnode lock protects the permission and size checks. */
+	error = vn_io_read_enter(vp, VN_IO_ENTER_NODELOCKED, cred, 0,
+	    &ioguard);
+	if (error != 0)
+		goto vbad;
+#endif
 
 	if (vp->v_type != VREG) {
 		if (v3)
@@ -684,8 +737,13 @@ nfsrv_read(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	else
 		cnt = reqlen;
 	if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-	    NFSX_POSTOPORFATTR(v3) + 3 * NFSX_UNSIGNED+nfsm_rndup(cnt)) != 0)
+	    NFSX_POSTOPORFATTR(v3) + 3 * NFSX_UNSIGNED+nfsm_rndup(cnt)) != 0) {
+#ifdef UPC
+		vn_io_leave(&ioguard);
+#endif
+		vput(vp);
 		return 0;
+	}
 	if (v3) {
 		tl = nfsm_build(&mb, NFSX_V3FATTR + 4 * NFSX_UNSIGNED);
 		*tl++ = nfs_true;
@@ -745,7 +803,12 @@ nfsrv_read(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		uiop->uio_resid = len;
 		uiop->uio_rw = UIO_READ;
 		uiop->uio_segflg = UIO_SYSSPACE;
+		uiop->uio_procp = NULL;
+#ifdef UPC
+		error = vn_read_nfs(vp, uiop, cred, &ioguard);
+#else
 		error = VOP_READ(vp, uiop, IO_NODELOCKED, cred);
+#endif
 		off = uiop->uio_offset;
 		free(iv2, M_TEMP, ivlen);
 		if (error || (getret = VOP_GETATTR(vp, &va, cred, procp)) != 0){
@@ -755,6 +818,10 @@ nfsrv_read(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		}
 	} else
 		uiop->uio_resid = 0;
+
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	vput(vp);
 	nfsm_srvfattr(nfsd, &va, fp);
 	tlen = len - uiop->uio_resid;
@@ -774,6 +841,9 @@ nfsmout:
 	return(error);
 
 vbad:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	vput(vp);
 bad:
 	if (nfsm_reply(nfsd, slp, mrq, &mb, error, 0) != 0)
@@ -789,9 +859,8 @@ int
 nfsrv_write(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	int i, cnt;
 	struct mbuf *mp;
 	struct nfs_fattr *fp;
@@ -802,6 +871,10 @@ nfsrv_write(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	int ioflags, aftat_ret = 1, retlen, zeroing, adjust;
 	int stable = NFSV3WRITE_FILESYNC;
 	struct vnode *vp;
+	int (*commit)(struct mount *);
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	nfsfh_t nfh;
 	fhandle_t *fhp;
 	struct uio io, *uiop = &io;
@@ -872,9 +945,14 @@ nfsrv_write(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		error = EIO;
 		goto bad;
 	}
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error)
 		goto bad;
+#ifdef UPC
+	/* The vnode lock protects the permission and size checks. */
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0)
+		goto vbad;
+#endif
 	if (v3)
 		forat_ret = VOP_GETATTR(vp, &forat, cred, procp);
 	if (vp->v_type != VREG) {
@@ -917,12 +995,26 @@ nfsrv_write(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	    uiop->uio_segflg = UIO_SYSSPACE;
 	    uiop->uio_procp = NULL;
 	    uiop->uio_offset = off;
+#ifdef UPC
+	    error = vn_write_nfs(vp, uiop, ioflags, cred, &ioguard);
+#else
 	    error = VOP_WRITE(vp, uiop, ioflags, cred);
-	    nfsstats.srvvop_writes++;
+#endif
+	    if (error == 0 && uiop->uio_resid != 0)
+		error = EIO;
+	    NFSSTAT_INC(srvvop_writes);
 	    free(iv, M_TEMP, ivlen);
 	}
 	aftat_ret = VOP_GETATTR(vp, &va, cred, procp);
+
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
+	commit = vp->v_op->vop_fsync_commit;
 	vput(vp);
+	if (error == 0 && len > 0 && stable != NFSV3WRITE_UNSTABLE &&
+	    commit != NULL)
+		error = commit(nfsd->nd_mount);
 	if (!error)
 		error = aftat_ret;
 	if (nfsm_reply(nfsd, slp, mrq, &mb, error,
@@ -957,6 +1049,9 @@ nfsmout:
 	return(error);
 
 vbad:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	vput(vp);
 bad:
 	if (nfsm_reply(nfsd, slp, mrq, &mb, error, 0) != 0)
@@ -984,9 +1079,8 @@ int
 nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct nfs_fattr *fp;
 	struct vattr va, dirfor, diraft;
 	struct nfsv2_sattr *sp;
@@ -997,6 +1091,9 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	dev_t rdev = 0;
 	int how, exclusive_flag = 0;
 	struct vnode *vp = NULL, *dirp = NULL;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	nfsfh_t nfh;
 	fhandle_t *fhp;
 	u_quad_t tempsize;
@@ -1027,8 +1124,7 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	NDINIT(&nd, CREATE, LOCKPARENT | LOCKLEAF | SAVESTART, UIO_SYSSPACE,
 	    NULL, procp);
 	nd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&nd, fhp, len, slp, nam, &nfsd->nd_md,
-	    &nfsd->nd_dpos, &dirp, procp);
+	error = nfs_namei(nfsd, &nd, fhp, len, slp, &dirp, procp);
 	if (dirp) {
 		if (v3)
 			dirfor_ret = VOP_GETATTR(dirp, &dirfor, cred, procp);
@@ -1112,6 +1208,7 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			    &va);
 			vput(nd.ni_dvp);
 			if (!error) {
+				vp = nd.ni_vp;
 				pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 				if (exclusive_flag) {
 					exclusive_flag = 0;
@@ -1135,11 +1232,8 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 				}
 				VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 				vput(nd.ni_dvp);
-				if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-				    0) != 0)
-					return 0;
-				error = 0;
-				goto nfsmout;
+				(void)nfsm_reply(nfsd, slp, mrq, &mb, error, 0);
+				return 0;
 			} else
 				va.va_rdev = (dev_t)rdev;
 			error = VOP_MKNOD(nd.ni_dvp, &nd.ni_vp, &nd.ni_cnd,
@@ -1147,15 +1241,8 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			vput(nd.ni_dvp);
 			if (error) {
 				vrele(nd.ni_startdir);
-				if (nd.ni_cnd.cn_flags & HASBUF) {
-					pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
-					nd.ni_cnd.cn_flags &= ~HASBUF;
-				}
-				if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-				    0) != 0)
-					return 0;
-				error = 0;
-				goto nfsmout;
+				(void)nfsm_reply(nfsd, slp, mrq, &mb, error, 0);
+				return 0;
 			}
 			nd.ni_cnd.cn_nameiop = LOOKUP;
 			nd.ni_cnd.cn_flags &= ~(LOCKPARENT | SAVESTART);
@@ -1166,25 +1253,19 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 					pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 					nd.ni_cnd.cn_flags &= ~HASBUF;
 				}
-				if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-				    0) != 0)
-					return 0;
-				error = 0;
-				goto nfsmout;
+				(void)nfsm_reply(nfsd, slp, mrq, &mb, error, 0);
+				return 0;
 			}
 
 			pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 			if (nd.ni_cnd.cn_flags & ISSYMLINK) {
 				vrele(nd.ni_dvp);
 				vput(nd.ni_vp);
-				VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 				error = EINVAL;
-				if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-				    0) != 0)
-					return 0;
-				error = 0;
-				goto nfsmout;
+				(void)nfsm_reply(nfsd, slp, mrq, &mb, error, 0);
+				return 0;
 			}
+			vp = nd.ni_vp;
 		} else {
 			vrele(nd.ni_startdir);
 			pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
@@ -1193,20 +1274,23 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			vput(nd.ni_dvp);
 			error = ENXIO;
 		}
-		vp = nd.ni_vp;
 	} else {
 		vrele(nd.ni_startdir);
 		pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 		nd.ni_cnd.cn_flags &= ~HASBUF;
 		vp = nd.ni_vp;
+		VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 		if (nd.ni_dvp == vp)
 			vrele(nd.ni_dvp);
 		else
 			vput(nd.ni_dvp);
-		VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 		if (va.va_size != -1) {
-			error = nfsrv_access(vp, VWRITE, cred,
-			    (nd.ni_cnd.cn_flags & RDONLY), procp, 0);
+#ifdef UPC
+			error = vn_io_enter(vp, 1, &ioguard);
+			if (error == 0)
+#endif
+				error = nfsrv_access(vp, VWRITE, cred,
+				    (nd.ni_cnd.cn_flags & RDONLY), procp, 0);
 			if (!error) {
 				tempsize = va.va_size;
 				vattr_null(&va);
@@ -1214,18 +1298,20 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 				error = VOP_SETATTR(vp, &va, cred,
 					 procp);
 			}
-			if (error)
-				vput(vp);
+#ifdef UPC
+			vn_io_leave(&ioguard);
+#endif
 		}
 	}
 	if (!error) {
 		memset(fhp, 0, sizeof(nfh));
-		fhp->fh_fsid = vp->v_mount->mnt_stat.f_fsid;
-		error = VFS_VPTOFH(vp, &fhp->fh_fid);
+		error = nfsrv_vptofh(nfsd, vp, fhp);
 		if (!error)
 			error = VOP_GETATTR(vp, &va, cred, procp);
-		vput(vp);
 	}
+	/* A guarded create or a failed setattr can leave the leaf locked. */
+	if (vp != NULL)
+		vput(vp);
 	if (v3) {
 		if (exclusive_flag && !error &&
 			bcmp(cverf, (caddr_t)&va.va_atime, NFSX_V3CREATEVERF))
@@ -1276,9 +1362,8 @@ int
 nfsrv_mknod(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct vattr va, dirfor, diraft;
 	u_int32_t *tl;
 	struct nameidata nd;
@@ -1311,7 +1396,7 @@ nfsrv_mknod(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	NDINIT(&nd, CREATE, LOCKPARENT | LOCKLEAF | SAVESTART, UIO_SYSSPACE,
 	    NULL, procp);
 	nd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&nd, fhp, len, slp, nam, &nfsd->nd_md, &nfsd->nd_dpos, &dirp, procp);
+	error = nfs_namei(nfsd, &nd, fhp, len, slp, &dirp, procp);
 	if (dirp)
 		dirfor_ret = VOP_GETATTR(dirp, &dirfor, cred, procp);
 	if (error) {
@@ -1395,7 +1480,7 @@ nfsrv_mknod(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		nd.ni_cnd.cn_nameiop = LOOKUP;
 		nd.ni_cnd.cn_flags &= ~(LOCKPARENT | SAVESTART);
 		nd.ni_cnd.cn_proc = procp;
-		nd.ni_cnd.cn_cred = procp->p_ucred;
+		nd.ni_cnd.cn_cred = cred;
 		error = vfs_lookup(&nd);
 		pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 		if (error)
@@ -1403,7 +1488,6 @@ nfsrv_mknod(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		if (nd.ni_cnd.cn_flags & ISSYMLINK) {
 			vrele(nd.ni_dvp);
 			vput(nd.ni_vp);
-			VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 			error = EINVAL;
 		}
 	}
@@ -1411,8 +1495,7 @@ out:
 	vp = nd.ni_vp;
 	if (!error) {
 		memset(fhp, 0, sizeof(nfh));
-		fhp->fh_fsid = vp->v_mount->mnt_stat.f_fsid;
-		error = VFS_VPTOFH(vp, &fhp->fh_fid);
+		error = nfsrv_vptofh(nfsd, vp, fhp);
 		if (!error)
 			error = VOP_GETATTR(vp, &va, cred, procp);
 		vput(vp);
@@ -1452,9 +1535,8 @@ int
 nfsrv_remove(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct nameidata nd;
 	int error = 0, len, dirfor_ret = 1, diraft_ret = 1;
 	struct vnode *vp, *dirp;
@@ -1487,7 +1569,7 @@ nfsrv_remove(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 
  	NDINIT(&nd, DELETE, LOCKPARENT | LOCKLEAF, UIO_SYSSPACE, NULL, procp);
 	nd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&nd, fhp, len, slp, nam, &nfsd->nd_md, &nfsd->nd_dpos, &dirp, procp);
+	error = nfs_namei(nfsd, &nd, fhp, len, slp, &dirp, procp);
 	if (dirp) {
 		if (v3)
 			dirfor_ret = VOP_GETATTR(dirp, &dirfor, cred, procp);
@@ -1505,11 +1587,11 @@ nfsrv_remove(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		/*
 		 * The root of a mounted filesystem cannot be deleted.
 		 */
-		if (vp->v_flag & VROOT) {
+		if (READ_ONCE(vp->v_flag) & VROOT) {
 			error = EBUSY;
 			goto out;
 		}
-		if (vp->v_flag & VTEXT)
+		if (READ_ONCE(vp->v_flag) & VTEXT)
 			uvm_vnp_uncache(vp);
 out:
 		if (!error) {
@@ -1546,9 +1628,8 @@ int
 nfsrv_rename(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	int error = 0, len, len2, fdirfor_ret = 1, fdiraft_ret = 1;
 	int tdirfor_ret = 1, tdiraft_ret = 1;
 	struct nameidata fromnd, tond;
@@ -1557,7 +1638,6 @@ nfsrv_rename(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	struct vattr fdirfor, fdiraft, tdirfor, tdiraft;
 	nfsfh_t fnfh, tnfh;
 	fhandle_t *ffhp, *tfhp;
-	uid_t saved_uid;
 	int v3;
 
 	v3 = (nfsd->nd_flag & ND_NFSV3);
@@ -1581,17 +1661,10 @@ nfsrv_rename(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		return 0;
 	}
 
-	/*
-	 * Remember our original uid so that we can reset cr_uid before
-	 * the second nfs_namei() call, in case it is remapped.
-	 */
-	saved_uid = cred->cr_uid;
-
 	NDINIT(&fromnd, DELETE, WANTPARENT | SAVESTART, UIO_SYSSPACE, NULL,
 	    procp);
 	fromnd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&fromnd, ffhp, len, slp, nam, &nfsd->nd_md,
-	    &nfsd->nd_dpos, &fdirp, procp);
+	error = nfs_namei(nfsd, &fromnd, ffhp, len, slp, &fdirp, procp);
 	if (fdirp) {
 		if (v3)
 			fdirfor_ret = VOP_GETATTR(fdirp, &fdirfor, cred,
@@ -1625,13 +1698,11 @@ nfsrv_rename(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		goto nfsmout;
 	if (nfsd_strsiz(nfsd, &len2, NFS_MAXNAMLEN, &error) != 0)
 		goto nfsmout;
-	cred->cr_uid = saved_uid;
 
 	NDINIT(&tond, RENAME, LOCKPARENT | LOCKLEAF| NOCACHE | SAVESTART,
 	    UIO_SYSSPACE, NULL, procp);
 	tond.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&tond, tfhp, len2, slp, nam, &nfsd->nd_md,
-	    &nfsd->nd_dpos, &tdirp, procp);
+	error = nfs_namei(nfsd, &tond, tfhp, len2, slp, &tdirp, procp);
 	if (tdirp) {
 		if (v3)
 			tdirfor_ret = VOP_GETATTR(tdirp, &tdirfor, cred, procp);
@@ -1656,12 +1727,12 @@ nfsrv_rename(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			error = v3 ? EEXIST : ENOTDIR;
 			goto out;
 		}
-		if (tvp->v_type == VDIR && tvp->v_mountedhere) {
+		if (tvp->v_type == VDIR && READ_ONCE(tvp->v_mountedhere)) {
 			error = v3 ? EXDEV : ENOTEMPTY;
 			goto out;
 		}
 	}
-	if (fvp->v_type == VDIR && fvp->v_mountedhere) {
+	if (fvp->v_type == VDIR && READ_ONCE(fvp->v_mountedhere)) {
 		error = v3 ? EXDEV : ENOTEMPTY;
 		goto out;
 	}
@@ -1726,22 +1797,14 @@ out1:
 	return (0);
 
 nfsmout:
+	/* The source lookup saved separate directory and parent references. */
+	VOP_ABORTOP(fromnd.ni_dvp, &fromnd.ni_cnd);
+	vrele(fromnd.ni_dvp);
+	vrele(fvp);
+	vrele(fromnd.ni_startdir);
+	pool_put(&namei_pool, fromnd.ni_cnd.cn_pnbuf);
 	if (fdirp)
 		vrele(fdirp);
-	if (fromnd.ni_cnd.cn_nameiop) {
-		if (fromnd.ni_startdir)
-			vrele(fromnd.ni_startdir);
-		VOP_ABORTOP(fromnd.ni_dvp, &fromnd.ni_cnd);
-
-		/*
-		 * XXX: Workaround the fact that fromnd.ni_dvp can point
-		 * to the same vnode as fdirp.
-		 */
-		if (fromnd.ni_dvp != NULL && fromnd.ni_dvp != fdirp)
-			vrele(fromnd.ni_dvp);
-		if (fvp)
-			vrele(fvp);
-	}
 	return (error);
 }
 
@@ -1752,9 +1815,8 @@ int
 nfsrv_link(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct nameidata nd;
 	int error = 0, rdonly, len, dirfor_ret = 1, diraft_ret = 1;
 	int getret = 1;
@@ -1792,7 +1854,7 @@ nfsrv_link(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		return 0;
 	}
 
-	error = nfsrv_fhtovp(fhp, 0, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 0, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 		    NFSX_POSTOPATTR(v3) + NFSX_WCCDATA(v3)) != 0)
@@ -1808,8 +1870,7 @@ nfsrv_link(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 
 	NDINIT(&nd, CREATE, LOCKPARENT, UIO_SYSSPACE, NULL, procp);
 	nd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&nd, dfhp, len, slp, nam, &nfsd->nd_md,
-	    &nfsd->nd_dpos, &dirp, procp);
+	error = nfs_namei(nfsd, &nd, dfhp, len, slp, &dirp, procp);
 	if (dirp) {
 		if (v3)
 			dirfor_ret = VOP_GETATTR(dirp, &dirfor, cred, procp);
@@ -1868,9 +1929,8 @@ int
 nfsrv_symlink(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct vattr va, dirfor, diraft;
 	struct nameidata nd;
 	struct nfsv2_sattr *sp;
@@ -1906,8 +1966,7 @@ nfsrv_symlink(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 
 	NDINIT(&nd, CREATE, LOCKPARENT | SAVESTART, UIO_SYSSPACE, NULL, procp);
 	nd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&nd, fhp, len, slp, nam, &nfsd->nd_md,
-	    &nfsd->nd_dpos, &dirp, procp);
+	error = nfs_namei(nfsd, &nd, fhp, len, slp, &dirp, procp);
 	if (dirp) {
 		if (v3)
 			dirfor_ret = VOP_GETATTR(dirp, &dirfor, cred,
@@ -1973,9 +2032,7 @@ nfsrv_symlink(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			error = vfs_lookup(&nd);
 			if (!error) {
 				memset(fhp, 0, sizeof(nfh));
-				fhp->fh_fsid =
-				    nd.ni_vp->v_mount->mnt_stat.f_fsid;
-				error = VFS_VPTOFH(nd.ni_vp, &fhp->fh_fid);
+				error = nfsrv_vptofh(nfsd, nd.ni_vp, fhp);
 				if (!error)
 					error = VOP_GETATTR(nd.ni_vp, &va, cred,
 					    procp);
@@ -2030,9 +2087,8 @@ int
 nfsrv_mkdir(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct vattr va, dirfor, diraft;
 	struct nfs_fattr *fp;
 	struct nameidata nd;
@@ -2066,8 +2122,7 @@ nfsrv_mkdir(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 
 	NDINIT(&nd, CREATE, LOCKPARENT, UIO_SYSSPACE, NULL, procp);
 	nd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&nd, fhp, len, slp, nam, &nfsd->nd_md,
-	    &nfsd->nd_dpos, &dirp, procp);
+	error = nfs_namei(nfsd, &nd, fhp, len, slp, &dirp, procp);
 	if (dirp) {
 		if (v3)
 			dirfor_ret = VOP_GETATTR(dirp, &dirfor, cred, procp);
@@ -2114,8 +2169,7 @@ nfsrv_mkdir(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	if (!error) {
 		vp = nd.ni_vp;
 		memset(fhp, 0, sizeof(nfh));
-		fhp->fh_fsid = vp->v_mount->mnt_stat.f_fsid;
-		error = VFS_VPTOFH(vp, &fhp->fh_fid);
+		error = nfsrv_vptofh(nfsd, vp, fhp);
 		if (!error)
 			error = VOP_GETATTR(vp, &va, cred, procp);
 		vput(vp);
@@ -2161,9 +2215,8 @@ int
 nfsrv_rmdir(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	int error = 0, len, dirfor_ret = 1, diraft_ret = 1;
 	struct vnode *vp, *dirp = NULL;
 	struct vattr dirfor, diraft;
@@ -2195,8 +2248,7 @@ nfsrv_rmdir(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 
 	NDINIT(&nd, DELETE, LOCKPARENT | LOCKLEAF, UIO_SYSSPACE, NULL, procp);
 	nd.ni_cnd.cn_cred = cred;
-	error = nfs_namei(&nd, fhp, len, slp, nam, &nfsd->nd_md,
-	    &nfsd->nd_dpos, &dirp, procp);
+	error = nfs_namei(nfsd, &nd, fhp, len, slp, &dirp, procp);
 	if (dirp) {
 		if (v3)
 			dirfor_ret = VOP_GETATTR(dirp, &dirfor, cred,
@@ -2231,14 +2283,14 @@ nfsrv_rmdir(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	/*
 	 * A mounted on directory cannot be deleted.
 	 */
-	if (vp->v_mountedhere != NULL) {
+	if (READ_ONCE(vp->v_mountedhere) != NULL) {
 		error = EBUSY;
 		goto out;
 	}
 	/*
 	 * The root of a mounted filesystem cannot be deleted.
 	 */
-	if (vp->v_flag & VROOT)
+	if (READ_ONCE(vp->v_flag) & VROOT)
 		error = EBUSY;
 out:
 	if (!error) {
@@ -2306,9 +2358,8 @@ int
 nfsrv_readdir(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct dirent *dp;
 	u_int32_t *tl;
 	char *cpos, *cend, *rbuf;
@@ -2361,7 +2412,7 @@ nfsrv_readdir(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		if (siz > xfer || siz <= 0)
 			siz = xfer;
 		fullsiz = siz;
-		error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+		error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 		if (!error && vp->v_type != VDIR) {
 			error = ENOTDIR;
 			vput(vp);
@@ -2533,9 +2584,8 @@ int
 nfsrv_readdirplus(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct dirent *dp;
 	u_int32_t *tl;
 	char *cpos, *cend, *rbuf;
@@ -2577,7 +2627,7 @@ nfsrv_readdirplus(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		if (siz > xfer || siz <= 0)
 			siz = xfer;
 		fullsiz = siz;
-		error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+		error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 		if (!error && vp->v_type != VDIR) {
 			error = ENOTDIR;
 			vput(vp);
@@ -2710,12 +2760,10 @@ again:
 			 * For readdir_and_lookup get the vnode using
 			 * the file number.
 			 */
-			if (VFS_VGET(vp->v_mount, dp->d_fileno, &nvp))
+			if (nfsrv_vget(nfsd, dp->d_fileno, &nvp))
 				goto invalid;
 			memset(nfhp, 0, NFSX_V3FH);
-			nfhp->fh_fsid =
-				nvp->v_mount->mnt_stat.f_fsid;
-			if (VFS_VPTOFH(nvp, &nfhp->fh_fid)) {
+			if (nfsrv_vptofh(nfsd, nvp, nfhp)) {
 				vput(nvp);
 				goto invalid;
 			}
@@ -2794,11 +2842,11 @@ int
 nfsrv_commit(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct vattr bfor, aft;
 	struct vnode *vp;
+	int (*commit)(struct mount *);
 	struct timeval boottime;
 	nfsfh_t nfh;
 	fhandle_t *fhp;
@@ -2826,7 +2874,7 @@ nfsrv_commit(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	cnt = fxdr_unsigned(int, *tl);
 	if (cnt < 0)
 		cnt = 0;
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 		    2 * NFSX_UNSIGNED) != 0)
@@ -2836,9 +2884,13 @@ nfsrv_commit(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		goto nfsmout;
 	}
 	for_ret = VOP_GETATTR(vp, &bfor, cred, procp);
+	/* The file handle already pins the mount through this barrier. */
 	error = VOP_FSYNC(vp, cred, MNT_WAIT, procp);
 	aft_ret = VOP_GETATTR(vp, &aft, cred, procp);
+	commit = vp->v_op->vop_fsync_commit;
 	vput(vp);
+	if (error == 0 && commit != NULL)
+		error = commit(nfsd->nd_mount);
 	if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 	    NFSX_V3WCCDATA + NFSX_V3WRITEVERF) != 0)
 		return 0;
@@ -2861,9 +2913,8 @@ int
 nfsrv_statfs(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct statfs *sf;
 	struct nfs_statfs *sfp;
 	int error = 0, rdonly, getret = 1;
@@ -2884,7 +2935,7 @@ nfsrv_statfs(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	fhp = &nfh.fh_generic;
 	if (nfsm_srvmtofh2(nfsd, fhp, &error) != 0)
 		goto nfsmout;
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 		    NFSX_UNSIGNED) != 0)
@@ -2941,9 +2992,8 @@ int
 nfsrv_fsinfo(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct nfsv3_fsinfo *sip;
 	int error = 0, rdonly, getret = 1, pref;
 	struct vnode *vp;
@@ -2958,7 +3008,7 @@ nfsrv_fsinfo(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	fhp = &nfh.fh_generic;
 	if (nfsm_srvmtofh2(nfsd, fhp, &error) != 0)
 		goto nfsmout;
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 		    NFSX_UNSIGNED) != 0)
@@ -3009,9 +3059,8 @@ int
 nfsrv_pathconf(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
     struct proc *procp, struct mbuf **mrq)
 {
-	struct mbuf *nam = nfsd->nd_nam;
 	struct mbuf *mb;
-	struct ucred *cred = &nfsd->nd_cr;
+	struct ucred *cred = nfsd->nd_cr;
 	struct nfsv3_pathconf *pc;
 	int error = 0, rdonly, getret = 1;
 	register_t linkmax, namemax, chownres, notrunc;
@@ -3027,7 +3076,7 @@ nfsrv_pathconf(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	fhp = &nfh.fh_generic;
 	if (nfsm_srvmtofh2(nfsd, fhp, &error) != 0)
 		goto nfsmout;
-	error = nfsrv_fhtovp(fhp, 1, &vp, cred, slp, nam, &rdonly);
+	error = nfsrv_fhtovp(nfsd, fhp, 1, &vp, slp, &rdonly);
 	if (error) {
 		if (nfsm_reply(nfsd, slp, mrq, &mb, error,
 		    NFSX_UNSIGNED) != 0)
@@ -3133,7 +3182,7 @@ nfsrv_access(struct vnode *vp, int flags, struct ucred *cred, int rdonly,
 		 * unless the file is a socket or a block or character
 		 * device resident on the file system.
 		 */
-		if (rdonly || (vp->v_mount->mnt_flag & MNT_RDONLY)) {
+		if (rdonly || (READ_ONCE(vp->v_mount->mnt_flag) & MNT_RDONLY)) {
 			switch (vp->v_type) {
 			case VREG:
 			case VDIR:
@@ -3148,8 +3197,8 @@ nfsrv_access(struct vnode *vp, int flags, struct ucred *cred, int rdonly,
 		 * the inode, try to free it up once.  If
 		 * we fail, we can't allow writing.
 		 */
-		if ((vp->v_flag & VTEXT) && !uvm_vnp_uncache(vp))
-			return (ETXTBSY);
+		if ((error = vn_writechk(vp)) != 0)
+			return (error);
 	}
 	error = VOP_ACCESS(vp, flags, cred, p);
 	/*

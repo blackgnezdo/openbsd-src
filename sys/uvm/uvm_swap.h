@@ -37,6 +37,8 @@
 
 #ifdef _KERNEL
 
+struct buf;
+void			uvm_swap_buf_put(struct buf *);
 int			uvm_swap_dropcluster(struct vm_page **, int, int,
 			    vaddr_t);
 int			uvm_swap_get(struct vm_page *, int, int);

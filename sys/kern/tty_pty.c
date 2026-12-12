@@ -1042,7 +1042,7 @@ ptm_vn_open(struct nameidata *ndp)
 	if (error)
 		goto bad;
 
-	vp->v_writecount++;
+	vwritecount_inc(vp);
 
 	return (0);
 bad:

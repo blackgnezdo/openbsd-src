@@ -55,6 +55,13 @@ int
 ext2fs_buf_alloc(struct inode *ip, u_int32_t bn, int size, struct ucred *cred,
     struct buf **bpp, int flags)
 {
+	return ext2fs_buf_alloc_report(ip, bn, size, cred, bpp, flags, NULL);
+}
+
+int
+ext2fs_buf_alloc_report(struct inode *ip, u_int32_t bn, int size,
+    struct ucred *cred, struct buf **bpp, int flags, int *recorded)
+{
 	struct m_ext2fs *fs;
 	struct buf *bp, *nbp;
 	struct vnode *vp = ITOV(ip);
@@ -66,6 +73,13 @@ ext2fs_buf_alloc(struct inode *ip, u_int32_t bn, int size, struct ucred *cred,
 	int unwindidx = -1;
 	daddr_t lbn, pref;
 
+	/*
+	 * recorded reports whether the vnode has already recorded the returned
+	 * write error. Errors from freeing blocks during cleanup do not set
+	 * it.
+	 */
+	if (recorded != NULL)
+		*recorded = 0;
 	*bpp = NULL;
 	fs = ip->i_e2fs;
 	lbn = bn;
@@ -96,7 +110,7 @@ ext2fs_buf_alloc(struct inode *ip, u_int32_t bn, int size, struct ucred *cred,
 		ip->i_e2fs_last_lblk = lbn;
 		ip->i_e2fs_last_blk = newb;
 		ip->i_e2fs_blocks[bn] = htole32(newb);
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 		bp = getblk(vp, bn, fs->e2fs_bsize, 0, INFSLP);
 		bp->b_blkno = fsbtodb(fs, newb);
 		if (flags & B_CLRBUF)
@@ -136,12 +150,12 @@ ext2fs_buf_alloc(struct inode *ip, u_int32_t bn, int size, struct ucred *cred,
 		 * Write synchronously so that indirect blocks
 		 * never point at garbage.
 		 */
-		if ((error = bwrite(bp)) != 0)
+		if ((error = bwrite_report(bp, recorded)) != 0)
 			goto fail;
 		unwindidx = 0;
 		allocib = &ip->i_e2fs_blocks[NDADDR + indirs[0].in_off];
 		*allocib = htole32(newb);
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	}
 	/*
 	 * Fetch through the indirect blocks, allocating as necessary.
@@ -177,7 +191,7 @@ ext2fs_buf_alloc(struct inode *ip, u_int32_t bn, int size, struct ucred *cred,
 		 * Write synchronously so that indirect blocks
 		 * never point at garbage.
 		 */
-		if ((error = bwrite(nbp)) != 0) {
+		if ((error = bwrite_report(nbp, recorded)) != 0) {
 			brelse(bp);
 			goto fail;
 		}

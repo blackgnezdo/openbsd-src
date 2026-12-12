@@ -17,6 +17,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/device.h>
 #include <sys/reboot.h>
 #include <sys/systm.h>
@@ -39,6 +40,10 @@ cpu_configure(void)
 	cold = 0;
 	spl0();
 }
+
+#ifdef MPSTORAGE
+void dumpconf(void);
+#endif
 
 void
 diskconf(void)
@@ -67,6 +72,9 @@ diskconf(void)
 #endif
 
 	setroot(bootdv, part, RB_USERREQ);
+#ifdef MPSTORAGE
+	dumpconf();
+#endif
 }
 
 void

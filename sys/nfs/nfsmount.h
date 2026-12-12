@@ -66,11 +66,24 @@ struct	nfsmount {
 	int	nm_sent;		/* Request send count */
 	int	nm_cwnd;		/* Request send window */
 	int	nm_timeouts;		/* Request timeouts */
+	/* The kernel lock protects this watch after shutdown arms it. */
+	struct proc *nm_shutdown_proc;
+	u_int	nm_shutdown_flags;
+	u_int32_t nm_shutdown_xid;
+	u_int	nm_shutdown_timeouts;
 	int	nm_rsize;		/* Max size of read rpc */
 	int	nm_wsize;		/* Max size of write rpc */
 	int	nm_readdirsize;		/* Size of a readdir rpc */
 	int	nm_readahead;		/* Num. of blocks to readahead */
 	u_char	nm_verf[NFSX_V3WRITEVERF]; /* V3 write verifier */
+#ifdef UPC
+	struct nfs_unstable_writes *nm_unstable_writes;
+	u_int nm_pagecache;		/* [I] cache policy selected at mount */
+	/* [I] mount limit for dirty file pages */
+	u_int nm_dirty_page_limit;
+	/* [K] outstanding WRITE and COMMIT RPCs */
+	u_int nm_write_commit_rpcs;
+#endif
 	u_short	nm_acregmin;		/* Attr cache file recently modified */
 	u_short	nm_acregmax;		/* ac file not recently modified */
 	u_short	nm_acdirmin;		/* ac for dir recently modified */

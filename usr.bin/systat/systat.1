@@ -306,6 +306,9 @@ Statistics
 on disk throughput show, for each drive, data transferred in bytes,
 number of disk transactions performed, and time spent in disk accesses
 (in fractions of a second).
+The statistics alongside the disks distinguish buffer pages from resident
+file pages in the UVM page cache.
+File dirty and writeback values are page counts.
 Pressing
 .Ic b
 displays statistics as calculated from boot time.
@@ -585,7 +588,7 @@ number of kernel map entries
 .El
 .It Ic uvm
 Display statistics relevant to the UVM subsystem.
-The statistics are divided into eight groups.
+The statistics are divided into nine groups.
 .Pp
 .Bl -tag -compact -width "reserve_pagedaemon" -offset indent
 .It Page Counters:
@@ -607,6 +610,27 @@ zero'd pages
 pages reserved for pagedaemon
 .It reserve_kernel
 pages reserved for kernel.
+.Pp
+.It File Cache:
+.It filepages
+resident file pages in the UVM page cache
+.It upcdirty
+file pages charged to the dirty budget, including wired and writable-mapped
+pages, rather than a sample of hardware modified bits
+.It upcwriteback
+file pages in active writeback, including preparation and provider waits
+until completion
+.It upcwberrors
+failed writeback attempts since boot, including software validation and
+logical commit failures; retries count separately, while
+.Er EAGAIN
+and
+.Er EOPNOTSUPP
+are excluded
+.It upcbudgetwaits
+waits for the file dirty budget since boot
+.It upcreclaimed
+clean file pages reclaimed since boot
 .Pp
 .It Stats Counters:
 .It faults

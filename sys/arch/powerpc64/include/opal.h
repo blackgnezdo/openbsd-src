@@ -46,6 +46,7 @@
 #define OPAL_PCI_MAP_PE_DMA_WINDOW	44
 #define OPAL_PCI_MAP_PE_DMA_WINDOW_REAL	45
 #define OPAL_PCI_RESET			49
+#define OPAL_PCI_MSI_EOI			63
 #define OPAL_REINIT_CPUS		70
 #define OPAL_CHECK_TOKEN		80
 #define OPAL_SENSOR_READ		88
@@ -208,6 +209,7 @@ int64_t	opal_pci_map_pe_dma_window(uint64_t, uint64_t, uint16_t, uint16_t,
 int64_t	opal_pci_map_pe_dma_window_real(uint64_t, uint64_t, uint16_t,
 	    uint64_t, uint64_t);
 int64_t	opal_pci_reset(uint64_t, uint8_t, uint8_t);
+int64_t	opal_pci_msi_eoi(uint64_t, uint32_t);
 int64_t	opal_reinit_cpus(uint64_t);
 int64_t	opal_check_token(uint64_t);
 int64_t	opal_sensor_read(uint32_t, int, uint32_t *);

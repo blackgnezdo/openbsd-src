@@ -369,6 +369,9 @@ rkpcie_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_pc.pc_conf_write = rkpcie_conf_write;
 	sc->sc_pc.pc_probe_device_hook = rkpcie_probe_device_hook;
 
+#ifdef __HAVE_PCI_MSI_AFFINITY_FDT
+	sc->sc_pc.pc_msi_node = sc->sc_node;
+#endif
 	sc->sc_pc.pc_intr_v = sc;
 	sc->sc_pc.pc_intr_map = rkpcie_intr_map;
 	sc->sc_pc.pc_intr_map_msi = _pci_intr_map_msi;

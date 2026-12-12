@@ -68,8 +68,8 @@ struct uvmexp {
 	int reserve_pagedaemon; /* [I] # of pages reserved for pagedaemon */
 	int reserve_kernel;	/* [I] # of pages reserved for kernel */
 	int percpucaches;	/* [a] # of pages in per-CPU caches */
-	int vnodepages;		/* XXX # of pages used by vnode page cache */
-	int vtextpages;		/* XXX # of pages used by vtext vnodes */
+	int vnodepages;		/* [p] resident non-text vnode pages */
+	int vtextpages;		/* [p] resident text vnode pages */
 
 	/* pageout params */
 	int freemin;    /* [I] min number of free pages */
@@ -155,6 +155,21 @@ struct uvmexp {
 
 	int fpswtch;	/* [a] FPU context switches */
 	int kmapent;	/* [a] number of kernel map entries */
+
+	/* UVM page cache statistics. */
+	int filepages;		/* [a] resident file pages */
+	int filedirtypages;	/* [a] charged dirty file pages */
+	int filewriteback;	/* [a] file pages in writeback */
+	int filewberrors;	/* [p] failed writeback attempts */
+	int filebudgetwaits;	/* [p] dirty-budget sleeps */
+	int filereclaimed;	/* [p] clean file pages reclaimed */
+	/* [p] resident anon and non-kernel aobj pages */
+	int anonpages;
+	uint64_t filerefaults;	/* [p] successful quick file readbacks */
+	uint64_t fileevictions;	/* [p] file pages entered in history */
+	uint64_t refaulthistbytes;	/* [I] history allocation and control */
+	int refaultslots;	/* [I] exact-key history slots */
+	int refaultbias;	/* [a] prefer anonymous reclaim */
 };
 
 struct _ps_strings {
@@ -201,6 +216,14 @@ enum uvm_exp_counters {
 	flt_przero,	/* number of times fault promotes with zerofill (2b) */
 	flt_up,		/* number of times fault upgrade is a success */
 	flt_noup,	/* number of times fault upgrade failed */
+
+#ifdef UPC
+	file_wberrors,
+	file_budgetwaits,
+	file_reclaimed,
+	file_refaults,
+	file_evictions,
+#endif
 
 	exp_ncounters
 };

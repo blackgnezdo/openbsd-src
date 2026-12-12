@@ -25,6 +25,7 @@
 #include <sys/lock.h>
 #include <sys/malloc.h>
 #include <sys/mutex.h>
+#include <sys/mount.h>
 #include <sys/namei.h>
 #include <sys/systm.h>
 #include <sys/task.h>
@@ -240,7 +241,8 @@ struct vdsp_softc {
 	struct task	sc_close_task;
 
 	struct mutex	sc_desc_mtx;
-	struct vdsk_desc_msg *sc_desc_msg[VDSK_RX_ENTRIES];
+	/* sc_desc_mtx protects the saved VIO messages and queue indices. */
+	uint64_t	sc_desc_msg[VDSK_RX_ENTRIES][(LDC_MSG_MAX - 8) / 8];
 	int		sc_desc_head;
 	int		sc_desc_tail;
 
@@ -638,9 +640,11 @@ vdsp_rx_vio_dring_reg(struct vdsp_softc *sc, struct vio_msg_tag *tag)
 	case VIO_SUBTYPE_INFO:
 		DPRINTF(("CTRL/INFO/DRING_REG\n"));
 
-		if (dr->num_descriptors > VDSK_MAX_DESCRIPTORS ||
+		if (dr->num_descriptors == 0 ||
+		    dr->num_descriptors > VDSK_MAX_DESCRIPTORS ||
+		    dr->descriptor_size < sizeof(struct vd_desc) ||
 		    dr->descriptor_size > VDSK_MAX_DESCRIPTOR_SIZE ||
-		    dr->ncookies > 1) {
+		    dr->ncookies != 1) {
 			dr->tag.stype = VIO_SUBTYPE_NACK;
 			vdsp_sendmsg(sc, dr, sizeof(*dr), 0);
 			return;
@@ -829,17 +833,30 @@ void
 vdsp_rx_vio_desc_data(struct vdsp_softc *sc, struct vio_msg_tag *tag)
 {
 	struct vdsk_desc_msg *dm = (struct vdsk_desc_msg *)tag;
+	size_t len, base = offsetof(struct vdsk_desc_msg, cookie);
+	unsigned int next;
 
 	switch(tag->stype) {
 	case VIO_SUBTYPE_INFO:
 		DPRINTF(("DATA/INFO/DESC_DATA\n"));
 
+		len = sc->sc_lc.lc_len;
+		if (len < 8 + base || len > LDC_MSG_MAX ||
+		    dm->ncookies > (len - 8 - base) / sizeof(*dm->cookie)) {
+			ldc_reset(&sc->sc_lc);
+			break;
+		}
 		switch (dm->operation) {
 		case VD_OP_BREAD:
 			mtx_enter(&sc->sc_desc_mtx);
-			sc->sc_desc_msg[sc->sc_desc_head++] = dm;
-			sc->sc_desc_head &= (VDSK_RX_ENTRIES - 1);
-			KASSERT(sc->sc_desc_head != sc->sc_desc_tail);
+			next = (sc->sc_desc_head + 1) & (VDSK_RX_ENTRIES - 1);
+			if (next == sc->sc_desc_tail) {
+				mtx_leave(&sc->sc_desc_mtx);
+				ldc_reset(&sc->sc_lc);
+				break;
+			}
+			memcpy(sc->sc_desc_msg[sc->sc_desc_head], dm, len - 8);
+			sc->sc_desc_head = next;
 			mtx_leave(&sc->sc_desc_mtx);
 			task_add(systq, &sc->sc_read_task);
 			break;
@@ -870,6 +887,9 @@ vdsp_ldc_reset(struct ldc_conn *lc)
 	struct vdsp_softc *sc = lc->lc_sc;
 
 	sc->sc_vio_state = 0;
+	mtx_enter(&sc->sc_desc_mtx);
+	sc->sc_desc_tail = sc->sc_desc_head;
+	mtx_leave(&sc->sc_desc_mtx);
 	task_add(systq, &sc->sc_close_task);
 }
 
@@ -894,7 +914,7 @@ vdsp_sendmsg(struct vdsp_softc *sc, void *msg, size_t len, int dowait)
 			 * we specify a timeout such that we don't
 			 * block forever.
 			 */
-			err = tsleep_nsec(lc->lc_txq, PWAIT, "vdsp",
+			(void)tsleep_nsec(lc->lc_txq, PWAIT, "vdsp",
 			    MSEC_TO_NSEC(10));
 		}
 	} while (dowait && err == EWOULDBLOCK);
@@ -926,18 +946,42 @@ vdsp_open(void *arg1)
 			return;
 		}
 
+#ifdef UPC
+		/*
+		 * Claiming the backing vnode keeps disk requests from waiting
+		 * for a user copy.
+		 */
+		error = vn_backing_claim(nd.ni_vp);
+		if (error) {
+			printf("UPC provider: %s, %d\n", name, error);
+			VOP_UNLOCK(nd.ni_vp);
+			vn_close(nd.ni_vp, FREAD | FWRITE, p->p_ucred, p);
+			return;
+		}
+#endif
 		if (nd.ni_vp->v_type == VBLK) {
 			dev = nd.ni_vp->v_rdev;
 			error = (*bdevsw[major(dev)].d_ioctl)(dev,
 			    DIOCGPART, (caddr_t)&pi, FREAD, curproc);
-			if (error)
+			if (error) {
 				printf("DIOCGPART: %s, %d\n", name, error);
+				goto openfail;
+			}
 			sc->sc_vdisk_block_size = pi.disklab->d_secsize;
 			sc->sc_vdisk_size = DL_GETPSIZE(pi.part);
 		} else {
 			error = VOP_GETATTR(nd.ni_vp, &va, p->p_ucred, p);
-			if (error)
+			if (error) {
 				printf("VOP_GETATTR: %s, %d\n", name, error);
+openfail:
+#ifdef UPC
+				vn_backing_release(nd.ni_vp);
+#endif
+				VOP_UNLOCK(nd.ni_vp);
+				vn_close(nd.ni_vp, FREAD | FWRITE,
+				    p->p_ucred, p);
+				return;
+			}
 			sc->sc_vdisk_block_size = DEV_BSIZE;
 			sc->sc_vdisk_size = va.va_size / DEV_BSIZE;
 		}
@@ -962,7 +1006,8 @@ vdsp_open(void *arg1)
 			ai.vd_mtype = VD_MEDIA_TYPE_FIXED;
 	}
 	ai.vdisk_block_size = sc->sc_vdisk_block_size;
-	ai.operations = VD_OP_MASK;
+	ai.operations = sc->sc_xfer_mode == VIO_DRING_MODE ?
+	    VD_OP_MASK : (1ULL << VD_OP_BREAD);
 	ai.vdisk_size = sc->sc_vdisk_size;
 	ai.max_xfer_sz = MAXPHYS / sc->sc_vdisk_block_size;
 	vdsp_sendmsg(sc, &ai, sizeof(ai), 1);
@@ -984,6 +1029,13 @@ vdsp_close(void *arg1)
 	free(sc->sc_label, M_DEVBUF, 0);
 	sc->sc_label = NULL;
 	if (sc->sc_vp) {
+#ifdef UPC
+		/*
+		 * Disk service and close both run on systq, so no service task
+		 * is using the vnode while close releases the claim.
+		 */
+		vn_backing_release(sc->sc_vp);
+#endif
 		vn_close(sc->sc_vp, FREAD | FWRITE, p->p_ucred, p);
 		sc->sc_vp = NULL;
 	}
@@ -1014,6 +1066,8 @@ vdsp_readlabel(struct vdsp_softc *sc)
 
 	vn_lock(sc->sc_vp, LK_EXCLUSIVE | LK_RETRY);
 	err = VOP_READ(sc->sc_vp, &uio, 0, p->p_ucred);
+	if (err == 0 && uio.uio_resid != 0)
+		err = EIO;
 	VOP_UNLOCK(sc->sc_vp);
 	if (err) {
 		free(sc->sc_label, M_DEVBUF, 0);
@@ -1043,7 +1097,13 @@ vdsp_writelabel(struct vdsp_softc *sc)
 	uio.uio_procp = p;
 
 	vn_lock(sc->sc_vp, LK_EXCLUSIVE | LK_RETRY);
-	err = VOP_WRITE(sc->sc_vp, &uio, 0, p->p_ucred);
+	err = VOP_WRITE(sc->sc_vp, &uio,
+#ifdef UPC
+	    IO_BACKING_FILE,
+#else
+	    0,
+#endif
+	    p->p_ucred);
 	VOP_UNLOCK(sc->sc_vp);
 
 	return (err);
@@ -1075,6 +1135,8 @@ vdsp_is_iso(struct vdsp_softc *sc)
 
 	vn_lock(sc->sc_vp, LK_EXCLUSIVE | LK_RETRY);
 	err = VOP_READ(sc->sc_vp, &uio, 0, p->p_ucred);
+	if (err == 0 && uio.uio_resid != 0)
+		err = EIO;
 	VOP_UNLOCK(sc->sc_vp);
 
 	if (err == 0 && memcmp(vdp->id, ISO_STANDARD_ID, sizeof(vdp->id)))
@@ -1111,34 +1173,65 @@ void
 vdsp_read(void *arg1)
 {
 	struct vdsp_softc *sc = arg1;
+	uint64_t msg[nitems(sc->sc_desc_msg[0])];
 
 	mtx_enter(&sc->sc_desc_mtx);
 	while (sc->sc_desc_tail != sc->sc_desc_head) {
+		memcpy(msg, sc->sc_desc_msg[sc->sc_desc_tail], sizeof(msg));
+		sc->sc_desc_tail = (sc->sc_desc_tail + 1) &
+		    (VDSK_RX_ENTRIES - 1);
 		mtx_leave(&sc->sc_desc_mtx);
-		vdsp_read_desc(sc, sc->sc_desc_msg[sc->sc_desc_tail]);
+		vdsp_read_desc(sc, (struct vdsk_desc_msg *)msg);
 		mtx_enter(&sc->sc_desc_mtx);
-		sc->sc_desc_tail++;
-		sc->sc_desc_tail &= (VDSK_RX_ENTRIES - 1);
 	}
 	mtx_leave(&sc->sc_desc_mtx);
+}
+
+/* Copy a complete disk request between the server buffer and guest cookies. */
+static int
+vdsp_copy(struct vdsp_softc *sc, const struct ldc_cookie *cookies,
+    u_int ncookies, void *buf, size_t left, int direction)
+{
+	vaddr_t va = (vaddr_t)buf;
+	paddr_t pa;
+	psize_t n, done;
+	uint64_t addr, off;
+	u_int i;
+
+	for (i = 0; i < ncookies && left != 0; i++) {
+		for (off = 0; off < cookies[i].size && left != 0; off += done) {
+			addr = cookies[i].addr + off;
+			if (addr < cookies[i].addr ||
+			    !pmap_extract(pmap_kernel(), va, &pa))
+				return EIO;
+			n = MIN(left, cookies[i].size - off);
+			n = MIN(n, PAGE_SIZE - (pa & PAGE_MASK));
+			n = MIN(n, PAGE_SIZE - (addr & PAGE_MASK));
+			if (hv_ldc_copy(sc->sc_lc.lc_id, direction, addr, pa,
+			    n, &done) != H_EOK || done == 0 || done > n)
+				return EIO;
+			va += done;
+			left -= done;
+		}
+	}
+	return left == 0 ? 0 : EIO;
 }
 
 void
 vdsp_read_desc(struct vdsp_softc *sc, struct vdsk_desc_msg *dm)
 {
-	struct ldc_conn *lc = &sc->sc_lc;
 	struct proc *p = curproc;
 	struct iovec iov;
 	struct uio uio;
 	caddr_t buf;
-	vaddr_t va;
-	paddr_t pa;
-	uint64_t size, off;
-	psize_t nbytes;
-	int err, i;
+	size_t len;
 
-	if (sc->sc_vp == NULL)
-		return;
+	if (sc->sc_vp == NULL || dm->size > MAXPHYS ||
+	    dm->offset > INT64_MAX / DEV_BSIZE ||
+	    dm->size > INT64_MAX - dm->offset * DEV_BSIZE) {
+		dm->status = EIO;
+		goto done;
+	}
 
 	buf = malloc(dm->size, M_DEVBUF, M_WAITOK);
 
@@ -1154,66 +1247,51 @@ vdsp_read_desc(struct vdsp_softc *sc, struct vdsk_desc_msg *dm)
 
 	vn_lock(sc->sc_vp, LK_EXCLUSIVE | LK_RETRY);
 	dm->status = VOP_READ(sc->sc_vp, &uio, 0, p->p_ucred);
+	if (dm->status == 0 && uio.uio_resid != 0)
+		dm->status = EIO;
 	VOP_UNLOCK(sc->sc_vp);
 
-	KERNEL_UNLOCK();
-	if (dm->status == 0) {
-		i = 0;
-		va = (vaddr_t)buf;
-		size = dm->size;
-		off = 0;
-		while (size > 0 && i < dm->ncookies) {
-			pmap_extract(pmap_kernel(), va, &pa);
-			nbytes = MIN(size, dm->cookie[i].size - off);
-			nbytes = MIN(nbytes, PAGE_SIZE - (off & PAGE_MASK));
-			err = hv_ldc_copy(lc->lc_id, LDC_COPY_OUT,
-			    dm->cookie[i].addr + off, pa, nbytes, &nbytes);
-			if (err != H_EOK) {
-				printf("%s: hv_ldc_copy: %d\n", __func__, err);
-				dm->status = EIO;
-				KERNEL_LOCK();
-				goto fail;
-			}
-			va += nbytes;
-			size -= nbytes;
-			off += nbytes;
-			if (off >= dm->cookie[i].size) {
-				off = 0;
-				i++;
-			}
-		}
+	if (dm->status == 0 && dm->tag.sid == sc->sc_local_sid &&
+	    ISSET(sc->sc_vio_state, VIO_RCV_RDX)) {
+		KERNEL_UNLOCK();
+		dm->status = vdsp_copy(sc, dm->cookie, dm->ncookies, buf,
+		    dm->size, LDC_COPY_OUT);
+		KERNEL_LOCK();
 	}
-	KERNEL_LOCK();
-
-fail:
 	free(buf, M_DEVBUF, 0);
 
-	/* ACK the descriptor. */
+done:
+	if (dm->tag.sid != sc->sc_local_sid ||
+	    !ISSET(sc->sc_vio_state, VIO_RCV_RDX))
+		return;
 	dm->tag.stype = VIO_SUBTYPE_ACK;
-	dm->tag.sid = sc->sc_local_sid;
-	vdsp_sendmsg(sc, dm, sizeof(*dm) +
-	    (dm->ncookies - 1) * sizeof(struct ldc_cookie), 1);
+	len = offsetof(struct vdsk_desc_msg, cookie) +
+	    dm->ncookies * sizeof(*dm->cookie);
+	vdsp_sendmsg(sc, dm, len, 1);
 }
 
 void
 vdsp_read_dring(void *arg1, void *arg2)
 {
 	struct vdsp_softc *sc = arg1;
-	struct ldc_conn *lc = &sc->sc_lc;
 	struct vd_desc *vd = arg2;
 	struct proc *p = curproc;
 	struct iovec iov;
 	struct uio uio;
 	caddr_t buf;
-	vaddr_t va;
-	paddr_t pa;
-	uint64_t size, off;
-	psize_t nbytes;
-	int err, i;
 
-	if (sc->sc_vp == NULL)
-		return;
+	if (sc->sc_vp == NULL || vd->size > MAXPHYS ||
+	    vd->offset > INT64_MAX / DEV_BSIZE ||
+	    vd->size > INT64_MAX - vd->offset * DEV_BSIZE) {
+		vd->status = EIO;
+		goto done;
+	}
 
+	if (vd->ncookies > (sc->sc_descriptor_size -
+	    offsetof(struct vd_desc, cookie)) / sizeof(*vd->cookie)) {
+		vd->status = EINVAL;
+		goto done;
+	}
 	buf = malloc(vd->size, M_DEVBUF, M_WAITOK);
 
 	iov.iov_base = buf;
@@ -1228,41 +1306,19 @@ vdsp_read_dring(void *arg1, void *arg2)
 
 	vn_lock(sc->sc_vp, LK_EXCLUSIVE | LK_RETRY);
 	vd->status = VOP_READ(sc->sc_vp, &uio, 0, p->p_ucred);
+	if (vd->status == 0 && uio.uio_resid != 0)
+		vd->status = EIO;
 	VOP_UNLOCK(sc->sc_vp);
 
-	KERNEL_UNLOCK();
 	if (vd->status == 0) {
-		i = 0;
-		va = (vaddr_t)buf;
-		size = vd->size;
-		off = 0;
-		while (size > 0 && i < vd->ncookies) {
-			pmap_extract(pmap_kernel(), va, &pa);
-			nbytes = MIN(size, vd->cookie[i].size - off);
-			nbytes = MIN(nbytes, PAGE_SIZE - (off & PAGE_MASK));
-			err = hv_ldc_copy(lc->lc_id, LDC_COPY_OUT,
-			    vd->cookie[i].addr + off, pa, nbytes, &nbytes);
-			if (err != H_EOK) {
-				printf("%s: hv_ldc_copy: %d\n", __func__, err);
-				vd->status = EIO;
-				KERNEL_LOCK();
-				goto fail;
-			}
-			va += nbytes;
-			size -= nbytes;
-			off += nbytes;
-			if (off >= vd->cookie[i].size) {
-				off = 0;
-				i++;
-			}
-		}
+		KERNEL_UNLOCK();
+		vd->status = vdsp_copy(sc, vd->cookie, vd->ncookies, buf,
+		    vd->size, LDC_COPY_OUT);
+		KERNEL_LOCK();
 	}
-	KERNEL_LOCK();
-
-fail:
 	free(buf, M_DEVBUF, 0);
 
-	/* ACK the descriptor. */
+done:
 	vd->hdr.dstate = VIO_DESC_DONE;
 	vdsp_ack_desc(sc, vd);
 }
@@ -1271,49 +1327,32 @@ void
 vdsp_write_dring(void *arg1, void *arg2)
 {
 	struct vdsp_softc *sc = arg1;
-	struct ldc_conn *lc = &sc->sc_lc;
 	struct vd_desc *vd = arg2;
 	struct proc *p = curproc;
 	struct iovec iov;
 	struct uio uio;
 	caddr_t buf;
-	vaddr_t va;
-	paddr_t pa;
-	uint64_t size, off;
-	psize_t nbytes;
-	int err, i;
 
-	if (sc->sc_vp == NULL)
-		return;
+	if (sc->sc_vp == NULL || vd->size > MAXPHYS ||
+	    vd->offset > INT64_MAX / DEV_BSIZE ||
+	    vd->size > INT64_MAX - vd->offset * DEV_BSIZE) {
+		vd->status = EIO;
+		goto done;
+	}
 
+	if (vd->ncookies > (sc->sc_descriptor_size -
+	    offsetof(struct vd_desc, cookie)) / sizeof(*vd->cookie)) {
+		vd->status = EINVAL;
+		goto done;
+	}
 	buf = malloc(vd->size, M_DEVBUF, M_WAITOK);
 
 	KERNEL_UNLOCK();
-	i = 0;
-	va = (vaddr_t)buf;
-	size = vd->size;
-	off = 0;
-	while (size > 0 && i < vd->ncookies) {
-		pmap_extract(pmap_kernel(), va, &pa);
-		nbytes = MIN(size, vd->cookie[i].size - off);
-		nbytes = MIN(nbytes, PAGE_SIZE - (off & PAGE_MASK));
-		err = hv_ldc_copy(lc->lc_id, LDC_COPY_IN,
-		    vd->cookie[i].addr + off, pa, nbytes, &nbytes);
-		if (err != H_EOK) {
-			printf("%s: hv_ldc_copy: %d\n", __func__, err);
-			vd->status = EIO;
-			KERNEL_LOCK();
-			goto fail;
-		}
-		va += nbytes;
-		size -= nbytes;
-		off += nbytes;
-		if (off >= vd->cookie[i].size) {
-			off = 0;
-			i++;
-		}
-	}
+	vd->status = vdsp_copy(sc, vd->cookie, vd->ncookies, buf,
+	    vd->size, LDC_COPY_IN);
 	KERNEL_LOCK();
+	if (vd->status != 0)
+		goto fail;
 
 	iov.iov_base = buf;
 	iov.iov_len = vd->size;
@@ -1326,13 +1365,21 @@ vdsp_write_dring(void *arg1, void *arg2)
 	uio.uio_procp = p;
 
 	vn_lock(sc->sc_vp, LK_EXCLUSIVE | LK_RETRY);
-	vd->status = VOP_WRITE(sc->sc_vp, &uio, 0, p->p_ucred);
+	vd->status = VOP_WRITE(sc->sc_vp, &uio,
+#ifdef UPC
+	    IO_BACKING_FILE,
+#else
+	    0,
+#endif
+	    p->p_ucred);
+	if (vd->status == 0 && uio.uio_resid != 0)
+		vd->status = EIO;
 	VOP_UNLOCK(sc->sc_vp);
 
 fail:
 	free(buf, M_DEVBUF, 0);
 
-	/* ACK the descriptor. */
+done:
 	vd->hdr.dstate = VIO_DESC_DONE;
 	vdsp_ack_desc(sc, vd);
 }
@@ -1342,12 +1389,23 @@ vdsp_flush_dring(void *arg1, void *arg2)
 {
 	struct vdsp_softc *sc = arg1;
 	struct vd_desc *vd = arg2;
+	struct vnode *vp = sc->sc_vp;
+	struct proc *p = curproc;
+	int error, force = 1;
 
-	if (sc->sc_vp == NULL)
-		return;
-
-	/* ACK the descriptor. */
-	vd->status = 0;
+	if (vp == NULL) {
+		error = ENXIO;
+	} else if ((error = vn_lock(vp, LK_EXCLUSIVE | LK_RETRY)) == 0) {
+		error = VOP_FSYNC(vp, p->p_ucred, MNT_WAIT, p);
+		VOP_UNLOCK(vp);
+		if (error == 0 && vp->v_type == VBLK) {
+			error = VOP_IOCTL(vp, DIOCCACHESYNC, (caddr_t)&force,
+			    FWRITE, p->p_ucred, p);
+			if (error == ENOTTY || error == EOPNOTSUPP)
+				error = 0;
+		}
+	}
+	vd->status = error;
 	vd->hdr.dstate = VIO_DESC_DONE;
 	vdsp_ack_desc(sc, vd);
 }

@@ -136,6 +136,21 @@ ENTRY(cpu_tlb_flush_all_asid)
 	ret
 END(cpu_tlb_flush_all_asid)
 
+/* CPU-private mappings: no broadcast, but retain the repeat-TLBI erratum. */
+ENTRY(cpu_tlb_flush_all_asid_local)
+	RETGUARD_SETUP(cpu_tlb_flush_all_asid_local, x15)
+	dsb	ishst
+	tlbi	vaale1, x0
+	dsb	ish
+	CODEPATCH_START
+	tlbi	vaale1, x0
+	dsb	ish
+	CODEPATCH_END(CPTAG_REPEAT_TLBI)
+	isb
+	RETGUARD_CHECK(cpu_tlb_flush_all_asid_local, x15)
+	ret
+END(cpu_tlb_flush_all_asid_local)
+
 ENTRY(cpu_tlb_flush_asid_all)
 	RETGUARD_SETUP(cpu_tlb_flush_asid_all, x15)
 	dsb	ishst

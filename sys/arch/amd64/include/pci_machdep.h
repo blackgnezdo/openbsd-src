@@ -106,7 +106,14 @@ void		pci_mcfg_init(bus_space_tag_t, bus_addr_t, int, int, int);
 pci_chipset_tag_t pci_lookup_segment(int, int);
 int		acpipci_domain_to_seg(int);
 
+#define __HAVE_PCI_INTR_MPSAFE
+#define pci_intr_mpsafe(pc, ih)		1
+#define pci_intr_mpsafe_affinity(pc, ih)	1
+
 #define __HAVE_PCI_MSIX
+
+#define pci_msix_table_unmap_size(t, h, s) \
+	_bus_space_unmap((t), (h), (s), NULL)
 
 int	pci_msix_table_map(pci_chipset_tag_t, pcitag_t,
 	    bus_space_tag_t, bus_space_handle_t *);

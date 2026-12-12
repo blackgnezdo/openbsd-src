@@ -67,12 +67,31 @@ DT_STATIC_PROBE3(uvm, free, "int", "void *", "size_t");
 DT_STATIC_PROBE3(uvm, pool_get, "void *", "void *", "int");
 DT_STATIC_PROBE2(uvm, pool_put, "void *", "void *");
 
+#ifdef UPC
+/* UPC scalar snapshots (timestamps and stacks are the deferred task's). */
+DT_STATIC_PROBE4(upc, write_submit, "dev_t", "uintptr_t", "uintptr_t",
+    "uintptr_t");
+DT_STATIC_PROBE5(upc, write_complete, "dev_t", "uintptr_t", "uintptr_t",
+    "uintptr_t", "int");
+DT_STATIC_PROBE5(upc, sync_flush, "dev_t", "uintptr_t", "uintptr_t",
+    "uintptr_t", "int");
+DT_STATIC_PROBE5(upc, budget_wait, "dev_t", "uintptr_t", "uintptr_t",
+    "uintptr_t", "uintptr_t");
+DT_STATIC_PROBE4(upc, reclaim, "dev_t", "uintptr_t", "uintptr_t",
+    "uintptr_t");
+DT_STATIC_PROBE5(upc, device, "dev_t", "uintptr_t", "uintptr_t",
+    "uintptr_t", "uintptr_t");
+DT_STATIC_PROBE1(upc, dropped, "unsigned long");
+#endif
+
+
+
 /*
  * VFS
  */
-DT_STATIC_PROBE3(vfs, bufcache_rel, "long", "int", "int64_t");
-DT_STATIC_PROBE3(vfs, bufcache_take, "long", "int", "int64_t");
-DT_STATIC_PROBE4(vfs, cleaner, "long", "int", "long", "long");
+DT_STATIC_PROBE2(vfs, bufcache_rel, "unsigned long", "int64_t");
+DT_STATIC_PROBE2(vfs, bufcache_take, "unsigned long", "int64_t");
+DT_STATIC_PROBE4(vfs, cleaner, "unsigned long", "int", "long", "long");
 
 #ifdef __amd64__
 /*
@@ -141,6 +160,17 @@ struct dt_probe *const dtps_static[] = {
 	&_DT_STATIC_P(uvm, free),
 	&_DT_STATIC_P(uvm, pool_get),
 	&_DT_STATIC_P(uvm, pool_put),
+#ifdef UPC
+	/* UPC */
+	&_DT_STATIC_P(upc, write_submit),
+	&_DT_STATIC_P(upc, write_complete),
+	&_DT_STATIC_P(upc, sync_flush),
+	&_DT_STATIC_P(upc, budget_wait),
+	&_DT_STATIC_P(upc, reclaim),
+	&_DT_STATIC_P(upc, device),
+	&_DT_STATIC_P(upc, dropped),
+#endif
+
 	/* VFS */
 	&_DT_STATIC_P(vfs, bufcache_rel),
 	&_DT_STATIC_P(vfs, bufcache_take),
@@ -216,7 +246,7 @@ dt_prov_static_hook(struct dt_provider *dtpv, ...)
 {
 	struct dt_probe *dtp;
 	struct dt_pcb *dp;
-	uintptr_t args[5];
+	uintptr_t args[5] = { 0 };
 	va_list ap;
 	int i;
 

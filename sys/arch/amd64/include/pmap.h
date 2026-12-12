@@ -509,6 +509,48 @@ kvtopte(vaddr_t va)
 #define pmap_unmap_direct(va)	PHYS_TO_VM_PAGE(PMAP_DIRECT_UNMAP(va))
 
 #define __HAVE_PMAP_DIRECT
+/*
+ * pmap_kenter_pa(), pmap_kremove() and pmap_update() may run without the
+ * kernel lock on a reserved kernel VA range. The caller keeps the pages
+ * stable, observes alias restrictions and excludes other users of the VA
+ * until remote invalidation completes. Do not hold a buffer cache or KVA
+ * mutex across these calls.
+ */
+#define __HAVE_PMAP_MPSAFE_KENTER
+
+/*
+ * Managed mappings in a reserved kernel VA range can be entered, protected and
+ * removed without the kernel lock. Object pages stay busy and private pages
+ * stay private until removal and TLB invalidation have finished. The kernel map
+ * controls VA allocation and page table growth. PV mutexes protect the lists.
+ * Kernel pmap statistics use atomic updates. The caller excludes other writers
+ * to the same PTE.
+ */
+#define __HAVE_PMAP_MPSAFE_MANAGED_KVA
+
+/*
+ * pmap_copy_page() and, with __HAVE_PMAP_DIRECT, direct mapping and unmapping
+ * can run without the kernel lock. The source must be busy and the caller must
+ * have exclusive access to the destination. A destination in the page cache
+ * must be busy, unwired and unmapped before the store. Other destinations must
+ * be reserved private pages. The port handles per-CPU slots, cache maintenance
+ * and aliasing. Direct mappings are still subject to alias restrictions. For a
+ * bounded read into resident private memory, holding the object lock through
+ * lookup and copy can instead stabilize the source. An anonymous source
+ * requires a read lock on the map and on each corresponding anon. The source
+ * must be resident and cannot be busy, fake or released. This path cannot
+ * allocate, sleep, fault, revoke mappings or retain the page after unlocking.
+ * Concurrent user writes can change the data. For a busy, unwired managed page,
+ * the object lock permits pmap_page_protect(pg, PROT_NONE) followed by
+ * pmap_clear_modify(pg) without the kernel lock. New mappings must be excluded
+ * until the page is ready for I/O. PV and pmap locks and the port's cache and
+ * TLB synchronization still apply.
+ */
+#define __HAVE_PMAP_MPSAFE_IO_COPY
+
+/* pmap_copy_pages keeps the complete nonfaulting copy at IPL_VM. */
+#define __HAVE_PMAP_MPSAFE_FRAME_CLAIM
+
 #define __HAVE_PMAP_MPSAFE_ENTER_COW
 
 #endif /* _KERNEL && !_LOCORE */

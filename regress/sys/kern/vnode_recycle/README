@@ -1,0 +1,26 @@
+This regression exercises an idle-recycle attempt inside an active vclean.
+It applies to kernels both with and without UPC.
+
+Run as root on a writable FFS mount that permits device nodes:
+
+    make
+    doas ./vnode_recycle /path/on/disposable/ffs
+
+The regress target uses VNODE_RECYCLE_DIR, defaulting to the object directory.
+The guest or test host must have /dev/ptm and PTY device nodes. The test
+allocates its own PTY, creates two aliases of that slave in a private
+directory, opens and unlinks one alias, then revokes the other. It never
+recreates or revokes the live console. Successful revoke must invalidate the
+held descriptor, and all test nodes and descriptors are then removed.
+
+Revoking the unlinked active vnode calls its UFS inactive callback. That
+callback tries to recycle it while the outer clean still owns VXLOCK and a
+temporary reference. An idle recycle must reject the active vnode before
+waiting for a clean or recycle owner. Testing the owner first waits on the
+caller's own clean and never returns.
+
+The parent owns no test-device descriptors and waits at most 30 seconds. On
+timeout it sends SIGKILL and reports the child PID and private directory,
+without waiting again or trying cleanup that could encounter the blocked
+vnode. A kernel with this bug can leave the child in an uninterruptible
+sleep; preserve that failure and reset the disposable test environment.

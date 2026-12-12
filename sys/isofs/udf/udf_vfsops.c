@@ -81,6 +81,12 @@ int udf_get_spartmap(struct umount *, struct part_map_spare *);
 int udf_get_mpartmap(struct umount *, struct part_map_meta *);
 int udf_mountfs(struct vnode *, struct mount *, uint32_t, struct proc *);
 
+static int
+udf_iopending(struct mount *mp)
+{
+	return (bio_device_iopending(VFSTOUDFFS(mp)->um_devvp));
+}
+
 const struct vfsops udf_vfsops = {
 	.vfs_mount	= udf_mount,
 	.vfs_start	= udf_start,
@@ -89,6 +95,7 @@ const struct vfsops udf_vfsops = {
 	.vfs_quotactl	= udf_quotactl,
 	.vfs_statfs	= udf_statfs,
 	.vfs_sync	= udf_sync,
+	.vfs_iopending	= udf_iopending,
 	.vfs_vget	= udf_vget,
 	.vfs_fhtovp	= udf_fhtovp,
 	.vfs_vptofh	= udf_vptofh,
@@ -125,7 +132,7 @@ udf_mount(struct mount *mp, const char *path, void *data,
 	int error;
 
 	if ((mp->mnt_flag & MNT_RDONLY) == 0) {
-		mp->mnt_flag |= MNT_RDONLY;
+		atomic_setbits_int(&mp->mnt_flag, MNT_RDONLY);
 #ifdef UDF_DEBUG
 		printf("udf_mount: enforcing read-only mode\n");
 #endif
@@ -252,7 +259,7 @@ udf_mountfs(struct vnode *devvp, struct mount *mp, uint32_t lb, struct proc *p)
 	mp->mnt_stat.f_fsid.val[0] = devvp->v_rdev;
 	mp->mnt_stat.f_fsid.val[1] = mp->mnt_vfc->vfc_typenum;
 	mp->mnt_stat.f_namemax = NAME_MAX;
-	mp->mnt_flag |= MNT_LOCAL;
+	atomic_setbits_int(&mp->mnt_flag, MNT_LOCAL);
 
 	ump->um_mountp = mp;
 	ump->um_dev = devvp->v_rdev;
@@ -432,7 +439,7 @@ bail:
 		hashfree(ump->um_hashtbl, UDF_HASHTBLSIZE, M_UDFMOUNT);
 		free(ump, M_UDFMOUNT, 0);
 		mp->mnt_data = NULL;
-		mp->mnt_flag &= ~MNT_LOCAL;
+		atomic_clearbits_int(&mp->mnt_flag, MNT_LOCAL);
 	}
 	if (devvp->v_specinfo)
 		devvp->v_specmountpoint = NULL;
@@ -480,7 +487,7 @@ udf_unmount(struct mount *mp, int mntflags, struct proc *p)
 	free(ump, M_UDFMOUNT, 0);
 
 	mp->mnt_data = NULL;
-	mp->mnt_flag &= ~MNT_LOCAL;
+	atomic_clearbits_int(&mp->mnt_flag, MNT_LOCAL);
 
 	return (0);
 }

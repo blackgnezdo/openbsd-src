@@ -62,12 +62,14 @@
 #include <sys/proc.h>
 #include <sys/malloc.h>
 #include <sys/mbuf.h>
+#include <sys/bus_dma.h>
 
 #if NKSTAT > 0
 #include <sys/kstat.h>
 #endif
 
 #include <uvm/uvm_extern.h>
+#include <uvm/uvm_page.h>
 
 #include <machine/bus.h>
 #include <machine/cpu.h>
@@ -125,6 +127,161 @@ bus_dma_init(void)
 	ks->ks_copy = bus_dma_kstat_copy;
 	kstat_install(ks);
 #endif
+}
+
+/*
+ * Test the native methods and any identity load wrappers used to reach them.
+ * Noncoherent devices still require cache maintenance and exclusive cache
+ * lines, including at the ends of a partial-page transfer.
+ */
+int
+arm64_dma_direct(bus_dma_tag_t t)
+{
+	if (t == NULL ||
+	    t->_dmamap_create != _dmamap_create ||
+	    t->_dmamap_destroy != _dmamap_destroy ||
+	    t->_dmamap_load != _dmamap_load ||
+	    t->_dmamap_load_mbuf != _dmamap_load_mbuf ||
+	    t->_dmamap_load_uio != _dmamap_load_uio ||
+	    t->_dmamap_unload != _dmamap_unload ||
+	    t->_dmamap_sync != _dmamap_sync ||
+	    t->_dmamem_alloc != _dmamem_alloc ||
+	    t->_dmamem_alloc_range != _dmamem_alloc_range ||
+	    t->_dmamem_free != _dmamem_free ||
+	    t->_dmamem_map != _dmamem_map ||
+	    t->_dmamem_unmap != _dmamem_unmap ||
+	    t->_dmamem_mmap != _dmamem_mmap)
+		return 0;
+
+	if (bus_dma_high_pages != 0)
+		return 0;
+
+	if (t->_dmamap_load_raw == _dmamap_load_raw &&
+	    t->_dmamap_load_buffer == _dmamap_load_buffer)
+		return 1;
+
+	return t->_dma_direct != NULL && t->_dma_direct(t);
+}
+
+int
+bus_dmatag_mpsafe(bus_dma_tag_t t, int flags)
+{
+	return t != NULL && (t->_flags & BUS_DMA_COHERENT) != 0 &&
+	    arm64_dma_direct(t);
+}
+
+int
+bus_dmamap_mpsafe(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return map != NULL && bus_dmatag_mpsafe(t, map->_dm_flags) &&
+	    map->_dm_pages == NULL && map->_dm_pgva == 0 &&
+	    map->_dm_npages == 0;
+}
+
+int
+bus_dmatag_nobounce(bus_dma_tag_t t, int flags)
+{
+	return bus_dmatag_mpsafe(t, flags) && bus_dma_high_pages == 0;
+}
+
+int
+bus_dmamap_nobounce(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return map != NULL && bus_dmatag_nobounce(t, map->_dm_flags) &&
+	    map->_dm_pages == NULL && map->_dm_pgva == 0 &&
+	    map->_dm_npages == 0;
+}
+
+int
+bus_dmamap_mpsafe_direct(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return bus_dmamap_mpsafe(t, map) && map->dm_mapsize != 0 &&
+	    map->dm_nsegs > 0 && map->_dm_nused == 0;
+}
+
+/*
+ * Only coherent identity loads can omit virtual addresses. Noncoherent sync
+ * needs mapped cache lines, and translating or bouncing tags need their own
+ * load metadata. The caller retains every page until POST sync and unload.
+ */
+int
+bus_dmamap_pages_supported(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return bus_dmamap_nobounce(t, map) && t->_dma_mask == 0 &&
+	    map->_dm_cookie == NULL;
+}
+
+int
+bus_dmamap_load_pages(bus_dma_tag_t t, bus_dmamap_t map,
+    struct vm_page *const *pages, int npages, size_t offset, size_t len,
+    int flags)
+{
+	bus_dma_segment_t *ds;
+	bus_addr_t pa, lastaddr = 0, bmask;
+	bus_size_t left, plen, sgsize, boundary;
+	int i, nsegs = 0;
+
+	if (!bus_dmamap_pages_supported(t, map))
+		return EOPNOTSUPP;
+
+	KASSERT(map->dm_nsegs == 0);
+	map->dm_mapsize = 0;
+	map->_dm_nused = 0;
+	boundary = map->_dm_boundary;
+	if (pages == NULL || npages < 1 || npages > MAXPHYS / PAGE_SIZE + 1 ||
+	    offset >= PAGE_SIZE || len == 0 || len > MAXPHYS ||
+	    howmany(offset + len, PAGE_SIZE) != npages ||
+	    len > map->_dm_size || map->_dm_maxsegsz < PAGE_SIZE ||
+	    map->_dm_segcnt < 1 || (boundary != 0 && !powerof2(boundary)))
+		return EINVAL;
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	left = len;
+	bmask = ~(boundary - 1);
+	for (i = 0; i < npages; i++) {
+		pa = VM_PAGE_TO_PHYS(pages[i]) + offset;
+		plen = MIN(PAGE_SIZE - offset, left);
+		offset = 0;
+		if (pa > dma_constraint.ucr_high ||
+		    plen - 1 > dma_constraint.ucr_high - pa ||
+		    pa > (bus_addr_t)-1 - plen)
+			return EINVAL;
+
+		while (plen != 0) {
+			sgsize = plen;
+			if (boundary != 0)
+				sgsize = MIN(sgsize,
+				    boundary - (pa & (boundary - 1)));
+			if (nsegs != 0 && pa == lastaddr &&
+			    map->dm_segs[nsegs - 1].ds_len <=
+			    map->_dm_maxsegsz - sgsize &&
+			    (boundary == 0 ||
+			    (map->dm_segs[nsegs - 1].ds_addr & bmask) ==
+			    (pa & bmask))) {
+				map->dm_segs[nsegs - 1].ds_len += sgsize;
+			} else {
+				if (nsegs == map->_dm_segcnt)
+					return EFBIG;
+				ds = &map->dm_segs[nsegs++];
+				ds->ds_addr = ds->_ds_paddr = pa;
+				ds->ds_len = sgsize;
+				ds->_ds_vaddr = (vaddr_t)-1;
+				ds->_ds_bounce_va = (vaddr_t)-1;
+			}
+			pa += sgsize;
+			lastaddr = pa;
+			plen -= sgsize;
+			left -= sgsize;
+		}
+	}
+
+	KASSERT(left == 0);
+	map->dm_mapsize = len;
+	map->dm_nsegs = nsegs;
+	return 0;
 }
 
 /*

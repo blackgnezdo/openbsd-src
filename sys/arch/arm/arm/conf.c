@@ -163,17 +163,17 @@ struct bdevsw bdevsw[] = {
 	bdev_notdef(),			/* 13: */
 	bdev_notdef(),			/* 14: */
 	bdev_notdef(),			/* 15: */
-	bdev_disk_init(NWD,wd),		/* 16: Internal IDE disk */
+	bdev_disk_bio(NWD,wd),		/* 16: Internal IDE disk */
 	bdev_notdef(),			/* 17: */
 	bdev_disk_init(NRD,rd),		/* 18: memory disk */
-	bdev_disk_init(NVND,vnd),	/* 19: vnode disk driver */
+	bdev_disk_bio(NVND,vnd),	/* 19: vnode disk driver */
 	bdev_notdef(),			/* 20: */
  	bdev_notdef(),			/* 21: was: concatenated disk driver */
 	bdev_notdef(),			/* 22: */
 	bdev_notdef(),			/* 23: */
-	bdev_disk_init(NSD,sd),		/* 24: SCSI disk */
+	bdev_disk_bio(NSD,sd),		/* 24: SCSI disk */
 	bdev_notdef(),			/* 25: was: SCSI tape */
-	bdev_disk_init(NCD,cd),		/* 26: SCSI cdrom */
+	bdev_disk_bio(NCD,cd),		/* 26: SCSI cdrom */
 	bdev_notdef(),			/* 27: */
 	bdev_notdef(),			/* 28: */
 	bdev_notdef(),			/* 29: */

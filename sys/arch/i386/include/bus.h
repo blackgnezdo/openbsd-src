@@ -66,6 +66,9 @@
 #ifndef _MACHINE_BUS_H_
 #define _MACHINE_BUS_H_
 
+#define __HAVE_BUS_DMAMAP_LOAD_PAGES
+
+#include <sys/mpstorage.h>
 #include <sys/mutex.h>
 #include <sys/tree.h>
 
@@ -530,6 +533,11 @@ extern const struct i386_bus_space_ops i386_bus_space_mem_ops;
 #define	BUS_DMA_ZERO		0x1000	/* dmamem_alloc return zeroed mem */
 #define	BUS_DMA_64BIT		0x2000	/* device handles 64bit dva */
 
+#ifdef MPSTORAGE_IO
+#define __HAVE_BUS_DMATAG_MPSAFE
+#define BUS_DMA_MPSAFE		0x4000	/* load a wired kernel buffer */
+#endif
+
 /* Forwards needed by prototypes below. */
 struct mbuf;
 struct proc;
@@ -650,6 +658,9 @@ struct bus_dmamap {
 	/*
 	 * PRIVATE MEMBERS: not for use by machine-independent code.
 	 */
+#ifdef MPSTORAGE_IO
+	bus_dma_tag_t	_dm_tag;	/* [I] eligible direct DMA tag */
+#endif
 	bus_size_t	_dm_size;	/* largest DMA transfer mappable */
 	int		_dm_segcnt;	/* number of segs this map can map */
 	bus_size_t	_dm_maxsegsz;	/* largest possible segment */

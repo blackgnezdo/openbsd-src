@@ -26,6 +26,8 @@
  *
  */
 
+#include <sys/mpstorage.h>
+
 typedef struct machine_pci_chipset *pci_chipset_tag_t;
 typedef uint64_t pcitag_t;
 
@@ -79,6 +81,10 @@ struct machine_pci_chipset {
 			    int, struct cpu_info *, int (*)(void *), void *,
 			    char *);
 	void		(*pc_intr_disestablish)(void *, void *);
+#ifdef MPSTORAGE_IO
+	int		pc_intr_node;	/* [I] interrupt-map node */
+	int		pc_msi_fdt;	/* [I] MSI routed through FDT */
+#endif
 };
 
 /*
@@ -131,6 +137,15 @@ int	_pci_intr_map_msi(struct pci_attach_args *, pci_intr_handle_t *);
 int	_pci_intr_map_msivec(struct pci_attach_args *, int,
 	    pci_intr_handle_t *);
 int	_pci_intr_map_msix(struct pci_attach_args *, int, pci_intr_handle_t *);
+
+#define __HAVE_PCI_INTR_MPSAFE
+#ifdef MPSTORAGE_IO
+#define __HAVE_PCI_INTR_MPSAFE_FDT
+int	pci_intr_mpsafe(pci_chipset_tag_t, pci_intr_handle_t);
+#else
+#define pci_intr_mpsafe(pc, ih)	0
+#endif
+#define pci_intr_mpsafe_affinity(pc, ih)	0
 
 #define __HAVE_PCI_MSIX
 

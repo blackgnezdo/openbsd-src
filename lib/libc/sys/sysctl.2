@@ -2159,6 +2159,7 @@ Some filesystems may contain settings.
 .It Dv FFS_DIRHASH_DIRSIZE Ta "integer" Ta "yes"
 .It Dv FFS_DIRHASH_MAXMEM Ta "integer" Ta "yes"
 .It Dv FFS_DIRHASH_MEM Ta "integer" Ta "no"
+.It Dv FFS_FSYNC_FLUSH Ta "integer" Ta "yes"
 .It Dv FFS_MAX_SOFTDEPS Ta "integer" Ta "yes"
 .It Dv FFS_SD_BLK_LIMIT_HIT Ta "integer" Ta "yes"
 .It Dv FFS_SD_BLK_LIMIT_PUSH Ta "integer" Ta "yes"
@@ -2180,6 +2181,11 @@ The maximum amount of memory, in bytes, to be used for storing directory
 hashes.
 .It Dv FFS_DIRHASH_MEM Pq Va vfs.ffs.dirhash_mem
 The amount of memory currently used by all directory hashes.
+.It Dv FFS_FSYNC_FLUSH Pq Va vfs.ffs.fsync_flush
+On kernels built with option UPC, setting this to 1 requests a device
+cache flush after synchronous FFS I/O on eligible providers.
+A failed cache flush is reported to the caller.
+The default is 0.
 .It Dv FFS_MAX_SOFTDEPS Pq Va vfs.ffs.max_softdeps
 Maximum structures before slowdowns.
 .It Dv FFS_SD_BLK_LIMIT_HIT Pq Va vfs.ffs.sd_blk_limit_hit
@@ -2210,12 +2216,18 @@ Number of worklist cleanups.
 .It Sy "Third level name" Ta Sy "Type" Ta Sy "Changeable"
 .It Dv NFS_NFSSTATS Ta "struct nfsstats" Ta "yes"
 .It Dv NFS_NIOTHREADS Ta "int" Ta "yes"
+.It Dv NFS_UPCENABLE Ta "int" Ta "yes"
 .El
 .Bl -tag -width Ds
 .It Dv NFS_NIOTHREADS Pq Va vfs.nfs.iothreads
 The number of I/O kernel threads for NFS clients.
 The default is 4;
 the maximum is 20.
+.It Dv NFS_UPCENABLE Pq Va vfs.nfs.upcenable
+On kernels with the UPC option, use the page cache for new NFS mounts.
+The default is 1.
+Setting this value to 0 selects the buffer cache for new mounts.
+Existing mounts keep their original setting.
 .El
 .It FUSE
 .Bl -column "FUSEFS_POOL_NBPAGES" "Type" "Changeable" -offset indent
@@ -2260,8 +2272,21 @@ privileges may change the value.
 .El
 .Bl -tag -width "123456"
 .It Dv VM_ANONMIN Pq Va vm.anonmin
-Percentage of physical memory available for
-pages which contain anonymous mapping.
+With kernel option
+.Dv UPC ,
+the percentage of managed physical memory below which resident anonymous
+pages are reclaimed after pages of the other classes.
+Kernel anonymous objects are excluded.
+The default with
+.Dv UPC
+is 10.
+Without this option, the three minima default to zero and the page
+daemon does not use them to select pages.
+These minima are preferences, not permanent reservations:
+if a complete preferred scan cannot meet the target,
+a bounded scan may reclaim protected classes too.
+Each minimum must be nonnegative, and the three minima must sum to
+at most 95.
 .It Dv VM_LOADAVG Pq Va vm.loadavg
 Return the load average history.
 The returned data consists of a
@@ -2320,11 +2345,17 @@ The number of bytes allocated for each kernel stack.
 .It Dv VM_UVMEXP Pq Va vm.uvmexp
 Contains statistics about the UVM memory management system.
 .It Dv VM_VNODEMIN Pq Va vm.vnodemin
-Percentage of physical memory available for
-pages which contain cached file data.
+Percentage of managed physical memory below which resident file data,
+excluding executable text, is reclaimed after pages of the other classes.
+The default with
+.Dv UPC
+is 10.
 .It Dv VM_VTEXTMIN Pq Va vm.vtextmin
-Percentage of physical memory available for
-pages which contain cached executable data.
+Percentage of managed physical memory below which resident executable
+file pages are reclaimed after pages of the other classes.
+The default with
+.Dv UPC
+is 5.
 .El
 .Sh RETURN VALUES
 If the call to

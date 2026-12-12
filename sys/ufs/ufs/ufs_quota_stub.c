@@ -16,6 +16,24 @@
 #ifndef QUOTA
 
 int
+ufs_quota_inode_reserve(struct inode *pip, uid_t uid, gid_t gid,
+    struct ucred *cred, struct ufs_quota_reservation *qr)
+{
+	memset(qr, 0, sizeof(*qr));
+	return (0);
+}
+
+void
+ufs_quota_inode_attach(struct inode *ip, struct ufs_quota_reservation *qr)
+{
+}
+
+void
+ufs_quota_inode_cancel(struct inode *pip, struct ufs_quota_reservation *qr)
+{
+}
+
+int
 getinoquota(struct inode *ip) {
 	return (0);
 }

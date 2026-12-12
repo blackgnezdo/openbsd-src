@@ -16,6 +16,9 @@ maxusers	80			# estimated number of users
 option		SUN4US
 option		SUN4V
 
+# Test ordered TSB fills and synchronous remote TLB demaps.
+#option		PMAP_TLB_SYNC
+
 option		PCIVERBOSE
 option		USER_PCICONF		# user-space PCI configuration
 option		APERTURE

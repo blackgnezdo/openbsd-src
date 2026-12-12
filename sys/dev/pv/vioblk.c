@@ -59,6 +59,9 @@
 #include <scsi/scsi_all.h>
 #include <scsi/scsi_disk.h>
 #include <scsi/scsiconf.h>
+#ifdef MPSTORAGE
+#include <dev/pv/vioxfer.h>
+#endif
 
 #define VIOBLK_DONE	-1
 
@@ -118,6 +121,11 @@ struct vioblk_softc {
 	uint32_t		 sc_queued;
 
 	uint64_t		 sc_capacity;
+	/* [I] maximum data segment size */
+	uint32_t		 sc_maxseg;
+#ifdef MPSTORAGE
+	struct vioxfer		 sc_mp;		/* see struct vioxfer */
+#endif
 };
 
 int	vioblk_match(struct device *, void *, void *);
@@ -137,6 +145,16 @@ void	vioblk_scsi_inq(struct scsi_xfer *);
 void	vioblk_scsi_capacity(struct scsi_xfer *);
 void	vioblk_scsi_capacity16(struct scsi_xfer *);
 void	vioblk_scsi_done(struct scsi_xfer *, int);
+
+#ifdef MPSTORAGE
+static int	vioblk_mp_intr(struct virtqueue *);
+static void	vioblk_result(struct scsi_xfer *, int);
+static int	vioblk_check(struct vioxfer *);
+static int	vioblk_cmd(struct scsi_xfer *, uint64_t);
+static int	vioblk_dump(struct scsi_link *, uint64_t, caddr_t, size_t,
+		    uint32_t);
+static struct scsi_xfer *vioblk_xfer(void *, void *);
+#endif
 
 const struct cfattach vioblk_ca = {
 	sizeof(struct vioblk_softc),
@@ -187,6 +205,7 @@ vioblk_attach(struct device *parent, struct device *self, void *aux)
         if (virtio_negotiate_features(vsc, vioblk_feature_names) != 0)
 		goto err;
 
+	sc->sc_maxseg = MAXPHYS;
 	if (virtio_has_feature(vsc, VIRTIO_BLK_F_SIZE_MAX)) {
 		uint32_t size_max = virtio_read_device_config_4(vsc,
 		    VIRTIO_BLK_CONFIG_SIZE_MAX);
@@ -194,6 +213,7 @@ vioblk_attach(struct device *parent, struct device *self, void *aux)
 			printf("\nMax segment size %u too low\n", size_max);
 			goto err;
 		}
+		sc->sc_maxseg = MIN(size_max, MAXPHYS);
 	}
 
 	if (virtio_has_feature(vsc, VIRTIO_BLK_F_SEG_MAX)) {
@@ -230,6 +250,9 @@ vioblk_attach(struct device *parent, struct device *self, void *aux)
 	SLIST_INIT(&sc->sc_freelist);
 	mtx_init(&sc->sc_vr_mtx, IPL_BIO);
 	scsi_iopool_init(&sc->sc_iopool, sc, vioblk_req_get, vioblk_req_put);
+#ifdef UPC
+	SET(sc->sc_iopool.flags, SCSI_IOPOOL_WB_OPENINGS);
+#endif
 
 	sc->sc_nreqs = vioblk_alloc_reqs(sc, qsize);
 	if (sc->sc_nreqs == 0) {
@@ -239,12 +262,56 @@ vioblk_attach(struct device *parent, struct device *self, void *aux)
 	DNPRINTF(1, "%s: qsize: %d\n", __func__, qsize);
 	printf("\n");
 
+#ifdef MPSTORAGE
+	if (vioxfer_alloc(&sc->sc_mp, &sc->sc_vq[0], sc->sc_nreqs)) {
+		for (int i = 0; i < sc->sc_nreqs; i++) {
+			struct virtio_blk_req *vr = &sc->sc_reqs[i];
+			struct vioxfer_req *sr = &sc->sc_mp.vs_reqs[i];
+
+			sr->sr_io = vr;
+			sr->sr_slot = vr->vr_qe_index;
+			sr->sr_control = vr->vr_cmdsts;
+			sr->sr_data = vr->vr_payload;
+		}
+	}
+	sc->sc_mp.vs_dumpmax = sc->sc_maxseg;
+	vioxfer_init(&sc->sc_mp, &sc->sc_vq[0]);
+	if (virtio_attach_prepare(vsc, va, sc->sc_mp.vs_vq != NULL) != 0)
+		goto err;
+	if (!virtio_intr_mpsafe(vsc))
+		vioxfer_destroy(&sc->sc_mp);
+	if (sc->sc_mp.vs_vq != NULL) {
+		KASSERT(SLIST_FIRST(&sc->sc_freelist) ==
+		    &sc->sc_reqs[sc->sc_nreqs - 1]);
+		SLIST_REMOVE_HEAD(&sc->sc_freelist, vr_list);
+		sc->sc_mp.vs_cmdlen = sizeof(sc->sc_reqs[0].vr_hdr);
+		sc->sc_mp.vs_resoff = offsetof(struct virtio_blk_req, vr_status);
+		sc->sc_mp.vs_reslen = sizeof(sc->sc_reqs[0].vr_status);
+		sc->sc_mp.vs_result = vioblk_result;
+		sc->sc_mp.vs_check = vioblk_check;
+		sc->sc_mp.vs_cmd = vioblk_cmd;
+		sc->sc_mp.vs_status_last = 1;
+		sc->sc_vq[0].vq_intr = vioblk_mp_intr;
+		virtio_start_vq_intr(vsc, &sc->sc_vq[0]);
+		vsc->sc_ipl |= IPL_MPSAFE;
+		sc->sc_iopool.flags |= SCSI_IOPOOL_MPSAFE |
+		    SCSI_IOPOOL_MPSAFE_SUBMIT | SCSI_IOPOOL_MAPPED_BIO |
+		    SCSI_IOPOOL_LEAF;
+		sc->sc_iopool.io_xs = vioblk_xfer;
+		sc->sc_iopool.io_dump = vioblk_dump;
+	}
+#endif
+
 	saa.saa_adapter = &vioblk_switch;
 	saa.saa_adapter_softc = self;
 	saa.saa_adapter_buswidth = 1;
 	saa.saa_luns = 1;
 	saa.saa_adapter_target = SDEV_NO_ADAPTER_TARGET;
 	saa.saa_openings = sc->sc_nreqs;
+#ifdef MPSTORAGE
+	if (sc->sc_mp.vs_vq != NULL)
+		saa.saa_openings--;
+#endif
 	saa.saa_pool = &sc->sc_iopool;
 	if (virtio_has_feature(vsc, VIRTIO_BLK_F_RO))
 		saa.saa_flags = SDEV_READONLY;
@@ -259,6 +326,9 @@ vioblk_attach(struct device *parent, struct device *self, void *aux)
 	return;
 
 err:
+#ifdef MPSTORAGE
+	vioxfer_destroy(&sc->sc_mp);
+#endif
 	vsc->sc_child = VIRTIO_CHILD_ERROR;
 	return;
 }
@@ -393,6 +463,13 @@ vioblk_reset(struct vioblk_softc *sc)
 	}
 }
 
+static int
+vioblk_isread(struct scsi_xfer *xs)
+{
+	return xs->cmd.opcode == READ_COMMAND || xs->cmd.opcode == READ_10 ||
+	    xs->cmd.opcode == READ_12 || xs->cmd.opcode == READ_16;
+}
+
 void
 vioblk_scsi_cmd(struct scsi_xfer *xs)
 {
@@ -415,19 +492,22 @@ vioblk_scsi_cmd(struct scsi_xfer *xs)
 	case READ_10:
 	case READ_12:
 	case READ_16:
-		operation = VIRTIO_BLK_T_IN;
-		isread = 1;
-		break;
 	case WRITE_COMMAND:
 	case WRITE_10:
 	case WRITE_12:
 	case WRITE_16:
-		operation = VIRTIO_BLK_T_OUT;
-		isread = 0;
+		isread = vioblk_isread(xs);
+		operation = isread ? VIRTIO_BLK_T_IN : VIRTIO_BLK_T_OUT;
 		break;
 
 	case SYNCHRONIZE_CACHE:
+#ifdef MPSTORAGE
+		if (sc->sc_mp.vs_vq != NULL ?
+		    !(sc->sc_mp.vs_features & VIRTIO_BLK_F_FLUSH) :
+		    !virtio_has_feature(vsc, VIRTIO_BLK_F_FLUSH)) {
+#else
 		if (!virtio_has_feature(vsc, VIRTIO_BLK_F_FLUSH)) {
+#endif
 			vioblk_scsi_done(xs, XS_NOERROR);
 			return;
 		}
@@ -481,6 +561,23 @@ vioblk_scsi_cmd(struct scsi_xfer *xs)
 		sector_count = _4btol(rw16->length);
 	}
 
+#ifdef MPSTORAGE
+	if (sc->sc_mp.vs_vq != NULL) {
+		vr = xs->io;
+		len = operation == VIRTIO_BLK_T_FLUSH ? 0 :
+		    MIN((uint64_t)xs->datalen,
+		    (uint64_t)sector_count * VIRTIO_BLK_SECTOR_SIZE);
+		if (len && (xs->flags & (SCSI_DATA_IN | SCSI_DATA_OUT)) !=
+		    (isread ? SCSI_DATA_IN : SCSI_DATA_OUT)) {
+			xs->resid = xs->datalen;
+			vioblk_scsi_done(xs, XS_DRIVER_STUFFUP);
+			return;
+		}
+		vioxfer_start(&sc->sc_mp, &sc->sc_mp.vs_reqs[vr - sc->sc_reqs],
+		    xs, lba, len);
+		return;
+	}
+#endif
 	s = splbio();
 	vr = xs->io;
 	slot = vr->vr_qe_index;
@@ -712,7 +809,7 @@ vioblk_alloc_reqs(struct vioblk_softc *sc, int qsize)
 			goto err_reqs;
 		}
 		r = bus_dmamap_create(sc->sc_virtio->sc_dmat, MAXPHYS,
-		    SEG_MAX, MAXPHYS, 0,
+		    SEG_MAX, sc->sc_maxseg, 0,
 		    BUS_DMA_NOWAIT | BUS_DMA_ALLOCNOW | BUS_DMA_64BIT,
 		    &vr->vr_payload);
 		if (r != 0) {
@@ -745,3 +842,73 @@ err_dmamem_alloc:
 err_none:
 	return 0;
 }
+
+#ifdef MPSTORAGE
+static int
+vioblk_mp_intr(struct virtqueue *vq)
+{
+	struct vioblk_softc *sc = (struct vioblk_softc *)vq->vq_owner->sc_child;
+
+	return vioxfer_intr(&sc->sc_mp);
+}
+
+static struct scsi_xfer *
+vioblk_xfer(void *cookie, void *io)
+{
+	struct vioblk_softc *sc = cookie;
+	struct virtio_blk_req *vr = io;
+
+	return &sc->sc_mp.vs_reqs[vr - sc->sc_reqs].sr_xfer;
+}
+
+static void
+vioblk_result(struct scsi_xfer *xs, int len)
+{
+	struct virtio_blk_req *vr = xs->io;
+
+	if (vr->vr_status == VIRTIO_BLK_S_OK) {
+		xs->error = XS_NOERROR;
+		xs->resid = xs->datalen - len;
+	} else {
+		xs->error = XS_DRIVER_STUFFUP;
+		xs->resid = xs->datalen;
+	}
+}
+
+/* The data maps and the dump descriptor retain their original size limit. */
+static int
+vioblk_check(struct vioxfer *st)
+{
+	struct virtio_softc *vsc = st->vs_vq->vq_owner;
+
+	return !virtio_has_feature(vsc, VIRTIO_BLK_F_SIZE_MAX) ||
+	    virtio_read_device_config_4(vsc, VIRTIO_BLK_CONFIG_SIZE_MAX) >=
+	    st->vs_dumpmax;
+}
+
+static int
+vioblk_cmd(struct scsi_xfer *xs, uint64_t lba)
+{
+	struct virtio_blk_req *vr = xs->io;
+
+	if (xs->cmd.opcode == SYNCHRONIZE_CACHE)
+		vr->vr_hdr.type = VIRTIO_BLK_T_FLUSH;
+	else if (vioblk_isread(xs))
+		vr->vr_hdr.type = VIRTIO_BLK_T_IN;
+	else
+		vr->vr_hdr.type = VIRTIO_BLK_T_OUT;
+	vr->vr_hdr.ioprio = 0;
+	vr->vr_hdr.sector = xs->cmd.opcode == SYNCHRONIZE_CACHE ? 0 : lba;
+	vr->vr_status = 0xff;
+	return 0;
+}
+
+static int
+vioblk_dump(struct scsi_link *link, uint64_t lba, caddr_t data, size_t size,
+    uint32_t secsize)
+{
+	struct vioblk_softc *sc = link->bus->sb_adapter_softc;
+
+	return vioxfer_dump(&sc->sc_mp, link, lba, data, size, secsize);
+}
+#endif

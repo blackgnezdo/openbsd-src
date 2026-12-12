@@ -42,6 +42,7 @@
 #include <sys/vnode.h>
 #include <sys/socket.h>
 #include <sys/mount.h>
+#include <sys/rwlock.h>
 #include <sys/buf.h>
 #include <sys/disk.h>
 #include <sys/mbuf.h>
@@ -67,6 +68,8 @@
 int ext2fs_sbupdate(struct ufsmount *, int);
 static int	e2fs_sbcheck(struct ext2fs *, int);
 
+static int	ext2fs_fhget(struct mount *, ino_t, struct vnode **);
+
 const struct vfsops ext2fs_vfsops = {
 	.vfs_mount	= ext2fs_mount,
 	.vfs_start	= ufs_start,
@@ -75,7 +78,9 @@ const struct vfsops ext2fs_vfsops = {
 	.vfs_quotactl	= ufs_quotactl,
 	.vfs_statfs	= ext2fs_statfs,
 	.vfs_sync	= ext2fs_sync,
+	.vfs_iopending	= ufs_iopending,
 	.vfs_vget	= ext2fs_vget,
+	.vfs_fhget	= ext2fs_fhget,
 	.vfs_fhtovp	= ext2fs_fhtovp,
 	.vfs_vptofh	= ext2fs_vptofh,
 	.vfs_init	= ext2fs_init,
@@ -129,7 +134,7 @@ ext2fs_mountroot(void)
 		return (error);
 	}
 
-	TAILQ_INSERT_TAIL(&mountlist, mp, mnt_list);
+	vfs_mount_insert(mp);
 	ump = VFSTOUFS(mp);
 	fs = ump->um_e2fs;
 	memset(fs->e2fs_fsmnt, 0, sizeof(fs->e2fs_fsmnt));
@@ -139,7 +144,8 @@ ext2fs_mountroot(void)
 		strlcpy(fs->e2fs.e2fs_fsmnt, mp->mnt_stat.f_mntonname,
 		    sizeof(fs->e2fs.e2fs_fsmnt));
 	}
-	(void)ext2fs_statfs(mp, &mp->mnt_stat, p);
+	(void)vfs_statfs_refresh(mp, p);
+	vfs_mount_read_publish(mp);
 	vfs_unbusy(mp);
 	inittodr(fs->e2fs.e2fs_wtime);
 	return (0);
@@ -251,12 +257,14 @@ ext2fs_mount(struct mount *mp, const char *path, void *data,
 		strlcpy(fs->e2fs.e2fs_fsmnt, mp->mnt_stat.f_mntonname,
 		    sizeof(fs->e2fs.e2fs_fsmnt));
 	}
+	mtx_enter(&mp->mnt_mtx);
 	memcpy(mp->mnt_stat.f_mntonname, fs->e2fs_fsmnt, MNAMELEN);
 	memset(mp->mnt_stat.f_mntfromname, 0, MNAMELEN);
 	strlcpy(mp->mnt_stat.f_mntfromname, fname, MNAMELEN);
 	memset(mp->mnt_stat.f_mntfromspec, 0, MNAMELEN);
 	strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 	memcpy(&mp->mnt_stat.mount_info.ufs_args, args, sizeof(*args));
+	mtx_leave(&mp->mnt_mtx);
 
 	if (fs->e2fs_fmod != 0) {	/* XXX */
 		fs->e2fs_fmod = 0;
@@ -554,8 +562,14 @@ ext2fs_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p)
 	mp->mnt_stat.f_fsid.val[0] = (long)dev;
 	mp->mnt_stat.f_fsid.val[1] = mp->mnt_vfc->vfc_typenum;
 	mp->mnt_stat.f_namemax = MAXNAMLEN;
-	mp->mnt_flag |= MNT_LOCAL;
+	atomic_setbits_int(&mp->mnt_flag, MNT_LOCAL);
 	ump->um_mountp = mp;
+	rw_init(&ump->um_rename, "ufsrename");
+	for (int n = 0; n < UFS_RENAME_NAMES; n++)
+		rw_init(&ump->um_names[n], "ufsname");
+#ifdef QUOTA
+	rw_init(&ump->um_quotactllock, "quotactl");
+#endif
 	ump->um_dev = dev;
 	ump->um_devvp = devvp;
 	ump->um_nindir = NINDIR(ump->um_e2fs);
@@ -616,7 +630,7 @@ ext2fs_unmount(struct mount *mp, int mntflags, struct proc *p)
 	free(fs, M_UFSMNT, sizeof *fs);
 	free(ump, M_UFSMNT, sizeof *ump);
 	mp->mnt_data = NULL;
-	mp->mnt_flag &= ~MNT_LOCAL;
+	atomic_clearbits_int(&mp->mnt_flag, MNT_LOCAL);
 	return (0);
 }
 
@@ -718,8 +732,9 @@ ext2fs_sync_vnode(struct vnode *vp, void *args)
 		nlink0 = 1;
 
 	s = splbio();
-	if ((ip->i_flag & (IN_ACCESS | IN_CHANGE | IN_MODIFIED | IN_UPDATE)) == 0 &&
-	    LIST_EMPTY(&vp->v_dirtyblkhd)) {
+	if ((UFS_INODE_FLAGS(ip) &
+	    (IN_ACCESS | IN_CHANGE | IN_MODIFIED | IN_UPDATE)) == 0 &&
+	    buf_vlist_empty(vp, BUF_VLIST_DIRTY)) {
 		skip = 1;
 	}
 	splx(s);
@@ -824,8 +839,8 @@ ext2fs_sync(struct mount *mp, int waitfor, int stall,
  * return the inode locked.  Detection and handling of mount points must be
  * done by the calling routine.
  */
-int
-ext2fs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
+static int
+ext2fs_vget_held(struct mount *mp, ino_t ino, struct vnode **vpp, int fh)
 {
 	struct m_ext2fs *fs;
 	struct inode *ip;
@@ -844,7 +859,7 @@ ext2fs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
 	dev = ump->um_dev;
 
  retry:
-	if ((*vpp = ufs_ihashget(dev, ino)) != NULL)
+	if ((*vpp = ufs_ihashget(mp, dev, ino, fh)) != NULL)
 		return (0);
 
 	/* Allocate a new vnode/inode. */
@@ -947,11 +962,57 @@ ext2fs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
 			ext2gennumber = gettime();
 		ip->i_e2fs_gen = ext2gennumber;
 		if ((vp->v_mount->mnt_flag & MNT_RDONLY) == 0)
-			ip->i_flag |= IN_MODIFIED;
+			UFS_INODE_SET(ip, IN_MODIFIED);
 	}
 
 	*vpp = vp;
 	return (0);
+}
+
+/*
+ * Hold the mount busy before reading ump, fs or dev. Keep it busy across the
+ * hash lookup, allocation and disk read. A thread that already holds the
+ * mount write lock must not acquire it recursively. Bootstrap and panic
+ * paths use the kernel lock.
+ */
+static int
+ext2fs_vget_impl(struct mount *mp, ino_t ino, struct vnode **vpp, int fh)
+{
+	int busy = 0, error;
+
+	KERNEL_ASSERT_LOCKED();
+
+	*vpp = NULL;
+	if (!cold && panicstr == NULL && !rw_write_held(&mp->mnt_lock)) {
+		error = vfs_busy(mp, VB_READ|VB_NOWAIT|VB_DUPOK);
+		if (error != 0)
+			return (EBUSY);
+		busy = 1;
+	}
+	error = ext2fs_vget_held(mp, ino, vpp, fh);
+	if (busy)
+		vfs_unbusy(mp);
+	return (error);
+}
+
+int
+ext2fs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
+{
+	return ext2fs_vget_impl(mp, ino, vpp, 0);
+}
+
+static int
+ext2fs_fhget(struct mount *mp, ino_t ino, struct vnode **vpp)
+{
+	int error;
+
+	error = ext2fs_vget_impl(mp, ino, vpp, 1);
+	if (error == 0 && VTOI(*vpp)->i_e2fs_nlink <= 0) {
+		vput(*vpp);
+		*vpp = NULL;
+		return ESTALE;
+	}
+	return error;
 }
 
 /*
@@ -979,7 +1040,7 @@ ext2fs_fhtovp(struct mount *mp, struct fid *fhp, struct vnode **vpp)
 	    ufhp->ufid_ino > fs->e2fs_ncg * fs->e2fs.e2fs_ipg)
 		return (ESTALE);
 
-	if ((error = VFS_VGET(mp, ufhp->ufid_ino, &nvp)) != 0) {
+	if ((error = ext2fs_fhget(mp, ufhp->ufid_ino, &nvp)) != 0) {
 		*vpp = NULL;
 		return (error);
 	}

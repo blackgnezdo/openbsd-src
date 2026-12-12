@@ -48,7 +48,7 @@ pckbc0		at isa?				# Yeeloong only
 pckbd*		at pckbc?			# Yeeloong only
 wskbd*		at pckbd? mux 1			# Yeeloong only
 com0		at isa? port 0x2f8 irq 3	# Fuloong 2F only
-com1		at isa? port 0x3f8 irq 3	# Fuloong 2E only
+com1		at isa? port 0x3f8 irq 4	# Fuloong 2E only
 pciide*		at pci?
 wd*		at pciide? flags 0x0000
 sisfb*		at pci?				# Lynloong/Fuloong 2F only

@@ -82,6 +82,43 @@ struct pci_softc;
 #include <machine/pci_machdep.h>
 #endif
 
+#ifndef pci_msix_table_unmap_size
+#define pci_msix_table_unmap_size(t, h, s) bus_space_unmap((t), (h), (s))
+#endif
+
+#ifndef IPL_STORAGE
+#define IPL_STORAGE	0
+#endif
+
+/*
+ * A true interrupt query permits an MP-safe storage handler on that route
+ * to run without the kernel lock on the primary CPU. Establish the handler
+ * at IPL_BIO | IPL_MPSAFE.
+ *
+ * Query pci_intr_mpsafe() after a successful pci_intr_map*() call. PCI
+ * establishment must also pass IPL_STORAGE. The port may use it to check
+ * the source selected during establishment.
+ *
+ * pci_intr_mpsafe_affinity() additionally permits requesting other CPUs
+ * with pci_intr_establish_cpu(). Without it, use the primary CPU or the
+ * default pci_intr_establish(). Query each mapped queue vector separately.
+ *
+ * fdt_intr_mpsafe(node, idx) asks the same question for an FDT interrupt.
+ * Query it before establishment and establish the same node and index on
+ * the primary CPU. A transport reports the result to its child only after
+ * establishment succeeds.
+ *
+ * These queries describe the interrupt route. The driver must synchronize
+ * its own state and check DMA capabilities separately. A true result does
+ * not reserve a source or guarantee that establishment will succeed.
+ * Callers must handle establishment failure. Ports return false for routes
+ * they cannot qualify.
+ */
+#ifndef __HAVE_PCI_INTR_MPSAFE
+#define pci_intr_mpsafe(pc, ih)		0
+#define pci_intr_mpsafe_affinity(pc, ih)	0
+#endif
+
 /*
  * PCI bus attach arguments.
  */

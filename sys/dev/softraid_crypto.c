@@ -28,6 +28,7 @@
 #include <sys/malloc.h>
 #include <sys/pool.h>
 #include <sys/kernel.h>
+#include <sys/lock.h>
 #include <sys/disk.h>
 #include <sys/rwlock.h>
 #include <sys/queue.h>
@@ -88,6 +89,20 @@ int		sr_crypto_meta_opt_handler_internal(struct sr_discipline *,
 int		sr_crypto_meta_opt_handler(struct sr_discipline *,
 		    struct sr_meta_opt_hdr *);
 int		sr_crypto_rw(struct sr_workunit *);
+int		sr_crypto_rw_internal(struct sr_workunit *, struct sr_crypto *,
+		    int (*)(struct sr_workunit *, struct sr_crypto_wu *));
+static int	sr_crypto_transform(struct sr_workunit *, struct sr_crypto *,
+		    int);
+#ifdef MPSTORAGE
+static int	sr_crypto_taskq_init(void);
+static void	sr_crypto_queue(struct sr_workunit *, struct sr_crypto *, int,
+		    int (*)(struct sr_workunit *, struct sr_crypto_wu *));
+static void	sr_crypto_task(void *);
+static void	sr_crypto_continue(struct sr_workunit *);
+
+static struct taskq *sr_crypto_taskq;
+static struct rwlock sr_crypto_taskq_lock = RWLOCK_INITIALIZER("srcryptoinit");
+#endif
 int		sr_crypto_dev_rw(struct sr_workunit *, struct sr_crypto_wu *);
 void		sr_crypto_done_internal(struct sr_workunit *,
 		    struct sr_crypto *);
@@ -284,6 +299,8 @@ sr_crypto_prepare(struct sr_workunit *wu, struct sr_crypto *mdd_crypto,
 	int			flags, i, n;
 	daddr_t			blkno;
 	u_int			keyndx;
+
+	KERNEL_ASSERT_LOCKED();
 
 	DNPRINTF(SR_D_DIS, "%s: sr_crypto_prepare wu %p encrypt %d\n",
 	    DEVNAME(wu->swu_dis->sd_sc), wu, encrypt);
@@ -980,6 +997,9 @@ sr_crypto_alloc_resources_internal(struct sr_discipline *sd,
 	 */
 	TAILQ_FOREACH(wu, &sd->sd_wu, swu_next) {
 		crwu = (struct sr_crypto_wu *)wu;
+#ifdef MPSTORAGE
+		task_set(&crwu->cr_task, sr_crypto_task, crwu);
+#endif
 		crwu->cr_uio.uio_iov = &crwu->cr_iov;
 		crwu->cr_dmabuf = dma_alloc(MAXPHYS, PR_WAITOK);
 		crwu->cr_crp = crypto_getreq(MAXPHYS >> DEV_BSHIFT);
@@ -1004,6 +1024,13 @@ sr_crypto_alloc_resources_internal(struct sr_discipline *sd,
 			return (EINVAL);
 		}
 	}
+
+#ifdef MPSTORAGE
+	if (sr_crypto_taskq_init() != 0) {
+		sr_error(sd->sd_sc, "unable to create crypto taskq");
+		return (ENOMEM);
+	}
+#endif
 
 	sr_hotplug_register(sd, sr_crypto_hotplug);
 
@@ -1150,14 +1177,121 @@ sr_crypto_meta_opt_handler(struct sr_discipline *sd, struct sr_meta_opt_hdr *om)
 	return sr_crypto_meta_opt_handler_internal(sd, mdd_crypto, om);
 }
 
+/*
+ * Keep request preparation and the synchronous crypto API under the kernel
+ * lock. Internal CONSTRUCT and REQUEUE requests use this helper inline.
+ */
+static int
+sr_crypto_transform(struct sr_workunit *wu, struct sr_crypto *mdd_crypto,
+    int encrypt)
+{
+	struct sr_crypto_wu *crwu;
+	int error;
+
+	KERNEL_LOCK();
+	crwu = sr_crypto_prepare(wu, mdd_crypto, encrypt);
+	error = crypto_invoke(crwu->cr_crp);
+	KERNEL_UNLOCK();
+
+	return (error);
+}
+
+#ifdef MPSTORAGE
+static int
+sr_crypto_taskq_init(void)
+{
+	int error;
+
+	/* Creation can sleep. Serialize it across volume assemblies. */
+	rw_enter_write(&sr_crypto_taskq_lock);
+	if (sr_crypto_taskq == NULL)
+		sr_crypto_taskq = taskq_create("srcrypto", 1, IPL_BIO,
+		    TASKQ_MPSAFE);
+	error = sr_crypto_taskq == NULL ? ENOMEM : 0;
+	rw_exit_write(&sr_crypto_taskq_lock);
+
+	return (error);
+}
+
+static void
+sr_crypto_queue(struct sr_workunit *wu, struct sr_crypto *mdd_crypto,
+    int encrypt, int (*write)(struct sr_workunit *, struct sr_crypto_wu *))
+{
+	struct sr_crypto_wu *crwu = (struct sr_crypto_wu *)wu;
+
+	KASSERT(sr_crypto_taskq != NULL);
+
+	crwu->cr_crypto = mdd_crypto;
+	crwu->cr_write = write;
+	crwu->cr_encrypt = encrypt;
+	task_add(sr_crypto_taskq, &crwu->cr_task);
+}
+
+static void
+sr_crypto_task(void *arg)
+{
+	struct sr_crypto_wu *crwu = arg;
+	struct sr_workunit *wu = &crwu->cr_wu;
+
+	crwu->cr_error = sr_crypto_transform(wu, crwu->cr_crypto,
+	    crwu->cr_encrypt);
+
+	/* The data worker can finish wu as soon as it is queued. */
+	sr_wu_schedule(wu, sr_crypto_continue);
+}
+
+static void
+sr_crypto_continue(struct sr_workunit *wu)
+{
+	struct sr_crypto_wu *crwu = (struct sr_crypto_wu *)wu;
+
+	if (crwu->cr_error != 0) {
+		wu->swu_xs->error = XS_DRIVER_STUFFUP;
+		sr_wu_finish(wu);
+		return;
+	}
+	if (!crwu->cr_encrypt) {
+		sr_wu_finish(wu);
+		return;
+	}
+
+	KASSERT(crwu->cr_write != NULL);
+	if (crwu->cr_write(wu, crwu) != 0) {
+		wu->swu_xs->error = XS_DRIVER_STUFFUP;
+		sr_wu_finish(wu);
+	}
+}
+#endif
+
+int
+sr_crypto_rw_internal(struct sr_workunit *wu, struct sr_crypto *mdd_crypto,
+    int (*dev_rw)(struct sr_workunit *, struct sr_crypto_wu *))
+{
+	int error;
+
+	/* RAID1C rebuild copies ciphertext without another transform. */
+	if (!ISSET(wu->swu_xs->flags, SCSI_DATA_OUT) ||
+	    ISSET(wu->swu_flags, SR_WUF_REBUILD))
+		return (dev_rw(wu, NULL));
+
+#ifdef MPSTORAGE
+	if (wu->swu_state != SR_WU_CONSTRUCT &&
+	    wu->swu_state != SR_WU_REQUEUE) {
+		sr_crypto_queue(wu, mdd_crypto, 1, dev_rw);
+		return (0);
+	}
+#endif
+	error = sr_crypto_transform(wu, mdd_crypto, 1);
+	if (error != 0)
+		return (error);
+
+	return (dev_rw(wu, (struct sr_crypto_wu *)wu));
+}
+
 int
 sr_crypto_rw(struct sr_workunit *wu)
 {
-	struct sr_crypto_wu	*crwu;
-	struct sr_crypto	*mdd_crypto;
-	daddr_t			blkno;
-	int			rv, err;
-	int			s;
+	daddr_t blkno;
 
 	DNPRINTF(SR_D_DIS, "%s: sr_crypto_rw wu %p\n",
 	    DEVNAME(wu->swu_dis->sd_sc), wu);
@@ -1165,28 +1299,8 @@ sr_crypto_rw(struct sr_workunit *wu)
 	if (sr_validate_io(wu, &blkno, "sr_crypto_rw"))
 		return (1);
 
-	if (wu->swu_xs->flags & SCSI_DATA_OUT) {
-		mdd_crypto = &wu->swu_dis->mds.mdd_crypto;
-		crwu = sr_crypto_prepare(wu, mdd_crypto, 1);
-		rv = crypto_invoke(crwu->cr_crp);
-
-		DNPRINTF(SR_D_INTR, "%s: sr_crypto_rw: wu %p xs: %p\n",
-		    DEVNAME(wu->swu_dis->sd_sc), wu, wu->swu_xs);
-
-		if (rv) {
-			/* fail io */
-			wu->swu_xs->error = XS_DRIVER_STUFFUP;
-			s = splbio();
-			sr_scsi_done(wu->swu_dis, wu->swu_xs);
-			splx(s);
-		}
-
-		if ((err = sr_crypto_dev_rw(wu, crwu)) != 0)
-			return err;
-	} else
-		rv = sr_crypto_dev_rw(wu, NULL);
-
-	return (rv);
+	return (sr_crypto_rw_internal(wu, &wu->swu_dis->mds.mdd_crypto,
+	    sr_crypto_dev_rw));
 }
 
 int
@@ -1224,36 +1338,27 @@ bad:
 void
 sr_crypto_done_internal(struct sr_workunit *wu, struct sr_crypto *mdd_crypto)
 {
-	struct scsi_xfer	*xs = wu->swu_xs;
-	struct sr_crypto_wu	*crwu;
-	int			rv;
-	int			s;
+	struct scsi_xfer *xs = wu->swu_xs;
 
-	if (ISSET(wu->swu_flags, SR_WUF_REBUILD)) /* RAID 1C */
+	/* Block overlapping work until successful reads are decrypted. */
+	if (!ISSET(wu->swu_flags, SR_WUF_REBUILD) &&
+	    ISSET(xs->flags, SCSI_DATA_IN) && xs->error == XS_NOERROR) {
+#ifdef MPSTORAGE
+		sr_crypto_queue(wu, mdd_crypto, 0, NULL);
 		return;
-
-	/* If this was a successful read, initiate decryption of the data. */
-	if (ISSET(xs->flags, SCSI_DATA_IN) && xs->error == XS_NOERROR) {
-		crwu = sr_crypto_prepare(wu, mdd_crypto, 0);
-		DNPRINTF(SR_D_INTR, "%s: sr_crypto_done: crypto_invoke %p\n",
-		    DEVNAME(wu->swu_dis->sd_sc), crwu->cr_crp);
-		rv = crypto_invoke(crwu->cr_crp);
-
-		DNPRINTF(SR_D_INTR, "%s: sr_crypto_done: wu %p xs: %p\n",
-		    DEVNAME(wu->swu_dis->sd_sc), wu, wu->swu_xs);
-
-		if (rv)
-			wu->swu_xs->error = XS_DRIVER_STUFFUP;
-
-		s = splbio();
-		sr_scsi_done(wu->swu_dis, wu->swu_xs);
-		splx(s);
-		return;
+#else
+		if (sr_crypto_transform(wu, mdd_crypto, 0) != 0)
+			xs->error = XS_DRIVER_STUFFUP;
+#endif
 	}
 
-	s = splbio();
-	sr_scsi_done(wu->swu_dis, wu->swu_xs);
-	splx(s);
+#ifdef MPSTORAGE
+	sr_wu_finish(wu);
+#else
+	/* sr_wu_done_callback() already removed this from sd_wu_pendq. */
+	if (!ISSET(wu->swu_flags, SR_WUF_REBUILD))
+		sr_scsi_done(wu->swu_dis, xs);
+#endif
 }
 
 void

@@ -171,6 +171,8 @@ struct cpu_info {
 	uint32_t		ci_cpl;
 	uint32_t		ci_ipending;
 	uint32_t		ci_idepth;
+	/* [o] current CPU, nonfaulting user copy */
+	u_int			ci_inatomic;
 #ifdef DIAGNOSTIC
 	int			ci_mutex_level;
 #endif

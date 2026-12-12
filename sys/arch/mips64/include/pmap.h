@@ -119,6 +119,8 @@ typedef struct pmap {
 	struct mutex		pm_mtx;		/* pmap lock */
 	struct mutex		pm_swmtx;	/* pmap switch lock */
 	int			pm_count;	/* pmap reference count */
+	/* Written under pm_mtx, read atomically under a page's pv_mtx. */
+	u_int			pm_tlbpend;	/* range protection pending */
 	struct pmap_statistics	pm_stats;	/* pmap statistics */
 	struct segtab		*pm_segtab;	/* pointers to pages of PTEs */
 	struct pmap_asid_info	pm_asid[1];	/* ASID information */

@@ -64,6 +64,7 @@
 #include <sys/systm.h>
 #include <sys/proc.h>
 #include <sys/pool.h>
+#include <sys/mutex.h>
 
 #include <uvm/uvm.h>
 
@@ -128,6 +129,12 @@ struct pool pmappool, pvpool;
 struct pmap kernel_pmap_store;
 
 /*
+ * Protect page tables, PV lists and pmap statistics. Acquire this mutex
+ * before the CMMU register lock. Allocate and free memory without it.
+ */
+static struct mutex pmap_mtx = MUTEX_INITIALIZER(IPL_VM);
+
+/*
  * Cacheability settings for page tables and kernel data.
  */
 
@@ -162,9 +169,11 @@ void		 pmap_map(paddr_t, psize_t, vm_prot_t, boolean_t);
 pt_entry_t	*pmap_pte(pmap_t, vaddr_t);
 void		 pmap_remove_page(struct vm_page *);
 void		 pmap_remove_pte(pmap_t, vaddr_t, pt_entry_t *,
-		    struct vm_page *, boolean_t);
-void		 pmap_remove_range(pmap_t, vaddr_t, vaddr_t);
+		    struct vm_page *, boolean_t, pv_entry_t *);
+void		 pmap_remove_range(pmap_t, vaddr_t, vaddr_t, pv_entry_t *);
 boolean_t	 pmap_testbit(struct vm_page *, int);
+void		 pmap_free_pv(pv_entry_t);
+void		 pmap_cache_ctrl_locked(vaddr_t, vaddr_t, u_int);
 
 static __inline pv_entry_t
 pg_to_pvh(struct vm_page *pg)
@@ -259,7 +268,6 @@ pmap_translation_info(pmap_t pmap, vaddr_t va, paddr_t *pap, uint32_t *ti)
 	pt_entry_t *pte;
 	vaddr_t var;
 	uint batcno;
-	int s;
 	int rv;
 
 	/*
@@ -347,7 +355,7 @@ pmap_translation_info(pmap_t pmap, vaddr_t va, paddr_t *pap, uint32_t *ti)
 	 * Check for a regular PTE translation.
 	 */
 
-	s = splvm();
+	mtx_enter(&pmap_mtx);
 	pte = pmap_pte(pmap, va);
 	if (pte != NULL && PDT_VALID(pte)) {
 		*pap = ptoa(PG_PFNUM(*pte)) | (va & PAGE_MASK);
@@ -356,7 +364,7 @@ pmap_translation_info(pmap_t pmap, vaddr_t va, paddr_t *pap, uint32_t *ti)
 	} else
 		rv = PTI_INVALID;
 
-	splx(s);
+	mtx_leave(&pmap_mtx);
 
 	return rv;
 }
@@ -371,7 +379,8 @@ void		 tlb_kflush(vaddr_t, pt_entry_t);
 /*
  * [INTERNAL]
  * Update translation cache entry for `va' in `pmap' to `pte'. May flush
- * instead of updating.
+ * instead of updating. Flush every 88100 user ATC, since a context switch
+ * can change ci_curpmap while another processor changes a mapping.
  */
 void
 tlb_flush(pmap_t pmap, vaddr_t va, pt_entry_t pte)
@@ -390,7 +399,7 @@ tlb_flush(pmap_t pmap, vaddr_t va, pt_entry_t pte)
 	{
 		if (kernel)
 			cmmu_tlbis(ci->ci_cpuid, va, pte);
-		else if (pmap == ci->ci_curpmap)
+		else if (CPU_IS88100 || pmap == ci->ci_curpmap)
 			cmmu_tlbiu(ci->ci_cpuid, va, pte);
 	}
 }
@@ -470,7 +479,8 @@ pt_entry_t *
 pmap_expand_kmap(vaddr_t va, int canfail)
 {
 	sdt_entry_t *sdt;
-	struct vm_page *pg;
+	pt_entry_t *pte;
+	struct vm_page *pg = NULL;
 	paddr_t pa;
 
 	DPRINTF(CD_KMAP, ("pmap_expand_kmap(%lx, %d)\n", va, canfail));
@@ -479,6 +489,11 @@ pmap_expand_kmap(vaddr_t va, int canfail)
 		pg = uvm_pagealloc(NULL, 0, NULL,
 		    (canfail ? 0 : UVM_PGA_USERESERVE) | UVM_PGA_ZERO);
 		if (pg == NULL) {
+			mtx_enter(&pmap_mtx);
+			pte = pmap_pte(pmap_kernel(), va);
+			mtx_leave(&pmap_mtx);
+			if (pte != NULL)
+				return pte;
 			if (canfail)
 				return NULL;
 			panic("pmap_expand_kmap(%p): uvm_pagealloc() failed",
@@ -494,9 +509,20 @@ pmap_expand_kmap(vaddr_t va, int canfail)
 	}
 
 	pmap_cache_ctrl(pa, pa + PAGE_SIZE, pte_cmode);
+	mtx_enter(&pmap_mtx);
 	sdt = SDTENT(pmap_kernel(), va);
-	*sdt = pa | SG_SO | SG_RW | PG_M | SG_V;
-	return sdt_pte(sdt, va);
+	if (!SDT_VALID(sdt)) {
+		membar_producer();
+		*sdt = pa | SG_SO | SG_RW | PG_M | SG_V;
+		pg = NULL;
+	}
+	pte = sdt_pte(sdt, va);
+	mtx_leave(&pmap_mtx);
+	if (pg != NULL) {
+		pmap_cache_ctrl(pa, pa + PAGE_SIZE, CACHE_DFL);
+		uvm_pagefree(pg);
+	}
+	return pte;
 }
 
 /*
@@ -514,14 +540,19 @@ pmap_expand(pmap_t pmap, vaddr_t va, int canfail)
 	struct vm_page *pg;
 	paddr_t pa;
 	sdt_entry_t *sdt;
+	pt_entry_t *pte;
 
 	DPRINTF(CD_EXP, ("pmap_expand(%p, %lx, %d)\n", pmap, va, canfail));
 
-	sdt = SDTENT(pmap, va);
 	for (;;) {
 		pg = uvm_pagealloc(NULL, 0, NULL, UVM_PGA_ZERO);
 		if (pg != NULL)
 			break;
+		mtx_enter(&pmap_mtx);
+		pte = pmap_pte(pmap, va);
+		mtx_leave(&pmap_mtx);
+		if (pte != NULL)
+			return pte;
 		if (canfail)
 			return NULL;
 		uvm_wait(__func__);
@@ -530,9 +561,20 @@ pmap_expand(pmap_t pmap, vaddr_t va, int canfail)
 	pa = VM_PAGE_TO_PHYS(pg);
 	pmap_cache_ctrl(pa, pa + PAGE_SIZE, pte_cmode);
 
-	*sdt = pa | SG_RW | PG_M | SG_V;
-
-	return sdt_pte(sdt, va);
+	mtx_enter(&pmap_mtx);
+	sdt = SDTENT(pmap, va);
+	if (!SDT_VALID(sdt)) {
+		membar_producer();
+		*sdt = pa | SG_RW | PG_M | SG_V;
+		pg = NULL;
+	}
+	pte = sdt_pte(sdt, va);
+	mtx_leave(&pmap_mtx);
+	if (pg != NULL) {
+		pmap_cache_ctrl(pa, pa + PAGE_SIZE, CACHE_DFL);
+		uvm_pagefree(pg);
+	}
+	return pte;
 }
 
 /*
@@ -862,7 +904,14 @@ pmap_init(void)
 	DPRINTF(CD_INIT, ("pmap_init()\n"));
 	pool_init(&pmappool, sizeof(struct pmap), 0, IPL_NONE, 0,
 	    "pmappl", &pool_allocator_single);
-	pool_init(&pvpool, sizeof(pv_entry_t), 0, IPL_VM, 0, "pvpl", NULL);
+	pool_init(&pvpool, sizeof(struct pv_entry), 0, IPL_VM, 0, "pvpl", NULL);
+}
+
+/* Copies without the kernel lock require globally snooped mappings. */
+int
+pmap_mpsafe_copy(void)
+{
+	return CPU_IS88100 && (kernel_apr & CACHE_GLOBAL) != 0;
 }
 
 /*
@@ -912,9 +961,13 @@ pmap_destroy(pmap_t pmap)
 	u_int u;
 	sdt_entry_t *sdt;
 	paddr_t pa;
+	int count;
 
 	DPRINTF(CD_DESTR, ("pmap_destroy(%p)\n", pmap));
-	if (--pmap->pm_count == 0) {
+	mtx_enter(&pmap_mtx);
+	count = --pmap->pm_count;
+	mtx_leave(&pmap_mtx);
+	if (count == 0) {
 		for (u = SDT_ENTRIES, sdt = pmap->pm_stab; u != 0; sdt++, u--) {
 			if (SDT_VALID(sdt)) {
 				pa = *sdt & PG_FRAME;
@@ -936,7 +989,9 @@ pmap_destroy(pmap_t pmap)
 void
 pmap_reference(pmap_t pmap)
 {
+	mtx_enter(&pmap_mtx);
 	pmap->pm_count++;
+	mtx_leave(&pmap_mtx);
 }
 
 /*
@@ -953,10 +1008,10 @@ pmap_reference(pmap_t pmap)
 int
 pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 {
-	int s;
+	int error = 0;
 	pt_entry_t *pte, npte;
 	paddr_t old_pa;
-	pv_entry_t pv_e, head;
+	pv_entry_t pv_e = NULL, pv_free = NULL, head;
 	boolean_t wired = (flags & PMAP_WIRED) != 0;
 	struct vm_page *pg;
 
@@ -964,11 +1019,16 @@ pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	    pmap, va, pa, prot, flags));
 
 	npte = m88k_protection(prot);
+	pg = PHYS_TO_VM_PAGE(pa);
+	if (pg != NULL)
+		pv_e = pool_get(&pvpool, PR_NOWAIT);
 
 	/*
 	 * Expand pmap to include this pte.
 	 */
+	mtx_enter(&pmap_mtx);
 	if ((pte = pmap_pte(pmap, va)) == NULL) {
+		mtx_leave(&pmap_mtx);
 		if (pmap == pmap_kernel())
 			pte = pmap_expand_kmap(va, flags & PMAP_CANFAIL);
 		else
@@ -977,8 +1037,10 @@ pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 		/* will only return NULL if PMAP_CANFAIL is set */
 		if (pte == NULL) {
 			DPRINTF(CD_ENT, ("failed (ENOMEM)\n"));
-			return (ENOMEM);
+			error = ENOMEM;
+			goto out;
 		}
+		mtx_enter(&pmap_mtx);
 	}
 
 	/*
@@ -987,19 +1049,24 @@ pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	old_pa = ptoa(PG_PFNUM(*pte));
 	DPRINTF(CD_ENT, ("pmap_enter: old_pa %lx pte %x\n", old_pa, *pte));
 
-	pg = PHYS_TO_VM_PAGE(pa);
-	s = splvm();
-
-	if (old_pa == pa) {
+	if (PDT_VALID(pte) && old_pa == pa) {
 		/* May be changing its wired attributes or protection */
 		if (wired && !(pmap_pte_w(pte)))
 			pmap->pm_stats.wired_count++;
 		else if (!wired && pmap_pte_w(pte))
 			pmap->pm_stats.wired_count--;
 	} else {
+		if (pg != NULL && pg_to_pvh(pg)->pv_pmap != NULL &&
+		    pv_e == NULL) {
+			if ((flags & PMAP_CANFAIL) == 0)
+				panic("pmap_enter: pvpool exhausted");
+			error = ENOMEM;
+			mtx_leave(&pmap_mtx);
+			goto out;
+		}
 		/* Remove old mapping from the PV list if necessary. */
 		if (PDT_VALID(pte))
-			pmap_remove_pte(pmap, va, pte, NULL, FALSE);
+			pmap_remove_pte(pmap, va, pte, NULL, TRUE, &pv_free);
 
 		if (pg != NULL) {
 			/*
@@ -1019,22 +1086,11 @@ pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 				/*
 				 * Add new pv_entry after header.
 				 */
-				pv_e = pool_get(&pvpool, PR_NOWAIT);
-				if (pv_e == NULL) {
-					/* Invalidate the old pte anyway */
-					tlb_flush(pmap, va, PG_NV);
-
-					if (flags & PMAP_CANFAIL) {
-						splx(s);
-						return (ENOMEM);
-					} else
-						panic("pmap_enter: "
-						    "pvpool exhausted");
-				}
 				pv_e->pv_va = va;
 				pv_e->pv_pmap = pmap;
 				pv_e->pv_next = head->pv_next;
 				head->pv_next = pv_e;
+				pv_e = NULL;
 			}
 		}
 
@@ -1093,9 +1149,13 @@ pmap_enter(pmap_t pmap, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 			pg->mdpage.pv_flags |= PG_U;
 	}
 
-	splx(s);
+	mtx_leave(&pmap_mtx);
 
-	return 0;
+out:
+	if (pv_e != NULL)
+		pool_put(&pvpool, pv_e);
+	pmap_free_pv(pv_free);
+	return error;
 }
 
 /*
@@ -1118,8 +1178,12 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
 	/*
 	 * Expand pmap to include this pte.
 	 */
-	if ((pte = pmap_pte(pmap_kernel(), va)) == NULL)
+	mtx_enter(&pmap_mtx);
+	if ((pte = pmap_pte(pmap_kernel(), va)) == NULL) {
+		mtx_leave(&pmap_mtx);
 		pte = pmap_expand_kmap(va, 0);
+		mtx_enter(&pmap_mtx);
+	}
 
 	/*
 	 * And count the mapping.
@@ -1131,6 +1195,7 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
 	npte |= pa;
 	*pte = npte;
 	tlb_kflush(va, npte);
+	mtx_leave(&pmap_mtx);
 }
 
 /*
@@ -1141,13 +1206,13 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
  */
 void
 pmap_remove_pte(pmap_t pmap, vaddr_t va, pt_entry_t *pte, struct vm_page *pg,
-   boolean_t flush)
+    boolean_t flush, pv_entry_t *pv_free)
 {
 	pt_entry_t opte;
 	pv_entry_t prev, cur, head;
 	paddr_t pa;
 
-	splassert(IPL_VM);
+	MUTEX_ASSERT_LOCKED(&pmap_mtx);
 	DPRINTF(CD_RM, ("pmap_remove_pte(%p, %lx, %d)\n", pmap, va, flush));
 
 	/*
@@ -1207,7 +1272,8 @@ pmap_remove_pte(pmap_t pmap, vaddr_t va, pt_entry_t *pte, struct vm_page *pg,
 		cur = cur->pv_next;
 		if (cur != NULL) {
 			*head = *cur;
-			pool_put(&pvpool, cur);
+			cur->pv_next = *pv_free;
+			*pv_free = cur;
 		} else {
 			head->pv_pmap = NULL;
 			/*
@@ -1222,11 +1288,25 @@ pmap_remove_pte(pmap_t pmap, vaddr_t va, pt_entry_t *pte, struct vm_page *pg,
 		}
 	} else {
 		prev->pv_next = cur->pv_next;
-		pool_put(&pvpool, cur);
+		cur->pv_next = *pv_free;
+		*pv_free = cur;
 	}
 
 	/* Update saved attributes for managed page */
 	pg->mdpage.pv_flags |= opte;
+}
+
+/* Return unused PV entries after releasing the pmap mutex. */
+void
+pmap_free_pv(pv_entry_t pv)
+{
+	pv_entry_t next;
+
+	while (pv != NULL) {
+		next = pv->pv_next;
+		pool_put(&pvpool, pv);
+		pv = next;
+	}
 }
 
 /*
@@ -1234,7 +1314,7 @@ pmap_remove_pte(pmap_t pmap, vaddr_t va, pt_entry_t *pte, struct vm_page *pg,
  * Removes all mappings within the `sva'..`eva' range in `pmap'.
  */
 void
-pmap_remove_range(pmap_t pmap, vaddr_t sva, vaddr_t eva)
+pmap_remove_range(pmap_t pmap, vaddr_t sva, vaddr_t eva, pv_entry_t *pv_free)
 {
 	vaddr_t va, eseg;
 	pt_entry_t *pte;
@@ -1261,7 +1341,7 @@ pmap_remove_range(pmap_t pmap, vaddr_t sva, vaddr_t eva)
 			while (va != eseg) {
 				if (PDT_VALID(pte))
 					pmap_remove_pte(pmap, va, pte, NULL,
-					    TRUE);
+					    TRUE, pv_free);
 				va += PAGE_SIZE;
 				pte++;
 			}
@@ -1276,13 +1356,12 @@ pmap_remove_range(pmap_t pmap, vaddr_t sva, vaddr_t eva)
 void
 pmap_remove(pmap_t pmap, vaddr_t sva, vaddr_t eva)
 {
-	int s;
+	pv_entry_t pv_free = NULL;
 
-	KERNEL_LOCK();
-	s = splvm();
-	pmap_remove_range(pmap, sva, eva);
-	splx(s);
-	KERNEL_UNLOCK();
+	mtx_enter(&pmap_mtx);
+	pmap_remove_range(pmap, sva, eva, &pv_free);
+	mtx_leave(&pmap_mtx);
+	pmap_free_pv(pv_free);
 }
 
 /*
@@ -1296,6 +1375,7 @@ pmap_kremove(vaddr_t va, vsize_t len)
 
 	DPRINTF(CD_RM, ("pmap_kremove(%lx, %lx)\n", va, len));
 
+	mtx_enter(&pmap_mtx);
 	e = va + len;
 	while (va != e) {
 		sdt_entry_t *sdt;
@@ -1335,6 +1415,7 @@ pmap_kremove(vaddr_t va, vsize_t len)
 			}
 		}
 	}
+	mtx_leave(&pmap_mtx);
 }
 
 /*
@@ -1345,14 +1426,13 @@ void
 pmap_remove_page(struct vm_page *pg)
 {
 	pt_entry_t *pte;
-	pv_entry_t head, pvep;
+	pv_entry_t head, pvep, pv_free = NULL;
 	vaddr_t va;
 	pmap_t pmap;
-	int s;
 
 	DPRINTF(CD_RMPG, ("pmap_remove_page(%p)\n", pg));
 
-	s = splvm();
+	mtx_enter(&pmap_mtx);
 	/*
 	 * Walk down PV list, removing all mappings.
 	 */
@@ -1366,13 +1446,14 @@ pmap_remove_page(struct vm_page *pg)
 			continue;	/* no page mapping */
 		}
 
-		pmap_remove_pte(pmap, va, pte, pg, TRUE);
+		pmap_remove_pte(pmap, va, pte, pg, TRUE, &pv_free);
 		pvep = head;
 		/*
 		 * Do not free any empty page tables.
 		 */
 	}
-	splx(s);
+	mtx_leave(&pmap_mtx);
+	pmap_free_pv(pv_free);
 }
 
 /*
@@ -1382,7 +1463,6 @@ pmap_remove_page(struct vm_page *pg)
 void
 pmap_protect(pmap_t pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 {
-	int s;
 	pt_entry_t *pte, ap, opte, npte;
 	vaddr_t va, eseg;
 
@@ -1393,7 +1473,7 @@ pmap_protect(pmap_t pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 
 	ap = m88k_protection(prot);
 
-	s = splvm();
+	mtx_enter(&pmap_mtx);
 	/*
 	 * Loop through the range in PAGE_SIZE increments.
 	 */
@@ -1429,7 +1509,7 @@ pmap_protect(pmap_t pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 			}
 		}
 	}
-	splx(s);
+	mtx_leave(&pmap_mtx);
 }
 
 /*
@@ -1439,13 +1519,17 @@ pmap_protect(pmap_t pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 void
 pmap_unwire(pmap_t pmap, vaddr_t va)
 {
-	pt_entry_t *pte;
+	pt_entry_t *pte, opte;
 
+	mtx_enter(&pmap_mtx);
 	pte = pmap_pte(pmap, va);
 	if (pmap_pte_w(pte)) {
 		pmap->pm_stats.wired_count--;
-		*pte &= ~PG_W;
+		opte = invalidate_pte(pte);
+		*pte = opte & ~PG_W;
+		tlb_flush(pmap, va, *pte);
 	}
+	mtx_leave(&pmap_mtx);
 }
 
 /*
@@ -1468,6 +1552,101 @@ pmap_copy_page(struct vm_page *srcpg, struct vm_page *dstpg)
 
 	if (KERNEL_APR_CMODE == CACHE_DFL)
 		cmmu_dcache_wb(cpu_number(), dst, PAGE_SIZE);
+}
+
+/*
+ * Copy through the permanent mapping at IPL_VM. User faults return to the
+ * copy error handler. Write back each page before leaving, including a
+ * page partly changed by a failed copyin.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	struct pcb *pcb = NULL;
+	int onfault = 0;
+	vaddr_t addr = (vaddr_t)buffer, va, baseva;
+	vsize_t copied = 0, pos, n;
+	u_int i;
+	int error = 0, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if ((flags & PMAP_COPY_USER) == 0 && buffer != NULL &&
+	    len > (vaddr_t)-1 - addr)
+		return EINVAL;
+	if ((flags & PMAP_COPY_USER) &&
+	    (curproc == NULL || addr >= VM_MAXUSER_ADDRESS))
+		return EFAULT;
+
+	npages = atop(round_page(off + len));
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	if (!pmap_mpsafe_copy())
+		KERNEL_ASSERT_LOCKED();
+
+	s = splvm();
+	ci = curcpu();
+	if (flags & PMAP_COPY_USER) {
+		pcb = curpcb;
+		onfault = pcb->pcb_onfault;
+		ci->ci_inatomic++;
+	}
+
+	while (copied < len) {
+		pos = off + copied;
+		n = MIN(len - copied, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr + copied >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			n = MIN(n, PAGE_SIZE - ((addr + copied) & PAGE_MASK));
+			n = MIN(n, VM_MAXUSER_ADDRESS - (addr + copied));
+		}
+
+		baseva = pmap_map_direct(pages[atop(pos)]);
+		va = baseva + (pos & PAGE_MASK);
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((void *)(addr + copied),
+				    (void *)va, n);
+			else
+				error = copyout((void *)va,
+				    (void *)(addr + copied), n);
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, n);
+			else
+				memcpy((void *)va, (void *)(addr + copied), n);
+		} else
+			memcpy((void *)(addr + copied), (void *)va, n);
+		(void)pmap_unmap_direct(baseva);
+
+		if (error != 0)
+			break;
+		copied += n;
+		*done = copied;
+	}
+
+	if (flags & PMAP_COPY_USER) {
+		pcb->pcb_onfault = onfault;
+		ci->ci_inatomic--;
+	}
+	splx(s);
+	return error;
 }
 
 /*
@@ -1496,12 +1675,11 @@ pmap_write_protect(struct vm_page *pg)
 	pv_entry_t head, pvep;
 	pt_entry_t *pte, npte, opte;
 	pmap_t pmap;
-	int s;
 	vaddr_t va;
 
 	DPRINTF(CD_WP, ("pmap_write_protect(%p)\n", pg));
 
-	s = splvm();
+	mtx_enter(&pmap_mtx);
 
 	head = pg_to_pvh(pg);
 	if (head->pv_pmap != NULL) {
@@ -1534,14 +1712,15 @@ pmap_write_protect(struct vm_page *pg)
 			 * cpu.
 			 */
 			if (npte != opte) {
-				invalidate_pte(pte);
+				opte = invalidate_pte(pte);
+				npte = opte | PG_RO;
 				*pte = npte;
 				tlb_flush(pmap, va, npte);
 			}
 		}
 	}
 
-	splx(s);
+	mtx_leave(&pmap_mtx);
 }
 
 /*
@@ -1557,17 +1736,16 @@ pmap_testbit(struct vm_page *pg, int bit)
 	pv_entry_t head, pvep;
 	pt_entry_t *pte;
 	pmap_t pmap;
-	int s;
 
 	DPRINTF(CD_TBIT, ("pmap_testbit(%p, %x): ", pg, bit));
 
-	s = splvm();
+	mtx_enter(&pmap_mtx);
 
 	if (pg->mdpage.pv_flags & bit) {
 		/* we've already cached this flag for this page,
 		   no use looking further... */
 		DPRINTF(CD_TBIT, ("cached\n"));
-		splx(s);
+		mtx_leave(&pmap_mtx);
 		return (TRUE);
 	}
 
@@ -1590,14 +1768,14 @@ pmap_testbit(struct vm_page *pg, int bit)
 			if ((*pte & bit) != 0) {
 				pg->mdpage.pv_flags |= bit;
 				DPRINTF(CD_TBIT, ("found\n"));
-				splx(s);
+				mtx_leave(&pmap_mtx);
 				return (TRUE);
 			}
 		}
 	}
 
 	DPRINTF(CD_TBIT, ("not found\n"));
-	splx(s);
+	mtx_leave(&pmap_mtx);
 	return (FALSE);
 }
 
@@ -1615,12 +1793,11 @@ pmap_unsetbit(struct vm_page *pg, int bit)
 	pv_entry_t head, pvep;
 	pt_entry_t *pte, opte, npte;
 	pmap_t pmap;
-	int s;
 	vaddr_t va;
 
 	DPRINTF(CD_USBIT, ("pmap_unsetbit(%p, %x): ", pg, bit));
 
-	s = splvm();
+	mtx_enter(&pmap_mtx);
 
 	/*
 	 * Clear saved attributes
@@ -1659,15 +1836,15 @@ pmap_unsetbit(struct vm_page *pg, int bit)
 				 * specified bit being written back by any
 				 * other cpu.
 				 */
-				invalidate_pte(pte);
-				npte = opte ^ bit;
+				opte = invalidate_pte(pte);
+				npte = opte & ~bit;
 				*pte = npte;
 				tlb_flush(pmap, va, npte);
 				rv = TRUE;
 			}
 		}
 	}
-	splx(s);
+	mtx_leave(&pmap_mtx);
 
 	DPRINTF(CD_USBIT, (rv ? "TRUE\n" : "FALSE\n"));
 	return (rv);
@@ -1691,8 +1868,10 @@ pmap_is_modified(struct vm_page *pg)
 	if (CPU_IS88110) {
 		boolean_t rc = FALSE;
 
+		mtx_enter(&pmap_mtx);
 		if (pg->mdpage.pv_flags & PG_M)
 			rc = TRUE;
+		mtx_leave(&pmap_mtx);
 		DPRINTF(CD_TBIT, ("pmap_is_modified(%p) -> %x\n", pg, rc));
 		return (rc);
 	}
@@ -1807,6 +1986,7 @@ pmap_set_modify(pmap_t pmap, vaddr_t va)
 	paddr_t pa;
 	vm_page_t pg;
 
+	mtx_enter(&pmap_mtx);
 	pte = pmap_pte(pmap, va);
 #ifdef DEBUG
 	if (pte == NULL)
@@ -1814,8 +1994,11 @@ pmap_set_modify(pmap_t pmap, vaddr_t va)
 #endif
 
 	/* Not a first write to a writable page */
-	if ((*pte & (PG_M | PG_RO)) != 0)
+	if (pte == NULL || !PDT_VALID(pte) ||
+	    (*pte & (PG_M | PG_RO)) != 0) {
+		mtx_leave(&pmap_mtx);
 		return (FALSE);
+	}
 
 	/* Mark the page as dirty */
 	*pte |= PG_M;
@@ -1829,6 +2012,7 @@ pmap_set_modify(pmap_t pmap, vaddr_t va)
 	pg->mdpage.pv_flags |= PG_M_U;
 
 	tlb_flush(pmap, va, *pte);
+	mtx_leave(&pmap_mtx);
 
 	return (TRUE);
 }
@@ -1842,7 +2026,14 @@ pmap_set_modify(pmap_t pmap, vaddr_t va)
 void
 pmap_cache_ctrl(vaddr_t sva, vaddr_t eva, u_int mode)
 {
-	int s;
+	mtx_enter(&pmap_mtx);
+	pmap_cache_ctrl_locked(sva, eva, mode);
+	mtx_leave(&pmap_mtx);
+}
+
+void
+pmap_cache_ctrl_locked(vaddr_t sva, vaddr_t eva, u_int mode)
+{
 	pt_entry_t *pte, opte, npte;
 	vaddr_t va;
 	paddr_t pa;
@@ -1851,7 +2042,7 @@ pmap_cache_ctrl(vaddr_t sva, vaddr_t eva, u_int mode)
 	DPRINTF(CD_CACHE, ("pmap_cache_ctrl(%lx, %lx, %x)\n",
 	    sva, eva, mode));
 
-	s = splvm();
+	MUTEX_ASSERT_LOCKED(&pmap_mtx);
 	for (va = sva; va != eva; va += PAGE_SIZE) {
 		if ((pte = pmap_pte(pmap_kernel(), va)) == NULL)
 			continue;
@@ -1893,7 +2084,6 @@ pmap_cache_ctrl(vaddr_t sva, vaddr_t eva, u_int mode)
 		*pte = npte;
 		tlb_kflush(va, npte);
 	}
-	splx(s);
 }
 
 /*
@@ -1909,9 +2099,8 @@ pmap_page_uncache(paddr_t pa)
 	pv_entry_t head, pvep;
 	pt_entry_t *pte, opte, npte;
 	vaddr_t va;
-	int s;
 
-	s = splvm();
+	mtx_enter(&pmap_mtx);
 	head = pg_to_pvh(pg);
 	if (head->pv_pmap != NULL) {
 		for (pvep = head; pvep != NULL; pvep = pvep->pv_next) {
@@ -1934,15 +2123,15 @@ pmap_page_uncache(paddr_t pa)
 				 * specified bit being written back by any
 				 * other cpu.
 				 */
-				invalidate_pte(pte);
+				opte = invalidate_pte(pte);
 				npte = (opte & ~CACHE_MASK) | CACHE_INH;
 				*pte = npte;
 				tlb_flush(pmap, va, npte);
 			}
 		}
 	}
-	splx(s);
-	pmap_cache_ctrl(pa, pa + PAGE_SIZE, CACHE_INH);
+	pmap_cache_ctrl_locked(pa, pa + PAGE_SIZE, CACHE_INH);
+	mtx_leave(&pmap_mtx);
 }
 
 /*

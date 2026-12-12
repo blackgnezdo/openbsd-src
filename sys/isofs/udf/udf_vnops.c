@@ -1022,8 +1022,6 @@ udf_lookup(void *v)
 	int offset, error = 0;
 	int numdirpasses, fsize;
 
-	extern struct nchstats nchstats;
-
 	dvp = ap->a_dvp;
 	up = VTOU(dvp);
 	ump = up->u_ump;
@@ -1072,7 +1070,7 @@ udf_lookup(void *v)
 	} else {
 		offset = up->u_diroff;
 		numdirpasses = 2;
-		nchstats.ncs_2passes++;
+		cache_nchstats_pass(dvp, 0);
 	}
 
 	if (ISSET(up->u_ump->um_flags, UDF_MNT_USES_META)) {
@@ -1131,7 +1129,7 @@ lookloop:
 			if ((flags & ISLASTCN) && nameiop == LOOKUP)
 				up->u_diroff = ds->offset + ds->off;
 			if (numdirpasses == 2)
-				nchstats.ncs_pass2++;
+				cache_nchstats_pass(dvp, 1);
 			if (!(flags & LOCKPARENT) || !(flags & ISLASTCN)) {
 				ap->a_cnp->cn_flags |= PDIRUNLOCK;
 				VOP_UNLOCK(dvp);
