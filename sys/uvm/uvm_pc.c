@@ -408,6 +408,8 @@ uvm_pc_free(struct vm_page *pg)
 	pmap_page_protect(pg, PROT_NONE);
 	if (pg->pg_flags & PG_WANTED)
 		wakeup(pg);
+	/* uvm_pageclean() leaves PG_WANTED, as in uvm_page_unbusy(). */
+	atomic_clearbits_int(&pg->pg_flags, PG_WANTED);
 	uvm_pagefree(pg);
 }
 

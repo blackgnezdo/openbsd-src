@@ -487,6 +487,8 @@ uvm_pc_read_finish(struct upc_read_job *job, int error)
 		if (error != 0 || (pg->pg_flags & PG_RELEASED)) {
 			if (pg->pg_flags & PG_WANTED)
 				wakeup(pg);
+			/* uvm_pageclean() leaves PG_WANTED, as in uvm_page_unbusy(). */
+			atomic_clearbits_int(&pg->pg_flags, PG_WANTED);
 			uvm_pagefree(pg);
 		} else {
 			atomic_clearbits_int(&pg->pg_flags, PG_FAKE);
