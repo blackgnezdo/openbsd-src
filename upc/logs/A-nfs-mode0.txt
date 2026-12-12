@@ -1,0 +1,44 @@
+== phase nfs
+  UPC 04:06:07 BEGIN nfs modes='0'
+  UPC 04:06:07 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 04:06:07 ncpu 4 physmem 2130706432
+  UPC 04:06:07 upc active 
+  UPC 04:06:10 MODE upcenable=0 (nfs-buffer)
+  UPC 04:06:34 PASS nfs0 fsx.0
+  UPC 04:06:34 PASS nfs0 fsx.1
+  UPC 04:06:34 PASS nfs0 fsx.2
+  UPC 04:06:34 PASS nfs0 fsx.3
+  UPC 04:06:34 RUN nfs0-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m0
+  UPC 04:08:04 PASS nfs0-warmread
+  UPC 04:08:04 RUN nfs0-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m0
+  UPC 04:09:34 PASS nfs0-warmread-trunc
+  UPC 04:09:34 RUN nfs0-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+  UPC 04:11:04 PASS nfs0-redirty
+  UPC 04:11:04 RUN nfs0-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m0
+    FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+  UPC 04:11:05 FAIL nfs0-truncmap exit 1
+  FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+  UPC 04:11:05 RUN nfs0-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+    FAIL redirty verify: /mnt/n/m0/redirty.dat offset 439544 (slot 54943, read): expected 0xd69f0000000006 observed 0xd69f0000000005
+  UPC 04:11:05 FAIL nfs0-redirty-R exit 1
+  FAIL redirty verify: /mnt/n/m0/redirty.dat offset 439544 (slot 54943, read): expected 0xd69f0000000006 observed 0xd69f0000000005
+  UPC 04:11:05 RUN nfs0-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m0
+    FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 04:11:05 FAIL nfs0-truncmap-R exit 1
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 04:11:25 PASS nfs0 upc_bench
+  UPC 04:15:11 PASS regress sys/ffs/nfs
+  UPC 04:15:11 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+8 files, 4435 used, 1008284 free (20 frags, 126033 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/A-nfs-mode0.log

@@ -30,3 +30,4 @@ DONE
 13:05:01 wbumount-A: UPCRUN STATUS: PASS kern=A suite=wbumount fsck=clean log=/home/claude/upc-kasan/upc/logs/wbumount-A.log
 QUEUE-DONE
 13:06:00 U3-A-mode0-real: UPCRUN STATUS: PASS kern=A suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-A-mode0-real.log 
+13:15:15 A-nfs-mode0: UPCRUN STATUS: FAIL kern=A suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/A-nfs-mode0.log 
