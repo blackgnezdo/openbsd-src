@@ -130,6 +130,11 @@ pass; truncmap shrinkgrow and redirty's cold verify fail as on B (stock
 coherence); upc_bench and regress/sys/ffs/nfs pass with no panic
 (logs/C-nfs.log).
 
+A, real mode 0 (vfs.nfs.upcenable set to 0 via nfsupc): identical to C.
+fsx x4, warmread rw and trunc, redirty, upc_bench and regress/sys/ffs/nfs
+pass with no panic; only truncmap shrinkgrow and redirty's cold verify
+fail, as on B and C (logs/A-nfs-mode0.log). O4 is LOGICAL mode only.
+
 With upcenable=1 and 0, all 4 fsx instances fail at once (read EIO; two die
 of SIGBUS), warmread pread/fstat get EAGAIN, redirty dies of SIGSEGV;
 truncmap and upc_bench pass (logs/A-nfs.log). Reruns on B and C queued
