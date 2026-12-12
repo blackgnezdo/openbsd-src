@@ -1,0 +1,102 @@
+== phase nfs
+  UPC 02:26:55 BEGIN nfs modes='1 0'
+  UPC 02:26:55 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 02:26:55 ncpu 4 physmem 2130706432
+  UPC 02:26:55 upc active 
+  UPC 02:26:59 MODE upcenable=1 (nfs-logical)
+  UPC 02:26:59 FAIL nfs1 fsx.0
+  UPC 02:26:59 FAIL nfs1 fsx.1
+  UPC 02:26:59 FAIL nfs1 fsx.2
+  UPC 02:26:59 FAIL nfs1 fsx.3
+  UPC 02:26:59 RUN nfs1-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m1
+    FAIL warmread rw: pread /mnt/n/m1/warmread.rw.22682: Resource temporarily unavailable
+  UPC 02:27:00 FAIL nfs1-warmread exit 1
+  FAIL warmread rw: pread /mnt/n/m1/warmread.rw.22682: Resource temporarily unavailable
+  UPC 02:27:00 RUN nfs1-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m1
+    FAIL warmread trunc: fstat /mnt/n/m1/warmread.trunc.31148: Resource temporarily unavailable
+  UPC 02:27:02 FAIL nfs1-warmread-trunc exit 1
+  FAIL warmread trunc: fstat /mnt/n/m1/warmread.trunc.31148: Resource temporarily unavailable
+  UPC 02:27:02 RUN nfs1-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+  UPC 02:27:03 FAIL nfs1-redirty exit 139
+  UPC 02:27:03 RUN nfs1-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m1
+  UPC 02:28:33 PASS nfs1-truncmap
+  UPC 02:28:33 RUN nfs1-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+    FAIL redirty verify: open model: No such file or directory
+  UPC 02:28:33 FAIL nfs1-redirty-R exit 1
+  FAIL redirty verify: open model: No such file or directory
+  UPC 02:28:33 RUN nfs1-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m1
+  UPC 02:28:33 PASS nfs1-truncmap-R
+  UPC 02:28:58 PASS nfs1 upc_bench
+  UPC 02:28:58 MODE upcenable=0 (nfs-buffer)
+  UPC 02:28:58 FAIL nfs0 fsx.0
+  UPC 02:28:58 FAIL nfs0 fsx.1
+  UPC 02:28:58 FAIL nfs0 fsx.2
+  UPC 02:28:58 FAIL nfs0 fsx.3
+  UPC 02:28:58 RUN nfs0-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m0
+    FAIL warmread rw: pread /mnt/n/m0/warmread.rw.78281: Resource temporarily unavailable
+  UPC 02:28:58 FAIL nfs0-warmread exit 1
+  FAIL warmread rw: pread /mnt/n/m0/warmread.rw.78281: Resource temporarily unavailable
+  UPC 02:28:58 RUN nfs0-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m0
+    FAIL warmread trunc: pread /mnt/n/m0/warmread.trunc.62398: Resource temporarily unavailable
+  UPC 02:28:59 FAIL nfs0-warmread-trunc exit 1
+  FAIL warmread trunc: pread /mnt/n/m0/warmread.trunc.62398: Resource temporarily unavailable
+  UPC 02:28:59 RUN nfs0-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+  UPC 02:29:00 FAIL nfs0-redirty exit 139
+  UPC 02:29:00 RUN nfs0-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m0
+  UPC 02:30:30 PASS nfs0-truncmap
+  UPC 02:30:30 RUN nfs0-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+    FAIL redirty verify: open model: No such file or directory
+  UPC 02:30:30 FAIL nfs0-redirty-R exit 1
+  FAIL redirty verify: open model: No such file or directory
+  UPC 02:30:30 RUN nfs0-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m0
+  UPC 02:30:30 PASS nfs0-truncmap-R
+  UPC 02:30:51 PASS nfs0 upc_bench
+  FAULT: panic:
+== failure summary ==
+panic: vref used where vget required
+Stopped at      db_enter+0x9:   popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+*422832      1      0         0x2          0    3K init
+db_enter() at db_enter+0x9
+panic(ffffffff840a9020) at panic+0x18f
+vref(ffff80000167f7c0) at vref+0xa7
+uvm_pc_revalidate_begin(ffff80000167f7c0,8,ffff80002a36a680) at uvm_pc_revalidate_begin+0x276
+nfs_invalidate_pages(ffff80000167f7c0,0,ffff8000001326e8,ffff80002a36ca90) at nfs_invalidate_pages+0xf7
+nfs_inactive(ffff80002a36a820) at nfs_inactive+0x157
+VOP_INACTIVE(ffff80000167f7c0,ffff80002a36ca90) at VOP_INACTIVE+0x21c
+vrele(ffff80000167f7c0) at vrele+0x499
+process_zap(ffff800045f5e5f8) at process_zap+0x22e
+dowait6(ffff80002a36ca90,0,0,ffff80002a36ac50,26,0,ffff80002a36ae60,dfff908000000000) at dowait6+0xaf6
+sys_wait4(ffff80002a36ca90,ffff80002a36ae60,ffff80002a36adc0) at sys_wait4+0x1f3
+syscall(ffff80002a36ae60) at syscall+0xb90
+Xsyscall() at Xsyscall+0x128
+end of kernel
+end trace frame: 0x7de7585cc450, count: 2
+
+== symbolized backtrace ==
+  db_enter+0x9                 /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:462
+  panic+0x18f                  /home/greg/upck/tree/A1/sys/kern/subr_prf.c:227
+  vref+0xa7                    /home/greg/upck/tree/A1/sys/kern/vfs_subr.c:2701
+  uvm_pc_revalidate_begin+0x276 /home/greg/upck/tree/A1/sys/uvm/uvm_pc.c:0
+  nfs_invalidate_pages+0xf7    /home/greg/upck/tree/A1/sys/nfs/nfs_vnops.c:5206
+  nfs_inactive+0x157           /home/greg/upck/tree/A1/sys/nfs/nfs_node.c:217
+  VOP_INACTIVE+0x21c           /home/greg/upck/tree/A1/sys/kern/vfs_vops.c:1734
+  vrele+0x499                  /home/greg/upck/tree/A1/sys/kern/vfs_subr.c:2924
+  process_zap+0x22e            /home/greg/upck/tree/A1/sys/kern/kern_exit.c:888
+  dowait6+0xaf6                /home/greg/upck/tree/A1/sys/kern/kern_exit.c:578
+  sys_wait4+0x1f3              /home/greg/upck/tree/A1/sys/kern/kern_exit.c:719
+  syscall+0xb90                /home/greg/upck/tree/A1/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+25 files, 1598 used, 1011121 free (25 frags, 126387 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/A-nfs.log

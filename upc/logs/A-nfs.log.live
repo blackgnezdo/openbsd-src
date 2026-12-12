@@ -166,3 +166,114 @@ FAIL redirty verify: open model: No such file or directory
 UPC 02:28:33 RUN nfs1-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m1
   OK truncmap verify 4
 UPC 02:28:33 PASS nfs1-truncmap-R
+UPC 02:28:58 PASS nfs1 upc_bench
+sysctl: third level name upcenable in vfs.nfs.upcenable is invalid
+UPC 02:28:58 MODE upcenable=0 (nfs-buffer)
+Segmentation fault (core dumped) 
+UPC 02:28:58 FAIL nfs0 fsx.0
+Segmentation fault (core dumped) 
+UPC 02:28:58 FAIL nfs0 fsx.1
+UPC 02:28:58 FAIL nfs0 fsx.2
+doread: read: Input/output error
+LOG DUMP (17 total operations):
+1(  1 mod 256): SKIPPED (no operation)
+2(  2 mod 256): SKIPPED (no operation)
+3(  3 mod 256): SKIPPED (no operation)
+4(  4 mod 256): TRUNCATE UP	from 0x0 to 0x19fdd
+5(  5 mod 256): READ     0xc1e1 thru 0x165a6	(0xa3c6 bytes)
+6(  6 mod 256): MAPREAD  0x15816 thru 0x19fdc	(0x47c7 bytes)
+7(  7 mod 256): READ     0x43bf thru 0xdae1	(0x9723 bytes)
+8(  8 mod 256): READ     0x150e4 thru 0x19fdc	(0x4ef9 bytes)
+9(  9 mod 256): SKIPPED (no operation)
+10( 10 mod 256): MAPREAD  0x4e6b thru 0xe9e7	(0x9b7d bytes)
+11( 11 mod 256): SKIPPED (no operation)
+12( 12 mod 256): SKIPPED (no operation)
+13( 13 mod 256): SKIPPED (no operation)
+14( 14 mod 256): SKIPPED (no operation)
+15( 15 mod 256): WRITE    0x3ef68 thru 0x3ffff	(0x1098 bytes) HOLE
+16( 16 mod 256): SKIPPED (no operation)
+17( 17 mod 256): READ     0x18f84 thru 0x1fdc1	(0x6e3e bytes)
+Log of operations saved to "/tmp/fsx.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/n/m0/fsx.2" vs "/tmp/fsx.2.fsxgood")
+UPC 02:28:58 FAIL nfs0 fsx.3
+38( 38 mod 256): READ     0x1a4e5 thru 0x22286	(0x7da2 bytes)
+39( 39 mod 256): MAPREAD  0x21cd4 thru 0x22286	(0x5b3 bytes)
+40( 40 mod 256): MAPWRITE 0x1adf6 thru 0x1f6d2	(0x48dd bytes)
+41( 41 mod 256): SKIPPED (no operation)
+42( 42 mod 256): SKIPPED (no operation)
+43( 43 mod 256): SKIPPED (no operation)
+44( 44 mod 256): SKIPPED (no operation)
+45( 45 mod 256): MAPREAD  0xce61 thru 0x1a141	(0xd2e1 bytes)
+46( 46 mod 256): SKIPPED (no operation)
+47( 47 mod 256): SKIPPED (no operation)
+48( 48 mod 256): SKIPPED (no operation)
+49( 49 mod 256): SKIPPED (no operation)
+50( 50 mod 256): SKIPPED (no operation)
+51( 51 mod 256): WRITE    0x31c06 thru 0x3ffff	(0xe3fa bytes) HOLE
+52( 52 mod 256): READ     0x3b1ad thru 0x3ffff	(0x4e53 bytes)
+53( 53 mod 256): MAPREAD  0x33a18 thru 0x3cf25	(0x950e bytes)
+54( 54 mod 256): SKIPPED (no operation)
+55( 55 mod 256): SKIPPED (no operation)
+56( 56 mod 256): SKIPPED (no operation)
+57( 57 mod 256): SKIPPED (no operation)
+58( 58 mod 256): SKIPPED (no operation)
+59( 59 mod 256): WRITE    0x2c3bc thru 0x30a8a	(0x46cf bytes)
+Log of operations saved to "/tmp/fsx.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/n/m0/fsx.3" vs "/tmp/fsx.3.fsxgood")
+UPC 02:28:58 RUN nfs0-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m0
+  FAIL warmread rw: pread /mnt/n/m0/warmread.rw.78281: Resource temporarily unavailable
+UPC 02:28:58 FAIL nfs0-warmread exit 1
+FAIL warmread rw: pread /mnt/n/m0/warmread.rw.78281: Resource temporarily unavailable
+UPC 02:28:58 RUN nfs0-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m0
+  FAIL warmread trunc: pread /mnt/n/m0/warmread.trunc.62398: Resource temporarily unavailable
+UPC 02:28:59 FAIL nfs0-warmread-trunc exit 1
+FAIL warmread trunc: pread /mnt/n/m0/warmread.trunc.62398: Resource temporarily unavailable
+UPC 02:28:59 RUN nfs0-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+UPC 02:29:00 FAIL nfs0-redirty exit 139
+Segmentation fault (core dumped) 
+UPC 02:29:00 RUN nfs0-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m0
+  OK truncmap sigbus 1
+  OK truncmap shrinkgrow 139515
+  OK truncmap pasteof 4
+  OK truncmap racemap 42131081
+UPC 02:30:30 PASS nfs0-truncmap
+UPC 02:30:30 RUN nfs0-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+  FAIL redirty verify: open model: No such file or directory
+UPC 02:30:30 FAIL nfs0-redirty-R exit 1
+FAIL redirty verify: open model: No such file or directory
+UPC 02:30:30 RUN nfs0-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m0
+  OK truncmap verify 4
+UPC 02:30:30 PASS nfs0-truncmap-R
+UPC 02:30:51 PASS nfs0 upc_bench
+
+/mnt/regress-nfs-client/fstest_b8ad34b7622a3756b260c15d028ae605: write failed, file system is full
+
+/mnt/regress-nfs-client/fstest_e8ff37cb221d24b8e49e5c66fda25fb9: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_8066a4948469e204a4898c43696303f1: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_3cd7cf195bbb86f95fef6451609abb9c: create/symlink failed, no inodes free
+panic: vref used where vget required
+Stopped at      db_enter+0x9:   popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+*422832      1      0         0x2          0    3K init
+db_enter() at db_enter+0x9
+panic(ffffffff840a9020) at panic+0x18f
+vref(ffff80000167f7c0) at vref+0xa7
+uvm_pc_revalidate_begin(ffff80000167f7c0,8,ffff80002a36a680) at uvm_pc_revalidate_begin+0x276
+nfs_invalidate_pages(ffff80000167f7c0,0,ffff8000001326e8,ffff80002a36ca90) at nfs_invalidate_pages+0xf7
+nfs_inactive(ffff80002a36a820) at nfs_inactive+0x157
+VOP_INACTIVE(ffff80000167f7c0,ffff80002a36ca90) at VOP_INACTIVE+0x21c
+vrele(ffff80000167f7c0) at vrele+0x499
+process_zap(ffff800045f5e5f8) at process_zap+0x22e
+dowait6(ffff80002a36ca90,0,0,ffff80002a36ac50,26,0,ffff80002a36ae60,dfff908000000000) at dowait6+0xaf6
+sys_wait4(ffff80002a36ca90,ffff80002a36ae60,ffff80002a36adc0) at sys_wait4+0x1f3
+syscall(ffff80002a36ae60) at syscall+0xb90
+Xsyscall() at Xsyscall+0x128
+end of kernel
+end trace frame: 0x7de7585cc450, count: 2
+https://www.openbsd.org/ddb.html describes the minimum info required in bug
+reports.  Insufficient info makes it difficult to find and fix bugs.
+ddb{3}> 
