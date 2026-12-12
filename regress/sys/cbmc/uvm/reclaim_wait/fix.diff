@@ -1,0 +1,98 @@
+diff --git a/sys/uvm/uvm_extern.h b/sys/uvm/uvm_extern.h
+index 3be0010fb..dfec52363 100644
+--- a/sys/uvm/uvm_extern.h
++++ b/sys/uvm/uvm_extern.h
+@@ -425,6 +425,7 @@ struct uvm_reclaim_state {
+ 	u_int freed, completion;	/* [p] pageout progress */
+ 	int free;			/* [p] last free-page count */
+ 	u_int phase, rounds;		/* [p] unsuccessful scan pairs */
++	u_int resets;			/* [p] deferrals without memory */
+ };
+ int			uvm_reclaim_wait(struct uvm_reclaim_state *, const char *);
+ #endif
+diff --git a/sys/uvm/uvm_pdaemon.c b/sys/uvm/uvm_pdaemon.c
+index f92938361..9ea70cc76 100644
+--- a/sys/uvm/uvm_pdaemon.c
++++ b/sys/uvm/uvm_pdaemon.c
+@@ -164,6 +164,8 @@ static uint64_t uvmpd_reclaim_active_nodes;
+ static uint64_t uvmpd_reclaim_inactive_nodes;
+ /* Atomic readers can observe fault demand without taking fpageq. */
+ static unsigned int uvmpd_reclaim_waiters;
++/* Deferrals of an ENOMEM verdict without memory this thread could take. */
++#define UVMPD_RECLAIM_RESETS	8
+ static int uvmpd_reclaim_wait(struct uvm_reclaim_state *, const char *,
+ 	    int, int, int);
+ #endif
+@@ -272,7 +274,7 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+     int minfree, int sleepflags, int fault)
+ {
+ 	u_int active, inactive, freed, completion, pending;
+-	int error, free, paging, progress;
++	int avail, error, free, paging, progress;
+ 
+ #ifdef DIAGNOSTIC
+ 	if (curproc == &proc0)
+@@ -298,9 +300,20 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+ 	free = MAX(free, atomic_load_sint(&uvmexp.free));
+ 	paging = MAX(paging, uvmpd_expected_pages());
+ 
++	/*
++	 * Only memory this thread could take resets the budget.  Pageout
++	 * progress and pending I/O elsewhere defer the verdict a bounded
++	 * number of times: other allocators can consume every page that
++	 * reclaim frees, and file writers keep both counters moving.
++	 */
+ 	progress = state->phase == 0 || free > state->free ||
+ 	    freed != state->freed || completion != state->completion;
+-	if (progress || free > minfree || (fault && !uvm_swapisfull())) {
++	avail = free > minfree || (fault && !uvm_swapisfull());
++	if (avail)
++		state->resets = 0;
++	if (avail || (progress && state->resets < UVMPD_RECLAIM_RESETS)) {
++		if (!avail)
++			state->resets++;
+ 		/* Counting starts after the worker reports progress. */
+ 		uvmpd_reclaim_snapshot(&active, &inactive, &freed);
+ 		state->phase = 1;
+@@ -319,7 +332,10 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+ 			state->active = active;
+ 		}
+ 		/* Pending I/O delays a verdict but is not itself progress. */
+-		if (state->rounds == 2 && pending == 0 && paging == 0) {
++		if (state->rounds == 2 && (pending != 0 || paging != 0) &&
++		    state->resets < UVMPD_RECLAIM_RESETS)
++			state->resets++;
++		else if (state->rounds == 2) {
+ 			/*
+ 			 * Physical jobs may have changed while sampling scan
+ 			 * and completion counters.
+@@ -328,16 +344,25 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+ 			freed = atomic_load_int(&uvmexp.pdfreed);
+ 			free = MAX(free, atomic_load_sint(&uvmexp.free));
+ 			paging = uvmpd_expected_pages();
+-			if (freed != state->freed ||
+-			    completion != state->completion || free > state->free ||
+-			    free > minfree || (fault && !uvm_swapisfull())) {
++			avail = free > minfree || (fault && !uvm_swapisfull());
++			if (avail)
++				state->resets = 0;
++			if (avail || ((freed != state->freed ||
++			    completion != state->completion ||
++			    free > state->free) &&
++			    state->resets < UVMPD_RECLAIM_RESETS)) {
++				if (!avail)
++					state->resets++;
+ 				uvmpd_reclaim_snapshot(&active, &inactive, &freed);
+ 				state->phase = 1;
+ 				state->rounds = 0;
+ 				state->active = active;
+ 				state->inactive = inactive;
+-			} else if (pending == 0 && paging == 0)
++			} else if ((pending == 0 && paging == 0) ||
++			    state->resets >= UVMPD_RECLAIM_RESETS)
+ 				return ENOMEM;
++			else
++				state->resets++;
+ 		}
+ 	}
+ 
