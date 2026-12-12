@@ -1,12 +1,22 @@
-zsh:1: no matches found: /home/greg/upck/t/*
-Traceback (most recent call last):
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 211, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 139, in main
-    sync_tree()
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 58, in sync_tree
-    subprocess.run(remote.ssh_argv(
-  File "/usr/lib/python3.12/subprocess.py", line 571, in run
-    raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+== phase wberr
+  UPC 23:39:54 BEGIN wberr mfs=96m vnd=64M
+  UPC 23:39:54 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 23:39:54 ncpu 4 physmem 2130706432
+  UPC 23:39:54 upc active 
+  UPC 23:39:57 RUN wberr-P: wberr -P -M /var/tmp/upcmodel /mnt/t
+  UPC 23:39:57 PASS wberr-P
+  UPC 23:39:58 backing mfs: mfs:91936       95151     95144     -47upc: /dev/vnd1a dev 14,64 inode 3 offset 262144: writeback error 28
+  UPC 23:39:58 RUN wberr-E: wberr -E -M /var/tmp/upc: /dev/vnd1a dev 14,64 inode 4 offset 262144: writeback error 28
+  UPC 23:39:58 PASS wberr-E
+  UPC 23:39:58 space freed: mfs:91936       95151      1969     88425     3%    /mnt/back
+  UPC 23:39:58 RUN wberr-F: wberr -F -M /var/tmp/upcmodel /mnt/t
+  UPC 23:39:58 PASS wberr-F
+  UPC 23:39:58 backing mfs: mfs:91936       95151     95144     -4750   106%    /mnt/back
+  UPC 23:39:58 umount with stuck dirty pages (watch for hang)
+  UPC 23:39:59 umount rc=0 after 1s
+  UPC 23:39:59 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=A suite=wberr fsck=clean log=/home/claude/upc-kasan/upc/logs/A-wberr.log

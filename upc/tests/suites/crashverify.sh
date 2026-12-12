@@ -6,6 +6,6 @@ info
 buildprogs
 fsck_ffs -fy /dev/rsd1a > /tmp/fsck.out 2>&1; say "guest fsck_ffs -fy rc=$?"; tail -8 /tmp/fsck.out | sed 's/^/  /'
 mnt
-run fsynclat-R fsynclat -R -J /var/tmp/fsynclat.journal $M
+run fsynclat-R fsynclat -R -J /root/fsynclat.journal $M
 umnt
 finish

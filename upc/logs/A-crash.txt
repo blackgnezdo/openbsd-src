@@ -1,12 +1,30 @@
-zsh:1: no matches found: /home/greg/upck/t/*
-Traceback (most recent call last):
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 211, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 139, in main
-    sync_tree()
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 58, in sync_tree
-    subprocess.run(remote.ssh_argv(
-  File "/usr/lib/python3.12/subprocess.py", line 571, in run
-    raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/upck/disks $HOME/upck/t && rm -rf $HOME/upck/t/* && tar -C $HOME/upck/t -xf -']' returned non-zero exit status 1.
+== phase crashrun
+  UPC 23:38:54 BEGIN crashrun
+  UPC 23:38:54 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 23:38:54 ncpu 4 physmem 2130706432
+  UPC 23:38:54 upc active 
+  hard stop on 'FSYNCLAT CHECKPOINT 8 ': yes
+== phase crashverify
+  UPC 23:39:37 BEGIN crashverify
+  UPC 23:39:37 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 23:39:37 ncpu 4 physmem 2130706432
+  UPC 23:39:37 upc active 
+  UPC 23:39:40 guest fsck_ffs -fy rc=0
+  UPC 23:39:40 RUN fsynclat-R: fsynclat -R -J /var/tmp/fsynclat.journal /mnt/t
+    FAIL fsynclat verify: no valid journal at /var/tmp/fsynclat.journal (or .tmp)
+  UPC 23:39:40 FAIL fsynclat-R exit 1
+  FAIL fsynclat verify: no valid journal at /var/tmp/fsynclat.journal (or .tmp)
+  UPC 23:39:40 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+2 files, 32793 used, 979926 free (14 frags, 122489 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=crashrun+crashverify fsck=clean log=/home/claude/upc-kasan/upc/logs/A-crash.log

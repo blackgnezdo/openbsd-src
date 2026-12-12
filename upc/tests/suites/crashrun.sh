@@ -6,8 +6,8 @@ say "BEGIN crashrun"
 info
 buildprogs
 mkfs1; mnt
-rm -f /var/tmp/fsynclat.journal*
+rm -f /root/fsynclat.journal*
 sync
-fsynclat -t $CRASH_T -j $STRESS_J -s $SEED -J /var/tmp/fsynclat.journal $M 2>&1
+fsynclat -t $CRASH_T -j $STRESS_J -s $SEED -J /root/fsynclat.journal $M 2>&1
 fail "fsynclat returned before the hard stop"
 finish
