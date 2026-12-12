@@ -1,0 +1,2 @@
+negtest C rc=0
+negtest B rc=0

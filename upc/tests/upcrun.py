@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Run a UPC test suite in a KASAN guest on home.
+
+usage: upcrun.py [options] KERN SUITE LOG
+
+  KERN   directory on home holding bsd and bsd.gdb, or a bare name meaning
+         ~/upck/kern/NAME (A = KASAN+option UPC, B = KASAN, UPC patch without
+         the option, C = stock KASAN, AW = A with WITNESS)
+  SUITE  guest script in suites/ (run from rc.firsttime as root)
+  LOG    local file for the console; LOG.live fills as the run goes
+
+options:
+  --guest PATH   guest OS image on home (default ~/upck/guest.raw, private)
+  --mem SIZE     guest memory (default 2G; e.g. 768M for the small-RAM VM)
+  --cpus N       vCPUs (default 4)
+  --disk MB      test disk sd1 (default 2048, fresh zeros every run)
+  --disk2 MB     also attach sd2 of MB megabytes
+  --reuse-disk   keep sd1/sd2 from the previous run (for verify phases)
+  --env K=V      exported to the suite (repeatable)
+  --timeout S    boot timeout (default 3600)
+  --kill-on RE   hard-stop the VM (vmctl stop -f) when RE shows on the
+                 console, then run --phase2 SUITE on the same disks
+  --phase2 SUITE second boot, normally the verify half of a crash test
+  --no-fsck      skip the host fsck_ffs -fn of sd1a
+  --keep         copy sd1 to ~/upck/disks/<LOG basename>.raw afterwards
+
+Every suite prints "UPC <time> ..." lines and ends with "UPC END rc=N".
+Exit 0 only when every phase reports rc=0, no fault shows, and the host's
+fsck_ffs finds the test filesystem clean.
+"""
+import argparse
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+sys.path.insert(0, "/home/claude/kasan-triage")
+from kasan import console, kernel, remote, vm  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+E2 = "/home/claude/e2fstest"
+HOME_DIR = "$HOME/upck"
+DISK = HOME_DIR + "/disks/test.raw"
+DISK2 = HOME_DIR + "/disks/test2.raw"
+END = re.compile(r"UPC (?:\S+ )?END rc=(\S+)")
+MARKERS = r"UPC \S* ?END rc=\S+|panic:|Stopped at|ddb\{?\d*\}?>|login:"
+FAULT_RE = re.compile(r"Stopped at|ddb\{|uvm_fault\(|KASAN|panic:|witness:|lock order reversal")
+
+
+def sync_tree():
+    """fsx/fsstress from e2fstest (built on home), our suites and progs."""
+    sys.path.insert(0, E2)
+    import e2run
+    e2run.sync_tree()
+    tar = subprocess.Popen(["tar", "-C", HERE, "-cf", "-", "suites", "progs"],
+                           stdout=subprocess.PIPE)
+    subprocess.run(remote.ssh_argv(
+        f"mkdir -p {HOME_DIR}/disks {HOME_DIR}/t && rm -rf {HOME_DIR}/t/* && "
+        f"tar -C {HOME_DIR}/t -xf -"), stdin=tar.stdout, check=True)
+    tar.wait()
+
+
+def live_spawn(path):
+    live = open(path, "a", buffering=1)
+    base = vm._spawn_class
+
+    def spawn_class():
+        cls = base()
+
+        class Live(cls):
+            def __init__(self, *a, **kw):
+                super().__init__(*a, **kw)
+                self.logfile_read = live
+        return Live
+    vm._spawn_class = spawn_class
+
+
+def stage_script(suite, env):
+    return f"""
+doas rm -rf /mnt/root/upc
+doas mkdir -p /mnt/root/upc
+doas cp $HOME/e2fstest/tools/fsx $HOME/e2fstest/tools/fsstress /mnt/root/upc/
+doas cp {HOME_DIR}/t/suites/*.sh /mnt/root/upc/
+doas cp -R {HOME_DIR}/t/progs /mnt/root/upc/progs
+printf '%s' {shlex.quote(env)} | doas tee /mnt/root/upc/env >/dev/null
+echo 'sh /root/upc/{suite}.sh' | doas tee /mnt/etc/rc.firsttime >/dev/null
+"""
+
+
+def host_fsck():
+    r = remote.run(f"""
+doas vnconfig -u vnd2 2>/dev/null
+doas vnconfig vnd2 {DISK} || exit 3
+if doas disklabel vnd2 2>/dev/null | grep -q '^  a:'; then
+    doas fsck_ffs -fn /dev/rvnd2a 2>&1; rc=$?
+else
+    echo '(no sd1a: nothing to check)'; rc=0
+fi
+doas vnconfig -u vnd2
+exit $rc""", check=False)
+    return r.stdout + r.stderr, r.returncode == 0
+
+
+def main():
+    ap = argparse.ArgumentParser(usage=__doc__)
+    ap.add_argument("kern")
+    ap.add_argument("suite")
+    ap.add_argument("log")
+    ap.add_argument("--guest", default=HOME_DIR + "/guest.raw")
+    ap.add_argument("--mem", default="2G")
+    ap.add_argument("--cpus", type=int, default=4)
+    ap.add_argument("--disk", type=int, default=2048)
+    ap.add_argument("--disk2", type=int)
+    ap.add_argument("--reuse-disk", action="store_true")
+    ap.add_argument("--env", action="append", default=[])
+    ap.add_argument("--timeout", type=int, default=3600)
+    ap.add_argument("--kill-on")
+    ap.add_argument("--phase2")
+    ap.add_argument("--no-fsck", action="store_true")
+    ap.add_argument("--keep", action="store_true")
+    a = ap.parse_args()
+
+    kern = a.kern if "/" in a.kern else f"{HOME_DIR}/kern/{a.kern}"
+    if not remote.ok(f"test -f {kern}/bsd -a -f {kern}/bsd.gdb"):
+        sys.exit(f"no bsd/bsd.gdb in {kern}")
+    for s in [a.suite] + ([a.phase2] if a.phase2 else []):
+        if not os.path.exists(os.path.join(HERE, "suites", s + ".sh")):
+            sys.exit(f"no suite suites/{s}.sh")
+    if not re.fullmatch(r"\d+[MG]", a.mem):
+        sys.exit("bad --mem")
+    for kv in a.env:
+        if not re.fullmatch(r"[A-Z_][A-Z0-9_]*=[-\w.,/:= ]*", kv):
+            sys.exit(f"bad --env {kv!r}")
+    env = "".join(f"export {kv.split('=', 1)[0]}={shlex.quote(kv.split('=', 1)[1])}\n"
+                  for kv in a.env)
+    env += f"export UPC_KERN={shlex.quote(os.path.basename(kern))}\n"
+
+    sync_tree()
+    mkdisk = ""
+    if not a.reuse_disk:
+        mkdisk = (f"rm -f {DISK} && dd if=/dev/zero of={DISK} bs=1m count=0 "
+                  f"seek={a.disk} 2>/dev/null")
+        if a.disk2:
+            mkdisk += (f" && rm -f {DISK2} && dd if=/dev/zero of={DISK2} bs=1m "
+                       f"count=0 seek={a.disk2} 2>/dev/null")
+
+    vm.IMAGE = a.guest
+
+    def start(bdir, cpus):
+        return (f"vmctl start -c -t kasan -b {bdir}/bsd -d raw:{a.guest} "
+                f"-d raw:{DISK} " + (f"-d raw:{DISK2} " if a.disk2 else "") +
+                f"-m {a.mem} -p {cpus} -L {vm.VM}")
+    vm._start = start
+    open(a.log + ".live", "w").close()
+    live_spawn(a.log + ".live")
+
+    phases = [(a.suite, a.kill_on)] + ([(a.phase2, None)] if a.phase2 else [])
+    outs = []
+    with vm.lock():
+        if mkdisk:
+            remote.run(mkdisk)
+        for suite, kill in phases:
+            if not vm.with_image(stage_script(suite, env)):
+                sys.exit("staging the guest image failed")
+            markers = MARKERS if not kill else f"{kill}|panic:|Stopped at|ddb\\{{?\\d*\\}}?>"
+            out = vm.boot(kern, a.timeout, markers, cpus=a.cpus)
+            outs.append((suite, out))
+            if kill and not re.search(kill, console.clean(out)):
+                break
+        fsck_out, fsck_ok = ("(skipped)\n", True) if a.no_fsck else host_fsck()
+        if a.keep:
+            tag = os.path.basename(a.log).rsplit(".", 1)[0]
+            remote.run(f"cp {DISK} {HOME_DIR}/disks/{tag}.raw")
+
+    ok = True
+    with open(a.log, "w") as f:
+        for suite, out in outs:
+            f.write(f"\n==== phase {suite} ====\n{out}")
+        f.write("\n==== host fsck_ffs -fn ====\n" + fsck_out)
+    for i, (suite, out) in enumerate(outs):
+        text = console.clean(out)
+        killed = i == 0 and a.kill_on
+        m = END.search(text)
+        rc = m.group(1) if m else None
+        fault = FAULT_RE.search(text)
+        print(f"== phase {suite}")
+        for line in text.splitlines():
+            if line.startswith("UPC ") or "FAIL" in line or "KASAN" in line:
+                print("  " + line[:300])
+        if fault:
+            print(f"  FAULT: {fault.group(0)}")
+            kernel.report_fault(text, f"{kern}/bsd.gdb")
+        if killed:
+            hit = re.search(a.kill_on, text)
+            print(f"  hard stop on {a.kill_on!r}: {'yes' if hit else 'NO (marker never seen)'}")
+            ok &= bool(hit) and not fault
+        else:
+            ok &= rc == "0" and not fault
+    if a.phase2 and len(outs) < 2:
+        ok = False
+    print("\n== host fsck_ffs -fn ==\n" + "\n".join(fsck_out.splitlines()[-15:]))
+    ok &= fsck_ok
+    print(f"\nUPCRUN STATUS: {'PASS' if ok else 'FAIL'} kern={os.path.basename(kern)} "
+          f"suite={a.suite}{'+' + a.phase2 if a.phase2 else ''} "
+          f"fsck={'clean' if fsck_ok else 'DIRTY'} log={a.log}")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

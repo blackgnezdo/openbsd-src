@@ -1,0 +1,136 @@
+diff --git a/sys/kern/vfs_biomem.c b/sys/kern/vfs_biomem.c
+index bd64e4e381b..5e585c61a4a 100644
+--- a/sys/kern/vfs_biomem.c
++++ b/sys/kern/vfs_biomem.c
+@@ -30,6 +30,11 @@
+ #include <uvm/uvm_pc.h>
+ #endif
+ 
++#ifdef KASAN
++#include <machine/kasan.h>
++#include <sys/kasan.h>
++#endif
++
+ /*
+  * Take bufcache_mtx before buf_kva_mtx. The former protects list victims and
+  * claims. The latter protects slots, idle mappings and waiter registration.
+@@ -37,6 +42,9 @@
+  */
+ static struct mutex buf_kva_mtx = MUTEX_INITIALIZER(IPL_BIO);
+ static vaddr_t buf_kva_start, buf_kva_end;
++#ifdef KASAN
++static vaddr_t buf_kva_base;	/* buf_kva_start before any slot was taken */
++#endif
+ static TAILQ_HEAD(,buf) buf_valist = TAILQ_HEAD_INITIALIZER(buf_valist);
+ static int buf_needva;
+ static uint64_t buf_kva_generation;
+@@ -59,6 +67,9 @@ buf_mem_init(vsize_t size)
+ 	    PROT_NONE, MAP_INHERIT_NONE, MADV_NORMAL, 0)))
+ 		panic("%s: can't reserve VM for buffers", __func__);
+ 	buf_kva_end = buf_kva_start + size;
++#ifdef KASAN
++	buf_kva_base = buf_kva_start;
++#endif
+ 	bcstats.kvaslots = bcstats.kvaslots_avail = size / MAXPHYS;
+ }
+ 
+@@ -246,6 +257,9 @@ buf_map(struct buf *bp)
+ 	vaddr_t va = 0;
+ 	uint64_t generation;
+ 	unsigned long i;
++#ifdef KASAN
++	int fresh = 0;
++#endif
+ 
+ 	KASSERT(!ISSET(READ_ONCE(bp->b_flags), B_PAGEIO));
+ 	KASSERT(ISSET(READ_ONCE(bp->b_flags), B_BUSY));
+@@ -266,6 +280,7 @@ buf_map(struct buf *bp)
+ 			buf_kva_check();
+ 			mtx_leave(&buf_kva_mtx);
+ 			mtx_leave(&bufcache_mtx);
++			buf_kasan_mark(bp);
+ 			return;
+ 		}
+ 
+@@ -279,6 +294,9 @@ buf_map(struct buf *bp)
+ 			va = buf_kva_start;
+ 			buf_kva_start += MAXPHYS;
+ 			bcstats.kvaslots_avail--;
++#ifdef KASAN
++			fresh = 1;
++#endif
+ 		} else if (curproc == syncerproc || curproc == cleanerproc ||
+ 		    bcstats.kvaslots_avail > RESERVE_SLOTS) {
+ 			TAILQ_FOREACH(vbp, &buf_valist, b_valist) {
+@@ -303,6 +321,16 @@ buf_map(struct buf *bp)
+ 		buf_kva_wait(generation);
+ 	}
+ 
++#ifdef KASAN
++	/*
++	 * Give the fresh slot private shadow now, while we may still sleep
++	 * and hold no mutex: buf_kasan_mark() rewrites it later from
++	 * interrupt context (bread_cluster_callback()).  A stolen slot went
++	 * through here once already.
++	 */
++	if (fresh)
++		kasan_enter_shad_multi(va, MAXPHYS);
++#endif
+ 	/* The victim and its VA stay private through the full shootdown. */
+ 	if (vbp != NULL)
+ 		va = buf_unmap(vbp);
+@@ -321,6 +349,7 @@ buf_map(struct buf *bp)
+ 	bcstats.busymapped++;
+ 	buf_kva_check();
+ 	mtx_leave(&buf_kva_mtx);
++	buf_kasan_mark(bp);
+ }
+ 
+ /* Release the mapping and buffer together under bufcache_mtx. */
+@@ -540,3 +569,46 @@ buf_free_pages(struct buf *bp)
+ 	bp->b_poffs = 0;
+ 	bufcache_countpages(-(int64_t)atop(bp->b_bufsize));
+ }
++
++#ifdef KASAN
++/*
++ * Shadow a buffer's mapping: its first b_bcount bytes are valid, the rest
++ * of its b_bufsize pages are redzone.  The pages past b_bcount are mapped
++ * and hold stale data from whatever block used them last, so a parser that
++ * runs off the end of its block reads garbage without faulting; this makes
++ * it a report.  Call it whenever b_data is mapped or b_bcount changes.
++ * Only buffer cache mappings are shadowed; a b_data that a driver or file
++ * system pointed elsewhere is left alone.
++ */
++void
++buf_kasan_mark(struct buf *bp)
++{
++	vaddr_t va = (vaddr_t)bp->b_data;
++	size_t valid;
++
++	/*
++	 * Only a slot start, whose shadow buf_map() entered.  buf_kva_start
++	 * only grows, so an unlocked read from interrupt context is safe.
++	 */
++	if (va < buf_kva_base || va >= buf_kva_start ||
++	    (va - buf_kva_base) % MAXPHYS != 0)
++		return;
++	if (bp->b_bufsize <= 0 || bp->b_bufsize > MAXPHYS)
++		return;
++	valid = bp->b_bcount < 0 ? 0 : MIN(bp->b_bcount, bp->b_bufsize);
++	kasan_alloc(va, valid, bp->b_bufsize, KASAN_BUF_REDZONE);
++}
++
++/*
++ * Report-time lookup: if va lies in the buffer cache KVA, return the start
++ * of its MAXPHYS slot.  Unlocked; only reads the immutable range bounds.
++ */
++int
++buf_kasan_lookup(vaddr_t va, vaddr_t *base)
++{
++	if (buf_kva_base == 0 || va < buf_kva_base || va >= buf_kva_end)
++		return 0;
++	*base = va - (va - buf_kva_base) % MAXPHYS;
++	return 1;
++}
++#endif
