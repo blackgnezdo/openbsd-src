@@ -10,3 +10,4 @@
 21:50:39 O3fix2-swap-2G-r3: UPCRUN STATUS: PASS kern=AO2 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix2-swap-2G-r3.log OK memhog W 833 UVM: pid 10497 (memhog) hog: MEMHOG 1412  maxswap=1039160K
 22:00:56 O3ctl-swap-2G-C-r2: UPCRUN STATUS: PASS kern=C suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3ctl-swap-2G-C-r2.log OK memhog W 468 hog: MEMHOG 1828  maxswap=1048492K
 22:00:56 O3fix2-swap DONE
+22:12:05 O3fix2-swap-2G-m1400: UPCRUN STATUS: PASS kern=AO2 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix2-swap-2G-m1400.log OK memhog W 703 hog: OK memhog H held 1400 MB  maxswap=1048556K
