@@ -109,3 +109,24 @@ UPC 12:25:57 PASS fsx ffs16k/sync ops: 20000 20000 20000 20000
 UPC 12:26:05 PASS fsx ffs16k/reopen ops: 20000 20000 20000 20000 
 UPC 12:26:21 PASS fsx ffs16k/big ops: 20000 20000 20000 20000 
 UPC 12:26:30 PASS fsstress ffs16k
+UPC 12:26:43 read-back ffs16k     3969 entries
+smr: dispatch took 2.639982s
+uvm_mapent_alloc: out of static map entries
+UPC 12:26:52 PASS fsx ffs4k/default ops: 20000 20000 20000 20000 
+UPC 12:26:57 PASS fsx ffs4k/nommap ops: 20000 20000 20000 20000 
+UPC 12:27:06 PASS fsx ffs4k/flush ops: 20000 20000 20000 20000 
+UPC 12:27:13 PASS fsx ffs4k/sync ops: 20000 20000 20000 20000 
+UPC 12:27:22 PASS fsx ffs4k/reopen ops: 20000 20000 20000 20000 
+UPC 12:27:49 PASS fsx ffs4k/big ops: 20000 20000 20000 20000 
+UPC 12:27:59 PASS fsstress ffs4k
+UPC 12:28:13 read-back ffs4k     4066 entries
+UPC 12:28:22 PASS fsx mfs/default ops: 20000 20000 20000 20000 
+UPC 12:28:26 PASS fsx mfs/nommap ops: 20000 20000 20000 20000 
+UPC 12:28:33 PASS fsx mfs/flush ops: 20000 20000 20000 20000 
+UPC 12:28:39 PASS fsx mfs/sync ops: 20000 20000 20000 20000 
+UPC 12:28:48 PASS fsx mfs/reopen ops: 20000 20000 20000 20000 
+UPC 12:29:10 PASS fsx mfs/big ops: 20000 20000 20000 20000 
+UPC 12:29:19 PASS fsstress mfs
+UPC 12:29:28 END rc=0
+starting local daemons: cron.
+Sat Dec 12 12:29:28 PST 2026
