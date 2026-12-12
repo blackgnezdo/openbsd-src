@@ -65,3 +65,24 @@ KASAN port needed to run UPC, still being verified by the runtime tests.
   each time); fixed A1 passes 3/3 (fsx, fsstress, cold read-back, host fsck
   clean); B (no option UPC) passes.
 - Attribution: UPC only (the read worker exists only with option UPC).
+
+## Open items (being attributed, not findings yet)
+
+- O1. write(2) from a partly unmapped source: on A, growwrite partialsrc saw
+  r=-1 EFAULT with the mapped part of the source already in the file
+  (logs/A-stress.log). Stock home behaves the same way (EFAULT, in-file bytes
+  changed, file never grows: dofilewritev() keeps EFAULT after a partial
+  copy). The intro says a UPC source fault leaves the new block zero-filled
+  and dirty with "the file size covers it". partialprobe on C/B/A, FFS and
+  MFS: logs/probe-{C,B,A}.log (queued).
+- O2. Dirty pages that cannot be written at umount: wberr's last step
+  unmounted in 1s with rc=0 while the backing mfs was full. Whether the data
+  was written, kept, or dropped is unknown. wbumount on C/B/A:
+  logs/wbumount-{C,B,A}.log (queued).
+
+## Harness issues fixed along the way (not kernel results)
+
+- zsh glob in the runner; regress suite trusting `make regress` exit status
+  (REGRESS_LOG implies REGRESS_FAIL_EARLY=no); fault regex matching the word
+  KASAN in a commit subject; fsx -c needs /proc/sys/vm/drop_caches; crash
+  journal in /var/tmp, which is /tmp and cleared by rc at boot.
