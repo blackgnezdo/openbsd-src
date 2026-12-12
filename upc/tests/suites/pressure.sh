@@ -23,6 +23,7 @@ if [ -n "$PR_PS" ]; then
 	# sampler: memhog and top-RSS processes, and each new kill, every 5 s
 	( n=0; while :; do
 		say "ps $(ps -axmo pid,rss,wchan,comm | awk 'NR>1 && (NR<=6 || /memhog|tail|vmstat|sleep/)' | tr -s ' ' | tr '\n' ';')"
+		[ -n "$PR_SWAP" ] && say "swap $(swapctl -lk | awk 'NR>1 {print $3"K used of "$2"K"}' | tr '\n' ' ')"
 		k=$(dmesg | grep -c 'killed: out of swap')
 		[ $k -gt $n ] && { dmesg | grep 'killed: out of swap' | tail -$((k - n)) | while read l; do say "KILL $l"; done; n=$k; }
 		sleep 5
