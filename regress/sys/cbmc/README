@@ -1798,6 +1798,16 @@ ext2fs/readdir, ext2fs/readdir_size
 	mount panics on a user-chosen offset).  Without --no-simplify:
 	with it CBMC 6.8 fails an invariant on __CPROVER_havoc_slice.
 
+ext2fs/readdir_resume
+	ext2fs_readdir() on a fixed directory of two 32-byte blocks, one
+	entry in each; getdents lengths 32 to 96, each call from the
+	offset the last one returned.  VERIFIED: both entries are
+	returned.  The read ends on a block boundary (entries rounded off
+	the count); the skip of an entry that ends past the bytes read
+	(off += blkleft) relies on it.  mutant_noround/ reads the whole
+	count (VIOLATED at length 40: "b" straddles the end of the read,
+	is skipped, and no later call returns it).  Check 2 s.
+
 ext2fs/dirconv
 	ext2fs_dirconv2ffs() of sys/ufs/ext2fs/ext2fs_lookup.c, the
 	conversion of one directory entry for getdents(2), with an
