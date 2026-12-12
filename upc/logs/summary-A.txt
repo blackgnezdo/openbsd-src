@@ -14,3 +14,4 @@ stage-image: staged
 11:45:22 A-e2fstest-fsx: E2RUN STATUS: PASS  suite rc=0 fsck=clean  log=/home/claude/upc-kasan/upc/logs/A-e2fstest-fsx.log
 DONE
 11:59:47 B-nfs: UPCRUN STATUS: FAIL kern=B suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/B-nfs.log
+12:08:29 C-nfs: UPCRUN STATUS: FAIL kern=C suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/C-nfs.log

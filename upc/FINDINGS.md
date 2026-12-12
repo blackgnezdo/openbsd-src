@@ -124,6 +124,11 @@ mmap/write coherence gaps stock OpenBSD is expected to show (truncmap and
 redirty fail on stock home too). So the EIO/EAGAIN/SIGBUS failures point at
 LOGICAL mode.
 
+C (stock KASAN): same as B. fsx x4, warmread rw and trunc and redirty
+pass; truncmap shrinkgrow and redirty's cold verify fail as on B (stock
+coherence); upc_bench and regress/sys/ffs/nfs pass with no panic
+(logs/C-nfs.log).
+
 With upcenable=1 and 0, all 4 fsx instances fail at once (read EIO; two die
 of SIGBUS), warmread pread/fstat get EAGAIN, redirty dies of SIGSEGV;
 truncmap and upc_bench pass (logs/A-nfs.log). Reruns on B and C queued

@@ -110,3 +110,40 @@ UPC 03:00:08 PASS nfs0 fsx.1
 UPC 03:00:08 PASS nfs0 fsx.2
 UPC 03:00:08 PASS nfs0 fsx.3
 UPC 03:00:08 RUN nfs0-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m0
+  OK warmread rw 694764
+UPC 03:01:38 PASS nfs0-warmread
+UPC 03:01:38 RUN nfs0-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m0
+  OK warmread trunc 2194846
+UPC 03:03:08 PASS nfs0-warmread-trunc
+UPC 03:03:08 RUN nfs0-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+  OK redirty run 628579
+UPC 03:04:38 PASS nfs0-redirty
+UPC 03:04:38 RUN nfs0-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m0
+  OK truncmap sigbus 1
+  FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+UPC 03:04:38 FAIL nfs0-truncmap exit 1
+OK truncmap sigbus 1
+FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+UPC 03:04:38 RUN nfs0-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m0
+  FAIL redirty verify: /mnt/n/m0/redirty.dat offset 1315064 (slot 164383, read): expected 0x2821f0000000009 observed 0x2821f0000000008
+UPC 03:04:39 FAIL nfs0-redirty-R exit 1
+FAIL redirty verify: /mnt/n/m0/redirty.dat offset 1315064 (slot 164383, read): expected 0x2821f0000000009 observed 0x2821f0000000008
+UPC 03:04:39 RUN nfs0-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m0
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+UPC 03:04:39 FAIL nfs0-truncmap-R exit 1
+FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+UPC 03:04:59 PASS nfs0 upc_bench
+
+/mnt/regress-nfs-client/fstest_e0dc4b73dab63edaddc5f13a5d22b148: write failed, file system is full
+
+/mnt/regress-nfs-client/fstest_24e186f34d1cd8edcd087bf7d024efbd: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_cfd24cf62520513e1a83043145f755e3: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_d6d778f5077024d82eefff414550122d: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_3d8de6bf6aec6a5b075fe67ae3eccee8: create/symlink failed, no inodes free
+UPC 03:08:26 PASS regress sys/ffs/nfs
+UPC 03:08:26 END rc=1
+starting local daemons: cron.
+Sat Dec 12 03:08:26 PST 2026
