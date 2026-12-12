@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive; fix d5184fc21 passes), O3 (no-swap livelock; attributed at 768M and 2G; fix 4a13c4cfd bounds it but kills the wrong process), U4 (NFS LOGICAL hole read EIO; fix 5131f64b8 passes), U5 (NFS LOGICAL open EAGAIN; fix b22ac6ca2 passes). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive; fix d5184fc21 passes), O3 (no-swap livelock; attributed at 768M and 2G; fix 4a13c4cfd bounds it but kills the wrong process; fix2 84a5998a8 matches B/C with swap off, see swap-on notes), U4 (NFS LOGICAL hole read EIO; fix 5131f64b8 passes), U5 (NFS LOGICAL open EAGAIN; fix b22ac6ca2 passes). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -390,4 +390,56 @@ Summary: logs/summary-U2fix.txt.
   fix run.
 - stress (logs/O3fix-stress.log): PASS except growwrite partialsrc and
   its -R verify, the same as U2fix-stress (O1, stock behaviour).
+- No KASAN report, witness warning or panic in any run; host fsck clean.
+
+## O3 fix2 (fix2.diff of 84a5998a8): swap-off behaviour matches B/C
+
+- Tree ef85642cef4 (home ~/upck/src, branch upck/kasan-upc-o3b) =
+  upck/kasan-upc-o3 with the first O3 fix reverted (tree identical to AF
+  63e8b8ae9be) + regress/sys/cbmc/uvm/reclaim_wait/fix2.diff from
+  84a5998a8 (claude/project-thread-mqs1lu), patch -p1, all hunks clean
+  (uvm_extern.h, uvm_fault.c, uvm_pdaemon.c). Kernel AO2 =
+  KASAN_SYZKALLER (KASAN + WITNESS + option UPC); compiles with -Werror.
+  Driver tests/fixtest-O3b.sh (+ -swap.sh, -swap2.sh), summary
+  logs/summary-O3fix2.txt.
+- Instrumentation added for these runs: PR_PS=1 in suites/pressure.sh
+  samples `ps -axmo pid,rss,wchan,comm` (top RSS + memhog/tail/vmstat/
+  sleep), swap use (PR_SWAP) and each new "killed: out of swap" line with
+  a timestamp, every 5 s; upcrun.py --stall-ddb 30 breaks into ddb (ps,
+  uvmexp, every CPU's trace) and continues the guest if no hb/ps line
+  arrives for 30 s. No AO2 run triggered it. PR_M sets the hog size.
+- KASAN gate: negtest 29/29 PASS (logs/O3fix2-negtest.txt).
+- Swap off, 768M (logs/O3fix2-pressure-768M.log): only memhog -H (pid
+  98507) is killed, between 11:44:10 (start) and 11:44:15 (next sample);
+  no other kill, samples every 5 s with no gap; memhog -W 1102 passes
+  (B 988). PASS as expected.
+- Swap off, 2G (logs/O3fix2-pressure-2G.log): only memhog -H (pid 88913)
+  is killed, at 11:54:42, 11 s after the start (the hog is still filling
+  memory for part of that); 140 samples, max gap 6 s; memhog -W 803
+  passes (B 507, C 521). PASS as expected.
+- Swap on, 768M (1G sd0b; logs/O3fix2-swap-768M.log): nothing killed, hog
+  held 676 MB through 11 generations, memhog -W 721 passes.
+- Swap on, 2G, default hog (1828 MB): this load exhausts the 1G of swap,
+  so it is an out-of-swap test, not a paging control.
+  AO2 run 1 (logs/O3fix2-swap-2G.log): memhog killed 36 s in.
+  AO2 r2 (logs/O3fix2-swap-2G-r2.log): swap 99% full at 31 s and stays
+  full; memhog survives (held 1828 MB); after 6 min the sampler's `tr`
+  (pid 29132) is killed: a bystander.
+  AO2 r3 (logs/O3fix2-swap-2G-r3.log): swap 1039160K at 29 s; memhog
+  killed then.
+  Stock C r2 (logs/O3ctl-swap-2G-C-r2.log): swap fills slowly and is
+  full from about 6 min to the end (4 min); nothing killed; memhog -W
+  468 passes. (Earlier: AO, first fix, and C: nothing killed.)
+- Swap on, 2G, hog -m 1400: AO2 (logs/O3fix2-swap-2G-m1400.log): swap
+  full from about 80 s on, nothing killed, hog held 1400 MB through 5
+  generations, memhog -W 703 passes. C (logs/O3ctl-swap-2G-m1400-C.log):
+  swap rises steadily to 942380K by the end, nothing killed, memhog -W
+  483 passes.
+- Observation: the UPC kernels page anonymous memory out much faster
+  than C under this load (1G of swap in about 30-80 s against about
+  6 min on C), so at 2G they reach full swap where C is still filling.
+  With swap genuinely full, fix2 delivers ENOMEM after its wait limit:
+  usually to the hog, but once (r2) to a small bystander after 6 min.
+  Stock C, at full swap for 4 min, killed nothing.
+- fsx matrix (logs/O3fix2-fsxmatrix.log): 20/20 cells PASS.
 - No KASAN report, witness warning or panic in any run; host fsck clean.
