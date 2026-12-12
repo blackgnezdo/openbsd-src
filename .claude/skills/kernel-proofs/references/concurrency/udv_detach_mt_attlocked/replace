@@ -1,0 +1,5 @@
+_atomic_add_int_nv:model_atomic_add_int_nv
+_atomic_sub_int_nv:model_atomic_sub_int_nv
+_atomic_inc_int:model_atomic_inc_int
+_atomic_dec_int:model_atomic_dec_int
+kfree:model_kfree

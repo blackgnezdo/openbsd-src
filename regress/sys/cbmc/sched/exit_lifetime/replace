@@ -1,0 +1,10 @@
+mtx_enter:h_mtx_enter
+mtx_leave:ps_mtx_leave
+msleep_nsec:h_msleep_nsec
+proc_free:h_proc_free
+process_zap:h_process_zap
+prsignal:h_prsignal
+wakeup:h_wakeup
+cpu_switchto:ps_cpu_switchto
+sched_choosecpu:ps_sched_choosecpu
+sched_steal_proc:ps_sched_steal_proc

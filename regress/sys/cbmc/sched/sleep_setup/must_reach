@@ -1,0 +1,5 @@
+kern_synch.c:p->p_wchan = ident;
+kern_synch.c:CLR(prio, PCATCH);
+kern_synch.c:TAILQ_INSERT_TAIL(&slpque[LOOKUP(ident)], p, p_runq);
+kern_synch.c:atomic_setbits_int(&p->p_flag, P_SINTR);
+kern_synch.c:p->p_stat = SSLEEP;

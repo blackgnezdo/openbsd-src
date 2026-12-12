@@ -1,0 +1,7 @@
+kern_exit.c:TAILQ_REMOVE(&deadproc, p, p_runq);
+kern_exit.c:proc_free(p);
+kern_exit.c:uvm_exit(pr);
+kern_exit.c:atomic_setbits_int(&pr->ps_flags, PS_ZOMBIE);
+kern_exit.c:prsignal(pr->ps_pptr, SIGCHLD);
+kern_exit.c:process_zap(pr);
+kern_synch.c:wakeup_n(chan, -1);

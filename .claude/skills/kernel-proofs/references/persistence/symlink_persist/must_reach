@@ -1,0 +1,4 @@
+ext2fs_vnops.c:error = vn_rdwr(UIO_WRITE, tvp, (caddr_t)target, len,
+ext2fs_vnops.c:memcpy(ip->i_e2din->e2di_shortlink, target, len);
+ext2fs_vnops.c:tvp->v_type = VNON;
+ext2fs_vnops.c:*vpp = tvp;

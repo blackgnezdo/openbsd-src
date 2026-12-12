@@ -387,16 +387,6 @@ exit1(struct proc *p, int xexit, int xsig, int flags)
 		mtx_leave(&pr->ps_mtx);
 	}
 
-	/* just a thread? check if last one standing. */
-	if (p->p_flag & P_THREAD) {
-		/* scheduler_wait_hook(pr->ps_mainproc, p); XXX */
-		mtx_enter(&pr->ps_mtx);
-		pr->ps_exitcnt--;
-		if (pr->ps_threadcnt + pr->ps_exitcnt == 1)
-			wakeup(&pr->ps_threads);
-		mtx_leave(&pr->ps_mtx);
-	}
-
 	/*
 	 * Other substructures are freed from reaper and wait().
 	 */
@@ -440,10 +430,23 @@ struct prochead deadproc = TAILQ_HEAD_INITIALIZER(deadproc);
 void
 exit2(struct proc *p)
 {
+	struct process *pr = p->p_p;
+
 	/* account the remainder of time spent in exit1() */
-	mtx_enter(&p->p_p->ps_mtx);
-	tuagg_add_process(p->p_p, p);
-	mtx_leave(&p->p_p->ps_mtx);
+	mtx_enter(&pr->ps_mtx);
+	tuagg_add_process(pr, p);
+
+	/*
+	 * Just a thread?  Count it out only now: once the main thread
+	 * sees the last one gone it may go on to be reaped and pr be
+	 * freed, so nothing below may use pr.
+	 */
+	if (p->p_flag & P_THREAD) {
+		pr->ps_exitcnt--;
+		if (pr->ps_threadcnt + pr->ps_exitcnt == 1)
+			wakeup(&pr->ps_threads);
+	}
+	mtx_leave(&pr->ps_mtx);
 
 	mtx_enter(&deadproc_mutex);
 	TAILQ_INSERT_TAIL(&deadproc, p, p_runq);

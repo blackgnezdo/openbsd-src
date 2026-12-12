@@ -1,0 +1,5 @@
+kern_synch.c:TAILQ_INSERT_TAIL(&wakeq, p, p_runq);
+kern_synch.c:setrunnable(p);
+kern_synch.c:TAILQ_REMOVE(&slpque[LOOKUP(p->p_wchan)], p, p_runq);
+sched_bsd.c:setrunqueue(NULL, p, prio);
+kern_sched.c:TAILQ_INSERT_TAIL(&spc->spc_qs[queue], p, p_runq);

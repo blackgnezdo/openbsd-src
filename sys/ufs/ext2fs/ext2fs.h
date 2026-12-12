@@ -160,15 +160,15 @@ struct ext2fs {
 	u_int32_t  e2fs_rbcount_hi;	/* high bits of reserved blocks count */
 	u_int32_t  e2fs_fbcount_hi;	/* high bits of free blocks count */
 	u_int16_t  e2fs_min_extra_isize; /* all inodes have some bytes */
-	u_int16_t  e2fs_want_extra_isize;/* inodes must reserve some bytes */
+	u_int16_t  e2fs_want_extra_isize; /* inodes must reserve some bytes */
 	u_int32_t  e2fs_flags;		/* miscellaneous flags */
 	u_int16_t  e2fs_raid_stride;	/* RAID stride */
-	u_int16_t  e2fs_mmpintv;		/* seconds to wait in MMP checking */
+	u_int16_t  e2fs_mmpintv;	/* seconds to wait in MMP checking */
 	u_int64_t  e2fs_mmpblk;		/* block for multi-mount protection */
 	u_int32_t  e2fs_raid_stripe_wid; /* blocks on data disks (N * stride) */
-	u_int8_t   e2fs_log_gpf;		/* FLEX_BG group size */
+	u_int8_t   e2fs_log_gpf;	/* FLEX_BG group size */
 	u_int8_t   e2fs_chksum_type;	/* metadata checksum algorithm used */
-	u_int8_t   e2fs_encrypt;		/* versioning level for encryption */
+	u_int8_t   e2fs_encrypt;	/* versioning level for encryption */
 	u_int8_t   e2fs_reserved_pad;
 	u_int64_t  e2fs_kbytes_written;	/* number of lifetime kilobytes */
 	u_int32_t  e2fs_snapinum;	/* inode number of active snapshot */
@@ -179,13 +179,13 @@ struct ext2fs {
 	u_int32_t  e2fs_first_errtime;	/* first time an error happened */
 	u_int32_t  e2fs_first_errino;	/* inode involved in first error */
 	u_int64_t  e2fs_first_errblk;	/* block involved of first error */
-	u_int8_t   e2fs_first_errfunc[32];/* function where error happened */
+	u_int8_t   e2fs_first_errfunc[32]; /* function where error happened */
 	u_int32_t  e2fs_first_errline;	/* line number where error happened */
 	u_int32_t  e2fs_last_errtime;	/* most recent time of an error */
 	u_int32_t  e2fs_last_errino;	/* inode involved in last error */
 	u_int32_t  e2fs_last_errline;	/* line number where error happened */
 	u_int64_t  e2fs_last_errblk;	/* block involved of last error */
-	u_int8_t   e2fs_last_errfunc[32];/* function where error happened */
+	u_int8_t   e2fs_last_errfunc[32]; /* function where error happened */
 	u_int8_t   e2fs_mount_opts[64];
 	u_int32_t  e2fs_usrquota_inum;	/* inode for tracking user quota */
 	u_int32_t  e2fs_grpquota_inum;	/* inode for tracking group quota */
@@ -193,10 +193,21 @@ struct ext2fs {
 	u_int32_t  e2fs_backup_bgs[2];	/* groups with sparse_super2 SBs */
 	u_int8_t   e2fs_encrypt_algos[4];/* encryption algorithms in use */
 	u_int8_t   e2fs_encrypt_pw_salt[16];/* salt used for string2key */
-	u_int32_t  e2fs_lpf_ino;		/* location of the lost+found inode */
-	u_int32_t  e2fs_proj_quota_inum;	/* inode for tracking project quota */
+	u_int32_t  e2fs_lpf_ino;	/* location of the lost+found inode */
+	u_int32_t  e2fs_proj_quota_inum;/* inode for tracking project quota */
 	u_int32_t  e2fs_chksum_seed;	/* checksum seed */
-	u_int32_t  e2fs_reserved[98];	/* padding to the end of the block */
+	u_int8_t   e2fs_wtime_hi;	/* high bits of e2fs_wtime */
+	u_int8_t   e2fs_mtime_hi;	/* high bits of e2fs_mtime */
+	u_int8_t   e2fs_mkfs_time_hi;	/* high bits of e2fs_mkfs_time */
+	u_int8_t   e2fs_lastfsck_hi;	/* high bits of e2fs_lastfsck */
+	u_int8_t   e2fs_first_errtime_hi; /* high bits of e2fs_first_errtime */
+	u_int8_t   e2fs_last_errtime_hi; /* high bits of e2fs_last_errtime */
+	u_int8_t   e2fs_first_errcode;	/* error code of first error */
+	u_int8_t   e2fs_last_errcode;	/* error code of last error */
+	u_int16_t  e2fs_encoding;	/* Filename charset encoding */
+	u_int16_t  e2fs_encoding_flags;	/* Filename charset encoding flags */
+	u_int32_t  e2fs_orphan_file_inum; /* Inode for tracking orphan inodes */
+	u_int32_t  e2fs_reserved[94];	/* padding to the end of the block */
 	u_int32_t  e2fs_sbchksum;	/* superblock checksum */
 };
 
@@ -375,6 +386,19 @@ cg_has_sb(int i)
 			return 1;
 	return 0;
 }
+
+static __inline void
+__e2fs_set_time(u_int32_t *low, u_int8_t *hi, time_t val)
+{
+	*low = val;
+	*hi = val >> 32;
+}
+
+/* Time functions for split values */
+#define e2fs_time(fs, attr) \
+    ((time_t)(fs)->attr | ((time_t)((fs)->attr ## _hi) << 32))
+#define e2fs_set_time(fs, attr, time) \
+    __e2fs_set_time(&(fs)->attr, &(fs)->attr ## _hi, time)
 
 /*
  * Ext2 metadata is stored in little-endian byte order.

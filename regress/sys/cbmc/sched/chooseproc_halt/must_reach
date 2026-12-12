@@ -1,0 +1,8 @@
+kern_synch.c:TAILQ_REMOVE(&slpque[LOOKUP(p->p_wchan)], p, p_runq);
+sched_bsd.c:nextproc = sched_chooseproc();
+kern_sched.c:while ((p = TAILQ_FIRST(&spc->spc_qs[queue]))) {
+kern_sched.c:setrunqueue(NULL, p, p->p_runpri);
+kern_sched.c:KASSERT(p->p_flag & P_CPUPEG);
+kern_sched.c:goto again;
+kern_sched.c:queue = ffs(spc->spc_whichqs) - 1;
+sched_bsd.c:cpu_switchto(p, nextproc);

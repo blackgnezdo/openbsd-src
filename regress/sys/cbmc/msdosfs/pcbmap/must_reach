@@ -1,0 +1,8 @@
+msdosfs_fat.c:*cnp = de_bn2cn(pmp, pmp->pm_rootdirsize);
+msdosfs_fat.c:*cnp = MSDOSFSROOT;
+msdosfs_fat.c:*cnp = 0;
+msdosfs_fat.c:cn = getulong(&bp->b_data[bo]);
+msdosfs_fat.c:cn = getushort(&bp->b_data[bo]);
+msdosfs_fat.c:cn >>= 4;
+msdosfs_fat.c:*bnp = cntobn(pmp, cn);
+msdosfs_fat.c:fc_setcache(dep, FC_LASTFC, i - 1, prevcn);
