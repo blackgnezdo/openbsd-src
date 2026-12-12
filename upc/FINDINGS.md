@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed). Open: O2, O4. O1 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed). Open: O4. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -109,7 +109,8 @@ C (stock KASAN) pass both cases (logs/U3-{B,C}-mode1.log). The "mode 0" run
 on A also panicked, but it never left LOGICAL mode: the guest's sysctl(8)
 predates the UPC headers ("third level name upcenable ... is invalid"). The
 suites now set the mode with progs/nfsupc.c (sysctl(2)); a real mode 0 run
-on A is queued (logs/U3-A-mode0-real.log).
+on A (vfs.nfs.upcenable: 1 -> 0) passes both cases
+(logs/U3-A-mode0-real.log): U3 is LOGICAL mode only.
 
 ## O4. NFS stress errors on A (LOGICAL mode only; see note)
 
@@ -155,7 +156,13 @@ truncmap and upc_bench pass (logs/A-nfs.log). Reruns on B and C queued
 - O2. Dirty pages that cannot be written at umount: wberr's last step
   unmounted in 1s with rc=0 while the backing mfs was full. Whether the data
   was written, kept, or dropped is unknown. wbumount on C/B/A:
-  logs/wbumount-{C,B,A}.log (queued).
+  logs/wbumount-{C,B,A}.log.
+  CLOSED, same on C, B and A: dd's write fails after 196608 bytes (backing
+  mfs full), umount succeeds in 1s, and after freeing space, fsck and
+  remount the file has its 196608-byte size but reads all zeros. The data
+  that could not be written is dropped at unmount without an error on
+  every kernel; A also logs "upc: /dev/vnd1a ... writeback error 28".
+  Stock behaviour, not a UPC change.
 
 ## Harness issues fixed along the way (not kernel results)
 
