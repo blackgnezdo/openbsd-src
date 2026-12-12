@@ -206,3 +206,6 @@ Summary: logs/summary-U2fix.txt.
   are cleaned and freed continuously, so pdfreed keeps moving, the anon
   faults never get ENOMEM, and the system livelocks instead of killing the
   hog. B and C runs decide (logs/{B,C}-pressure-768M.log).
+  B (UPC patch, option UPC off), same test: about a minute in, "UVM: pid
+  98084 (memhog), uid 0 killed: out of swap"; heartbeats every 30s
+  throughout; memhog -W 988 passes OK; PASS (logs/B-pressure-768M.log).

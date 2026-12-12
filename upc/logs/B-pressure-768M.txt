@@ -1,0 +1,43 @@
+== phase pressure
+  UPC 03:39:16 BEGIN pressure t=600 j=4 z=96M
+  UPC 03:39:16 kernel OpenBSD 8.0-current (B) #0: Fri Dec 11 22:55:41 PST 2026 (B)
+  UPC 03:39:16 ncpu 4 physmem 788529152
+  UPC 03:39:16 upc inactive 
+  UPC 03:39:19 swap off /dev/sd0b
+  UPC 03:39:19 RUN memhog-W: memhog -W -t 600 -j 4 -z 96 /mnt/t
+  UPC 03:39:19 hb  3  40   66M    355M 40989   0   0   0   0   0 1797   9 1381 64600 4859  5 13 82
+  UPC 03:39:51 hb  3  43   12M    369M 10218   0   0   0   0 20462 304 6366 7572 14834 3434  3 76 21
+  UPC 03:40:21 hb  3  43   12M    369M 5421   0   0   0   0 10833 166 7128 8505 10181 3244  3 81 15
+  UPC 03:40:52 hb  4  42   12M    369M 3769   0   0   0   0 7517 115 7378 8758  8651 3253  3 83 14
+  UPC 03:41:22 hb  4  42   12M    369M 2891   0   0   0   0 5755  89 7483 8595  7792 3230  3 83 14
+  UPC 03:41:52 hb  4  42   12M    370M 2346   0   0   0   0 4662  72 7547 8753  7310 3207  3 84 13
+  UPC 03:42:22 hb  4  42   14M    367M 2050   0   0   0   0 3918  64 7598 8850  7007 3257  3 84 13
+  UPC 03:42:52 hb  3  43   14M    367M 1763   0   0   0   0 3364  55 7618 8748  6712 3228  3 84 12
+  UPC 03:43:23 hb  4  42   14M    368M 1553   0   0   0   0 2958  49 7648 8732  6517 3227  3 84 12
+  UPC 03:43:54 hb  5  41   14M    368M 1383   0   0   0   0 2631  43 7668 8832  6365 3211  3 85 12
+  UPC 03:44:24 hb  3  43   14M    368M 1252   0   0   0   0 2376  39 7700 8869  6250 3211  3 85 12
+  UPC 03:44:54 hb  5  41   14M    368M 1143   0   0   0   0 2167  36 7712 8821  6140 3201  3 85 12
+  UPC 03:45:24 hb  3  43   14M    368M 1052   0   0   0   0 1991  33 7720 8805  6060 3194  3 85 12
+  UPC 03:45:55 hb  4  42   14M    368M  973   0   0   0   0 1837  31 7723 8788  5985 3186  3 85 12
+  UPC 03:46:25 hb  5  41   14M    368M  905   0   0   0   0 1705  29 7738 8766  5909 3182  3 85 12
+  UPC 03:46:56 hb  5  41   14M    368M  845   0   0   0   0 1591  27 7745 8743  5856 3177  3 85 12
+  UPC 03:47:28 hb  3  43   14M    368M  794   0   0   0   0 1491  25 7732 8729  5809 3170  3 85 12
+  UPC 03:47:58 hb  4  42   14M    368M  750   0   0   0   0 1406  24 7741 8765  5778 3168  3 85 12
+  UPC 03:48:28 hb  0  43   14M    368M  709   0   0   0   0 1327  23 7740 8764  5739 3162  3 85 12
+  UPC 03:48:59 hb  5  41   14M    368M  674   0   0   0   0 1259  22 7745 8796  5711 3162  3 85 12
+  UPC 03:49:20 PASS memhog-W
+  UPC 03:49:20 hog: MEMHOG H target 676 MB
+  UPC 03:49:20 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=B suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/B-pressure-768M.log
