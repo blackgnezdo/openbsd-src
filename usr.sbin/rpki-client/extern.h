@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.338 2026/12/02 09:51:25 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.347 2026/12/11 20:00:34 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -47,11 +47,10 @@ enum cert_as_type {
 
 /*
  * An AS identifier range.
- * The maximum AS identifier is an unsigned 32 bit integer (RFC 6793).
  */
 struct cert_as_range {
-	uint32_t	 min; /* minimum non-zero */
-	uint32_t	 max; /* maximum */
+	uint32_t	 min;
+	uint32_t	 max;
 };
 
 /*
@@ -227,8 +226,6 @@ enum rtype {
 	RTYPE_FILE,
 	RTYPE_RSC,
 	RTYPE_ASPA,
-	RTYPE_TAK,
-	RTYPE_SPL,
 	RTYPE_CCR,
 	RTYPE_GZ,
 };
@@ -341,55 +338,6 @@ struct rsc {
 };
 
 /*
- * An IP address prefix in a given SignedPrefixList.
- */
-struct spl_pfx {
-	enum afi	 afi;
-	struct ip_addr	 prefix;
-};
-
-/*
- * An SPL, draft-ietf-sidrops-rpki-prefixlist
- * This consists of an ASID and its IP prefixes.
- */
-struct spl {
-	uint32_t	 asid;
-	struct spl_pfx	*prefixes;
-	size_t		 num_prefixes;
-	int		 talid;
-	int		 issuerid; /* certid of the issuer */
-	time_t		 signtime; /* CMS signing-time attribute */
-	time_t		 expires; /* when the certification path expires */
-	int		 valid;
-};
-
-/*
- * Datastructure representing the TAKey sequence inside TAKs.
- */
-struct takey {
-	char		**comments; /* Comments */
-	size_t		 num_comments;
-	char		**uris; /* CertificateURI */
-	size_t		 num_uris;
-	unsigned char	*pubkey; /* DER encoded SubjectPublicKeyInfo */
-	size_t		 pubkeysz;
-	char		*ski; /* hex encoded SubjectKeyIdentifier of pubkey */
-};
-
-/*
- * A Signed TAL (TAK), RFC 9691.
- */
-struct tak {
-	int		 talid; /* TAK covered by what TAL */
-			 /* No issuerid. The issuer is the TA itself. */
-	struct takey	*current;
-	struct takey	*predecessor;
-	struct takey	*successor;
-	time_t		 signtime; /* CMS signing-time attribute */
-	time_t		 expires; /* when the signature path expires */
-};
-
-/*
  * A single ASPA record
  */
 struct aspa {
@@ -443,28 +391,6 @@ struct vrp {
  */
 RB_HEAD(vrp_tree, vrp);
 RB_PROTOTYPE(vrp_tree, vrp, entry, vrpcmp);
-
-/*
- * Validated SignedPrefixList Payload
- * A single VSP element (including ASID)
- * draft-ietf-sidrops-rpki-prefixlist
- */
-struct vsp {
-	RB_ENTRY(vsp)	 entry;
-	uint32_t	 asid;
-	struct spl_pfx	*prefixes;
-	size_t		 num_prefixes;
-	time_t		 expires;
-	int		 talid;
-	unsigned int	 repoid;
-	int		 overflowed;
-};
-
-/*
- * Tree of VSP sorted by asid
- */
-RB_HEAD(vsp_tree, vsp);
-RB_PROTOTYPE(vsp_tree, vsp, entry, vspcmp);
 
 /*
  * A single BGPsec Router Key (including ASID)
@@ -538,7 +464,6 @@ struct validation_data {
 	struct vrp_tree	vrps;
 	struct brk_tree	brks;
 	struct vap_tree	vaps;
-	struct vsp_tree	vsps;
 	struct ca_tree cas;
 	struct ccr ccr;
 };
@@ -691,18 +616,12 @@ struct repotalstats {
 	uint32_t	 aspas_invalid; /* ASPAs with invalid customerASID */
 	uint32_t	 brks; /* number of BGPsec Router Key (BRK) certs */
 	uint32_t	 crls; /* revocation lists */
-	uint32_t	 taks; /* signed TAL objects */
 	uint32_t	 vaps; /* total number of Validated ASPA Payloads */
 	uint32_t	 vaps_uniqs; /* total number of unique VAPs */
 	uint32_t	 vaps_pas; /* total number of providers */
 	uint32_t	 vaps_overflowed; /* VAPs with too many providers */
 	uint32_t	 vrps; /* total number of Validated ROA Payloads */
 	uint32_t	 vrps_uniqs; /* number of unique vrps */
-	uint32_t	 spls; /* signed prefix list */
-	uint32_t	 spls_fail; /* failing syntactic parse */
-	uint32_t	 spls_invalid; /* invalid spls */
-	uint32_t	 vsps; /* total number of Validated SPL Payloads */
-	uint32_t	 vsps_uniqs; /* number of unique vsps */
 };
 
 struct repostats {
@@ -751,8 +670,6 @@ extern ASN1_OBJECT *msg_dgst_oid;
 extern ASN1_OBJECT *sign_time_oid;
 extern ASN1_OBJECT *rsc_oid;
 extern ASN1_OBJECT *aspa_oid;
-extern ASN1_OBJECT *tak_oid;
-extern ASN1_OBJECT *spl_oid;
 extern ASN1_OBJECT *ccr_oid;
 
 extern int verbose;
@@ -825,19 +742,8 @@ struct roa	*roa_read(struct ibuf *);
 void		 roa_insert_vrps(struct vrp_tree *, struct roa *,
 		    struct repo *);
 
-void		 spl_buffer(struct ibuf *, const struct spl *);
-void		 spl_free(struct spl *);
-const struct signed_obj *spl_obj(void);
-struct spl	*spl_read(struct ibuf *);
-void		 spl_insert_vsps(const char *, struct vsp_tree *, struct spl *,
-		    struct repo *);
-
 void		 rsc_free(struct rsc *);
 const struct signed_obj *rsc_obj(void);
-
-void		 takey_free(struct takey *);
-void		 tak_free(struct tak *);
-const struct signed_obj *tak_obj(void);
 
 void		 aspa_buffer(struct ibuf *, const struct aspa *);
 void		 aspa_free(struct aspa *);
@@ -882,18 +788,11 @@ int		 ip_addr_parse(const ASN1_BIT_STRING *,
 void		 ip_addr_print(const struct ip_addr *, enum afi, char *,
 		    size_t);
 int		 ip_addr_check_overlap(const struct cert_ip *,
-		    const char *, const struct cert_ip *, size_t, int);
+		    const char *, const struct cert_ip *, size_t);
 int		 ip_addr_check_covered(enum afi, const unsigned char *,
 		    const unsigned char *, const struct cert_ip *, size_t);
-int		 ip_cert_compose_ranges(struct cert_ip *);
 void		 ip_warn(const char *, const char *, const struct cert_ip *);
-
-int		 sbgp_addr(const char *, struct cert_ip *, size_t *,
-		    enum afi, const ASN1_BIT_STRING *);
-int		 sbgp_addr_range(const char *, struct cert_ip *, size_t *,
-		    enum afi, const IPAddressRange *);
-
-int		 sbgp_parse_ipaddrblocks(const char *, const IPAddrBlocks *,
+int		 ip_addrblocks_parse(const char *, const uint8_t *, size_t,
 		    struct cert_ip **, size_t *);
 
 /* Work with RFC 3779 AS numbers, ranges. */
@@ -904,13 +803,7 @@ int		 as_check_overlap(const struct cert_as *, const char *,
 int		 as_check_covered(uint32_t, uint32_t,
 		    const struct cert_as *, size_t);
 void		 as_warn(const char *, const char *, const struct cert_as *);
-
-int		 sbgp_as_id(const char *, struct cert_as *, size_t *,
-		    const ASN1_INTEGER *);
-int		 sbgp_as_range(const char *, struct cert_as *, size_t *,
-		    const ASRange *);
-
-int		 sbgp_parse_asids(const char *, const ASIdentifiers *,
+int		 as_identifiers_parse(const char *, const uint8_t *, size_t,
 		    struct cert_as **, size_t *);
 
 /* Constraints-specific */
@@ -1046,8 +939,7 @@ void		 mft_print(const struct cert *, const struct mft *);
 void		 roa_print(const struct cert *, const struct roa *);
 void		 rsc_print(const struct cert *, const struct rsc *);
 void		 aspa_print(const struct cert *, const struct aspa *);
-void		 tak_print(const struct cert *, const struct tak *);
-void		 spl_print(const struct cert *, const struct spl *);
+void		 print_visualhash(unsigned char *, size_t, enum rtype);
 
 /* RTRx */
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: utvfu.c,v 1.24 2026/10/19 18:33:50 kirill Exp $ */
+/*	$OpenBSD: utvfu.c,v 1.26 2026/12/10 10:28:01 mglocker Exp $ */
 /*
  * Copyright (c) 2013 Lubomir Rintel
  * Copyright (c) 2013 Federico Simoncelli
@@ -1503,8 +1503,10 @@ utvfu_vs_init(struct utvfu_softc *sc)
 	if (utvfu_start_capture(sc) != 0)
 		return (EINVAL);
 
-	if (utvfu_vs_alloc_isoc(sc) != 0 || utvfu_vs_alloc_frame(sc) != 0)
+	if (utvfu_vs_alloc_isoc(sc) != 0 || utvfu_vs_alloc_frame(sc) != 0) {
+		utvfu_vs_free_isoc(sc);
 		return (ENOMEM);
+	}
 
 	return (0);
 }
@@ -1759,16 +1761,19 @@ utvfu_dqbuf(void *v, struct v4l2_buffer *dqb)
 	    dqb->memory != V4L2_MEMORY_MMAP)
 		return (EINVAL);
 
-	if (SIMPLEQ_EMPTY(&sc->sc_mmap_q)) {
-		/* mmap queue is empty, block until first frame is queued */
-		error = tsleep_nsec(sc, 0, "vid_mmap", SEC_TO_NSEC(10));
-		if (error)
+	/*
+	 * mmap queue is empty, block until a frame is queued.  Another
+	 * thread may take the frame first, so check the queue again.
+	 */
+	while (SIMPLEQ_EMPTY(&sc->sc_mmap_q)) {
+		error = tsleep_nsec(sc, PCATCH, "vid_mmap", SEC_TO_NSEC(10));
+		if (error == EWOULDBLOCK)
 			return (EINVAL);
+		if (error)
+			return (error);
 	}
 
 	mmap = SIMPLEQ_FIRST(&sc->sc_mmap_q);
-	if (mmap == NULL)
-		panic("utvfu_dqbuf: NULL pointer!");
 
 	memcpy(dqb, &mmap->v4l2_buf, sizeof(struct v4l2_buffer));
 

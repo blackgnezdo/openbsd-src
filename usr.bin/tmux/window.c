@@ -1,4 +1,4 @@
-/* $OpenBSD: window.c,v 1.401 2026/12/04 13:51:23 nicm Exp $ */
+/* $OpenBSD: window.c,v 1.403 2026/12/11 20:42:52 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -560,11 +560,11 @@ window_pane_remove_ref(struct window_pane *wp, const char *from)
 }
 
 void
-window_set_name(struct window *w, const char *new_name, int untrusted)
+window_set_name(struct window *w, const char *new_name, int flags)
 {
 	char	*last, *name;
 
-	name = clean_name(new_name, untrusted);
+	name = clean_name(new_name, flags|CLEAN_NOSLASH);
 	if (name != NULL) {
 		last = xstrdup(w->name);
 		free(w->name);
@@ -2187,6 +2187,28 @@ window_pane_is_visible(struct window_pane *wp)
 	if (~wp->window->flags & WINDOW_ZOOMED)
 		return (1);
 	return (wp->layout_cell != NULL);
+}
+
+int
+window_pane_update_visible(struct window_pane *wp)
+{
+	int	visible = (wp->visible_scenes != 0);
+
+	if (wp->flags & PANE_DESTROYED)
+		return (0);
+	if (visible && (~wp->flags & PANE_VISIBLE)) {
+		log_debug("%s: %%%u visible", __func__, wp->id);
+		wp->flags |= PANE_VISIBLE;
+		events_fire_pane("pane-visible", wp);
+		return (1);
+	}
+	if (!visible && (wp->flags & PANE_VISIBLE)) {
+		log_debug("%s: %%%u invisible", __func__, wp->id);
+		wp->flags &= ~PANE_VISIBLE;
+		events_fire_pane("pane-invisible", wp);
+		return (1);
+	}
+	return (0);
 }
 
 int

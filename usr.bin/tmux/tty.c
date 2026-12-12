@@ -1,4 +1,4 @@
-/* $OpenBSD: tty.c,v 1.511 2026/12/04 13:51:23 nicm Exp $ */
+/* $OpenBSD: tty.c,v 1.516 2026/12/11 20:33:51 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -410,11 +410,11 @@ tty_start_tty(struct tty *tty)
 	}
 	tty_putcode(tty, TTYC_SMKX);
 
-	if (tty_acs_needed(tty)) {
+	if (tty_acs_needed(tty))
 		log_debug("%s: using capabilities for ACS", c->name);
-		tty_putcode(tty, TTYC_ENACS);
-	} else
+	else
 		log_debug("%s: using UTF-8 for ACS", c->name);
+	tty_putcode(tty, TTYC_ENACS);
 
 	tty_putcode(tty, TTYC_CNORM);
 	if (tty_term_has(tty->term, TTYC_KMOUS)) {
@@ -1014,35 +1014,6 @@ tty_emulate_repeat(struct tty *tty, enum tty_code_code code,
 	}
 }
 
-static int
-tty_try_repeat(struct tty *tty, u_char c, u_int n)
-{
-	u_int	m = n, right = tty->sx;
-
-	if (n < 6 ||
-	    (tty->cell.attr & GRID_ATTR_CHARSET) ||
-	    !tty_term_has(tty->term, TTYC_REP))
-		return (0);
-
-	if ((tty->term->flags & TERM_NOAM) &&
-	    tty->cy == tty->sy - 1 &&
-	    tty->cx + n == tty->sx)
-		return (0);
-
-	if (tty_use_margin(tty) && tty->rright < right)
-		right = tty->rright + 1;
-	if (tty->cx >= right || n > right - tty->cx)
-		return (0);
-
-	if (n == right - tty->cx)
-		m--;
-	tty_putcode_ii(tty, TTYC_REP, c, m);
-	tty->cx += m;
-	if (m != n)
-		tty_putc(tty, c);
-	return (1);
-}
-
 void
 tty_repeat_space(struct tty *tty, u_int n)
 {
@@ -1059,8 +1030,6 @@ tty_repeat_space(struct tty *tty, u_int n)
 		return;
 	}
 
-	if (tty_try_repeat(tty, ' ', n))
-		return;
 	if (*s != ' ')
 		memset(s, ' ', sizeof s);
 
@@ -1335,8 +1304,12 @@ tty_clear_line(struct tty *tty, const struct grid_cell *defaults, u_int py,
 	if (nx == 0)
 		return;
 
-	/* If genuine BCE is available, can try escape sequences. */
-	if (!wrapped && nx >= 10 && !tty_fake_bce(tty, defaults, bg)) {
+	/* Erase sequences preserve the background but discard other styles. */
+	if (!wrapped &&
+	    nx >= 10 &&
+	    tty->cell.attr == 0 &&
+	    tty->cell.link == 0 &&
+	    !tty_fake_bce(tty, defaults, bg)) {
 		/* Off the end of the line, use EL if available. */
 		if (px + nx >= tty->sx && tty_term_has(tty->term, TTYC_EL)) {
 			tty_cursor(tty, px, py);
@@ -1578,7 +1551,7 @@ tty_check_codeset(struct tty *tty, const struct grid_cell *gc)
 
 	/* See if this can be mapped to an ACS character. */
 	c = tty_acs_reverse_get(tty, gc->data.data, gc->data.size);
-	if (c != -1) {
+	if (c != -1 && gc->data.width == 1) {
 		utf8_set(&new.data, c);
 		new.attr |= GRID_ATTR_CHARSET;
 		return (&new);
@@ -2031,13 +2004,13 @@ tty_cmd_cell(struct tty *tty, const struct tty_ctx *ctx)
 
 	tty_margin_off(tty);
 	if (ctx->flags & TTY_CTX_CELL_INVALIDATE)
-		tty_invalidate(tty);
+		tty->cx = tty->cy = UINT_MAX;
 	tty_cursor_pane_unless_wrap(tty, ctx, ctx->ocx, ctx->ocy);
 
 	tty_cell(tty, ctx->cell, &ctx->style_ctx);
 
 	if (ctx->flags & TTY_CTX_CELL_INVALIDATE)
-		tty_invalidate(tty);
+		tty->cx = tty->cy = UINT_MAX;
 }
 
 void
@@ -2712,7 +2685,9 @@ tty_attributes(struct tty *tty, const struct grid_cell *gc,
 		tty_putcode(tty, TTYC_SMXX);
 	if (changed & GRID_ATTR_OVERLINE)
 		tty_putcode(tty, TTYC_SMOL);
-	if ((changed & GRID_ATTR_CHARSET) && tty_acs_needed(tty))
+	if ((changed & GRID_ATTR_CHARSET) &&
+	    tty_acs_needed(tty) &&
+	    tty_term_has(term, TTYC_ACSC))
 		tty_putcode(tty, TTYC_SMACS);
 
 	/* Set hyperlink if any. */
@@ -3034,7 +3009,7 @@ tty_colours_us(struct tty *tty, const struct grid_cell *gc)
 		if ((~c & COLOUR_FLAG_256) && (c >= 90 && c <= 97))
 			c -= 82;
 		tty_putcode_i(tty, TTYC_SETULC1, c & ~COLOUR_FLAG_256);
-		return;
+		goto save;
 	}
 
 	/*

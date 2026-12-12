@@ -1,4 +1,4 @@
-/*	$OpenBSD: repo.c,v 1.103 2026/11/23 09:37:53 tb Exp $ */
+/*	$OpenBSD: repo.c,v 1.106 2026/12/07 10:31:44 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -1129,7 +1129,7 @@ rrdp_finish(unsigned int id, int ok)
 	if (ok && !rr->file_failed) {
 		logx("%s: loaded from network", rr->notifyuri);
 		if (time(NULL) - rr->mtime > 24 * 60 * 60) {
-			warnx("%s: notification file not modified since %s",
+			logx("%s: notification file not modified since %s",
 			    rr->notifyuri, time2str(rr->mtime));
 		}
 		stats.rrdp_repos++;
@@ -1666,35 +1666,8 @@ repo_stat_inc(struct repo *rp, int talid, enum rtype type, enum stype subtype)
 			break;
 		}
 		break;
-	case RTYPE_SPL:
-		switch (subtype) {
-		case STYPE_OK:
-			rp->stats[talid].spls++;
-			break;
-		case STYPE_FAIL:
-			rp->stats[talid].spls_fail++;
-			break;
-		case STYPE_INVALID:
-			rp->stats[talid].spls_invalid++;
-			break;
-		case STYPE_TOTAL:
-			rp->stats[talid].vsps++;
-			break;
-		case STYPE_UNIQUE:
-			rp->stats[talid].vsps_uniqs++;
-			break;
-		case STYPE_DEC_UNIQUE:
-			rp->stats[talid].vsps_uniqs--;
-			break;
-		default:
-			break;
-		}
-		break;
 	case RTYPE_CRL:
 		rp->stats[talid].crls++;
-		break;
-	case RTYPE_TAK:
-		rp->stats[talid].taks++;
 		break;
 	default:
 		break;

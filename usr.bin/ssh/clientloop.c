@@ -1,4 +1,4 @@
-/* $OpenBSD: clientloop.c,v 1.435 2026/11/28 02:23:05 djm Exp $ */
+/* $OpenBSD: clientloop.c,v 1.438 2026/12/10 09:29:12 job Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1995 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -2148,20 +2148,9 @@ hostkeys_find(struct hostkey_foreach_line *l, void *_ctx)
 
 	if (l->key == NULL)
 		return 0;
-	if (l->status != HKF_STATUS_MATCHED) {
-		/* Record if one of the keys appears on a non-matching line */
-		for (i = 0; i < ctx->nkeys; i++) {
-			if (sshkey_equal(l->key, ctx->keys[i])) {
-				ctx->other_name_seen = 1;
-				debug3_f("found %s key under different "
-				    "name/addr at %s:%ld",
-				    sshkey_ssh_name(ctx->keys[i]),
-				    l->path, l->linenum);
-				return 0;
-			}
-		}
+	if (l->status != HKF_STATUS_MATCHED)
 		return 0;
-	}
+
 	/* Don't proceed if revocation or CA markers are present */
 	/* XXX relax this */
 	if (l->marker != MRK_NONE) {
@@ -2607,7 +2596,7 @@ client_input_hostkeys(struct ssh *ssh)
 
 	debug3_f("%zu server keys: %zu new, %zu retained, "
 	    "%zu incomplete match. %zu to remove", ctx->nkeys, ctx->nnew,
-	    ctx->nkeys - ctx->nnew - ctx->nincomplete,
+	    ctx->nkeys - (ctx->nnew - ctx->nincomplete),
 	    ctx->nincomplete, ctx->nold);
 
 	if (ctx->nnew == 0 && ctx->nold == 0) {

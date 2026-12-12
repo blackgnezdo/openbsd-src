@@ -1,7 +1,8 @@
-/*	$OpenBSD: print.c,v 1.84 2026/11/26 09:01:52 tb Exp $ */
+/*	$OpenBSD: print.c,v 1.89 2026/12/10 08:37:54 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
+ * Copyright (c) 2008 Alexander von Gernler <grunk@pestilenz.org>
  *
  * Permission to use, copy, modify, and distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -559,65 +560,15 @@ roa_print(const struct cert *c, const struct roa *p)
 			    p->ips[i].superfluous);
 			json_do_end();
 		} else {
-			const char *superfluous = "";
-
 			if (i > 0)
 				printf("%26s", "");
+			printf("%s", buf);
+			if (p->ips[i].addr.prefixlen != p->ips[i].maxlength ||
+			    p->ips[i].superfluous)
+				printf(" maxlen: %hhu", p->ips[i].maxlength);
 			if (p->ips[i].superfluous)
-				superfluous = " (superfluous maxlen)";
-			printf("%s maxlen: %hhu%s\n", buf, p->ips[i].maxlength,
-			    superfluous);
-		}
-	}
-	if (outformats & FORMAT_JSON)
-		json_do_end();
-}
-
-void
-spl_print(const struct cert *c, const struct spl *s)
-{
-	char	 buf[128];
-	size_t	 i;
-
-	if (outformats & FORMAT_JSON) {
-		json_do_string("type", "spl");
-		json_do_string("ski", c->ski);
-		x509_print(c);
-		json_do_string("aki", c->aki);
-		json_do_string("aia", c->aia);
-		json_do_string("sia", c->signedobj);
-		json_do_int("signing_time", s->signtime);
-		json_do_int("valid_since", c->notbefore);
-		json_do_int("valid_until", c->notafter);
-		if (s->expires)
-			json_do_int("expires", s->expires);
-		json_do_uint("asid", s->asid);
-	} else {
-		printf("Subject key identifier:   %s\n", pretty_key_id(c->ski));
-		x509_print(c);
-		printf("Authority key identifier: %s\n", pretty_key_id(c->aki));
-		printf("Authority info access:    %s\n", c->aia);
-		printf("Subject info access:      %s\n", c->signedobj);
-		printf("Signing time:             %s\n", time2str(s->signtime));
-		printf("SPL not before:           %s\n",
-		    time2str(c->notbefore));
-		printf("SPL not after:            %s\n", time2str(c->notafter));
-		printf("asID:                     %u\n", s->asid);
-		printf("Originated IP Prefixes:   ");
-	}
-
-	if (outformats & FORMAT_JSON)
-		json_do_array("prefixes");
-	for (i = 0; i < s->num_prefixes; i++) {
-		ip_addr_print(&s->prefixes[i].prefix, s->prefixes[i].afi, buf,
-		    sizeof(buf));
-
-		if (outformats & FORMAT_JSON) {
-			json_do_string("prefix", buf);
-		} else {
-			if (i > 0)
-				printf("%26s", "");
-			printf("%s\n", buf);
+				printf(" (superfluous maxlen)");
+			printf("\n");
 		}
 	}
 	if (outformats & FORMAT_JSON)
@@ -736,84 +687,6 @@ aspa_print(const struct cert *c, const struct aspa *p)
 		json_do_end();
 }
 
-static void
-takey_print(char *name, const struct takey *t)
-{
-	char	*spki = NULL;
-	size_t	 i, j = 0;
-
-	base64_encode(t->pubkey, t->pubkeysz, &spki);
-
-	if (outformats & FORMAT_JSON) {
-		json_do_object("takey", 0);
-		json_do_string("name", name);
-		json_do_array("comments");
-		for (i = 0; i < t->num_comments; i++)
-			json_do_string("comment", t->comments[i]);
-		json_do_end();
-		json_do_array("uris");
-		for (i = 0; i < t->num_uris; i++)
-			json_do_string("uri", t->uris[i]);
-		json_do_end();
-		json_do_string("spki", spki);
-		json_do_end();
-	} else {
-		printf("TAL derived from the '%s' Trust Anchor Key:\n\n", name);
-
-		for (i = 0; i < t->num_comments; i++)
-			printf("\t# %s\n", t->comments[i]);
-		for (i = 0; i < t->num_uris; i++)
-			printf("\t%s\n", t->uris[i]);
-		printf("\n\t");
-		for (i = 0; i < strlen(spki); i++) {
-			printf("%c", spki[i]);
-			if ((++j % 64) == 0)
-				printf("\n\t");
-		}
-		printf("\n\n");
-	}
-
-	free(spki);
-}
-
-void
-tak_print(const struct cert *c, const struct tak *p)
-{
-	if (outformats & FORMAT_JSON) {
-		json_do_string("type", "tak");
-		json_do_string("ski", c->ski);
-		x509_print(c);
-		json_do_string("aki", c->aki);
-		json_do_string("aia", c->aia);
-		json_do_string("sia", c->signedobj);
-		json_do_int("signing_time", p->signtime);
-		json_do_int("valid_since", c->notbefore);
-		json_do_int("valid_until", c->notafter);
-		if (p->expires)
-			json_do_int("expires", p->expires);
-		json_do_array("takeys");
-	} else {
-		printf("Subject key identifier:   %s\n", pretty_key_id(c->ski));
-		x509_print(c);
-		printf("Authority key identifier: %s\n", pretty_key_id(c->aki));
-		printf("Authority info access:    %s\n", c->aia);
-		printf("Subject info access:      %s\n", c->signedobj);
-		printf("Signing time:             %s\n", time2str(p->signtime));
-		printf("TAK not before:           %s\n",
-		    time2str(c->notbefore));
-		printf("TAK not after:            %s\n", time2str(c->notafter));
-	}
-
-	takey_print("current", p->current);
-	if (p->predecessor != NULL)
-		takey_print("predecessor", p->predecessor);
-	if (p->successor != NULL)
-		takey_print("successor", p->successor);
-
-	if (outformats & FORMAT_JSON)
-		json_do_end();
-}
-
 static int
 ccr_mft_aki_cmp(const void *a, const void *b)
 {
@@ -871,7 +744,10 @@ print_ccr_mftstate(struct ccr *ccr)
 			json_do_string("aki", aki);
 			json_do_string("seqnum", ccr_mft->seqnum);
 			json_do_int("thisupdate", ccr_mft->thisupdate);
+
+			json_do_array("locations");
 			json_do_string("sia", ccr_mft->sia);
+			json_do_end(); /* locations */
 
 			json_do_array("subordinates");
 			SIMPLEQ_FOREACH(sub, &ccr_mft->subordinates, entry) {
@@ -1099,4 +975,136 @@ ccr_print(struct ccr *ccr)
 
 	if (ccr->brks_hash != NULL)
 		print_ccr_rkstate(ccr);
+}
+
+static const char *
+rtype_name(enum rtype type)
+{
+	switch (type) {
+	case RTYPE_ASPA:
+		return "ASPA";
+	case RTYPE_CCR:
+		return "CCR";
+	case RTYPE_CER:
+		return "CER";
+	case RTYPE_CRL:
+		return "CRL";
+	case RTYPE_MFT:
+		return "MFT";
+	case RTYPE_ROA:
+		return "ROA";
+	case RTYPE_RSC:
+		return "RSC";
+	case RTYPE_TAL:
+		return "TAL";
+	default:
+		return "???";
+	}
+}
+
+/*
+ * Generate drunken bishop visualisation for a given hash.
+ * https://www.dirk-loss.de/sshvis/drunken_bishop.pdf
+ */
+
+#define	MINIMUM(a, b)	(((a) < (b)) ? (a) : (b))
+#define	MAXIMUM(a, b)	(((a) > (b)) ? (a) : (b))
+#define	INDENT		26
+#define	FLDBASE		8
+#define	FLDSIZE_Y	(FLDBASE + 1)
+#define	FLDSIZE_X	(FLDBASE * 2 + 1)
+
+void
+print_visualhash(unsigned char *dgst_raw, size_t dgst_raw_len, enum rtype type)
+{
+	char *augmentation_string = " .o+=*BOX@%&#/^SE";
+	char *vishash, *p, title[FLDSIZE_X], footer[FLDSIZE_X];
+	u_char field[FLDSIZE_X][FLDSIZE_Y];
+	size_t i, tlen, flen;
+	u_int b;
+	int x, y, r;
+	size_t len = strlen(augmentation_string) - 1;
+
+	vishash = calloc((FLDSIZE_X + 3 + INDENT), (FLDSIZE_Y + 2));
+	if (vishash == NULL)
+		errx(1, NULL);
+
+	/* initialize field */
+	memset(field, 0, FLDSIZE_X * FLDSIZE_Y * sizeof(char));
+	x = FLDSIZE_X / 2;
+	y = FLDSIZE_Y / 2;
+
+	/* process raw digest */
+	for (i = 0; i < dgst_raw_len; i++) {
+		int input;
+
+		/* each byte conveys four 2-bit move commands */
+		input = dgst_raw[i];
+		for (b = 0; b < 4; b++) {
+			/* evaluate 2 bit, rest is shifted later */
+			x += (input & 0x1) ? 1 : -1;
+			y += (input & 0x2) ? 1 : -1;
+
+			/* assure we are still in bounds */
+			x = MAXIMUM(x, 0);
+			y = MAXIMUM(y, 0);
+			x = MINIMUM(x, FLDSIZE_X - 1);
+			y = MINIMUM(y, FLDSIZE_Y - 1);
+
+			/* augment the field */
+			if (field[x][y] < len - 2)
+				field[x][y]++;
+			input = input >> 2;
+		}
+	}
+
+	/* mark starting point and end point */
+	field[FLDSIZE_X / 2][FLDSIZE_Y / 2] = len - 1;
+	field[x][y] = len;
+
+	/* assemble title */
+	r = snprintf(title, sizeof(title), "[ %s ]", rtype_name(type));
+	tlen = (r <= 0) ? 0 : strlen(title);
+
+	/* output upper border */
+	p = vishash;
+	*p++ = '+';
+	for (i = 0; i < (FLDSIZE_X - tlen) / 2; i++)
+		*p++ = '-';
+	memcpy(p, title, tlen);
+	p += tlen;
+	for (i += tlen; i < FLDSIZE_X; i++)
+		*p++ = '-';
+	*p++ = '+';
+	*p++ = '\n';
+
+	/* output content */
+	for (y = 0; y < FLDSIZE_Y; y++) {
+		for (i = 0; i < INDENT; i++)
+			*p++ = ' ';
+		*p++ = '|';
+		for (x = 0; x < FLDSIZE_X; x++)
+			*p++ = augmentation_string[MINIMUM(field[x][y], len)];
+		*p++ = '|';
+		*p++ = '\n';
+	}
+
+	/* assemble footer */
+	r = snprintf(footer, sizeof(footer), "[SHA-256]");
+	flen = (r <= 0) ? 0 : strlen(footer);
+
+	/* output the lower border */
+	for (i = 0; i < INDENT; i++)
+		*p++ = ' ';
+	*p++ = '+';
+	for (i = 0; i < (FLDSIZE_X - flen) / 2; i++)
+		*p++ = '-';
+	memcpy(p, footer, flen);
+	p += flen;
+	for (i += flen; i < FLDSIZE_X; i++)
+		*p++ = '-';
+	*p++ = '+';
+
+	printf("Visual hash:              %s\n", vishash);
+	free(vishash);
 }
