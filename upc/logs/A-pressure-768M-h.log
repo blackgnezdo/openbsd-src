@@ -1,0 +1,282 @@
+
+==== phase pressure ====
+Connected to /dev/ttyp5 (speed 115200)
+[ using 6654064 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/A1
+real mem = 788529152 (752MB)
+avail mem = 584433664 (557MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:9d:1b
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 2048MB, 512 bytes/sector, 4194304 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 12 03:08:34 kasan syslogd[1823]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 03:08:36 BEGIN pressure t=600 j=4 z=96M
+UPC 03:08:36 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+UPC 03:08:36 ncpu 4 physmem 788529152
+UPC 03:08:36 upc active 
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+UPC 03:08:40 swap off /dev/sd0b
+UPC 03:08:40 RUN memhog-W: memhog -W -t 600 -j 4 -z 96 /mnt/t
+UPC 03:08:40 hb  2  52   33M    434M 41403   0   0   0   0   0 4281   8 3471 64890 8718  5 12 83
+
+==== UPCRUN HANG: no marker in 1800s, breaking into ddb ====
+Stopped at      db_enter+0x9:   popq    %rbp
+ddb{0}> 
+ddb{0}> show panic
+the kernel did not panic
+ddb{0}> ps
+   PID     TID   PPID   UID  S      PRLAGS     PFLAGS WAIT      COMMAND
+ 18641  451060  31589     0  2    0x100000          0           ntpd
+ 31111  473966  31589     0  2    0x101004          0           ntpd
+  9936  422390  31589     0  2    0x101004          0           ntpd
+ 27275  103090  31589     0  2      0x1006          0           ntpd
+ 94491  321356  31589     0  2         0x2          0           ntpd
+  5711  195438  31589     0  2         0x2          0           ntpd
+ 54877  520938  31589     0  7         0x2          0           ntpd
+ 96472  318428  31589     0  3         0x2          0 flt_noram ntpd
+ 68844  176583  31589     0  2         0x2          0           ntpd
+ 46912  252215  94017     0  7         0x3          0           tail
+*58306  258264  94017     0  7         0x3          0           vmstat
+ 64461  223068  29521     0  2         0x3          0           memhog
+ 64461  421415  29521     0  3         0x3  0x4000000 upc_page  memhog
+ 64461  156280  29521     0  2         0x3  0x4000000           memhog
+ 64461  369006  29521     0  2         0x3  0x4000000           memhog
+ 64461  371637  29521     0  2         0x3  0x4000000           memhog
+ 94017  348792  29521     0  3    0x100001       0x80 piperd    sh
+ 21441  150534  29521     0  2         0x3          0           memhog
+ 23558   87083      0     0  3     0x14000      0x200 bored     ffscg
+ 29521   49184   1928     0  3    0x100003       0x88 sigsusp   sh
+  1496  239374  74302     0  3    0x100003       0x80 piperd    mail
+ 28252  111485  74302     0  3    0x100003       0x80 piperd    tee
+  1928   94673  74302     0  3    0x100001       0x88 sigsusp   sh
+ 36900  346122      1     0  3           0       0x88 kqread    sshd
+ 31589   19196      1     0  2    0x100000          0           ntpd
+ 82996  299496  64186    83  3    0x100012       0x80 kqread    ntpd
+ 64186  176663      1    83  2   0x1100012          0           ntpd
+ 23249   32284  86265    74  3   0x1100012       0x80 bpf       pflogd
+ 86265  338741      1     0  3           0       0x80 sbwait    pflogd
+  1823  442537  69046    73  3   0x1100010       0x80 kqread    syslogd
+ 69046  184934      1     0  3    0x100002       0x80 sbwait    syslogd-parent
+  6986   28930      1     0  3    0x100000       0x80 kqread    resolvd
+ 85448  399729   2689    77  3    0x100012       0x80 kqread    dhcpleased
+ 22347  324705   2689    77  3    0x100012       0x80 kqread    dhcpleased
+  2689   36982      1     0  3           0       0x80 kqread    dhcpleased
+ 74302  413899      1     0  3    0x100003       0x88 sigsusp   sh
+ 26225  446604      0     0  3     0x14000      0x200 pause     smr
+ 11816  172307      0     0  3     0x14000      0x200 pgzero    zerothread
+ 54201  509453      0     0  3     0x14000      0x200 aiodoned  aiodoned
+ 21271  394915      0     0  3     0x14000      0x200 syncer    update
+ 37070  358672      0     0  3     0x14000      0x200 cleaner   cleaner
+ 32598  338247      0     0  3     0x14000      0x200 reaper    reaper
+ 70978   33958      0     0  7     0x14000      0x200           pagedaemon
+ 86466  124871      0     0  3     0x14000      0x200 bored     upcphysw
+ 91080  366535      0     0  3     0x14000      0x200 bored     upcphysw
+ 79148  145919      0     0  3     0x14000      0x200 bored     upcphysp
+ 50059  320589      0     0  3     0x14000      0x200 bored     upcphysp
+ 16718   12707      0     0  3     0x14000      0x200 bored     ffscg
+ 32564  271985      0     0  3     0x14000      0x200 bored     bioreqmp
+ 40990  371690      0     0  3     0x14000      0x200 bored     bioreq
+ 10957  511886      0     0  3     0x14000 0x40000200 acpi0     acpi0
+ 32727    7387      0     0  3     0x14000 0x40000200           idle3
+ 47345   65773      0     0  3     0x14000 0x40000200           idle2
+ 50152  168655      0     0  3     0x14000 0x40000200           idle1
+ 16823   73704      0     0  3     0x14000      0x200 bored     softnet3
+ 29252  189619      0     0  3     0x14000      0x200 bored     softnet2
+ 39317  274780      0     0  3     0x14000      0x200 bored     softnet1
+  5343  253505      0     0  3     0x14000      0x200 bored     softnet0
+ 31937   32041      0     0  3     0x14000      0x200 bored     systqmp
+ 97767  144878      0     0  3     0x14000      0x200 bored     systq
+ 13033  413784      0     0  3     0x14000      0x200 tmoslp    softclockmp
+ 49891   66387      0     0  3     0x14000 0x40000200 tmoslp    softclock
+ 62304  445704      0     0  3     0x14000 0x40000200           idle0
+  3210  280472      0     0  3     0x14000      0x200 bored     upcread
+ 59883  446380      0     0  3     0x14000      0x200 bored     upcread
+ 94362  486608      0     0  2     0x14000      0x200           upcclean
+ 24966  391382      0     0  3     0x14000      0x200 bored     upcfree
+     1  216700      0     0  3         0x2       0x80 wait      init
+     0       0     -1     0  3     0x10000      0x200 scheduler swapper
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  167493 VM pages: 64502 active, 64090 inactive, 1 wired, 35 free (451 zero)
+  freemin=5583, free-target=7444, inactive-target=42864, wired-max=55831
+  faults=551819, traps=633145, intrs=88837, ctxswitch=224817459 fpuswitch=0
+  softint=170402, syscalls=404530, kmapent=341
+  fault counts:
+    noram=171766657, noanon=45, noamap=0, pgwait=0, pgrele=0
+    relocks=405(1), upgrades=54734(301) anget(retries)=28809409(0), amapcopy=24313
+    neighbor anon/obj pg=308180/150638, gets(lock/unlock)=40493623/406
+    cases: anon=1195787, anoncow=27613622, obj=606681, prcopy=4662, przero=176311
+  daemon and swap counts:
+    woke=2082, revs=1933963, scans=1876089245, obscans=301370, anscans=1805483365
+    busy=3175, freed=234557, reactivate=16129, deactivate=1805993294
+    pageouts=235, pending=235, nswget=0
+    nswapdev=0, swpskip=0
+    swpages=0, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff85404e20
+ddb{0}> show bcstats
+Current Buffer Cache status:
+numbufs 216 busymapped 0, delwri 0
+kvaslots 2093 avail kva slots 2093
+bufpages 852, dirtypages 0
+pendingreads 0, pendingwrites 0
+ddb{0}> trace
+db_enter() at db_enter+0x9
+comintr(ffff800000152000) at comintr+0x783
+intr_handler(ffff800015554b80,ffff800000150400) at intr_handler+0x108
+Xintr_ioapic_edge16_untramp() at Xintr_ioapic_edge16_untramp+0x18f
+__asan_load8_noabort(ffff800000e30538) at __asan_load8_noabort+0x86
+uvm_fault_upper_lookup(ffff800015554e20,ffff800015554e80,ffff800015554f00,ffff800015554fc0) at uvm_fault_upper_lookup+0xa0
+uvm_fault(ffff800000281468,8fbabccc000,4,2) at uvm_fault+0x2e3
+upageflttrap(ffff800015555240,8fbabccc500) at upageflttrap+0xb0
+usertrap(ffff800015555240) at usertrap+0x38d
+recall_trap() at recall_trap+0x8
+end of kernel
+end trace frame: 0x722576addf40, count: -10
+ddb{0}> mach ddbcpu 1
+Stopped at      x86_ipi_db+0xb: leave
+ddb{1}> trace
+x86_ipi_db(ffff800014c6dff0) at x86_ipi_db+0xb
+x86_ipi_handler() at x86_ipi_handler+0xce
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+__asan_load4_noabort(ffffffff84767568) at __asan_load4_noabort+0x25
+mtx_leave(ffffffff84767560) at mtx_leave+0xb5
+uvmpd_reclaim_wait(ffff8000155613b8,ffffffff8425d9e0,41,0,1) at uvmpd_reclaim_wait+0x1cb
+uvm_reclaim_wait(ffff8000155613b8,ffffffff8425d9e0) at uvm_reclaim_wait+0x50
+uvm_fault_lower(ffff800015561320,ffff800015561380,ffff8000155614c0) at uvm_fault_lower+0x83c
+uvm_fault(ffff8000002815e0,b2d62253000,4,2) at uvm_fault+0x462
+upageflttrap(ffff800015561740,b2d62253500) at upageflttrap+0xb0
+usertrap(ffff800015561740) at usertrap+0x38d
+recall_trap() at recall_trap+0x8
+end of kernel
+end trace frame: 0x77070f64e950, count: -12
+ddb{1}> mach ddbcpu 2
+Stopped at      x86_ipi_db+0xb: leave
+ddb{2}> trace
+x86_ipi_db(ffff800014c7cff0) at x86_ipi_db+0xb
+x86_ipi_handler() at x86_ipi_handler+0xce
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+mtx_enter(ffffffff84767560) at mtx_enter+0x30e
+uvm_pc_reclaim_status(ffff800015584a40,ffff800015584a50) at uvm_pc_reclaim_status+0x29
+uvmpd_reclaim_wait(ffff800015584dd8,ffffffff8425d9e0,41,0,1) at uvmpd_reclaim_wait+0x1cb
+uvm_reclaim_wait(ffff800015584dd8,ffffffff8425d9e0) at uvm_reclaim_wait+0x50
+uvm_fault_lower(ffff800015584d40,ffff800015584da0,ffff800015584ee0) at uvm_fault_lower+0x83c
+uvm_fault(ffff800000e9a478,5e933e8000,4,1) at uvm_fault+0x462
+upageflttrap(ffff800015585160,5e933e87c0) at upageflttrap+0xb0
+usertrap(ffff800015585160) at usertrap+0x38d
+recall_trap() at recall_trap+0x8
+end of kernel
+end trace frame: 0x754e2f14f9c0, count: -12
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0xb: leave
+ddb{3}> trace
+x86_ipi_db(ffff800014c8bff0) at x86_ipi_db+0xb
+x86_ipi_handler() at x86_ipi_handler+0xce
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+__asan_load4_noabort(0) at __asan_load4_noabort+0x67
+mtx_leave(ffffffff8537f8c0) at mtx_leave+0x208
+uvmpd_scan(1d71,fa47) at uvmpd_scan+0x1310
+uvm_pageout(ffff800014e1faa0) at uvm_pageout+0x5fd
+end trace frame: 0x0, count: -7
+ddb{3}> 
+==== host fsck_ffs -fn ====
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+5 files, 196737 used, 815982 free (14 frags, 101996 blocks, 0.0% fragmentation)

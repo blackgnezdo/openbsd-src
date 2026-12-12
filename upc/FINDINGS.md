@@ -188,3 +188,21 @@ Summary: logs/summary-U2fix.txt.
   no-swap anon exhaustion rather than UPC: B and C decide.
   (logs/A-pressure-2G.log; its ddb break failed: ssh consumed "~#" as its
   own escape. The runner now sends "~~#".)
+  768M rerun on A with ddb capture (logs/A-pressure-768M-h.log): a
+  livelock, not a deadlock. One heartbeat (434M free) then nothing for 30
+  min. ddb: "the kernel did not panic"; show uvmexp: 35 free pages, 64502
+  active + 64090 inactive, swpages=0, fault noram=171766657, pagedaemon
+  scans=1876089245 deactivate=1805993294 freed=234557 pageouts=235.
+  CPU3: uvm_pageout -> uvmpd_scan (pagedaemon spinning).
+  CPU1, CPU2: usertrap -> uvm_fault -> uvm_fault_lower -> uvm_reclaim_wait
+  -> uvmpd_reclaim_wait (-> uvm_pc_reclaim_status); CPU0 in
+  uvm_fault_upper_lookup. One memhog -W thread sleeps on "upc_page"; ntpd
+  in "flt_noram".
+  Stock uvm_fault returns ENOMEM at once when uvm_swapisfull() (always true
+  with no swap: sys/uvm/uvm_fault.c:480,1142,1480,1520 in the base). UPC
+  replaces that with uvm_reclaim_wait(), which keeps the fault waiting
+  while it sees "progress": any change in uvmexp.pdfreed, free, or
+  physical job completions. Hypothesis: the memhog -W writers' file pages
+  are cleaned and freed continuously, so pdfreed keeps moving, the anon
+  faults never get ENOMEM, and the system livelocks instead of killing the
+  hog. B and C runs decide (logs/{B,C}-pressure-768M.log).

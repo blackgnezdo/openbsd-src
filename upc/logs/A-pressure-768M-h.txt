@@ -1,0 +1,66 @@
+== phase pressure
+  UPC 03:08:36 BEGIN pressure t=600 j=4 z=96M
+  UPC 03:08:36 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 03:08:36 ncpu 4 physmem 788529152
+  UPC 03:08:36 upc active 
+  UPC 03:08:40 swap off /dev/sd0b
+  UPC 03:08:40 RUN memhog-W: memhog -W -t 600 -j 4 -z 96 /mnt/t
+  UPC 03:08:40 hb  2  52   33M    434M 41403   0   0   0   0   0 4281   8 3471 64890 8718  5 12 83
+  FAULT: UPCRUN HANG
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x9                 /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x783                /home/greg/upck/tree/A1/sys/dev/ic/com.c:1086
+  intr_handler+0x108           /home/greg/upck/tree/A1/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  __asan_load8_noabort+0x86    /home/greg/upck/tree/A1/sys/kern/kasan_shadow.h:146
+  uvm_fault_upper_lookup+0xa0  /home/greg/upck/tree/A1/sys/uvm/uvm_fault.c:1165
+  uvm_fault+0x2e3              /home/greg/upck/tree/A1/sys/uvm/uvm_fault.c:0
+  upageflttrap+0xb0            /home/greg/upck/tree/A1/sys/arch/amd64/amd64/trap.c:194
+  usertrap+0x38d               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/trap.c:663
+  recall_trap+0x8              ??:0
+  x86_ipi_db+0xb               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xce         /home/greg/upck/tree/A1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  __asan_load4_noabort+0x25    /home/greg/upck/tree/A1/sys/kern/subr_kasan.c:102
+  mtx_leave+0xb5               /home/greg/upck/tree/A1/sys/kern/kern_lock.c:507
+  uvmpd_reclaim_wait+0x1cb     /home/greg/upck/tree/A1/sys/sys/atomic.h:207
+  uvm_reclaim_wait+0x50        /home/greg/upck/tree/A1/sys/uvm/uvm_pdaemon.c:0
+  uvm_fault_lower+0x83c        /home/greg/upck/tree/A1/sys/uvm/uvm_fault.c:0
+  uvm_fault+0x462              /home/greg/upck/tree/A1/sys/uvm/uvm_fault.c:844
+  upageflttrap+0xb0            /home/greg/upck/tree/A1/sys/arch/amd64/amd64/trap.c:194
+  usertrap+0x38d               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/trap.c:663
+  recall_trap+0x8              ??:0
+  x86_ipi_db+0xb               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xce         /home/greg/upck/tree/A1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  mtx_enter+0x30e              /home/greg/upck/tree/A1/sys/kern/kern_lock.c:454
+  uvm_pc_reclaim_status+0x29   /home/greg/upck/tree/A1/sys/uvm/uvm_pc_worker.c:0
+  uvmpd_reclaim_wait+0x1cb     /home/greg/upck/tree/A1/sys/sys/atomic.h:207
+  uvm_reclaim_wait+0x50        /home/greg/upck/tree/A1/sys/uvm/uvm_pdaemon.c:0
+  uvm_fault_lower+0x83c        /home/greg/upck/tree/A1/sys/uvm/uvm_fault.c:0
+  uvm_fault+0x462              /home/greg/upck/tree/A1/sys/uvm/uvm_fault.c:844
+  upageflttrap+0xb0            /home/greg/upck/tree/A1/sys/arch/amd64/amd64/trap.c:194
+  usertrap+0x38d               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/trap.c:663
+  recall_trap+0x8              ??:0
+  x86_ipi_db+0xb               /home/greg/upck/tree/A1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xce         /home/greg/upck/tree/A1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  __asan_load4_noabort+0x67    /home/greg/upck/tree/A1/sys/kern/subr_kasan.c:1104
+  mtx_leave+0x208              /home/greg/upck/tree/A1/sys/kern/kern_lock.c:534
+  uvmpd_scan+0x1310            /home/greg/upck/tree/A1/sys/uvm/uvm_pdaemon.c:2074
+  uvm_pageout+0x5fd            /home/greg/upck/tree/A1/sys/uvm/uvm_pdaemon.c:567
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+5 files, 196737 used, 815982 free (14 frags, 101996 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/A-pressure-768M-h.log
