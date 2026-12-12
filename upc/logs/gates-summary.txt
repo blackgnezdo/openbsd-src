@@ -6,3 +6,4 @@ negtest A-nofix rc=2 (expect 3: upc_image_clean false positive)
 --- round 2 restarted (memset touch)
 negtest A-nofix rc=3 (expect 3: upc_image_clean false positive)
 negtest A2 rc=0
+negtest B2 rc=0
