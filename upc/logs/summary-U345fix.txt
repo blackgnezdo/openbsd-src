@@ -8,3 +8,6 @@
 18:42:07 U345fix-nfs-m1: UPCRUN STATUS: PASS kern=AF suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/U345fix-nfs-m1.log 
 18:55:07 U345fix-nfs-m0: UPCRUN STATUS: FAIL kern=AF suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/U345fix-nfs-m0.log 
 18:55:07 U345fix DONE
+18:57:07 U3fix-silly-m0-1: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-m0-1.log upcenable: 1 -> 0 
+18:57:28 U3fix-silly-m0-2: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-m0-2.log upcenable: 1 -> 0 
+18:57:55 U3fix-silly-m0-3: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-m0-3.log upcenable: 1 -> 0 
