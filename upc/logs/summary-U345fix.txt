@@ -1,1 +1,5 @@
 18:22:24 tree 63e8b8ae9be75c004f56409f111d749f2de1897d = 53e83b2c79f + d5184fc2140 (U3) + b22ac6ca2fc (U5) + 5131f64b89f (U4)
+18:24:47 negtest: rc=0 == summary: 29 cases, 29 passed, 0 failed == STATUS: PASS 
+18:25:08 U3fix-silly-1: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-1.log 
+18:25:27 U3fix-silly-2: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-2.log 
+18:25:47 U3fix-silly-3: UPCRUN STATUS: PASS kern=AF suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3fix-silly-3.log 
