@@ -1,1 +1,2 @@
 stage-image: staged
+08:01:01 A-setup: UPCRUN STATUS: FAIL kern=A suite=setup fsck=clean log=/home/claude/upc-kasan/upc/logs/A-setup.log

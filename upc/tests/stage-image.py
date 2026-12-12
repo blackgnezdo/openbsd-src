@@ -19,7 +19,7 @@ doas cp -p arch/amd64/include/*.h /mnt/usr/include/amd64/
 cd {src}
 doas rm -rf /mnt/usr/src
 doas mkdir -p /mnt/usr/src
-tar -cf - lib/libkvm lib/libfuse sys/ufs sys/sys sys/uvm sys/conf/newvers.sh usr.bin/top usr.bin/vmstat usr.bin/systat usr.sbin/pstat usr.bin/Makefile.inc usr.sbin/Makefile.inc regress/Makefile regress/sys | doas tar -C /mnt/usr/src -xpf -
+tar -cf - lib/libkvm lib/libfuse sys/ufs sys/sys sys/uvm sys/conf/newvers.sh usr.bin/top usr.bin/vmstat usr.bin/systat usr.sbin/pstat sbin/pfctl usr.bin/Makefile.inc usr.sbin/Makefile.inc regress/Makefile regress/sys | doas tar -C /mnt/usr/src -xpf -
 (cd {src} && git log -1 --format='%H %s') | doas tee /mnt/usr/src/UPC-TREE >/dev/null
 doas df -h /mnt | tail -1
 """

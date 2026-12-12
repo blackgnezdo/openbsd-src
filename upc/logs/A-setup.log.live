@@ -196,3 +196,54 @@ FAILED
 UPC 22:56:44 built regress/sys/kern/msync_file
 UPC 22:56:45 built regress/sys/kern/vnode_recycle
 UPC 22:57:10 built regress/sys/kern/upc_bench
+
+/mnt/regress-ffs/fstest_af465a63e23f6ac2da490a1b933b9212: write failed, file system is full
+
+/mnt/regress-ffs/fstest_b8c43601f48a84e628a1bbb379f3256a: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_66d3d645b8add9a83bab67221ecf8201: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_2f942515f794f36dad22be32e4227fad: create/symlink failed, no inodes free
+
+/mnt/regress-ffs/fstest_671fb7ababc5aad66ee0b53faf105448: create/symlink failed, no inodes free
+UPC 23:00:56 FAIL build regress/sys/ffs
+rmdir /mnt/regress-nfs-client 2>/dev/null || true
+grep: /etc/exports: No such file or directory
+pkill -KILL mountd || true
+rcctl -f start portmap
+rcctl -f stop nfsd
+ portmaprcctl -f stop portmap
+rcctl -f start nfsd
+ portmap nfsdrcctl -f start mountd
+ mountdumount -f /dev/vnd0c 2>/dev/null || true
+rmdir /mnt/regress-nfs-server 2>/dev/null || true
+vnconfig -u vnd0 2>/dev/null || true
+rm -f stamp-mount
+dd if=/dev/zero of=diskimage bs=512 count=4k
+4096+0 records in
+4096+0 records out
+2097152 bytes transferred in 0.030 secs (67918704 bytes/sec)
+vnconfig vnd0 diskimage
+newfs vnd0c
+/dev/rvnd0c: 2.0MB in 4096 sectors of 512 bytes
+4 cylinder groups of 0.50MB, 32 blocks, 64 inodes each
+super-block backups (for fsck -b #) at:
+ 160, 1184, 2208, 3232,
+mkdir -p /mnt/regress-nfs-server
+mount /dev/vnd0c /mnt/regress-nfs-server
+# wait until mountd(8) has exported the directory
+for i in `jot 100`; do  mount | grep 'regress-nfs-server .*NFS exported' && break;  [ $i = 100 ] && exit 1;  sleep .1;  done
+*** Error 1 in nfs (Makefile:30 'mount')
+*** Error 2 in nfs (<bsd.regress.mk>:87 'stamp-mount')
+*** Error 2 in nfs (<bsd.regress.mk>:95 'regress')
+*** Error 2 in /usr/src/regress/sys/ffs (<bsd.subdir.mk>:48 'all')
+fsynclat
+growwrite
+memhog
+redirty
+truncmap
+warmread
+wberr
+UPC 23:00:57 END rc=1
+starting local daemons: cron.
+Fri Dec 11 23:00:57 PST 2026

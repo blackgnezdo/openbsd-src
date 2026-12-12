@@ -1,0 +1,29 @@
+== phase setup
+  UPC 22:56:29 BEGIN setup cefd63df567f408b91278c9643f3aaed650b71e3 TEST ONLY: option UPC in KASAN
+  UPC 22:56:29 kernel OpenBSD 8.0-current (A) #0: Fri Dec 11 22:52:45 PST 2026 (A)
+  UPC 22:56:29 ncpu 4 physmem 2130706432
+  UPC 22:56:29 upc active 
+  UPC 22:56:33 built lib/libkvm
+  UPC 22:56:35 built lib/libfuse
+  UPC 22:56:36 built usr.bin/top
+  UPC 22:56:36 built usr.bin/vmstat
+  UPC 22:56:37 FAIL build usr.bin/systat
+  UPC 22:56:37 built usr.sbin/pstat
+  UPC 22:56:44 FAIL build regress/sys/uvm/upc
+  FAILED
+  UPC 22:56:44 built regress/sys/kern/msync_file
+  UPC 22:56:45 built regress/sys/kern/vnode_recycle
+  UPC 22:57:10 built regress/sys/kern/upc_bench
+  UPC 23:00:56 FAIL build regress/sys/ffs
+  UPC 23:00:57 END rc=1
+  FAULT: KASAN
+== failure summary ==
+
+
+== symbolized backtrace ==
+
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: FAIL kern=A suite=setup fsck=clean log=/home/claude/upc-kasan/upc/logs/A-setup.log

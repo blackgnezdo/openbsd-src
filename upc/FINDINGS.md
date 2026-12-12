@@ -24,3 +24,17 @@ KASAN port needed to run UPC, still being verified by the runtime tests.
   the fix, logs/negtest-A-nofix.txt) and upc_copy_oob (negative: a
   pmap_copy_pages() copy out of a too-short malloc buffer must report, proving
   UPC's copy path is instrumented).
+
+## U1 (UPC patch, regress only, minor). regress/sys/uvm/upc/indirect run-order does not link
+
+- `make` in regress/sys/uvm/upc/indirect: extract.sh pulls ffs_sync_data_range()
+  out of sys/ufs/ffs/ffs_page_vnops.c, which now calls ffs_page_flush_end()
+  (ffs_page_vnops.c:562, defined in ffs_pageio.c:636); order.c has no stub for
+  it: `ld: error: undefined symbol: ffs_page_flush_end` (with an
+  implicit-declaration warning first).
+- Reproduced on home outside the guest:
+  `sh extract.sh <tree>/sys > order.inc && cc -I. order.c` on the
+  UPC-complete.diff tree (the KASAN delta does not touch sys/ufs).
+- Kernel-independent: a test harness out of sync with the code it extracts.
+  Fix belongs in order.c (a recording stub returning `end`, or extract the real
+  function from ffs_pageio.c).
