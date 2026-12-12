@@ -1,0 +1,181 @@
+
+==== phase pressure ====
+Connected to /dev/ttyp5 (speed 115200)
+[ using 6555176 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (B) #0: Fri Dec 11 22:55:41 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/B
+real mem = 2130706432 (2032MB)
+avail mem = 1844162560 (1758MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:57:8b
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 2048MB, 512 bytes/sector, 4194304 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 12 08:16:49 kasan syslogd[59573]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 08:16:51 BEGIN pressure t=600 j=4 z=192M
+UPC 08:16:51 kernel OpenBSD 8.0-current (B) #0: Fri Dec 11 22:55:41 PST 2026 (B)
+UPC 08:16:51 ncpu 4 physmem 2130706432
+UPC 08:16:51 upc inactive 
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+UPC 08:16:54 swap off /dev/sd0b
+UPC 08:16:54 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+UPC 08:16:54 hb  2  40   68M   1550M 53232   0   0   0   0   0 1595   8 1364 79836 5350  5 13 81
+UPC 08:17:25 hb  5  42 1034M     30M 19296   0   0   0   0 10126 294 6574 8064 17262 4013  3 77 20
+UVM: pid 80922 (memhog), uid 0 killed: out of swap
+UPC 08:17:56 hb  0  43   12M   1290M 10649   0   0   0   0 7963 162 6986 8789 11813 3579  3 82 15
+UPC 08:18:26 hb  4  42   12M   1292M 7396   0   0   0   0 5526 113 7113 8817  9808 3418  3 83 14
+UPC 08:18:57 hb  5  41   12M   1293M 5624   0   0   0   0 4198  87 7116 8664  8691 3277  3 83 14
+UPC 08:19:28 hb  4  42   12M   1293M 4568   0   0   0   0 3406  71 7117 8696  8031 3238  3 83 14
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:19:58 hb  4  42   12M   1293M 3826   0   0   0   0 2850  60 7086 8646  7558 3171  3 83 13
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:20:30 hb  1  43   12M   1294M 3278   0   0   0   0 2439  51 7104 8577  7207 3139  3 83 13
+uvm_mapent_alloc: out of static map entries
+UPC 08:21:00 hb  4  42   12M   1294M 2890   0   0   0   0 2149  45 7139 8615  6984 3132  3 84 13
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:21:30 hb  3  43   12M   1294M 2585   0   0   0   0 1920  41 7080 8674  6814 3087  3 84 13
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:22:01 hb  4  42   12M   1294M 2331   0   0   0   0 1730  37 7049 8636  6654 3045  3 84 13
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:22:31 hb  4  42   12M   1294M 2129   0   0   0   0 1579  34 7022 8684  6556 3022  3 84 13
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:23:02 hb  4  42   12M   1295M 1955   0   0   0   0 1448  31 7031 8631  6438 3015  3 84 13
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:23:32 hb  4  42   12M   1295M 1807   0   0   0   0 1337  29 7024 8563  6337 3004  3 84 13
+uvm_mapent_alloc: out of static map entries
+UPC 08:24:03 hb  4  42   14M   1292M 1715   0   0   0   0 1245  28 7020 8562  6279 3017  3 84 13
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:24:33 hb  4  42   15M   1293M 1605   0   0   0   0 1165  26 6975 8564  6218 2991  3 84 13
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:25:04 hb  4  42   15M   1293M 1503   0   0   0   0 1090  25 6977 8595  6150 2984  3 84 12
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+UPC 08:25:35 hb  4  42   15M   1293M 1419   0   0   0   0 1028  23 6978 8622  6105 2987  3 84 12
+uvm_mapent_alloc: out of static map entries
+UPC 08:26:05 hb  4  42   14M   1293M 1344   0   0   0   0 972  22 6993 8670  6062 2995  3 84 12
+uvm_mapent_alloc: out of static map entries
+UPC 08:26:36 hb  4  42   15M   1293M 1274   0   0   0   0 921  21 6981 8692  6009 2982  3 85 12
+uvm_mapent_alloc: out of static map entries
+  OK memhog W 507 passes
+UPC 08:26:55 PASS memhog-W
+Killed 
+UPC 08:26:55 hog: MEMHOG 1300
+  UVM: pid 80922 (memhog), uid 0 killed: out of swap
+  vmstat <      398200 pages free
+  vmstat >      428241 pages free
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >       33027 number of times the pagedaemon scanned for free pages
+  vmstat >       14110 pages freed by pagedaemon
+UPC 08:26:55 END rc=0
+
+==== host fsck_ffs -fn ====
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)

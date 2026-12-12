@@ -90,7 +90,7 @@ doas grep -q '^ddb.console=1' /mnt/etc/sysctl.conf 2>/dev/null || echo ddb.conso
 """
 
 
-HANG_CMDS = ["show panic", "ps", "show uvmexp", "show bcstats", "trace",
+HANG_CMDS = ["show panic", "ps", "show all locks", "show uvmexp", "show bcstats", "trace",
              "mach ddbcpu 1", "trace", "mach ddbcpu 2", "trace",
              "mach ddbcpu 3", "trace"]
 
