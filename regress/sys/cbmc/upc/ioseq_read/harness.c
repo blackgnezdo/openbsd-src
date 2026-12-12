@@ -62,7 +62,7 @@
  *   mutant_oddok      optimistic path taken with an odd sample
  *   mutant_prefix     fallback reuses the optimistic prefix unchecked
  *   mutant_noend      vn_ioseq_end restores the pre-write value
- *   mutant_eofcheck   no recheck between the EOF load and the copy:
+ *   survivor_eofcheck no recheck between the EOF load and the copy:
  *                     NOT detected.  The final recheck alone keeps
  *                     P1-P3; the early check only stops a copy sized by
  *                     a torn EOF, which matters for which pages the real
