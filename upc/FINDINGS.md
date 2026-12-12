@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed), U4 (NFS LOGICAL hole read EIO). Open: O4 remainder (EAGAIN). O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed), U4 (NFS LOGICAL hole read EIO), U5 (NFS LOGICAL open EAGAIN). O4 is explained by U4 and U5. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -135,6 +135,31 @@ too, so mmap is not needed), and it is consistent with the EIO, EAGAIN,
 SIGBUS and SIGSEGV failures of fsx, warmread and redirty in LOGICAL mode
 (O4 below). EAGAIN from warmread's pread/fstat is not yet reduced
 separately.
+
+## U5. NFS LOGICAL mode: open(2) returns EAGAIN right after a write
+
+Minimal repro (progs/nfsopen.c, logs/O4-A-nfsopen.log), loopback NFS on A,
+50 fresh files per row:
+
+    fd = open(f, O_RDWR|O_CREAT|O_TRUNC); pwrite(fd, buf, SIZE, 0);
+    fd2 = open(f, O_RDONLY);                /* -> -1 EAGAIN */
+
+    upcenable=1, no fsync: SIZE 512, 4K: 0/50; 64K: 48/50; 256K: 49/50;
+                           1M: 46/50 EAGAIN
+    upcenable=1, fsync before the second open: 0/50 for every size
+    upcenable=0: 0/50 for every size
+
+Likely source (reading, not yet instrumented): nfs_fetch_data_attrs()
+(sys/nfs/nfs_vnops.c) makes two GETATTR attempts, discards a reply when
+v_attrseq moved by more than the RPC's own +2, and then returns EAGAIN.
+Two callers map EAGAIN to EIO (nfs_vnops.c:4143, 4195), the open path does
+not. With the just-written data in writeback, the WRITE replies keep
+v_attrseq moving, so both attempts fail. warmread's EAGAIN comes from
+pread(2) and fstat(2) on its one long-open fd while writer threads write
+the same file, so some read and getattr path also passes the EAGAIN to
+userland; that path is not reduced yet (nfsrace.c's 4K pread/pwrite race
+on one fd did not hit it in 5s). U4's EIO may be the same retry
+exhaustion reached through an EAGAIN->EIO caller; not shown.
 
 ## O4. NFS stress errors on A (LOGICAL mode only; see note)
 
