@@ -3,3 +3,7 @@
 11:45:57 U3-B-mode1: UPCRUN STATUS: PASS kern=B suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-B-mode1.log 
 11:46:08 U3-C-mode1: UPCRUN STATUS: PASS kern=C suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/U3-C-mode1.log 
 U3 DONE
+13:21:48 O4-A-nfsrw: UPCRUN STATUS: PASS kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfsrw.log
+13:22:18 O4-A-nfsrw2: UPCRUN STATUS: PASS kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfsrw2.log
+13:22:47 O4-A-nfsrw3: UPCRUN STATUS: PASS kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfsrw3.log
+13:23:14 O4-A-nfsrw4: UPCRUN STATUS: PASS kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfsrw4.log

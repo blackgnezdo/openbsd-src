@@ -1,0 +1,22 @@
+== phase nfsrw
+  UPC 04:21:38 BEGIN nfsrw
+  UPC 04:21:38 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 04:21:38 ncpu 4 physmem 2130706432
+  UPC 04:21:38 upc active 
+  UPC 04:21:41 MODE 0
+  UPC 04:21:41 PASS nfsrw mode 0
+  UPC 04:21:41 MODE 1
+  UPC 04:21:41 PASS nfsrw mode 1
+  UPC 04:21:41 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+3 files, 97 used, 1012622 free (14 frags, 126576 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=A suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O4-A-nfsrw.log
