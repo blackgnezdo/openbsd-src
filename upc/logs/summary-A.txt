@@ -21,3 +21,5 @@ DONE
 13:00:28 A-fsx-reopen: UPCRUN STATUS: PASS kern=A suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/A-fsx-reopen.log
 13:00:45 probe-C: UPCRUN STATUS: PASS kern=C suite=probe fsck=clean log=/home/claude/upc-kasan/upc/logs/probe-C.log
 13:01:01 probe-B: UPCRUN STATUS: PASS kern=B suite=probe fsck=clean log=/home/claude/upc-kasan/upc/logs/probe-B.log
+13:01:18 probe-A: UPCRUN STATUS: PASS kern=A suite=probe fsck=clean log=/home/claude/upc-kasan/upc/logs/probe-A.log
+13:02:16 A-crash2-1: UPCRUN STATUS: PASS kern=A suite=crashrun+crashverify fsck=clean log=/home/claude/upc-kasan/upc/logs/A-crash2-1.log

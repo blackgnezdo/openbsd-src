@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed). Open: O1, O2, O4. Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed). Open: O2, O4. O1 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -142,7 +142,16 @@ truncmap and upc_bench pass (logs/A-nfs.log). Reruns on B and C queued
   changed, file never grows: dofilewritev() keeps EFAULT after a partial
   copy). The intro says a UPC source fault leaves the new block zero-filled
   and dirty with "the file size covers it". partialprobe on C/B/A, FFS and
-  MFS: logs/probe-{C,B,A}.log (queued).
+  MFS: logs/probe-{C,B,A}.log.
+  CLOSED, not a UPC bug. FFS: C, B and A are identical: every case returns
+  -1 EFAULT, the size never grows (fresh files stay 0 bytes), and the 8192
+  copied bytes (the two mapped source pages) land in the file. growwrite
+  partialsrc's expectation is wrong for OpenBSD.
+  Side finding, stock OpenBSD (C and B, not A): on MFS, a write over
+  existing data from a source whose third page is unmapped also replaces
+  [57344, 65536) of the existing file with zeros (the rest of the 16K block
+  past the copied bytes), and still returns EFAULT: silent loss of bytes
+  the write never claimed. A (UPC) changes only the copied bytes.
 - O2. Dirty pages that cannot be written at umount: wberr's last step
   unmounted in 1s with rc=0 while the backing mfs was full. Whether the data
   was written, kept, or dropped is unknown. wbumount on C/B/A:

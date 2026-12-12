@@ -1,0 +1,21 @@
+== phase probe
+  UPC 04:01:08 BEGIN probe
+  UPC 04:01:08 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 04:01:08 ncpu 4 physmem 2130706432
+  UPC 04:01:08 upc active 
+  UPC 04:01:11 FFS:
+  UPC 04:01:11 MFS:
+  UPC 04:01:11 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+6 files, 127 used, 1012592 free (8 frags, 126573 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=A suite=probe fsck=clean log=/home/claude/upc-kasan/upc/logs/probe-A.log

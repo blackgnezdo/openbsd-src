@@ -1,0 +1,28 @@
+== phase crashrun
+  UPC 04:01:25 BEGIN crashrun
+  UPC 04:01:25 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 04:01:25 ncpu 4 physmem 2130706432
+  UPC 04:01:25 upc active 
+  hard stop on 'FSYNCLAT CHECKPOINT 8 ': yes
+== phase crashverify
+  UPC 04:02:09 BEGIN crashverify
+  UPC 04:02:09 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 04:02:09 ncpu 4 physmem 2130706432
+  UPC 04:02:09 upc active 
+  UPC 04:02:12 guest fsck_ffs -fy rc=0
+  UPC 04:02:12 RUN fsynclat-R: fsynclat -R -J /root/fsynclat.journal /mnt/t
+  UPC 04:02:12 PASS fsynclat-R
+  UPC 04:02:12 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+2 files, 32793 used, 979926 free (14 frags, 122489 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=A suite=crashrun+crashverify fsck=clean log=/home/claude/upc-kasan/upc/logs/A-crash2-1.log
