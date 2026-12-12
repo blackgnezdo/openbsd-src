@@ -1,11 +1,18 @@
 # Plan item 3g: no swap, dirty-heavy writers on sd1a plus an anonymous hog.
 . /root/upc/lib.sh
 : ${PR_T:=600} ${PR_J:=4} ${PR_Z:=192}
-say "BEGIN pressure t=$PR_T j=$PR_J z=${PR_Z}M"
+say "BEGIN pressure t=$PR_T j=$PR_J z=${PR_Z}M swap=${PR_SWAP:-off}"
 info
 buildprogs
 swapctl -l | sed 's/^/  /'
-for d in $(swapctl -l | awk 'NR>1 && $1 ~ /^\/dev/ {print $1}'); do swapctl -d $d && say "swap off $d"; done
+if [ -n "$PR_SWAP" ]; then
+	# swap-on control: page to sd0b instead of running out
+	disklabel sd0 | grep -E '^ +b:' | sed 's/^/  /'
+	swapctl -a /dev/sd0b && say "swap on /dev/sd0b" || fail "swapctl -a /dev/sd0b"
+	swapctl -l | sed 's/^/  /'
+else
+	for d in $(swapctl -l | awk 'NR>1 && $1 ~ /^\/dev/ {print $1}'); do swapctl -d $d && say "swap off $d"; done
+fi
 mkfs1; mnt
 vmstat -s > /tmp/vmstat.before
 memhog -H -t $PR_T > /tmp/hog.out 2>&1 &
