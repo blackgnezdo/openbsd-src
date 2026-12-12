@@ -6,3 +6,4 @@ stage-image: staged
 08:38:47 A-stress: UPCRUN STATUS: FAIL kern=A suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/A-stress.log
 08:39:47 A-crash: UPCRUN STATUS: FAIL kern=A suite=crashrun+crashverify fsck=clean log=/home/claude/upc-kasan/upc/logs/A-crash.log
 08:40:02 A-wberr: UPCRUN STATUS: PASS kern=A suite=wberr fsck=clean log=/home/claude/upc-kasan/upc/logs/A-wberr.log
+09:08:11 paused batch for U2 fix test (A-pressure-768M interrupted, rerun later)
