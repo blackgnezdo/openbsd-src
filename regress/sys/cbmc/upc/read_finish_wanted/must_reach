@@ -1,0 +1,4 @@
+uvm_pc_read.c:uvm_pagefree(pg);
+uvm_pc_read.c:uvm_page_unbusy(&pg, 1);
+uvm_page.c:uvm_page_physfree(pg);
+uvm_page.c:atomic_clearbits_int(&pg->pg_flags, flags_to_clear);

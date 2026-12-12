@@ -1,0 +1,2 @@
+uvm_pc.c:uvm_pagefree(pg);
+uvm_page.c:uvm_page_physfree(pg);

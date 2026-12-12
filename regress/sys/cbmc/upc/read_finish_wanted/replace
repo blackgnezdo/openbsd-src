@@ -1,0 +1,8 @@
+_atomic_cas_uint:h_atomic_cas_uint
+_atomic_dec_int:h_atomic_dec_int
+x86_atomic_setbits_u32:h_atomic_setbits_u32
+x86_atomic_clearbits_u32:h_atomic_clearbits_u32
+rw_write_held:h_rw_held
+uvm_pmr_cache_put:h_pmr_cache_put
+wakeup:h_wakeup
+rw_lock_held:h_rw_held
