@@ -1,0 +1,6 @@
+vfs_vnops.c:if (sequence != READ_ONCE(vp->v_ioseq) ||
+vfs_vnops.c:vn_reader_unregister(&registration);
+vfs_vnops.c:error = vn_io_read_enter(vp, 0, cred, sleepflags, &guard);
+vfs_vnops.c:vn_io_advance(uio, copied);
+vfs_vnops.c:error = vn_read_dispatch(vp, uio, ioflag, cred, &context);
+vfs_vnops.c:WRITE_ONCE(vp->v_ioseq, sequence + 1);

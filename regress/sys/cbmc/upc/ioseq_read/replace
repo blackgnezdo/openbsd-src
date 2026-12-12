@@ -1,0 +1,9 @@
+_atomic_cas_uint:h_atomic_cas_uint
+_atomic_sub_int_nv:h_atomic_sub_int_nv
+x86_atomic_setbits_u32:h_atomic_setbits_u32
+rw_write_held:h_rw_write_held
+rwq_exit:h_rwq_exit
+vn_io_read_enter:h_vn_io_read_enter
+uvm_pc_read_mpsafe:h_one
+uvm_pc_read_resident:h_read_resident
+vn_read_dispatch:h_read_dispatch
