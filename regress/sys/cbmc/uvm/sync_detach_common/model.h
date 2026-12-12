@@ -75,7 +75,9 @@
 #include <sys/mount.h>
 #include <sys/uio.h>
 #include <uvm/uvm.h>
-#include "uvm_vnode.h"	/* the tree's (with WS_TREE) or the fixed header */
+#include "uvm_vnode.h"
+/* WS_WINDOW targets only judge runs in which M's munmap found sync's reference held */
+static int m_win = 1;	/* the tree's (with WS_TREE) or the fixed header */
 
 #undef MUTEX_ASSERT_LOCKED
 #define MUTEX_ASSERT_LOCKED(mtx)					\
@@ -440,7 +442,7 @@ ws_VOP_WRITE(struct vnode *vp, struct uio *uio, int ioflag, struct ucred *cr)
 		    "deadlock: R waits for the buffer and no thread can release it");
 	}
 #ifndef NO_STALE_ASSERT
-	__CPROVER_assert(pg_ver >= B_ver,
+	__CPROVER_assert(!m_win || pg_ver >= B_ver,
 	    "S1: stale dirty page written back over newer data (lost write)");
 #endif
 	B_ver = pg_ver;
@@ -739,8 +741,15 @@ detach_blocks(void)
 		return 1;
 	if (refs != 0) {
 #ifndef WS_TREE
+#ifdef WS_FLUSH_ALL
+		/* flush whenever sync's reference is held (CLEANIT; FREE
+		 * only when it is the last one) */
+		flush = U.u_syncref &&
+		    (U.u_flags & UVM_VNODE_CANPERSIST) == 0;
+#else
 		flush = refs == 1 && U.u_syncref &&
 		    (U.u_flags & UVM_VNODE_CANPERSIST) == 0;
+#endif
 #endif
 	} else if ((U.u_flags & UVM_VNODE_CANPERSIST) == 0)
 		flush = 1;
@@ -843,6 +852,9 @@ env_step_pc(int t, int pc)
 		if (pc == 0) {
 			m_store();
 		} else {
+#ifdef WS_WINDOW
+			m_win = U.u_syncref;
+#endif
 			uvn_detach(&U.u_obj);
 			m_fin = 1;
 		}

@@ -1,0 +1,49 @@
+--- a/sys/uvm/uvm_vnode.c	2026-12-10 07:00:17.059251651 +0000
++++ b/sys/uvm/uvm_vnode.c	2026-12-12 06:04:51.468208991 +0000
+@@ -295,19 +295,25 @@
+ 	if (atomic_dec_int_nv(&uobj->uo_refs) != 0) {
+ 		uvn = (struct uvm_vnode *)uobj;
+ 		/*
+-		 * if the only reference left is uvm_vnp_sync's, which it
+-		 * holds until it gets round to flushing this uvn, treat
+-		 * this as the last one: write back and free the pages now,
+-		 * as killing the uvn would.   if we left a dirty page, a
+-		 * write(2) could not get rid of it (uvm_vnp_uncache sees a
+-		 * reference and keeps the pages), and sync would then write
+-		 * it back over the newer data.   CANPERSIST is clear on any
+-		 * uvn that has had a writable mapping.
+-		 */
+-		if (uobj->uo_refs == 1 && uvn->u_syncref &&
+-		    (uvn->u_flags & UVM_VNODE_CANPERSIST) == 0)
+-			(void)uvn_flush(uobj, 0, 0,
+-			    PGO_CLEANIT|PGO_FREE|PGO_ALLPAGES);
++		 * while uvm_vnp_sync holds a reference until it gets round to
++		 * flushing this uvn, write back the dirty pages now: if we left
++		 * one, a write(2) could not get rid of it (uvm_vnp_uncache_range
++		 * frees clean pages only), and sync would then write it back over
++		 * the newer data.   if sync's is the only reference left, treat
++		 * this as the last one and free the pages as killing the uvn
++		 * would; otherwise other mappings still use them, so keep them,
++		 * now clean.   CANPERSIST is clear on any uvn that has had a
++		 * writable mapping.
++		 */
++		if (uvn->u_syncref &&
++		    (uvn->u_flags & UVM_VNODE_CANPERSIST) == 0) {
++			if (uobj->uo_refs == 1)
++				(void)uvn_flush(uobj, 0, 0,
++				    PGO_CLEANIT|PGO_FREE|PGO_ALLPAGES);
++			else
++				(void)uvn_flush(uobj, 0, 0,
++				    PGO_CLEANIT|PGO_ALLPAGES);
++		}
+ 		rw_exit(uobj->vmobjlock);
+ 		KERNEL_UNLOCK();
+ 		return;
+@@ -1590,6 +1596,7 @@
+ 			atomic_dec_int(&uvn->u_obj.uo_refs);
+ 			rw_exit(uvn->u_obj.vmobjlock);
+ 		} else {
++			uvn->u_syncref = 0;
+ 			rw_exit(uvn->u_obj.vmobjlock);
+ 			uvn_detach(&uvn->u_obj);
+ 		}
