@@ -1,0 +1,8 @@
+nfs_getattr_rpc:h_getattr_rpc
+nfs_attrcache_invalidate:h_attrcache_invalidate
+uvm_pc_revalidate_begin:h_revalidate_begin
+uvm_pc_revalidate_commit:h_revalidate_commit
+uvm_pc_revalidate_abort:h_revalidate_abort
+VOP_ISLOCKED:h_vop_islocked
+rw_write_held:h_held
+vn_is_backing_file:h_zero
