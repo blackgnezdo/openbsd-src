@@ -4699,6 +4699,7 @@ uvm_pc_flush_object(struct uvm_object *uobj, voff_t start, voff_t stop,
  * vnode's pages busy. An absent or invalid object has no cached data to
  * invalidate and needs neither attach nor GETATTR. A temporary reference keeps
  * an existing object valid even if its reference count had reached zero.
+ * Inside VOP_INACTIVE that reference is borrowed: see below.
  *
  * A whole-object resize prevents new faults, wires, windows and pageout
  * selections. Outstanding wiring requests or wired pages cause refusal before
@@ -4708,6 +4709,24 @@ uvm_pc_flush_object(struct uvm_object *uobj, voff_t start, voff_t stop,
  * bytes until commit. Abort or a failed save preserves data, write credentials
  * and the old EOF.
  */
+/*
+ * Drop the reference begin took. A borrowed reference was the only one
+ * (nothing attaches during inactive) and returns the object to its
+ * persisting state without a vnode reference to release.
+ */
+static void
+uvm_pc_revalidate_release(struct uvm_object *uobj, int borrowed)
+{
+	if (!borrowed) {
+		uobj->pgops->pgo_detach(uobj);
+		return;
+	}
+	rw_enter(uobj->vmobjlock, RW_WRITE);
+	KASSERT(uobj->uo_refs == 1);
+	atomic_dec_int(&uobj->uo_refs);
+	rw_exit(uobj->vmobjlock);
+}
+
 int
 uvm_pc_revalidate_begin(struct vnode *vp, int flags,
     struct uvm_pc_revalidate *token)
@@ -4743,8 +4762,21 @@ uvm_pc_revalidate_begin(struct vnode *vp, int flags,
 		return EBUSY;
 	}
 
-	if (atomic_inc_int_nv(&uobj->uo_refs) == 1)
-		vref(vp);
+	if (atomic_inc_int_nv(&uobj->uo_refs) == 1) {
+		/*
+		 * VOP_INACTIVE (nfs_inactive of a sillyrenamed file) runs
+		 * with no vnode reference, and vref() cannot take one. The
+		 * object persists, and the exclusive vnode lock keeps it:
+		 * vget() waits for inactive, so nothing else attaches until
+		 * the release. Borrow the object reference. A vnode reference
+		 * would be dropped by uvn_detach() back into VOP_INACTIVE.
+		 */
+		if (READ_ONCE(vp->v_usecount) == 0) {
+			KASSERT(uvn->u_flags & UVM_VNODE_CANPERSIST);
+			token->ur_borrowed = 1;
+		} else
+			vref(vp);
+	}
 	token->ur_object = uobj;
 	token->ur_flags = flags;
 	uvn->u_flags |= UVM_VNODE_RESIZING;
@@ -4857,7 +4889,7 @@ uvm_pc_revalidate_commit(struct vnode *vp,
 	struct vm_page key, *pg, *nextpg;
 	voff_t next;
 	unsigned int scanned = 0;
-	int lookup;
+	int lookup, borrowed;
 
 	KERNEL_ASSERT_LOCKED();
 	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
@@ -4924,8 +4956,9 @@ uvm_pc_revalidate_commit(struct vnode *vp,
 	wakeup(uvn);
 	rw_exit(uobj->vmobjlock);
 
+	borrowed = token->ur_borrowed;
 	memset(token, 0, sizeof(*token));
-	uobj->pgops->pgo_detach(uobj);
+	uvm_pc_revalidate_release(uobj, borrowed);
 }
 
 /* Refusal leaves saved bytes saved, but never discards or changes old EOF. */
@@ -4935,6 +4968,7 @@ uvm_pc_revalidate_abort(struct vnode *vp,
 {
 	struct uvm_object *uobj = token->ur_object;
 	struct uvm_vnode *uvn;
+	int borrowed;
 
 	KERNEL_ASSERT_LOCKED();
 	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
@@ -4950,8 +4984,9 @@ uvm_pc_revalidate_abort(struct vnode *vp,
 		uvm_pc_cleaner_request();
 	wakeup(uvn);
 	rw_exit(uobj->vmobjlock);
+	borrowed = token->ur_borrowed;
 	memset(token, 0, sizeof(*token));
-	uobj->pgops->pgo_detach(uobj);
+	uvm_pc_revalidate_release(uobj, borrowed);
 }
 
 /*

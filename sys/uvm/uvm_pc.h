@@ -245,6 +245,7 @@ struct uvm_pc_revalidate {
 	/* [p] referenced object being revalidated */
 	struct uvm_object *ur_object;
 	int ur_flags;	/* [p] flags saved for commit or abort */
+	int ur_borrowed; /* [p] object reference without a vnode reference */
 };
 int uvm_pc_revalidate_begin(struct vnode *, int,
     struct uvm_pc_revalidate *);
