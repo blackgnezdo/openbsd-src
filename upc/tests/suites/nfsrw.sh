@@ -15,11 +15,14 @@ for mode in ${NFS_MODES:-0 1}; do
 	mount -t nfs -o tcp 127.0.0.1:$M $N || { fail mount_nfs; continue; }
 	say "MODE $mode"
 	nfsrw $N/rw.$mode 2>&1 && say "PASS nfsrw mode $mode" || fail "nfsrw mode $mode"
-	for v in "-R -W" "-W" "-R" ""; do
-		$T/fsx -N 2000 -S 1 -P /tmp $v $N/fsxv.$mode > /tmp/fv 2>&1 && r=ok || r=FAIL
-		say "mode $mode: fsx '$v' (one process): $r"
-		[ $r = ok ] || { grep -avE "^ *[0-9]+\( *[0-9]+ mod|SKIPPED" /tmp/fv | head -6 | sed 's/^/    /'; grep -aE "^ *[0-9]+\( *[0-9]+ mod" /tmp/fv | grep -v SKIPPED | tail -4 | sed 's/^/    /'; }
+	for j in 1 2 8; do
+		mkdir -p $N/wr$mode.$j
+		warmread -t 5 -j $j -s 1 -T rw $N/wr$mode.$j > /tmp/wr 2>&1 && r=ok || r=FAIL
+		say "mode $mode: warmread rw -j $j: $r $(grep -a FAIL /tmp/wr | head -1)"
 	done
+	$T/fsx -N 2000 -S 1 -P /tmp -R -W $N/fsxv.$mode > /tmp/fv 2>&1 && r=ok || r=FAIL
+	say "mode $mode: fsx -R -W: $r"
+	[ $r = ok ] || grep -aiE "error|bad|mismatch|expected|short|signal|differ" /tmp/fv | head -12 | sed 's/^/    /'
 	umount $N
 done
 dmesg | grep -iE "nfs|upc" | tail -10 | sed 's/^/  dmesg: /'

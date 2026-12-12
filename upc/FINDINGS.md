@@ -1,7 +1,7 @@
 # UPC under KASAN: findings and KASAN adaptation notes
 
 UPC findings: U1 (regress link), U2 (PG_WANTED panic; fix 5510e2f3c
-passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed). Open: O4. O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
+passes), U3 (vref panic in nfs_inactive), O3 (no-swap livelock; attributed), U4 (NFS LOGICAL hole read EIO). Open: O4 remainder (EAGAIN). O1, O2 closed (stock behaviour). Entries marked "KASAN adaptation" are changes to our
 KASAN port needed to run UPC, still being verified by the runtime tests.
 
 ## K1 (KASAN adaptation). False positive: UPC transfer images are kp_dirty direct buffers (KASAN adaptation, not a UPC bug)
@@ -111,6 +111,30 @@ predates the UPC headers ("third level name upcenable ... is invalid"). The
 suites now set the mode with progs/nfsupc.c (sysctl(2)); a real mode 0 run
 on A (vfs.nfs.upcenable: 1 -> 0) passes both cases
 (logs/U3-A-mode0-real.log): U3 is LOGICAL mode only.
+
+## U4. NFS LOGICAL mode: read of a hole past the server's EOF returns EIO
+
+Minimal repro (progs/nfshole.c, suites/nfsrw.sh, logs/O4-A-nfshole.log),
+loopback NFS on A, 100 fresh files per variant:
+
+    fd = open(f, O_RDWR|O_CREAT|O_TRUNC);
+    pwrite(fd, buf, 0x1f000, 0);
+    fsync(fd);                              /* server EOF = 0x1f000 */
+    pwrite(fd, buf, 0x643b, 0x22437);       /* past EOF: hole 0x1f000-0x22437 */
+    pread(fd, got, 4096, 0x20000);          /* inside the hole */
+
+    vfs.nfs.upcenable=1: plain 85/100 EIO, fsync after 1st write 100/100 EIO,
+                         fsync after 2nd write 0/100
+    vfs.nfs.upcenable=0: 0/100 in every variant (zeros, as expected)
+
+A hole page between the server's EOF and the client's EOF (the extending
+write still dirty on the client) reads as EIO instead of zeros. The
+"plain" rate depends on how far async writeback has got. This is what
+makes fsx fail on its first read across a "WRITE ... HOLE" (fsx -R -W fails
+too, so mmap is not needed), and it is consistent with the EIO, EAGAIN,
+SIGBUS and SIGSEGV failures of fsx, warmread and redirty in LOGICAL mode
+(O4 below). EAGAIN from warmread's pread/fstat is not yet reduced
+separately.
 
 ## O4. NFS stress errors on A (LOGICAL mode only; see note)
 

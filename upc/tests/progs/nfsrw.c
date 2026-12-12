@@ -107,6 +107,51 @@ main(int argc, char **argv)
 		    memcmp(m + SZ, wbuf + SZ, SZ) == 0 ? "data ok" : "DATA WRONG");
 		munmap(m, 2 * SZ);
 	}
+	/* fsx: WRITE past EOF leaving a hole, then READ across old|hole|new */
+	{
+		static unsigned char exp[0x30000], got[0x30000];
+		off_t old = 0x1f000, woff = 0x22437, wlen = 0x643b;
+		off_t roff = 0x1ec2f, rend = woff + wlen;
+
+		errno = 0; r = ftruncate(fd, 0);
+		show("hole: ftruncate to 0", r, 0, NULL, NULL);
+		memset(exp, 0, sizeof(exp));
+		memcpy(exp, wbuf, old);
+		errno = 0; r = pwrite(fd, wbuf, old, 0);
+		show("hole: pwrite 0x1f000 at 0", r, old, NULL, NULL);
+		memcpy(exp + woff, wbuf + 7, wlen);
+		errno = 0; r = pwrite(fd, wbuf + 7, wlen, woff);
+		show("hole: pwrite 0x643b at 0x22437", r, wlen, NULL, NULL);
+		errno = 0; r = pread(fd, got, rend - roff, roff);
+		show("hole: pread 0x1ec2f..0x28871", r, rend - roff, exp + roff, got);
+		errno = 0; r = pread(fd, got, 0x1000, 0x20000);
+		show("hole: pread 4K inside the hole", r, 0x1000, exp + 0x20000, got);
+		errno = 0; r = pread(fd, got, rend, 0);
+		show("hole: pread whole file", r, rend, exp, got);
+		/* the same, with fsync between the write and the reads */
+		errno = 0; r = ftruncate(fd, 0);
+		show("hole+fsync: ftruncate to 0", r, 0, NULL, NULL);
+		errno = 0; r = pwrite(fd, wbuf, old, 0);
+		show("hole+fsync: pwrite 0x1f000 at 0", r, old, NULL, NULL);
+		errno = 0; r = pwrite(fd, wbuf + 7, wlen, woff);
+		show("hole+fsync: pwrite 0x643b at 0x22437", r, wlen, NULL, NULL);
+		errno = 0; r = fsync(fd);
+		show("hole+fsync: fsync", r, 0, NULL, NULL);
+		errno = 0; r = pread(fd, got, 0x1000, 0x20000);
+		show("hole+fsync: pread 4K inside the hole", r, 0x1000, exp + 0x20000, got);
+		errno = 0; r = pread(fd, got, rend, 0);
+		show("hole+fsync: pread whole file", r, rend, exp, got);
+		/* no hole: write that starts exactly at EOF, then read it */
+		errno = 0; r = ftruncate(fd, 0);
+		show("noh: ftruncate to 0", r, 0, NULL, NULL);
+		errno = 0; r = pwrite(fd, wbuf, old, 0);
+		show("noh: pwrite 0x1f000 at 0", r, old, NULL, NULL);
+		errno = 0; r = pwrite(fd, wbuf + old, 0x3437, old);
+		show("noh: pwrite 0x3437 at EOF", r, 0x3437, NULL, NULL);
+		errno = 0; r = pread(fd, got, old + 0x3437, 0);
+		show("noh: pread whole file", r, old + 0x3437, wbuf, got);
+	}
+
 	close(fd);
 	printf("%s nfsrw %d bad\n", bad ? "FAIL" : "OK", bad);
 	return bad != 0;
