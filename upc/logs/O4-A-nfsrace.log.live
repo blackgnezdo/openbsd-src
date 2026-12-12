@@ -109,3 +109,22 @@ UPC 04:27:20 mode 0: nfsrw ok
   fsync-after-1st        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
   fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
   same slot, one fd      reads=62685 writes=13
+  other slot, one fd     reads=61653 writes=19
+  same slot, two fds     reads=61589 writes=19
+UPC 04:27:42 mode 0: warmread rw -j 1: ok 
+UPC 04:27:47 mode 0: warmread rw -j 8: ok 
+vfs.nfs.upcenable: 0 -> 1
+UPC 04:27:47 MODE 1
+UPC 04:27:47 mode 1: nfsrw ok
+  plain                  n=100 ok=6 EIO=94 other-errno=0 wrong-data=0 (first errno 5)
+  fsync-after-1st        n=100 ok=0 EIO=100 other-errno=0 wrong-data=0 (first errno 5)
+  fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  same slot, one fd      reads=649848 writes=326819
+  other slot, one fd     reads=658282 writes=329389
+  same slot, two fds     reads=22057448 writes=330482 read-Bad file descriptor=22057448
+UPC 04:28:09 mode 1: warmread rw -j 1: ok 
+UPC 04:28:09 mode 1: warmread rw -j 8: FAIL FAIL warmread rw: pread /mnt/n/wr1.8/warmread.rw.80106: Resource temporarily unavailable
+  dmesg:     greg@rizzy.nest.cx:/home/greg/upck/build/A1
+UPC 04:28:09 END rc=0
+starting local daemons: cron.
+Sat Dec 12 04:28:09 PST 2026

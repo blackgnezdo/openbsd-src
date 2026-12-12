@@ -39,7 +39,7 @@ Connected to /dev/ttyp5 (speed 115200)
 cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
 cpu1: smt 0, core 1, package 0, type P
 cpu2 at mainbus0: apid 2 (application processor)
-cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
 cpu2: smt 0, core 2, package 0, type P
 cpu3 at mainbus0: apid 3 (application processor)
 cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
@@ -59,7 +59,7 @@ Connected to /dev/ttyp5 (speed 115200)
 viornd0 at virtio0
 virtio0: msix per-VQ
 virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
-vio0 at virtio1: 1 queue, address fe:e1:bb:d1:d7:86
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:4b:a8
 virtio1: msix per-VQ
 virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
 vioblk0 at virtio2
@@ -90,7 +90,7 @@ pf enabled
 ddb.console: 0 -> 1
 clearing /tmp
 starting network
-starting early daemons: syslogdDec 12 04:26:29 kasan syslogd[61001]: priv_open_log "/var/log/daemon": No such file or directory
+starting early daemons: syslogdDec 12 04:27:14 kasan syslogd[64504]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
 savecore: no core dump
@@ -100,99 +100,36 @@ creating runtime link editor directory cache.
 preserving editor files.
 starting network daemons: sshd.
 running rc.firsttime
-UPC 04:26:31 BEGIN nfsrw
-UPC 04:26:31 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
-UPC 04:26:31 ncpu 4 physmem 2130706432
-UPC 04:26:31 upc active 
+UPC 04:27:16 BEGIN nfsrw
+UPC 04:27:16 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+UPC 04:27:16 ncpu 4 physmem 2130706432
+UPC 04:27:16 upc active 
 vfs.nfs.upcenable: 1 -> 0
-UPC 04:26:35 MODE 0
-  pread empty file                     r=0 want=0 errno=0 (-) -
-  pwrite 64K at 0                      r=65536 want=65536 errno=0 (-) -
-  pread 64K at 0 (just written)        r=65536 want=65536 errno=0 (-) data ok
-  pread 100 at 1000                    r=100 want=100 errno=0 (-) data ok
-  fsync                                r=0 want=0 errno=0 (-) -
-  pread 64K at 0 after fsync           r=65536 want=65536 errno=0 (-) data ok
-  ftruncate up to 192K                 r=0 want=0 errno=0 (-) -
-  pread 64K in the hole at 128K        r=65536 want=65536 errno=0 (-) data ok
-  pread whole 192K                     r=196608 want=196608 errno=0 (-) -
-  ftruncate down to 32K                r=0 want=0 errno=0 (-) -
-  pread 64K at 0 (gets 32K)            r=32768 want=32768 errno=0 (-) data ok
-  pwrite 64K at 64K (past EOF)         r=65536 want=65536 errno=0 (-) -
-  pread it back                        r=65536 want=65536 errno=0 (-) data ok
-  second fd: pread 32K at 0            r=32768 want=32768 errno=0 (-) data ok
-  second fd: fstat                     r=0 want=0 errno=0 (-) -
-  size 131072
-  child: pread 64K at 64K              r=65536 want=65536 errno=0 (-) data ok
-  mmap read at 64K: data ok
-  hole: ftruncate to 0                 r=0 want=0 errno=0 (-) -
-  hole: pwrite 0x1f000 at 0            r=126976 want=126976 errno=0 (-) -
-  hole: pwrite 0x643b at 0x22437       r=25659 want=25659 errno=0 (-) -
-  hole: pread 0x1ec2f..0x28871         r=40003 want=40003 errno=0 (-) data ok
-  hole: pread 4K inside the hole       r=4096 want=4096 errno=0 (-) data ok
-  hole: pread whole file               r=166002 want=166002 errno=0 (-) data ok
-  hole+fsync: ftruncate to 0           r=0 want=0 errno=0 (-) -
-  hole+fsync: pwrite 0x1f000 at 0      r=126976 want=126976 errno=0 (-) -
-  hole+fsync: pwrite 0x643b at 0x22437 r=25659 want=25659 errno=0 (-) -
-  hole+fsync: fsync                    r=0 want=0 errno=0 (-) -
-  hole+fsync: pread 4K inside the hole r=4096 want=4096 errno=0 (-) data ok
-  hole+fsync: pread whole file         r=166002 want=166002 errno=0 (-) data ok
-  noh: ftruncate to 0                  r=0 want=0 errno=0 (-) -
-  noh: pwrite 0x1f000 at 0             r=126976 want=126976 errno=0 (-) -
-  noh: pwrite 0x3437 at EOF            r=13367 want=13367 errno=0 (-) -
-  noh: pread whole file                r=140343 want=140343 errno=0 (-) data ok
-OK nfsrw 0 bad
-UPC 04:26:35 PASS nfsrw mode 0
-UPC 04:26:40 mode 0: warmread rw -j 1: ok 
-UPC 04:26:45 mode 0: warmread rw -j 2: ok 
-UPC 04:26:50 mode 0: warmread rw -j 8: ok 
-UPC 04:26:50 mode 0: fsx -R -W: ok
+UPC 04:27:20 MODE 0
+UPC 04:27:20 mode 0: nfsrw ok
+  plain                  n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-1st        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  same slot, one fd      reads=62685 writes=13
+  other slot, one fd     reads=61653 writes=19
+  same slot, two fds     reads=61589 writes=19
+UPC 04:27:42 mode 0: warmread rw -j 1: ok 
+UPC 04:27:47 mode 0: warmread rw -j 8: ok 
 vfs.nfs.upcenable: 0 -> 1
-UPC 04:26:50 MODE 1
-  pread empty file                     r=0 want=0 errno=0 (-) -
-  pwrite 64K at 0                      r=65536 want=65536 errno=0 (-) -
-  pread 64K at 0 (just written)        r=65536 want=65536 errno=0 (-) data ok
-  pread 100 at 1000                    r=100 want=100 errno=0 (-) data ok
-  fsync                                r=0 want=0 errno=0 (-) -
-  pread 64K at 0 after fsync           r=65536 want=65536 errno=0 (-) data ok
-  ftruncate up to 192K                 r=0 want=0 errno=0 (-) -
-  pread 64K in the hole at 128K        r=65536 want=65536 errno=0 (-) data ok
-  pread whole 192K                     r=196608 want=196608 errno=0 (-) -
-  ftruncate down to 32K                r=0 want=0 errno=0 (-) -
-  pread 64K at 0 (gets 32K)            r=32768 want=32768 errno=0 (-) data ok
-  pwrite 64K at 64K (past EOF)         r=65536 want=65536 errno=0 (-) -
-  pread it back                        r=65536 want=65536 errno=0 (-) data ok
-  second fd: pread 32K at 0            r=32768 want=32768 errno=0 (-) data ok
-  second fd: fstat                     r=0 want=0 errno=0 (-) -
-  size 131072
-  child: pread 64K at 64K              r=65536 want=65536 errno=0 (-) data ok
-  mmap read at 64K: data ok
-  hole: ftruncate to 0                 r=0 want=0 errno=0 (-) -
-  hole: pwrite 0x1f000 at 0            r=126976 want=126976 errno=0 (-) -
-  hole: pwrite 0x643b at 0x22437       r=25659 want=25659 errno=0 (-) -
-  hole: pread 0x1ec2f..0x28871         r=-1 want=40003 errno=5 (Input/output error) -
-  hole: pread 4K inside the hole       r=-1 want=4096 errno=5 (Input/output error) -
-  hole: pread whole file               r=-1 want=166002 errno=5 (Input/output error) -
-  hole+fsync: ftruncate to 0           r=0 want=0 errno=0 (-) -
-  hole+fsync: pwrite 0x1f000 at 0      r=126976 want=126976 errno=0 (-) -
-  hole+fsync: pwrite 0x643b at 0x22437 r=25659 want=25659 errno=0 (-) -
-  hole+fsync: fsync                    r=0 want=0 errno=0 (-) -
-  hole+fsync: pread 4K inside the hole r=4096 want=4096 errno=0 (-) data ok
-  hole+fsync: pread whole file         r=166002 want=166002 errno=0 (-) data ok
-  noh: ftruncate to 0                  r=0 want=0 errno=0 (-) -
-  noh: pwrite 0x1f000 at 0             r=126976 want=126976 errno=0 (-) -
-  noh: pwrite 0x3437 at EOF            r=13367 want=13367 errno=0 (-) -
-  noh: pread whole file                r=140343 want=140343 errno=0 (-) data ok
-FAIL nfsrw 3 bad
-UPC 04:26:50 FAIL nfsrw mode 1
-UPC 04:26:51 mode 1: warmread rw -j 1: FAIL FAIL warmread rw: pread /mnt/n/wr1.1/warmread.rw.12848: Resource temporarily unavailable
-UPC 04:26:56 mode 1: warmread rw -j 2: ok 
-UPC 04:26:56 mode 1: warmread rw -j 8: FAIL FAIL warmread rw: pread /mnt/n/wr1.8/warmread.rw.54742: Resource temporarily unavailable
-UPC 04:26:56 mode 1: fsx -R -W: FAIL
-    doread: read: Input/output error
+UPC 04:27:47 MODE 1
+UPC 04:27:47 mode 1: nfsrw ok
+  plain                  n=100 ok=6 EIO=94 other-errno=0 wrong-data=0 (first errno 5)
+  fsync-after-1st        n=100 ok=0 EIO=100 other-errno=0 wrong-data=0 (first errno 5)
+  fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  same slot, one fd      reads=649848 writes=326819
+  other slot, one fd     reads=658282 writes=329389
+  same slot, two fds     reads=22057448 writes=330482 read-Bad file descriptor=22057448
+UPC 04:28:09 mode 1: warmread rw -j 1: ok 
+UPC 04:28:09 mode 1: warmread rw -j 8: FAIL FAIL warmread rw: pread /mnt/n/wr1.8/warmread.rw.80106: Resource temporarily unavailable
   dmesg:     greg@rizzy.nest.cx:/home/greg/upck/build/A1
-UPC 04:26:56 END rc=1
+UPC 04:28:09 END rc=0
 starting local daemons: cron.
-Sat Dec 12 04:26:56 PST 2026
+Sat Dec 12 04:28:09 PST 2026
 
 ==== host fsck_ffs -fn ====
 ** /dev/rvnd2a (NO WRITE)
@@ -202,4 +139,4 @@ Sat Dec 12 04:26:56 PST 2026
 ** Phase 3 - Check Connectivity
 ** Phase 4 - Check Reference Counts
 ** Phase 5 - Check Cyl groups
-13 files, 503 used, 1012216 free (40 frags, 126522 blocks, 0.0% fragmentation)
+10 files, 583 used, 1012136 free (32 frags, 126513 blocks, 0.0% fragmentation)

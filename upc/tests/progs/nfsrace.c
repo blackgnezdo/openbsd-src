@@ -4,6 +4,7 @@
  * errors by errno.  Variants: same slot; different 64K-apart slots;
  * reader on its own fd.
  */
+#include <sys/stat.h>
 #include <err.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -58,6 +59,11 @@ variant(const char *f, const char *name, int sep, int rs, int ws, int secs)
 	if (pwrite(wfd, z, sizeof(z), 0) != sizeof(z))
 		err(1, "init");
 	rfd = sep ? open(f, O_RDONLY) : wfd;
+	if (rfd == -1) {
+		printf("  %-22s open O_RDONLY after writing: %s\n", name, strerror(errno));
+		close(wfd);
+		return;
+	}
 	roff_slot = rs; woff_slot = ws;
 	memset(rerr, 0, sizeof(rerr)); memset(werr, 0, sizeof(werr));
 	rops = wops = 0; stop = 0;
@@ -77,6 +83,57 @@ variant(const char *f, const char *name, int sep, int rs, int ws, int secs)
 	close(wfd);
 }
 
+static const char *gpath;
+static long oops, oerr[128], serr[128];
+
+static void *
+opener(void *a)
+{
+	struct stat st;
+	int fd;
+
+	while (!__atomic_load_n(&stop, __ATOMIC_RELAXED)) {
+		if ((fd = open(gpath, O_RDONLY)) == -1)
+			oerr[errno < 128 ? errno : 0]++;
+		else {
+			if (fstat(fd, &st) == -1)
+				serr[errno < 128 ? errno : 0]++;
+			close(fd);
+		}
+		oops++;
+	}
+	return a;
+}
+
+/* writer on one fd while another thread opens, fstats and closes the file */
+static void
+openwhilewrite(const char *f, int secs)
+{
+	static unsigned char z[65536 * 4];
+	pthread_t tw, to;
+	int e;
+
+	if ((wfd = open(f, O_RDWR | O_CREAT | O_TRUNC, 0644)) == -1)
+		err(1, "open");
+	pwrite(wfd, z, sizeof(z), 0);
+	gpath = f; woff_slot = 1; stop = 0; oops = wops = 0;
+	memset(oerr, 0, sizeof(oerr)); memset(serr, 0, sizeof(serr));
+	memset(werr, 0, sizeof(werr));
+	pthread_create(&tw, NULL, writer, NULL);
+	pthread_create(&to, NULL, opener, NULL);
+	sleep(secs);
+	__atomic_store_n(&stop, 1, __ATOMIC_RELAXED);
+	pthread_join(tw, NULL); pthread_join(to, NULL);
+	printf("  %-22s opens=%ld writes=%ld", "open+fstat vs write", oops, wops);
+	for (e = 0; e < 128; e++) {
+		if (oerr[e]) printf(" open-%s=%ld", strerror(e), oerr[e]);
+		if (serr[e]) printf(" fstat-%s=%ld", strerror(e), serr[e]);
+		if (werr[e]) printf(" write-%s=%ld", strerror(e), werr[e]);
+	}
+	printf("\n");
+	close(wfd);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -88,5 +145,6 @@ main(int argc, char **argv)
 	variant(argv[1], "same slot, one fd", 0, 1, 1, secs);
 	variant(argv[1], "other slot, one fd", 0, 0, 2, secs);
 	variant(argv[1], "same slot, two fds", 1, 1, 1, secs);
+	openwhilewrite(argv[1], secs);
 	return 0;
 }
