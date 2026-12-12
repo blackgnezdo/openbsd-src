@@ -1,3 +1,4 @@
 20:41:14 tree ef85642cef4ad2d436c0c123a915599aafca7bc7 = 63e8b8ae9be (AF) + fix2.diff (84a5998a8); first O3 fix reverted
 20:43:53 negtest: rc=0 == summary: 29 cases, 29 passed, 0 failed == STATUS: PASS 
 20:54:15 O3fix2-pressure-768M: UPCRUN STATUS: PASS kern=AO2 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix2-pressure-768M.log  1 OK memhog W 1102  3 UVM: pid 98507 (memhog)  1 hog: MEMHOG H target 676 MB  3 killed: out of swap 
+21:04:38 O3fix2-pressure-2G: UPCRUN STATUS: PASS kern=AO2 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix2-pressure-2G.log  1 OK memhog W 803  3 UVM: pid 88913 (memhog)  1 hog: MEMHOG H target 1828 MB  3 killed: out of swap 
