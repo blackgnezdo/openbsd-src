@@ -1,0 +1,18 @@
+== phase wbumount
+  UPC 04:04:22 BEGIN wbumount
+  UPC 04:04:22 kernel OpenBSD 8.0-current (C) #0: Fri Dec 11 22:29:08 PST 2026 (C)
+  UPC 04:04:22 ncpu 4 physmem 2130706432
+  UPC 04:04:22 upc inactive 
+  UPC 04:04:23 backing: mfs:98584       95151     95144     -4750   106%    /mnt/back
+  UPC 04:04:25 before umount: -rw-r--r--  1 root  wheel  196608 Dec 12 04:04 /mnt/t/stuck
+  UPC 04:04:26 umount rc=0 after 1s
+  UPC 04:04:26 space freed: mfs:98584       95151       337     90057     1%    /mnt/back
+  UPC 04:04:26 after remount: -rw-r--r--  1 root  wheel  196608 Dec 12 04:04 /mnt/t/stuck
+  UPC 04:04:26 stuck file differs: /tmp/pat /mnt/t/stuck differ: char 1, line 1
+  UPC 04:04:26   zero bytes in file:        0 non-zero of   196608
+  UPC 04:04:26 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=C suite=wbumount fsck=clean log=/home/claude/upc-kasan/upc/logs/wbumount-C.log

@@ -23,3 +23,9 @@ DONE
 13:01:01 probe-B: UPCRUN STATUS: PASS kern=B suite=probe fsck=clean log=/home/claude/upc-kasan/upc/logs/probe-B.log
 13:01:18 probe-A: UPCRUN STATUS: PASS kern=A suite=probe fsck=clean log=/home/claude/upc-kasan/upc/logs/probe-A.log
 13:02:16 A-crash2-1: UPCRUN STATUS: PASS kern=A suite=crashrun+crashverify fsck=clean log=/home/claude/upc-kasan/upc/logs/A-crash2-1.log
+13:03:15 A-crash2-2: UPCRUN STATUS: PASS kern=A suite=crashrun+crashverify fsck=clean log=/home/claude/upc-kasan/upc/logs/A-crash2-2.log
+13:04:15 A-crash2-3: UPCRUN STATUS: PASS kern=A suite=crashrun+crashverify fsck=clean log=/home/claude/upc-kasan/upc/logs/A-crash2-3.log
+13:04:30 wbumount-C: UPCRUN STATUS: PASS kern=C suite=wbumount fsck=clean log=/home/claude/upc-kasan/upc/logs/wbumount-C.log
+13:04:47 wbumount-B: UPCRUN STATUS: PASS kern=B suite=wbumount fsck=clean log=/home/claude/upc-kasan/upc/logs/wbumount-B.log
+13:05:01 wbumount-A: UPCRUN STATUS: PASS kern=A suite=wbumount fsck=clean log=/home/claude/upc-kasan/upc/logs/wbumount-A.log
+QUEUE-DONE

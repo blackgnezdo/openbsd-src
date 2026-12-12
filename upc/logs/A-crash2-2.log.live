@@ -266,4 +266,38 @@ FSYNCLAT CHECKPOINT 81 1797Connected to /dev/ttyp5 (speed 115200)
 softraid0 at root
 scsibus4 at softraid0: 256 targets
 root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
-
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 12 04:03:06 kasan syslogd[27610]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 04:03:07 BEGIN crashverify
+UPC 04:03:07 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+UPC 04:03:07 ncpu 4 physmem 2130706432
+UPC 04:03:07 upc active 
+UPC 04:03:11 guest fsck_ffs -fy rc=0
+  ** Phase 4 - Check Reference Counts
+  ** Phase 5 - Check Cyl groups
+  2 files, 32793 used, 979926 free (14 frags, 122489 blocks, 0.0% fragmentation)
+  
+  MARK FILE SYSTEM CLEAN? yes
+  
+  
+  ***** FILE SYSTEM WAS MODIFIED *****
+UPC 04:03:11 RUN fsynclat-R: fsynclat -R -J /root/fsynclat.journal /mnt/t
+  OK fsynclat verify checkpoint=81 newer=653 equal=15731 older=0 torn=0 untouched=0
+UPC 04:03:11 PASS fsynclat-R
+UPC 04:03:11 END rc=0
+starting local daemons: cron.
+Sat Dec 12 04:03:11 PST 2026
