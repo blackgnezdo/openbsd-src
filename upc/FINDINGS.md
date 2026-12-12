@@ -114,3 +114,9 @@ Summary: logs/summary-U2fix.txt.
   a timeout breaks into ddb for ps, uvmexp and every CPU's trace; the
   pressure suite prints a vmstat heartbeat every 30s. Reruns on A, B, C:
   logs/{A-pressure-768M-h,B-pressure-768M,C-pressure-768M}.log (queued).
+  2G guest (z=192M): same stall. One heartbeat at 01:26:19 (1627M free)
+  then nothing for 60 minutes; ping yes, TCP no. memhog -H takes 90% of
+  RAM as anon memory and swap is off, so this may be OpenBSD's general
+  no-swap anon exhaustion rather than UPC: B and C decide.
+  (logs/A-pressure-2G.log; its ddb break failed: ssh consumed "~#" as its
+  own escape. The runner now sends "~~#".)

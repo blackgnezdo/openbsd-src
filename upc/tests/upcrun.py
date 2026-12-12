@@ -127,7 +127,7 @@ def boot_hang(bdir, timeout, markers, cpus=1):
             if i == 1:
                 text.append("\n==== UPCRUN HANG: no marker in %ds, "
                             "breaking into ddb ====\n" % timeout)
-                child.send("\r~#")
+                child.send("\r~~#")
                 drain(10)
                 for c in HANG_CMDS:
                     child.send(c + "\r")

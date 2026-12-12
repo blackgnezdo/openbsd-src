@@ -108,4 +108,22 @@ UPC 01:26:19 swap off /dev/sd0b
 UPC 01:26:19 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
 UPC 01:26:19 hb  2  60   31M   1627M 37979   0   0   0   0   0 4468   8 2549 55156 7673  5 13 83
 uvm_mapent_alloc: out of static map entries
-
+UVM: pid 21087 (vmstat), uid 0 killed: out of swap
+UVM: pid 74489 (sh), uid 0 killed: out of swap
+~#
+The following connections are open:
+  #1 client-session (t4 [session] r0 i0/0 o0/0 e[write]/0 fd 5/6/7 sock -1 cc -1 io 0x01/0x00)
+  #2 mux-control (t16 [mux-control] r3 i0/0 o0/0 e[closed]/0 fd 8/8/-1 sock 8 cc -1 io 0x01/0x00)
+  #3 client-session (t4 [session] r1 i0/1 o0/0 e[write]/4 fd 9/10/11 sock -1 cc 2 io 0x01/0x01)
+
+show panic
+ps
+show uvmexp
+show bcstats
+trace
+mach ddbcpu 1
+trace
+mach ddbcpu 2
+trace
+mach ddbcpu 3
+trace

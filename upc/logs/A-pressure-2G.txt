@@ -1,0 +1,26 @@
+== phase pressure
+  UPC 01:26:16 BEGIN pressure t=600 j=4 z=192M
+  UPC 01:26:16 kernel OpenBSD 8.0-current (A1) #0: Fri Dec 11 23:12:09 PST 2026 (A)
+  UPC 01:26:16 ncpu 4 physmem 2130706432
+  UPC 01:26:16 upc active 
+  UPC 01:26:19 swap off /dev/sd0b
+  UPC 01:26:19 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 01:26:19 hb  2  60   31M   1627M 37979   0   0   0   0   0 4468   8 2549 55156 7673  5 13 83
+  FAULT: UPCRUN HANG
+== failure summary ==
+
+
+== symbolized backtrace ==
+
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=A suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/A-pressure-2G.log
