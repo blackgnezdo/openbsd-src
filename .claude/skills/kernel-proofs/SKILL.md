@@ -86,6 +86,8 @@ From the delegations in this tree so far:
 | The first model of a new kernel facility (the route table in `netinet/arp_proxy`) | You | Then hand later targets the worked example |
 | Reviewing a whole patch or series under proof: property list, method choice, harnesses, mutants, verdict (UVM refcounts under concurrency; a nine-patch ext2fs series plus a KASAN patch) | Your own model, as a general-purpose subagent | Each took 1-1.5 hours and 100-200 tool calls; both found a defect, and both reported framework gaps |
 | One small patch per target, tree VIOLATED and patch VERIFIED, with mutants of the patch | Sonnet; Haiku when the target is a copy of an existing one with counting models | Four finished in 1 to 2.3 hours and 85 to 240 tool calls each; one stalled on cost (a header dispatch under the track memcpy model, pitfalls 3) and finished after you narrowed the call |
+| A patch review split by claim family (the write-path claims; the sync/detach claims) | Your own model or Sonnet, one subagent per family, in parallel | Two finished in about 100 and 200 minutes, 160 and 169 tool calls; ask each for counterexamples decoded to source lines |
+| Porting the suite onto a large patch: which targets compile changed files, which results differ from a control run (`soundness.md` 11) | Sonnet | Mechanical triage worked; spot-check its claims about the code against the source before relaying them |
 | A new kind of property on a patch (deadlock and liveness of a lost-write fix in uvm_vnode.c: three threads, three roles, three trees, five mutants) | Your own model, as a general-purpose subagent, run in the background | 6.3 hours and 383 tool calls; it built a new scheduler (`lwsched.h`) and a reachability script, and found two issues by reading |
 
 A stalled cheap subagent is not a reason to relaunch it with a longer
@@ -115,13 +117,21 @@ Good targets, in the order they have paid off here:
 Poor targets: large state machines, code dominated by function
 pointers. Concurrency is possible but costly: reference counts and
 lock protocols over one object, by explicit interleaving
-(`references/concurrency.md`). Deadlock, lock order and bounded
+(`references/concurrency.md`). Many concurrent symptoms (KASAN reports
+in particular) are sequential protocol violations: try a sequential
+harness with a nondeterministic "another thread did X" first. Deadlock, lock order and bounded
 liveness need blocking environment threads (`lwsched.h`, same file).
 
 - A patch that moves, drops or adds a dirty mark, or reorders a write
   against the step that makes the object reachable. Model the update
   function with a ghost copy of what it writes, and assert ordering
   and persistence (`references/persistence.md`).
+
+- A policy that decides from global counters when to give up, whom
+  to throttle or whom to kill (an allocation retry loop under memory
+  exhaustion). Copy it into a standalone model, let the environment
+  choose every counter on every read, and prove "fails within N",
+  with two actors for who is chosen (`references/policy.md`).
 
 - An invariant over a shared object that one function establishes
   and others rely on (the route gateway behind an ARP or ND entry).
@@ -249,7 +259,13 @@ The user and peer sessions send patches to prove, often as text.
    plus what the change could break (callers' assumptions, error paths,
    lock order, new KASSERTs that callers must now satisfy, new reads
    of input the old code ignored, and behaviour the author did not
-   describe: what a new limit drops besides the attack). A new limit
+   describe: what a new limit drops besides the attack), and what
+   the fix must keep doing (these kill the mutants of a fix that
+   over-corrects). Take the scope from the callers: run the real
+   caller sequence with the real functions where cost allows, and
+   derive the lock each access relies on from the callers, not
+   from annotations (`soundness.md` 4). Turn each lock annotation
+   on the touched structures into an assertion. A new limit
    checked and then acted on outside a lock is a property too: read
    whether two callers can pass it at once (shared net lock). For a
    change to sleeping or locking code, add deadlock, lock order, lost
@@ -261,7 +277,12 @@ The user and peer sessions send patches to prove, often as text.
    defect the patch introduces separately from one already in the
    tree. A patch made against an older base: apply its hunks by hand
    to the current code and say where the result differs from the
-   text sent. A VACUOUS result on the patched files usually means a
+   text sent. When the fix claims a window ("while sync holds a
+   reference"), gate its assertions on a ghost flag for that window
+   and keep the ungated target with `expect` VIOLATED
+   (`soundness.md` 10). For a large patch under an existing suite,
+   run a control tree and read each target's `sources` before
+   counting passes (`soundness.md` 11). A VACUOUS result on the patched files usually means a
    `must_reach` anchor quotes a line the patch changed. Anchor on a
    fragment both versions keep (`dp, &dstd);`), not on the changed
    text.
@@ -273,7 +294,8 @@ The user and peer sessions send patches to prove, often as text.
    states: checked by a harness with its mutant, checked by reading,
    or open. A property the model cannot express moves to reading or
    to open; "not modelled" in a harness comment does not close it
-   (`soundness.md` 7). Replies to other sessions may have to go
+   (`soundness.md` 7). Give the limits of `soundness.md` 12 with
+   every verdict. Replies to other sessions may have to go
    through the user as a file.
 6. Keep the review rerunnable: commit the harness with the patch and
    its mutants as diffs, and any script a quoted number depended on.
@@ -389,7 +411,7 @@ fix to satisfy it; say why in one line and move on.
 - **The tools may be missing** in a fresh container. The framework
   runs on CBMC 6.8.0 (Ubuntu 24.04 package from the diffblue/cbmc
   GitHub releases; dpkg -i, then `apt-get --fix-broken install` for
-  bash-completion) and, for the native engine, `libclang-rt-18-dev`.
+  bash-completion, or `dpkg -i --force-depends` if that fails) and, for the native engine, `libclang-rt-18-dev`.
   Installing needs the user's go-ahead; offer to put both in the
   environment's setup script so the next session has them.
 - **Environment variables do not persist between tool calls.** A
@@ -461,10 +483,15 @@ write the result into the README before delegating again.
   subagent, with the clauses that prevent known failure modes.
 - `references/concurrency.md` — properties, method and pitfalls for
   concurrent code: safety with `uvmsched.h`, deadlock and liveness
-  with `lwsched.h`, data loss with ghost versions.
+  with `lwsched.h`, data loss with ghost versions, lock-free
+  readers with a hook at every shared load, and when a sequential
+  harness with a nondeterministic "other thread did X" is enough.
   `references/concurrency/` holds both schedulers, `anchors.sh`
   (reachability when location coverage is too slow) and two targets
   that do not build as kept (the file says what is missing).
+- `references/policy.md` — bounded liveness and victim choice of a
+  policy over global counters: a standalone model, the exact bound,
+  two actors, every wait path, and the paired runtime test.
 - `references/persistence.md` — what reaches the disk, and in what
   order: a ghost copy kept by the update model.
   `references/persistence/symlink_persist/` is the worked target.

@@ -181,6 +181,28 @@ a function that the environment copies shows no failures in that
 role and proves nothing (mut2_noflush with R = write(2)). Run each
 mutant in the role where its function is R.
 
+**VERIFIED with paths UNREACHED, from a `nobody` entry that has a
+body.** A function listed in `nobody` although an included file
+defines it (`uvm_pc_read_valid`) left the success path unreached
+until the harness set the object's flags and size. Read the cover
+phase's UNREACHED lines before trusting a VERIFIED, and check each
+`nobody` name with a grep of the included files.
+
+**VERIFIED because a harness field value is one no caller passes.**
+`v_tag = 0` kept a new `VT_UFS` fast path from running, and a fix
+that the fast path made dead passed. Set tags, types and flags as the
+real caller sets them (`soundness.md` 11).
+
+**A `replace` of `memset` that sees nothing.** The kernel's `memset`
+calls compile to `__builtin_memset`, which a `replace` line for
+`memset` does not catch. Replace both names, or check with
+`CBMC_DRY=1` that the model is called.
+
+**A stale tree-flavour result.** After a harness edit, even a
+cosmetic one, rerun the tree flavour as well as the patched one. A
+tree result from before the edit hides a harness regression (a
+dangling `else` changed which assertions ran).
+
 ## 2. Results that look bad and are not
 
 **Native FINDING on signed overflow in a nondet time or counter.**
@@ -372,6 +394,39 @@ file, and VACUOUS is decided before VIOLATED. Anchor on a fragment both
 versions keep (SKILL.md, "Reviewing a patch", 3), or have the harness
 reach that function itself and say that the anchor then pins nothing
 about the code under test.
+
+**A bogus unbounded loop at a call to a function the patch adds.** The
+patch's new prototype is in a header the target does not stage, so
+the call is implicitly declared `int` and its arguments are passed
+as `int`. CBMC then reports an unwinding failure in code that has no
+such loop. Stage the patched header through `included` (and
+`CBMC_OVERRIDE_DIR`), and look for "implicit declaration" in the
+`CBMC_DRY=1` output.
+
+**VACUOUS: an anchor names code off the path.** An anchor on a
+function the entry point never calls (`vn_seek_cached_size` under
+`vn_read_user`) makes the run VACUOUS. Anchor the branch under test
+itself (the fallback, the prefix reuse, the `return EAGAIN`).
+
+**VACUOUS after a patch, with the anchor still on the path.** A loop
+the patch added above the anchor exceeds `--unwind`; add an
+`--unwindset` for it (`soundness.md` 11).
+
+**A failing assertion that is a harness bug.** Two seen: a dangling
+`else` that attached to the wrong `if`, and a page-overlap test
+`lo < OFF + got && hi > OFF` that is true for an empty range starting
+inside the page (guard with `got > 0`). A trace finds either in a
+minute; get one before analysing the kernel.
+
+**False counterexamples from a ghost updated late.** A linearization
+ghost bumped after the writer's release store lets the reader see the
+new data with the old ghost. Bump it before the release
+(`concurrency.md`, "Lock-free readers").
+
+**OUT OF MEMORY under `suite.sh -j`, only there.** A lowered
+`CBMC_MEMLIMIT_MB` for parallel runs (4500 with `-j 3`) gave an OOM
+that the default 6000 did not. Rerun the target alone at the default
+before reporting it.
 
 ## 3. Cost: time and memory
 
@@ -584,7 +639,10 @@ stop the run first.
 
 **Installing CBMC.** In a fresh container, `apt-get update` first:
 without it `bash-completion` (a dependency of the cbmc .deb) is not
-found and `libclang-rt-18-dev` has "no installation candidate". The
+found and `libclang-rt-18-dev` has "no installation candidate". If
+`bash-completion` is still missing, `dpkg -i --force-depends` on the
+6.8.0 .deb installs a working cbmc (the dependency is only for shell
+completion). The
 auto-mode classifier refused the install until the user said
 explicitly to install; ask before the first attempt.
 
@@ -683,6 +741,39 @@ nothing:
 Merge the upstream repository itself. The fork's `origin/master` can
 lag behind (it was two weeks older than what was already merged).
 
+**Selecting the tree or the patched files.** `CBMC_OVERRIDE_DIR`
+matches by basename in one flat directory; a `sys/...` tree under it
+is not searched. When the harness also carries its own copy of some
+code (a model of a static function), put a marker `#define` in the
+staged copy of a header (`WS_TREE`, `WS_FLUSH_ALL`) and select the
+model's variant with `#ifdef`. The model copy must change with the
+kernel patch: one stale copy kept the old flush condition, and the
+fix's check failed for the wrong reason.
+
+**Headers with no include guard** (`sys/specdev.h`) break a target
+that includes two kernel files. Wrap them with `common/once`.
+
+**Static functions of two kernel files in one target.** Include both
+`.c` files in one translation unit. Expect a guard wrapper as above
+and `config` lines for options the files test (`dt.h NDT 0` for
+uvm_pc*.c and nfs_vnops.c).
+
+**`curproc` on a non-MULTIPROCESSOR amd64 build** dereferences
+`cpu_info_full_primary`. Include `<machine/cpu.h>`, `#undef curcpu`
+and define it to return a harness `struct cpu_info`, before including
+the kernel file.
+
+**`--replace-calls` with the wrong types fails or misbinds.** The
+model's signature must match the declaration exactly:
+`_atomic_sub_int_nv` returns `unsigned long`, `crhold` returns a
+pointer, `_rb_nfind` takes `struct rb_tree *`. Read the header, not
+the call site.
+
+**A call through a function pointer cannot be hooked by `replace`.**
+The replacement rewrites the pointer references too, so the call and
+the table entry change together. Use `fptargets` to bound the call,
+or model the function the pointer points to under its own name.
+
 ## 7. Fixes and mutants
 
 **Conventions.** `mutant/`: current source with one check removed.
@@ -764,6 +855,19 @@ a persistence property, the two useful mutants are:
   marks.
 
 Both must fail the persistence assertion specifically.
+
+**Names for kept mutants.** `survivor_*/` holds a mutant that
+survives, with a `reason` line in the README entry (`soundness.md`
+6); `suite.sh -m` then stays green and the measurement is kept.
+`mutant_prefix_*/` holds the file before each fix when one target
+covers several fixes. Together they show both "fails before the
+fix" and "the fix is checked".
+
+**A data-neutral survivor.** A mutant that frees extra clean pages
+survived the lost-write targets: the pages refault from disk with the
+same data, so no data property can see it. Report it as such (the
+first explanation in `soundness.md` 6 applies to behaviour, not only
+to tests), and do not replace it with one that dies.
 
 ## 8. What the checker does not look at
 

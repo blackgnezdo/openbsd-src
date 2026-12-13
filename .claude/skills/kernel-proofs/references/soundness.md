@@ -17,6 +17,10 @@ Contents
 6. Mutants: enumerate, and read the survivors
 7. "Not modelled" is not a verdict
 8. Evidence that can be rerun
+9. What the harness does after the call, and upstream fixes
+10. A fix is judged on the executions its claim covers
+11. Rerunning the suite on a large patch
+12. Limits stated with every result
 
 ## 1. Two directions
 
@@ -188,6 +192,32 @@ A model that asserts more than the kernel requires
 (`mbufcontract.h`'s `m_free` rejects NULL) only costs false
 failures. A model that returns fewer outcomes costs false proofs.
 
+**Where the model stops matters as much as what it returns.**
+- *Include the callers.* In one UVM review, every counterexample
+  needed code outside the module under review: `ffs_write`'s
+  `B_CLRBUF` and zero-on-error path, `uvn_io` dropping the object
+  lock around `VOP_READ`, and `LK_RECURSEFAIL` in `rrw_enter`. A
+  harness of the module's own state machine would have missed all
+  three. Run the real call sequence with the real functions
+  (`ffs_write`, `uvn_get`, `uvn_io`, `vn_lock`) as far as cost allows,
+  and model below that.
+- *Stop at a boundary that checks something.* Model the allocator's
+  entry with the exact KASSERT the real one has (copy a private
+  macro if needed). A bodiless allocator makes the assertion about
+  what reaches it vacuous. Keep the real path down to that boundary,
+  deferred frees included: one counterexample went through a
+  lockless deferred free.
+- *For reference counts,* model the get and put functions with only
+  the kernel's own checks (panic at 0, "inactive re-entered"),
+  assert that counts are restored at the end, and add an optional
+  concurrent actor between begin and release. Without the actor, a
+  fix that always takes a reference passes.
+- *Derive the lock each access relies on from its callers*, not from
+  the structure's lock annotations. One open claim rested on
+  KERNEL_LOCK serialising three functions, which no annotation
+  recorded. A model built from the annotations alone gets such a
+  case wrong in one direction or the other.
+
 **Weight the evidence by how many targets rest on the model.**
 `common/mbufcontract.h` stands under most parser targets. Its
 promises are said to be the properties of the net/mbuf_* targets,
@@ -342,10 +372,14 @@ file to run on unless one is kept. State of the worked examples in
   of `../udv_detach_mt/harness.c`, which was not kept.
 - `concurrency/uao_detach_mt_fix` needs a fixed `uvm_aobj.c` (with
   `uao_list_ref`) that is neither in the tree nor here.
-- No harness that uses `lwsched.h` was kept: the three-role
-  lost-write targets, their mutants and the trace decoder are gone,
-  and the header names functions (`lw_ev`, `lw_obj_owner`,
-  `env_evcode`) whose definitions were in them.
+- No harness that uses `lwsched.h` was kept on this branch: the
+  three-role lost-write targets, their mutants and the trace decoder
+  are gone, and the header names functions (`lw_ev`, `lw_obj_owner`,
+  `env_evcode`) whose definitions were in them. A later round of the
+  same review kept its targets (`uvm/sync_detach_*`,
+  `uvm/uncache_range_*`) on the branch `claude/uvm-lost-write-proofs`;
+  the seqlock and KASAN-fix targets (`upc/*`) are on
+  `claude/project-thread-ocrp5s`. Neither is merged here.
 - `persistence/symlink_persist` did not run as kept: it had no
   `sources` file (cbmc.sh: "missing target file"), the patched
   prototype had to be inlined by hand, and `check_copies.sh`
@@ -419,3 +453,84 @@ Besides the kif they show `usbd_setup_pipe` (`usb_subr.c`), which
 four usb targets check with its real body: upstream added
 `ep->refcnt--` to its error path, and no harness under usb/ mentions
 `refcnt`. Neither has been repaired (FINDINGS).
+
+## 10. A fix is judged on the executions its claim covers
+
+A fix rarely claims "no execution fails". It claims that one window
+is closed: data written while sync holds a reference is not lost.
+A target whose property covers more than that window fails on the
+tree, on the fix and on every mutant alike, and says nothing about
+the fix. In the lost-write review, case 3 failed everywhere because
+sync was not running when the unmap happened, which the fix never
+claimed to handle.
+
+- Record the window in a ghost flag at the point the claim names
+  (here: `u_syncref` set at the unmap) and gate the claim's
+  assertions on it. The tree must then fail, the fix pass and a
+  mutant of the fix fail.
+- Keep the ungated version as a separate target with `expect`
+  VIOLATED, so the failure outside the window stays in the suite
+  instead of disappearing with the gate. Name it as a finding or a
+  known limit of the fix.
+- Write the window into the harness comment in the claim's own
+  words. A gate the reader cannot see turns a narrow result into an
+  apparently general one.
+- A gated property can be vacuous in the same way as an anchor: the
+  window may never open. Check that some execution reaches the gated
+  assertions with the flag set (an anchor inside the gate, or a
+  mutant that fails inside it).
+
+Write properties for what the fix must keep, too, not only for what
+the bug breaks: "with no local writes a short read is still EIO",
+"success only after matching attributes or a full revalidation".
+Those are what kill the mutants of the fix that over-correct
+(a fix that always borrows a reference passes a property that only
+checks the reference is taken).
+
+## 11. Rerunning the suite on a large patch
+
+A green suite on a patched tree is evidence about the patch only for
+targets that compile the code it changed.
+
+- **Run a control.** Run the suite on the patched tree and on a
+  control tree (the same base with the proofs, without the patch),
+  and look only at the targets whose results differ. Diffing
+  preprocessed `.i` files does not filter: shared headers change
+  every target's `.i`.
+- **Read each target's `sources` (and `included`) first.** On one
+  large VM patch, 2 of 98 targets compiled a file the patch changed.
+  Report "proves nothing new" separately from "passes", with the
+  count.
+- **VACUOUS after a patch** usually means a new loop above an anchor
+  that `--unwind` cuts off (a 16-step `rw_init` loop under
+  `--unwind 6`). Add an `--unwindset` line, not a larger global
+  unwind. Then compare the set of failed properties with the
+  control, not the RESULT word: a target expected VIOLATED can fail
+  a new property and keep its word.
+- **Rerun an OUT OF MEMORY at the default limit** before reporting
+  it. `-j 3` with a lowered `CBMC_MEMLIMIT_MB` produced one that the
+  default 6000 did not.
+- **A clean merge of a fix can leave it dead.** When a fix is moved
+  onto code that changed (a cherry-pick, a port onto a large
+  patch), new fast paths may return before the fix's hooks run.
+  Check that each hook is reachable on the paths the real workload
+  takes, by an anchor on the hook with the caller's real inputs.
+- **Made-up field values hide those paths.** A harness that sets
+  `v_tag = 0` never takes a `VT_UFS` fast path, so the dead fix
+  passed. Set tags, types and flags to what the real caller sets,
+  and cite where it sets them (section 3 applies: a value no
+  caller passes removes executions).
+
+## 12. Limits stated with every result
+
+Every reply that reports a verdict carries, next to it:
+
+- the memory model (sequential consistency only, when membars are
+  modelled as interleaving points and not as fences);
+- the bounds (writers, pages, steps, `ENV_BURST`);
+- the claims the fix rests on that were checked by reading, each
+  named as reading in the harness comment, not folded into "proved";
+- targets that ended UNQUALIFIED, out of memory or without a
+  verdict, by name. A review where some targets never reached a
+  qualified VERIFIED says so in its summary, not only in the
+  per-target notes.

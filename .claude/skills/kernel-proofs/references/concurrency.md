@@ -27,7 +27,9 @@ checks reachability when cbmc.sh's coverage is too slow. The three
 targets of that review, their mutants and the trace decoder were not
 kept: `lwsched.h` calls `lw_ev`, `lw_obj_owner` and `env_evcode` and
 reads `kl_env`, which those harnesses defined. The sizes and times
-under "Costs met" cannot be rerun.
+under "Costs met" cannot be rerun. A later round kept its targets (`uvm/sync_detach_*`,
+`uvm/uncache_range_*`) on the branch `claude/uvm-lost-write-proofs`,
+not merged here; read those for a harness that defines them.
 
 ## Writing the properties down first
 
@@ -52,6 +54,23 @@ of the review. Both defects were found as a caller that broke
   an object whose count `uao_detach` has already dropped to 0.
 - `udv_attach`, with the patch, increments without the lock that
   `udv_detach` holds across its HOLD test.
+
+**Turn the code's lock annotations into assertions.** A field
+annotated `[S,v]` ("set by sync, protected by the vnode") becomes an
+invariant over the ghost state: "`u_syncref` set implies sync holds a
+reference". Asserting it on the patched code exposed a stale flag that
+reading had missed. Then check each annotation against the callers:
+an access can rely on a lock the annotation does not name (an
+unannotated KERNEL_LOCK), and that lock belongs in the model.
+
+**Decide whether the property needs interleaving at all.** Four
+KASAN findings in one round each reproduced on the first or second
+run of a sequential harness. Each was a sequential protocol violation
+behind a concurrent symptom: a flag left set, a reference taken in
+the wrong state, a retry limit, a short read. A nondeterministic input
+"another thread set `PG_WANTED` / bumped the sequence" was enough.
+Interleaving was needed only for the seqlock reader below. Start with
+the sequential form; it is an order of magnitude cheaper.
 
 ## Why not CBMC's own threads
 
@@ -120,6 +139,43 @@ Required checks against a vacuous proof:
   the change unobserved. In `uao_list_ref`, dropping the `refs == 0`
   test still returned NULL for a dead object, so the mutant came back
   UNQUALIFIED.
+
+## Lock-free readers: a hook at every shared load
+
+`uvmsched.h` interleaves at R's lock operations. A seqlock or
+`READ_ONCE` reader takes no lock, so every shared load is a point
+where another thread can act. Worked example: `upc/ioseq_read` on
+`claude/project-thread-ocrp5s`.
+
+- **The writer is a state machine of single-store steps,**
+  deterministic, with a constant step count. Each step is one store
+  to shared state, in the writer's program order.
+- **A preemption hook** runs the writer for a nondeterministic number
+  of steps. Put it in every atomic model, every copy model, and a
+  redefined `READ_ONCE` and `membar_*`: `#undef` them after
+  `<sys/atomic.h>` and before including the kernel `.c`. If every
+  plain shared load of the reader sits between two hooks, this covers
+  all sequentially consistent interleavings of its shared accesses.
+  Membars become interleaving points, not fences: the result says
+  nothing about weaker memory models.
+- **Unroll the hook over a constant index.** `for (i = 0; i < N; i++)
+  if (pc == i && i < target) step_at(i);` folds at each copy. A loop
+  with a `switch` on a symbolic pc was 310k symex steps and did not
+  finish; the unrolled form was 67k steps, 342k variables, a 15 s
+  check. The rule is the one under "Constant thread indices": keep
+  the index constant at each call site.
+- **A blocked reader drives the writer to completion** (`while
+  (w_inside) w_step();`), rather than `__CPROVER_assume(!w_inside)`,
+  which drops the schedules where the writer is mid-section. A writer
+  that must wait makes no progress in that step.
+- **Linearization ghosts.** Bump the writer's ghost version before
+  its release store, not after, or the harness reports false
+  violations. Record the ghost at the reader's entry and exit and
+  assert that the result equals some version in [entry, exit]. One
+  assertion then covers torn, stale and size-mismatched reads.
+- **Tearing on a 32-bit machine,** modelled on amd64: the writer
+  stores a 64-bit value in two halves, as two steps. Pick test values
+  that differ in both halves, or a torn read equals a real one.
 
 ## Sleeps
 
@@ -265,6 +321,23 @@ fixes: 6aa41a14d fixed only the stale clean page.
 - **Cut paths to fit memory.** One mutant target replaced a callee
   with `__CPROVER_assume(0)`. A violation found on the paths that
   remain is still real; say what was cut.
+- **`lwsched.h` with the kernel lock modelled** was intractable for
+  the sync/detach targets; a variant of `env_run` that does not take
+  or release the kernel lock (`env_run_nokl`) made them run. Use it
+  only where the "only at sleeps" condition above holds.
+- **Bounds that must agree.** `R_WAITN` (the wait count) must be at
+  least the total number of steps of all environment threads, and the
+  unwind bound of the scheduler loops that total plus one. Otherwise
+  the "bound was enough" assertion or the unwinding assertion fails
+  for the harness, not the kernel.
+- **Constant flags at call sites.** Passing `cond ? PGO_FREE : 0` to
+  the real `uvn_flush` timed out in symex (`vars=0`); two calls, each
+  with a constant flag, verified in 13 s. The same applies to any
+  flag word the callee switches on.
+- **Out of memory with no verdict.** A wait-on-busy variant of
+  `uvn_free_clean` ran out of memory, and none of the sync/detach
+  targets reached a qualified VERIFIED. Report those targets as
+  having no verdict (`soundness.md` 12).
 - Sizes for scale: 3 threads, 14 to 16 environment steps after R, and
   `ENV_BURST` 2 checked in 1 to 7 minutes with 3 to 17 million
   variables.
@@ -284,8 +357,27 @@ fixes: 6aa41a14d fixed only the stale clean page.
 - **A CAS retry loop in a step:** the whole step is atomic, so the
   retry path is not explored. Say so, or make the CAS an interleaving
   point of R instead.
-- **`CBMC_TRACE` out of memory** on the larger targets:
-  `--slice-formula` helps (not in `cbmc.sh` yet).
+- **`CBMC_TRACE` out of memory** on the larger targets: add
+  `--slice-formula` to `opts` (not in `cbmc.sh` yet). A failed
+  unwinding assertion cannot be traced at all; raise that loop's
+  bound to find which loop it is, or anchor inside it.
+- **`concurrency/anchors.sh` needs `--object-bits 12`** in its OPTS
+  on the larger models, and anchors on statements: an `if` line
+  takes the comma-expression prefix but is not reported as covered.
+  A variant that fails inside a gated window also shows the window
+  is reachable.
+- **The harness defines the scheduler's helpers.** `lwsched.h` calls
+  `lw_ev`, `lw_obj_owner` and `env_evcode` and reads `kl_env`; every
+  harness that includes it must define them.
+- **A schedule the kernel lock forbids.** A pagein race that needs
+  two CPUs was reproduced only because the scheduler lets the pagein
+  interleave anywhere. That is more executions than the kernel has
+  (`soundness.md` 1): before reporting such a counterexample, check
+  by reading whether KERNEL_LOCK or a NOLOCK syscall path permits it,
+  and state which in the entry.
+- **Ask for traces decoded to source lines,** one line per step with
+  thread and file:line. That made the counterexamples of the
+  lost-write review checkable by a reader who did not build them.
 - **`uvmsched.h`'s `KERNEL_LOCK` does nothing without
   MULTIPROCESSOR,** so the kernel lock was never an interleaving point.
   `lwsched.h` defines `_kernel_lock`/`_kernel_unlock` itself; a harness
