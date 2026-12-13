@@ -109,3 +109,36 @@ UPC 00:28:34 PASS nfs1 fsx.1
 UPC 00:28:34 PASS nfs1 fsx.2
 UPC 00:28:34 PASS nfs1 fsx.3
 UPC 00:28:34 RUN nfs1-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m1
+  OK warmread rw 2813243
+UPC 00:30:04 PASS nfs1-warmread
+UPC 00:30:04 RUN nfs1-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m1
+  OK warmread trunc 65410726
+UPC 00:31:34 PASS nfs1-warmread-trunc
+UPC 00:31:34 RUN nfs1-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+  OK redirty run 4497527
+UPC 00:33:05 PASS nfs1-redirty
+UPC 00:33:05 RUN nfs1-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m1
+  OK truncmap sigbus 1
+  OK truncmap shrinkgrow 133601
+  OK truncmap pasteof 4
+  OK truncmap racemap 143020545
+UPC 00:34:35 PASS nfs1-truncmap
+UPC 00:34:35 RUN nfs1-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+  OK redirty verify 1048576
+UPC 00:34:35 PASS nfs1-redirty-R
+UPC 00:34:35 RUN nfs1-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m1
+  OK truncmap verify 4
+UPC 00:34:35 PASS nfs1-truncmap-R
+UPC 00:34:59 PASS nfs1 upc_bench
+
+/mnt/regress-nfs-client/fstest_923da18fa40dcd4438108acd1f56122d: write failed, file system is full
+
+/mnt/regress-nfs-client/fstest_b98018de5b559708df412e7b9ea79376: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_445b404336b387ab4ac547a31c267a6e: create/symlink failed, no inodes free
+
+/mnt/regress-nfs-client/fstest_eb3788bb737d1dba9b5252956e4bfe14: create/symlink failed, no inodes free
+UPC 00:37:13 PASS regress sys/ffs/nfs
+UPC 00:37:13 END rc=0
+starting local daemons: cron.
+Sun Dec 13 00:37:13 PST 2026

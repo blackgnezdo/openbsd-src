@@ -7,3 +7,4 @@
 09:26:51 G-U3-silly-3: UPCRUN STATUS: PASS kern=GU suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U3-silly-3.log 
 09:27:03 G-U3-silly-m0: UPCRUN STATUS: PASS kern=GU suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U3-silly-m0.log 
 09:28:21 G-nfsrw: UPCRUN STATUS: PASS kern=GU suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/G-nfsrw.log 
+09:37:17 G-nfs-m1: UPCRUN STATUS: PASS kern=GU suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/G-nfs-m1.log 

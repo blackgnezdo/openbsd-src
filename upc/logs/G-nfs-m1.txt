@@ -1,0 +1,38 @@
+== phase nfs
+  UPC 00:28:27 BEGIN nfs modes='1'
+  UPC 00:28:27 kernel OpenBSD 8.0-current (GU) #0: Sun Dec 13 00:22:47 PST 2026 (GU)
+  UPC 00:28:27 ncpu 4 physmem 2130706432
+  UPC 00:28:27 upc active 
+  UPC 00:28:30 MODE upcenable=1 (nfs-logical)
+  UPC 00:28:34 PASS nfs1 fsx.0
+  UPC 00:28:34 PASS nfs1 fsx.1
+  UPC 00:28:34 PASS nfs1 fsx.2
+  UPC 00:28:34 PASS nfs1 fsx.3
+  UPC 00:28:34 RUN nfs1-warmread: warmread -t 90 -j 8 -s 1 -T rw /mnt/n/m1
+  UPC 00:30:04 PASS nfs1-warmread
+  UPC 00:30:04 RUN nfs1-warmread-trunc: warmread -t 90 -j 8 -s 1 -T trunc /mnt/n/m1
+  UPC 00:31:34 PASS nfs1-warmread-trunc
+  UPC 00:31:34 RUN nfs1-redirty: redirty -t 90 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+  UPC 00:33:05 PASS nfs1-redirty
+  UPC 00:33:05 RUN nfs1-truncmap: truncmap -t 90 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/n/m1
+  UPC 00:34:35 PASS nfs1-truncmap
+  UPC 00:34:35 RUN nfs1-redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/n/m1
+  UPC 00:34:35 PASS nfs1-redirty-R
+  UPC 00:34:35 RUN nfs1-truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/n/m1
+  UPC 00:34:35 PASS nfs1-truncmap-R
+  UPC 00:34:59 PASS nfs1 upc_bench
+  UPC 00:37:13 PASS regress sys/ffs/nfs
+  UPC 00:37:13 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+11 files, 4489 used, 1008230 free (30 frags, 126025 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=GU suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/G-nfs-m1.log
