@@ -1,0 +1,29 @@
+== phase swapfill
+  UPC 10:00:24 BEGIN swapfill t=300 upc=1 sysctl=''
+  UPC 10:00:24 kernel OpenBSD 8.0-current (GU) #0: Sun Dec 13 09:59:12 PST 2026 (GU)
+  UPC 10:00:24 ncpu 4 physmem 2130706432
+  UPC 10:00:24 upc active 
+  UPC 10:00:27 vmstat -s (kernel tree's vmstat), new lines:
+  UPC 10:00:27 vmstat -s shows the 3 new lines
+  UPC 10:00:29 vmlog ok: 36 columns
+  UPC 10:00:29 sysctl: sysctl: second level name vnodeminpct in vm.vnodeminpct is invalid sysctl: second level name vtextminpct in vm.vtextminpct is invalid sysctl: second level name anonminpct in vm.anonminpct is invalid 
+  UPC 10:00:29 swap on /dev/sd0b
+  UPC 10:00:30 memhog -H pid 14909 started (t0=1797184830), vmlog pid 79523
+  UPC 10:00:30 RUN memhog-W: memhog -W -t 300 -j 4 -z 192 /mnt/t
+  UPC 10:05:31 PASS memhog-W
+  UPC 10:05:31 hog: OK memhog H held 1828 MB gen 5
+  UPC 10:05:31 # swap 99% full at 1797184844 (+14 s)
+  UPC 10:05:31 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=GU suite=swapfill fsck=clean log=/home/claude/upc-kasan/upc/logs/SF-GU-1.log

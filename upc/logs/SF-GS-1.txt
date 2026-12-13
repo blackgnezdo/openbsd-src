@@ -1,0 +1,12 @@
+== phase swapfill
+  UPC 10:05:46 BEGIN swapfill t=300 upc=0 sysctl=''
+  UPC 10:05:46 kernel OpenBSD 8.0-current (GS) #0: Sun Dec 13 00:24:45 PST 2026 (GS)
+  UPC 10:05:46 ncpu 4 physmem 2130706432
+  UPC 10:05:46 upc inactive 
+  UPC 10:05:50 FAIL vmlog does not match the running kernel
+  UPC 10:05:50 END rc=1
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: FAIL kern=GS suite=swapfill fsck=clean log=/home/claude/upc-kasan/upc/logs/SF-GS-1.log

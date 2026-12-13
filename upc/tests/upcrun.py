@@ -54,7 +54,7 @@ def sync_tree():
     sys.path.insert(0, E2)
     import e2run
     e2run.sync_tree()
-    tar = subprocess.Popen(["tar", "-C", HERE, "-cf", "-", "suites", "progs"],
+    tar = subprocess.Popen(["tar", "-C", HERE, "-cf", "-", "suites", "progs", "swapfill"],
                            stdout=subprocess.PIPE)
     subprocess.run(remote.ssh_argv(
         f"rm -rf {HOME_DIR}/t && mkdir -p {HOME_DIR}/disks {HOME_DIR}/t && "
@@ -77,13 +77,15 @@ def live_spawn(path):
     vm._spawn_class = spawn_class
 
 
-def stage_script(suite, env):
+def stage_script(suite, env, kern=""):
     return f"""
 doas rm -rf /mnt/root/upc
 doas mkdir -p /mnt/root/upc
 doas cp $HOME/e2fstest/tools/fsx $HOME/e2fstest/tools/fsstress /mnt/root/upc/
 doas cp {HOME_DIR}/t/suites/*.sh /mnt/root/upc/
 doas cp -R {HOME_DIR}/t/progs /mnt/root/upc/progs
+doas cp -R {HOME_DIR}/t/swapfill /mnt/root/upc/swapfill
+if [ -d {kern}/extra ]; then doas cp -R {kern}/extra /mnt/root/upc/extra; fi
 printf '%s' {shlex.quote(env)} | doas tee /mnt/root/upc/env >/dev/null
 echo 'sh /root/upc/{suite}.sh' | doas tee /mnt/etc/rc.firsttime >/dev/null
 doas grep -q '^ddb.console=1' /mnt/etc/sysctl.conf 2>/dev/null || echo ddb.console=1 | doas tee -a /mnt/etc/sysctl.conf >/dev/null
@@ -244,7 +246,7 @@ def main():
         if mkdisk:
             remote.run(mkdisk)
         for suite, kill in phases:
-            if not vm.with_image(stage_script(suite, env)):
+            if not vm.with_image(stage_script(suite, env, kern)):
                 sys.exit("staging the guest image failed")
             markers = MARKERS if not kill else f"{kill}|panic:|Stopped at|ddb\\{{?\\d*\\}}?>"
             out = boot_hang(kern, a.timeout, markers, cpus=a.cpus, stall=a.stall_ddb)
