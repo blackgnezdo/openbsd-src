@@ -1,0 +1,57 @@
+== phase stress
+  UPC 01:59:12 BEGIN stress 'warmread growwrite redirty redirty_x truncmap' t=120 j=8
+  UPC 01:59:12 kernel OpenBSD 8.0-current (GS) #0: Sun Dec 13 00:24:45 PST 2026 (GS)
+  UPC 01:59:12 ncpu 4 physmem 2130706432
+  UPC 01:59:12 upc inactive 
+  UPC 01:59:15 RUN warmread: warmread -t 120 -j 8 -s 1 /mnt/t/warmread
+    FAIL warmread rw_mmapread: /mnt/t/warmread/warmread.rw.5502 mmap read slot 0 off 123: byte +4 (file off 127) = 0xf3 matches no gen in [591,592]; word decodes slot/magic 0x5eed0000 gen 144
+    FAIL warmread rw_mmapread: /mnt/t/warmread/warmread.rw.5502 mmap read slot 0 off 123: byte +4 (file off 127) = 0xf3 matches no gen in [592,593]; word decodes slot/magic 0x5eed0000 gen 144
+  UPC 01:59:45 FAIL warmread exit 1
+  FAIL warmread rw_mmapread: /mnt/t/warmread/warmread.rw.5502 mmap read slot 0 off 123: byte +4 (file off 127) = 0xf3 matches no gen in [591,592]; word decodes slot/magic 0x5eed0000 gen 144
+  FAIL warmread rw_mmapread: /mnt/t/warmread/warmread.rw.5502 mmap read slot 0 off 123: byte +4 (file off 127) = 0xf3 matches no gen in [592,593]; word decodes slot/magic 0x5eed0000 gen 144
+  UPC 01:59:45 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite
+    FAIL growwrite selfsrc: EFAULT from write sourced from same-file mapping: /mnt/t/growwrite/growwrite.selfsrc.dat src off 189143 len 44357 dst off 308268 size 300000
+  UPC 02:00:18 FAIL growwrite exit 1
+  FAIL growwrite selfsrc: EFAULT from write sourced from same-file mapping: /mnt/t/growwrite/growwrite.selfsrc.dat src off 189143 len 44357 dst off 308268 size 300000
+  UPC 02:00:18 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/growwrite
+    FAIL growwrite selfsrc: cannot read model /var/tmp/upcmodel/growwrite.selfsrc.model: No such file or directory
+  UPC 02:00:19 FAIL growwrite-R exit 1
+  FAIL growwrite selfsrc: cannot read model /var/tmp/upcmodel/growwrite.selfsrc.model: No such file or directory
+  UPC 02:00:19 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+    FAIL redirty run: map slot 606255 off 4850040: counter went backwards: 6 after 7
+  UPC 02:00:27 FAIL redirty exit 1
+  FAIL redirty run: map slot 606255 off 4850040: counter went backwards: 6 after 7
+  UPC 02:00:27 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+    FAIL redirty verify: open model: No such file or directory
+  UPC 02:00:27 FAIL redirty-R exit 1
+  FAIL redirty verify: open model: No such file or directory
+  UPC 02:00:27 RUN redirty_x: redirty -t 120 -j 4 -s 1 -x -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+    FAIL redirty run: pread slot 641743 off 5133944: counter went backwards: 16 after 17
+  UPC 02:00:36 FAIL redirty_x exit 1
+  FAIL redirty run: pread slot 641743 off 5133944: counter went backwards: 16 after 17
+  UPC 02:00:36 RUN redirty_x-R: redirty -R -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+    FAIL redirty verify: open model: No such file or directory
+  UPC 02:00:36 FAIL redirty_x-R exit 1
+  FAIL redirty verify: open model: No such file or directory
+  UPC 02:00:36 RUN truncmap: truncmap -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/truncmap
+    FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+  UPC 02:00:36 FAIL truncmap exit 1
+  FAIL truncmap shrinkgrow: shrinkgrow.dat/pread offset 19532 (page 4): expected 0xc5 observed 0x00
+  UPC 02:00:36 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
+    FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 02:00:36 FAIL truncmap-R exit 1
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 02:00:36 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+13 files, 107640 used, 905079 free (47 frags, 113129 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=GS suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GS-stress.log

@@ -17,3 +17,5 @@
 10:48:51 G-GU-swap-768M: UPCRUN STATUS: PASS kern=GU suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GU-swap-768M.log OK memhog W 2096 hog: OK memhog H held 676 MB 
 10:49:50 G-GU-fsxmatrix: UPCRUN STATUS: PASS kern=GU suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GU-fsxmatrix.log 
 10:59:06 G-GU-stress: UPCRUN STATUS: FAIL kern=GU suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GU-stress.log 
+11:00:42 G-GS-stress: UPCRUN STATUS: FAIL kern=GS suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GS-stress.log 
+11:00:42 GENERIC DONE
