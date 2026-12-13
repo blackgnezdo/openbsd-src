@@ -96,6 +96,8 @@ struct cpu_info {
 	volatile u_long	ci_mask;		/* Hardware interrupt mask. */
 	volatile u_long	ci_ipending;
 	volatile int	ci_idepth;
+	/* [o] current CPU, nonfaulting user copy */
+	int		ci_inatomic;
 	int		ci_want_resched;
 
 	volatile u_long	ci_ipi;			/* IPIs pending. */

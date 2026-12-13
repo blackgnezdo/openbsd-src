@@ -97,12 +97,12 @@ vop_generic_revoke(void *v)
 		 * If a vgone (or vclean) is already in progress,
 		 * wait until it is done and return.
 		 */
-		mtx_enter(&vnode_mtx);
+		vnode_interlock_enter(vp);
 		if (vp->v_lflag & VXLOCK) {
 			vp->v_lflag |= VXWANT;
-			msleep_nsec(vp, &vnode_mtx, PINOD,
+			msleep_nsec(vp, &vp->v_interlock, PINOD,
 			    "vop_generic_revokeall", INFSLP);
-			mtx_leave(&vnode_mtx);
+			mtx_leave(&vp->v_interlock);
 			goto out;
 		}
 
@@ -111,7 +111,7 @@ vop_generic_revoke(void *v)
 		 * are eliminating its aliases.
 		 */
 		vp->v_lflag |= VXLOCK;
-		mtx_leave(&vnode_mtx);
+		mtx_leave(&vp->v_interlock);
 
 		while (vp->v_flag & VALIASED) {
 			SLIST_FOREACH(vq, vp->v_hashchain, v_specnext) {
@@ -128,9 +128,9 @@ vop_generic_revoke(void *v)
 		 * really eliminate the vnode after which time
 		 * vgone will awaken any sleepers.
 		 */
-		mtx_enter(&vnode_mtx);
+		vnode_interlock_enter(vp);
 		vp->v_lflag &= ~VXLOCK;
-		mtx_leave(&vnode_mtx);
+		mtx_leave(&vp->v_interlock);
 	}
 
 	vgonel(vp, p);

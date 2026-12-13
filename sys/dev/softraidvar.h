@@ -340,6 +340,16 @@ extern u_int8_t		sr_bootkey[SR_CRYPTO_MAXKEYBYTES];
 /* forward define to prevent dependency goo */
 struct sr_softc;
 
+/*
+ * Locks used to protect MPSTORAGE struct members below:
+ *	C	set during configuration and stable while in use
+ *	m	the discipline's sd_io_mtx
+ *	t	task queue interlock
+ *	x	exclusive access to the CCB or workunit
+ *
+ * Workunit ranges are initialized before queuing and stay fixed until
+ * completion. Shared queue and range changes require sd_io_mtx.
+ */
 struct sr_ccb {
 	struct buf		ccb_buf;	/* MUST BE FIRST!! */
 
@@ -358,6 +368,14 @@ struct sr_ccb {
 
 	void			*ccb_opaque; /* discipline usable pointer */
 
+#ifdef MPSTORAGE
+	struct task		ccb_task;	/* [t] */
+	struct bio_child		ccb_child;	/* [x] */
+	struct sr_chunk		*ccb_chunk;	/* [x] */
+	struct bio_provider	*ccb_provider;	/* [x] */
+	u_int64_t		ccb_generation;	/* [x] */
+	int			ccb_submitted;	/* [x] */
+#endif
 	TAILQ_ENTRY(sr_ccb)	ccb_link;
 };
 
@@ -365,6 +383,25 @@ TAILQ_HEAD(sr_ccb_list, sr_ccb);
 
 struct sr_workunit {
 	struct scsi_xfer	*swu_xs;
+#ifdef MPSTORAGE
+	/* SCSI uses this transfer through io_put. Preserve it in sr_wu_init. */
+	struct scsi_xfer	swu_xfer;	/* [x] */
+	void (*swu_run)(struct sr_workunit *);	/* [m] */
+	struct task		swu_control_task;	/* [t] */
+	struct sr_workunit	*swu_range_root;	/* [m] */
+	struct sr_workunit	*swu_start;	/* [m] */
+	void (*swu_start_fn)(struct sr_workunit *);	/* [m] */
+	daddr_t			swu_range_start, swu_range_end;	/* [m] */
+	u_int			swu_mpflags;	/* [m] */
+#define SR_WUM_ADMITTED		0x01
+#define SR_WUM_RANGE		0x02
+#define SR_WUM_WAIT_RANGE		0x04
+#define SR_WUM_WAIT_FLUSH		0x08
+	int			swu_on_pending;	/* [m] */
+	u_int			swu_retries;	/* [x] */
+	TAILQ_ENTRY(sr_workunit) swu_range_link;	/* [m] */
+	TAILQ_ENTRY(sr_workunit) swu_wait_link;	/* [m] */
+#endif
 	struct sr_discipline	*swu_dis;
 
 	int			swu_state;
@@ -455,6 +492,14 @@ struct sr_crypto_wu {
 	struct iovec			 cr_iov;
 	struct cryptop	 		*cr_crp;
 	void				*cr_dmabuf;
+#ifdef MPSTORAGE
+	struct task			cr_task;	/* [t] */
+	struct sr_crypto		*cr_crypto;	/* [x] */
+	/* [x] */
+	int (*cr_write)(struct sr_workunit *, struct sr_crypto_wu *);
+	int				cr_encrypt;	/* [x] */
+	int				cr_error;	/* [x] */
+#endif
 };
 
 struct sr_crypto {
@@ -487,6 +532,13 @@ struct sr_chunk {
 	/* runtime data */
 	dev_t			src_dev_mm;	/* major/minor */
 	struct vnode		*src_vn;	/* vnode */
+#ifdef MPSTORAGE
+	struct bio_provider	*src_provider;	/* [m] */
+	/* Also sampled as a completion hint. */
+	u_int64_t		src_generation;	/* [m] */
+	u_int			src_refs;	/* [m] */
+	int			src_changing;	/* [m] */
+#endif
 
 	/* helper members before metadata makes it onto the chunk  */
 	int			src_meta_ondisk;/* set when meta is on disk */
@@ -550,6 +602,19 @@ struct sr_discipline {
 #define mds			sd_dis_specific
 
 	struct taskq		*sd_taskq;
+#ifdef MPSTORAGE
+	struct taskq		*sd_control_taskq;	/* [C] */
+	/* Scheduling, active ranges, member state and replacement. */
+	struct mutex		sd_io_mtx;
+	/* metadata writes and replacement */
+	struct rwlock		sd_meta_lock;
+	struct sr_wu_list	sd_wu_ranges;	/* [m] */
+	struct sr_wu_list	sd_wu_waitq;	/* [m] */
+	u_int			sd_active;	/* [m] */
+	/* Also sampled to reject new work. */
+	int			sd_stopping;	/* [m] */
+	u_int			sd_meta_changes;	/* [m] */
+#endif
 
 	/* discipline metadata */
 	struct sr_metadata	*sd_meta;	/* in memory copy of metadata */
@@ -677,6 +742,14 @@ void			sr_wu_enqueue_ccb(struct sr_workunit *,
 			    struct sr_ccb *);
 void			sr_wu_release_ccbs(struct sr_workunit *);
 void			sr_wu_done(struct sr_workunit *);
+void			sr_wu_finish(struct sr_workunit *);
+void			sr_wu_defer(struct sr_workunit *, struct sr_workunit *);
+int			sr_chunk_state(struct sr_discipline *, int);
+u_int			sr_read_chunk(struct sr_discipline *, u_int32_t *);
+#ifdef MPSTORAGE
+void			sr_wu_schedule(struct sr_workunit *,
+			    void (*)(struct sr_workunit *));
+#endif
 
 /* misc functions */
 void			sr_info(struct sr_softc *, const char *, ...);

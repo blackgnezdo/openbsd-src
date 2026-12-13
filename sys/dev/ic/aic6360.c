@@ -282,6 +282,8 @@ aic_detach(struct device *self, int flags)
 	int rv = 0;
 
 	rv = config_detach_children(&sc->sc_dev, flags);
+	if (rv == 0 && timeout_initialized(&sc->sc_iopool.retry_tmo))
+		scsi_iopool_destroy(&sc->sc_iopool);
 
 	return (rv);
 }

@@ -39,6 +39,12 @@
 
 #include <sys/buf.h>
 #include <sys/lock.h>
+#include <sys/mutex.h>
+#include <sys/smr.h>
+#include <sys/vnode.h>
+#ifdef _KERNEL
+#include <sys/atomic.h>
+#endif
 #include <ufs/ufs/dinode.h>
 #include <ufs/ufs/dir.h>
 #include <ufs/ext2fs/ext2fs_dinode.h>
@@ -56,6 +62,39 @@ struct ext2fs_inode_ext {
 	struct ext4_extent_cache	ext2fs_extent_cache;
 };
 
+/* Native-word FFS payload (wide values are decoded after a stable sequence). */
+#define UFS_BMAP_CACHE_SIZE 8
+/* Writers hold bc_mtx and readers validate bc_seq. */
+struct ufs_bmap_record {
+	/* Low and high words encode the first logical full block. */
+	u_int br_first[2];
+	/* Low and high words encode the last logical block, inclusively. */
+	u_int br_last[2];
+	u_int br_disk[2];	/* Low and high words encode the first disk sector. */
+};
+
+/* Allocate this cache only for regular files using indirect block mappings. */
+struct ufs_bmap_cache {
+	struct mutex bc_mtx;
+	struct ufs_bmap_record bc_records[UFS_BMAP_CACHE_SIZE];
+	u_int bc_seq;		/* UINT_MAX disables the cache. */
+	u_int bc_gen;		/* Readers reject a changed generation. */
+	u_int bc_used;		/* Readers bound the snapshot with this count. */
+	u_int bc_next;		/* Full caches replace this slot next. */
+};
+
+struct ffs_file_ext {
+	/* The inode lock keeps this valid and i_mtx serializes installation. */
+	struct ufs_bmap_cache *ff_bmap;
+	u_int ff_bmapbusy;	/* The inode lock protects this count. */
+#ifdef UPC
+	/* Sequential write history requires the exclusive inode lock. */
+	int ff_writeend_valid;
+	off_t ff_writeend;
+	int ff_writeseq;
+#endif
+};
+
 /*
  * The inode is used to describe each active (or recently active) file in the
  * UFS filesystem. It is composed of two types of information. The first part
@@ -65,11 +104,14 @@ struct ext2fs_inode_ext {
  * from the permanent dinode from long term storage when the file becomes
  * active, and is put back when the file is no longer being used.
  */
+/*
+ * Locks used to protect struct members in struct inode:
+ *	i	exclusive inode lock
+ */
 struct inode {
 	LIST_ENTRY(inode) i_hash; /* Hash chain */
 	struct	vnode  *i_vnode;/* Vnode associated with this inode. */
 	struct	ufsmount *i_ump;
-	u_int32_t i_flag;	/* flags, see below */
 	dev_t	  i_dev;	/* Device associated with the inode. */
 	ufsino_t  i_number;	/* The identity of the inode. */
 	int       i_effnlink;   /* i_nlink when I/O completes */
@@ -104,6 +146,9 @@ struct inode {
 		/* Other extensions could go here... */
 		struct ext2fs_inode_ext   e2fs;
 		struct dirhash *dirhash;
+		struct ffs_file_ext file;
+		/* Reclaim uses this after releasing the type-specific state. */
+		struct smr_entry smr;
 	} inode_ext;
 
 #define i_e2fs_last_lblk	inode_ext.e2fs.ext2fs_last_lblk
@@ -112,6 +157,14 @@ struct inode {
 #define i_e2fs_gid		inode_ext.e2fs.ext2fs_effective_gid
 #define i_e2fs_ext_cache	inode_ext.e2fs.ext2fs_extent_cache
 #define	i_dirhash		inode_ext.dirhash
+#define i_bmap			inode_ext.file.ff_bmap
+#define i_bmapbusy		inode_ext.file.ff_bmapbusy
+#ifdef UPC
+#define i_writeend		inode_ext.file.ff_writeend
+#define i_writeend_valid		inode_ext.file.ff_writeend_valid
+#define i_writeseq		inode_ext.file.ff_writeseq
+#endif
+#define i_smr			inode_ext.smr
 
 	/*
 	 * The on-disk dinode itself.
@@ -127,6 +180,16 @@ struct inode {
 #define	i_e2din	dinode_u.e2fs_din
 
 	struct inode_vtbl *i_vtbl;
+	/*
+	 * i_mtx protects FFS timestamps, modrev, inode snapshots,
+	 * read-stream updates, allocation metadata and map-cache installation.
+	 * Other dinode fields require the inode lock or the kernel lock. Ext2
+	 * uses the kernel lock. Take i_mtx after the inode or kernel lock and
+	 * before the event mutex. Never sleep, perform I/O or acquire the kernel lock
+	 * under i_mtx. Initialize it before inserting the inode into the
+	 * hash.
+	 */
+	struct mutex i_mtx;
 };
 
 struct inode_vtbl {
@@ -248,10 +311,10 @@ struct inode_vtbl {
 #define i_e2fs_x_ctime		i_e2din->e2di_x_ctime
 #define i_e2fs_x_mtime		i_e2din->e2di_x_mtime
 
-/* These flags are kept in i_flag. */
-#define	IN_ACCESS	0x0001		/* Access time update request. */
-#define	IN_CHANGE	0x0002		/* Inode change time update request. */
-#define IN_UPDATE       0x0004          /* Modification time update request */
+/* These flags are kept in the vnode attribute word. */
+#define	IN_ACCESS	VATTR_ACCESS	/* Access time update request. */
+#define	IN_CHANGE	VATTR_CHANGE	/* Inode change time update request. */
+#define IN_UPDATE       VATTR_UPDATE	/* Modification time update request */
 #define	IN_MODIFIED	0x0008		/* Inode has been modified. */
 #define	IN_RENAME	0x0010		/* Inode is being renamed. */
 #define IN_SHLOCK       0x0020          /* File has shared lock. */
@@ -259,9 +322,23 @@ struct inode_vtbl {
 #define	IN_LAZYMOD	0x0080		/* Modified, but don't write yet. */
 #define	IN_HASHED	0x0100		/* Inode is on the hash chain */
 
+
 #define	i_devvp i_ump->um_devvp
 
 #ifdef _KERNEL
+
+/*
+ * All users of the vnode attribute word use one atomic protocol, including
+ * the UFS helpers shared by FFS and ext2fs. Updating flags does not authorize a
+ * filesystem callback or lock the inode image. Timestamp draining claims its
+ * bits before materializing them under i_mtx. A timestamp bit set after the
+ * claim stays pending for the next update.
+ */
+#define UFS_INODE_FLAGS(ip)	READ_ONCE((ip)->i_vnode->v_attrflags)
+#define UFS_INODE_SET(ip, bits) \
+	atomic_setbits_int(&(ip)->i_vnode->v_attrflags, (bits))
+#define UFS_INODE_CLEAR(ip, bits) \
+	atomic_clearbits_int(&(ip)->i_vnode->v_attrflags, (bits))
 
 /*
  * The DIP macros are used to access fields in the dinode.
@@ -292,6 +369,12 @@ struct inode_vtbl {
 #endif
 
 #define DIP_ASSIGN(ip, field, value)	DIP_OP(ip, field, =, value)
+/* Take i_mtx when changing size so inode snapshots agree with event readers. */
+void ufs_setsize(struct inode *, u_int64_t);
+#define UFS_SET_SIZE(ip, value)	ufs_setsize((ip), (value))
+#ifdef UPC
+void ufs_reload_setsize(struct inode *, u_int64_t);
+#endif
 #define DIP_ADD(ip, field, value)	DIP_OP(ip, field, +=, value)
 #define DIP_AND(ip, field, value)	DIP_OP(ip, field, &=, value)
 #define DIP_OR(ip, field, value)	DIP_OP(ip, field, |=, value)
@@ -321,18 +404,18 @@ struct indir {
 
 #define	EXT2FS_ITIMES(ip) do {						\
 	struct timespec tv;						\
-	if ((ip)->i_flag & (IN_ACCESS | IN_CHANGE | IN_UPDATE)) {	\
+	if (UFS_INODE_FLAGS(ip) & (IN_ACCESS | IN_CHANGE | IN_UPDATE)) {	\
 		getnanotime(&tv);					\
-		(ip)->i_flag |= IN_MODIFIED;				\
-		if ((ip)->i_flag & IN_ACCESS)				\
+		UFS_INODE_SET(ip, IN_MODIFIED);				\
+		if (UFS_INODE_FLAGS(ip) & IN_ACCESS)				\
 			ext2fs_set_atime(ip, &tv);			\
-		if ((ip)->i_flag & IN_UPDATE)				\
+		if (UFS_INODE_FLAGS(ip) & IN_UPDATE)				\
 			ext2fs_set_mtime(ip, &tv);			\
-		if ((ip)->i_flag & IN_CHANGE) {				\
+		if (UFS_INODE_FLAGS(ip) & IN_CHANGE) {				\
 			ext2fs_set_ctime(ip, &tv);			\
 			(ip)->i_modrev++;				\
 		}							\
-		(ip)->i_flag &= ~(IN_ACCESS | IN_CHANGE | IN_UPDATE);	\
+		UFS_INODE_CLEAR(ip, IN_ACCESS | IN_CHANGE | IN_UPDATE);	\
 	}								\
 } while (0)
 

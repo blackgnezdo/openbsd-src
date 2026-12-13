@@ -93,6 +93,30 @@ structure (see
 .Xr uvm_init 9 ) ,
 giving the total number of several kinds of paging related
 events which have occurred since system startup.
+File cache statistics include the resident pages, pages charged to the dirty
+budget, and pages in active writeback.
+Separate resident counts cover anonymous memory, executable file pages,
+and other file pages.
+File refaults count successful reads of pages whose exact eviction records
+are at most 30 seconds old; those pages are activated immediately.
+The fixed history can lose older records through collisions, so this is
+a count of recognized refaults.
+Its reported bytes include both tables, control state and page rounding,
+and never exceed eight bytes per managed physical page.
+The anonymous reclaim preference is one while sustained file refaults
+favor anonymous pages above their minimum and swap has room.
+Active writeback includes preparation and provider waits until completion.
+The dirty budget includes wired and writable-mapped pages, so its count
+is not a sample of hardware modified bits.
+Writeback errors, dirty-budget waits, and clean pages reclaimed are cumulative
+event counts.
+Writeback errors count failed attempts, including software validation and
+logical commit failures.
+Retries count separately; failures reported as
+.Er EAGAIN
+or
+.Er EOPNOTSUPP
+are excluded.
 .It Fl t
 Report on the number of page in and page reclaims since system startup,
 and the amount of time required by each.

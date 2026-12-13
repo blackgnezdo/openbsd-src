@@ -199,6 +199,105 @@ DECLARE_ONFAULT(copy_fault)
 	ret
 	lfence
 
+/*
+ * Private pmap_copy_pages USER batch. Arguments are the direct-map page
+ * vector, user address, initial file-page offset, length, copy-in boolean,
+ * and completed-byte pointer. The C caller validates the vector, holds its
+ * frames, pins this CPU at IPL_VM and sets ci_inatomic for the entire call.
+ *
+ * Save onfault and enter SMAP once. Credit a piece only after its last byte.
+ * Each piece ends at both a file-page and a user-page boundary. A fault may
+ * have changed part of the failing piece, but leaves that piece uncredited.
+ * No user address is used after the fault return or escapes the caller.
+ */
+ENTRY(pmap_copy_user_pages)
+	RETGUARD_SETUP(pmap_copy_user_pages, r10)
+	pushq	%rbx
+	pushq	%r12
+	pushq	%r13
+	pushq	%r14
+	pushq	%r15
+	movq	%rdi,%rbx		# direct-map page vector
+	movq	%rsi,%r12		# user cursor
+	movq	%rdx,%r13		# file cursor
+	movq	%rcx,%r14		# remaining bytes
+	movq	%r9,%r15			# completed-byte pointer
+	movq	CPUVAR(CURPCB),%rax
+	pushq	PCB_ONFAULT(%rax)
+	leaq	pmap_copy_user_fault(%rip),%r11
+	movq	%r11,PCB_ONFAULT(%rax)
+	movq	%r12,%rax
+	addq	%r14,%rax
+	jc	pmap_copy_user_fault
+	movq	$VM_MAXUSER_ADDRESS,%r11
+	cmpq	%r11,%rax
+	ja	pmap_copy_user_fault
+	SMAP_STAC
+
+1:	movq	%r14,%rax		# remaining validated user range
+	movq	%r12,%rdx
+	andl	$PAGE_MASK,%edx
+	negq	%rdx
+	addq	$PAGE_SIZE,%rdx
+	cmpq	%rdx,%rax
+	cmovaq	%rdx,%rax		# user-page boundary
+	movq	%r13,%rdx
+	andl	$PAGE_MASK,%edx
+	movl	$PAGE_SIZE,%ecx
+	subq	%rdx,%rcx
+	cmpq	%rcx,%rax
+	cmovaq	%rcx,%rax		# file-page boundary
+	cmpq	%r14,%rax
+	cmovaq	%r14,%rax		# request boundary
+	movq	%r13,%r11
+	shrq	$PAGE_SHIFT,%r11
+	movq	(%rbx,%r11,8),%rdi
+	addq	%rdx,%rdi
+	movq	%r12,%rsi
+	testl	%r8d,%r8d		# copy in: user -> file
+	jnz	2f
+	xchgq	%rdi,%rsi		# copy out: file -> user
+2:	movq	%rax,%rcx
+	shrq	$3,%rcx
+	jz	3f
+	rep
+	movsq
+	testb	$7,%al
+	jz	5f
+3:	testb	$4,%al
+	jz	4f
+	movsl
+4:	movl	%eax,%ecx
+	andl	$3,%ecx
+	jz	5f
+	rep
+	movsb
+5:
+	addq	%rax,(%r15)
+	addq	%rax,%r12
+	addq	%rax,%r13
+	subq	%rax,%r14
+	jnz	1b
+	xorl	%eax,%eax
+pmap_copy_user_return:
+	SMAP_CLAC
+	movq	CPUVAR(CURPCB),%rdx
+	popq	PCB_ONFAULT(%rdx)
+	popq	%r15
+	popq	%r14
+	popq	%r13
+	popq	%r12
+	popq	%rbx
+	RETGUARD_CHECK(pmap_copy_user_pages, r10)
+	ret
+	lfence
+
+NENTRY(pmap_copy_user_fault)
+DECLARE_ONFAULT(pmap_copy_user_fault)
+	cld
+	movl	$EFAULT,%eax
+	jmp	pmap_copy_user_return
+
 ENTRY(copyoutstr)
 	RETGUARD_SETUP(copyoutstr, r10)
 	xchgq	%rdi,%rsi

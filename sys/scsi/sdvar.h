@@ -51,10 +51,20 @@
 #define _SCSI_SDVAR_H
 
 #ifdef _KERNEL
+#include <sys/mpstorage.h>
+struct bio_provider;
+struct sd_lane;
+/*
+ * Locks used to protect struct members in struct sd_softc:
+ *	C	set during configuration and stable while in use
+ *	K	kernel lock
+ *	p	sc_provider_mtx
+ */
 struct sd_softc {
 	struct device		sc_dev;
 	struct disk		sc_dk;
 	struct bufq		sc_bufq;
+	struct bufq_admission	sc_wb;		/* available NVMe queues */
 
 	int			flags;
 #define	SDF_DIRTY	0x20		/* disk is dirty; needs cache flush */
@@ -71,7 +81,21 @@ struct sd_softc {
 		u_int32_t	unmap_descs;	/* maximum descriptors/unmap */
 	} params;
 
+	/*
+	 * The provider list and drain state are initialized before the geometry
+	 * probe.
+	 */
+	struct mutex		sc_provider_mtx;
+	LIST_HEAD(, sd_provider) sc_providers;	/* [p] */
+	/* outstanding drain blockers */
+	u_int			sc_provider_blockers;	/* [p] */
+	/* waiters in drain and put */
+	u_int			sc_provider_waiters;	/* [p] */
+
 	struct scsi_xshandler sc_xsh;
+	struct sd_lane	*sc_lanes;		/* [C] */
+	/* set under the kernel lock */
+	int			sc_lanes_ready;	/* [K] */
 };
 #endif /* _KERNEL */
 #endif /* _SCSI_SDVAR_H */

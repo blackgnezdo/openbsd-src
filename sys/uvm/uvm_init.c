@@ -82,6 +82,15 @@ uvm_init(void)
 		panic("uvm_init: page size not set");
 	}
 	averunnable.fscale = FSCALE;
+#ifdef UPC
+	/* Reclaim preferences use percentages of managed physical pages. */
+	uvmexp.anonminpct = 10;
+	uvmexp.vtextminpct = 5;
+	uvmexp.vnodeminpct = 10;
+	uvmexp.anonmin = uvmexp.anonminpct * 256 / 100;
+	uvmexp.vtextmin = uvmexp.vtextminpct * 256 / 100;
+	uvmexp.vnodemin = uvmexp.vnodeminpct * 256 / 100;
+#endif
 
 	/*
 	 * Init the page sub-system.  This includes allocating the vm_page
@@ -137,6 +146,9 @@ uvm_init(void)
 	 * Init all pagers and the pager_map.
 	 */
 	uvm_pager_init();
+#ifdef UPC
+	uvm_reclaim_init();
+#endif
 
 	/*
 	 * step 9: init anonymous memory system
@@ -195,5 +207,8 @@ uvm_init_percpu(void)
 {
 	uvmexp_counters = counters_alloc_ncpus(uvmexp_counters, exp_ncounters);
 
+#ifdef UPC
+	uvm_page_init_percpu();
+#endif
 	uvm_anon_init_percpu();
 }

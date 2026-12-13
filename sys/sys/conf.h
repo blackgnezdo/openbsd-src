@@ -64,6 +64,8 @@ struct knote;
 
 #ifdef _KERNEL
 
+struct bio_device_ops;
+
 #define	dev_type_open(n)	int n(dev_t, int, int, struct proc *)
 #define	dev_type_close(n)	int n(dev_t, int, int, struct proc *)
 #define	dev_type_strategy(n)	void n(struct buf *)
@@ -92,6 +94,10 @@ struct bdevsw {
 	daddr_t (*d_psize)(dev_t dev);
 	u_int	d_type;
 	/* u_int	d_flags; */
+#ifdef _KERNEL
+	/* buffer I/O methods for this block device */
+	const struct bio_device_ops *d_bio;
+#endif
 };
 
 #ifdef _KERNEL
@@ -107,12 +113,16 @@ extern struct bdevsw bdevsw[];
 
 #define	bdev_decl(n) \
 	dev_decl(n,open); dev_decl(n,close); dev_decl(n,strategy); \
-	dev_decl(n,ioctl); dev_decl(n,dump); dev_decl(n,size)
+	dev_decl(n,ioctl); dev_decl(n,dump); dev_decl(n,size); \
+	extern const struct bio_device_ops __CONCAT(n,_bio_ops)
 
-#define	bdev_disk_init(c,n) { \
+#define	bdev_disk_ops(c,n,ops) { \
 	dev_init(c,n,open), dev_init(c,n,close), \
 	dev_init(c,n,strategy), dev_init(c,n,ioctl), \
-	dev_init(c,n,dump), dev_size_init(c,n), D_DISK }
+	dev_init(c,n,dump), dev_size_init(c,n), D_DISK, \
+	((c) > 0 ? (ops) : NULL) }
+#define	bdev_disk_init(c,n) bdev_disk_ops(c,n,NULL)
+#define	bdev_disk_bio(c,n) bdev_disk_ops(c,n,&__CONCAT(n,_bio_ops))
 
 #define	bdev_swap_init(c,n) { \
 	(dev_type_open((*))) enodev, (dev_type_close((*))) enodev, \

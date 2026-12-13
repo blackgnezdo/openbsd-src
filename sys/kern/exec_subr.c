@@ -62,8 +62,10 @@ new_vmcmd(struct exec_vmcmd_set *evsp,
 	vcp->ev_proc = proc;
 	vcp->ev_len = len;
 	vcp->ev_addr = addr;
-	if ((vcp->ev_vp = vp) != NULL)
+	if ((vcp->ev_vp = vp) != NULL) {
 		vref(vp);
+		vn_exec_ref(vp);
+	}
 	vcp->ev_offset = offset;
 	vcp->ev_prot = prot;
 	vcp->ev_flags = flags;
@@ -102,8 +104,10 @@ kill_vmcmds(struct exec_vmcmd_set *evsp)
 
 	for (i = 0; i < evsp->evs_used; i++) {
 		vcp = &evsp->evs_cmds[i];
-		if (vcp->ev_vp != NULL)
+		if (vcp->ev_vp != NULL) {
+			vn_exec_rele(vcp->ev_vp);
 			vrele(vcp->ev_vp);
+		}
 	}
 
 	/*
@@ -157,10 +161,9 @@ int
 vmcmd_map_pagedvn(struct proc *p, struct exec_vmcmd *cmd)
 {
 	/*
-	 * note that if you're going to map part of a process as being
-	 * paged from a vnode, that vnode had damn well better be marked as
-	 * VTEXT.  that's handled in the routine which sets up the vmcmd to
-	 * call this routine.
+	 * The exec reference lasts through VM attachment and mapping,
+	 * including errors. kill_vmcmds drops it after the mapping takes a
+	 * reference or the failed or empty command is discarded.
 	 */
 	struct uvm_object *uobj;
 	unsigned int flags = UVM_FLAG_COPYONW | UVM_FLAG_FIXED;
@@ -205,6 +208,7 @@ vmcmd_map_pagedvn(struct proc *p, struct exec_vmcmd *cmd)
 		 */
 		uobj->pgops->pgo_detach(uobj);
 	} else {
+		vn_exec_mapped(cmd->ev_vp);
 		if (cmd->ev_flags & VMCMD_IMMUTABLE)
 			uvm_map_immutable(&p->p_vmspace->vm_map, cmd->ev_addr,
 			    round_page(cmd->ev_addr + cmd->ev_len), 1);

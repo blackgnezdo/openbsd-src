@@ -34,6 +34,7 @@ struct fdt_attach_args {
 	int			 fa_scells;
 };
 
+#define fdt_intr_mpsafe(node, idx)	0
 #define fdt_intr_establish octeon_intr_establish_fdt
 #define fdt_intr_disestablish octeon_intr_disestablish_fdt
 

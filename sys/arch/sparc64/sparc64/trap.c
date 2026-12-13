@@ -667,6 +667,8 @@ data_access_fault(struct trapframe *tf, unsigned type, vaddr_t pc,
 		if (p->p_addr->u_pcb.pcb_onfault == Lfsprobe)
 			goto kfault;
 #endif
+		if (curcpu()->ci_inatomic != 0)
+			goto kfault;
 
 		/*
 		 * During autoconfiguration, faults are never OK unless
@@ -694,7 +696,8 @@ data_access_fault(struct trapframe *tf, unsigned type, vaddr_t pc,
 
 	onfault = (vaddr_t)p->p_addr->u_pcb.pcb_onfault;
 	p->p_addr->u_pcb.pcb_onfault = NULL;
-	error = uvm_fault(&p->p_vmspace->vm_map, (vaddr_t)va, 0, access_type);
+	error = uvm_fault(&p->p_vmspace->vm_map, (vaddr_t)va,
+	    (tf->tf_tstate & TSTATE_PRIV) ? 0 : VM_FAULT_USER, access_type);
 	p->p_addr->u_pcb.pcb_onfault = (void *)onfault;
 
 	/*
@@ -858,7 +861,8 @@ text_access_fault(struct trapframe *tf, unsigned type, vaddr_t pc,
 	    uvm_map_inentry_sp, p->p_vmspace->vm_map.sserial))
 		goto out;
 
-	error = uvm_fault(&p->p_vmspace->vm_map, va, 0, access_type);
+	error = uvm_fault(&p->p_vmspace->vm_map, va,
+	    VM_FAULT_USER, access_type);
 	if (error == 0)
 		goto out;
 
@@ -930,7 +934,8 @@ text_access_error(struct trapframe *tf, unsigned type, vaddr_t pc,
 	    uvm_map_inentry_sp, p->p_vmspace->vm_map.sserial))
 		goto out;
 
-	error = uvm_fault(&p->p_vmspace->vm_map, va, 0, access_type);
+	error = uvm_fault(&p->p_vmspace->vm_map, va,
+	    VM_FAULT_USER, access_type);
 	if (error == 0)
 		goto out;
 

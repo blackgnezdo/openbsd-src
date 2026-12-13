@@ -2907,6 +2907,8 @@ setregs(struct proc *p, struct exec_package *pack, u_long stack,
 	p->p_md.md_flags &= ~MDP_USEDFPU;
 #endif
 
+	if (!cpu_pae)
+		mtx_enter(&pmap->pm_exec_mtx);
 	initcodesegment(&pmap->pm_codeseg);
 	setsegment(&pcb->pcb_threadsegs[TSEG_FS], 0,
 	    atop(VM_MAXUSER_ADDRESS) - 1, SDT_MEMRWA, SEL_UPL, 1, 1);
@@ -2925,6 +2927,8 @@ setregs(struct proc *p, struct exec_package *pack, u_long stack,
 	 * And reset the hiexec marker in the pmap.
 	 */
 	pmap->pm_hiexec = 0;
+	if (!cpu_pae)
+		mtx_leave(&pmap->pm_exec_mtx);
 
 	tf->tf_fs = GSEL(GUFS_SEL, SEL_UPL);
 	tf->tf_gs = GSEL(GUGS_SEL, SEL_UPL);

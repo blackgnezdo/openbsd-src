@@ -41,11 +41,24 @@
 
 #define SPARC64_IPI_RETRIES	10000
 
+#ifdef PMAP_TLB_SYNC
+#define SPARC64_TLB_SPINS		1000
+#define SPARC64_TLB_RETRIES	10000000
+
+void	sun4u_send_ipi(int, void (*)(void), u_int64_t, u_int64_t);
+u_int	sun4u_broadcast_ipi(void (*)(void), u_int64_t, u_int64_t);
+void	sun4v_send_ipi(int, void (*)(void), u_int64_t, u_int64_t);
+u_int	sun4v_broadcast_ipi(void (*)(void), u_int64_t, u_int64_t);
+
+static void smp_tlb_flush(void (*)(void), vaddr_t, uint64_t);
+
+#else
 void	sun4u_send_ipi(int, void (*)(void), u_int64_t, u_int64_t);
 void	sun4u_broadcast_ipi(void (*)(void), u_int64_t, u_int64_t);
 void	sun4v_send_ipi(int, void (*)(void), u_int64_t, u_int64_t);
 void	sun4v_broadcast_ipi(void (*)(void), u_int64_t, u_int64_t);
 
+#endif
 /*
  * These are the "function" entry points in locore.s to handle IPI's.
  */
@@ -159,6 +172,136 @@ sparc64_broadcast_ipi(void (*func)(void), u_int64_t arg0, u_int64_t arg1)
 		sun4u_broadcast_ipi(func, arg0, arg1);
 }
 
+#ifdef PMAP_TLB_SYNC
+u_int
+sun4u_broadcast_ipi(void (*func)(void), u_int64_t arg0, u_int64_t arg1)
+{
+	struct cpu_info *ci;
+	u_int ncpus = 0;
+
+	for (ci = cpus; ci != NULL; ci = ci->ci_next) {
+		if (ci->ci_cpuid == cpu_number())
+			continue;
+		if ((ci->ci_flags & CPUF_RUNNING) == 0)
+			continue;
+		sun4u_send_ipi(ci->ci_itid, func, arg0, arg1);
+		ncpus++;
+	}
+	return ncpus;
+}
+
+u_int
+sun4v_broadcast_ipi(void (*func)(void), u_int64_t arg0, u_int64_t arg1)
+{
+	struct cpu_info *ci = curcpu();
+	paddr_t cpuset = ci->ci_cpuset;
+	int err, i, s, ncpus = 0;
+
+	s = splhigh();
+
+	for (ci = cpus; ci != NULL; ci = ci->ci_next) {
+		if (ci->ci_cpuid == cpu_number())
+			continue;
+		if ((ci->ci_flags & CPUF_RUNNING) == 0)
+			continue;
+		stha(cpuset, ASI_PHYS_CACHED, ci->ci_itid);
+		cpuset += sizeof(int16_t);
+		ncpus++;
+	}
+
+	if (ncpus == 0) {
+		splx(s);
+		return 0;
+	}
+
+	ci = curcpu();
+	stxa(ci->ci_mondo, ASI_PHYS_CACHED, (vaddr_t)func);
+	stxa(ci->ci_mondo + 8, ASI_PHYS_CACHED, arg0);
+	stxa(ci->ci_mondo + 16, ASI_PHYS_CACHED, arg1);
+
+	for (i = 0; i < SPARC64_IPI_RETRIES; i++) {
+		err = hv_cpu_mondo_send(ncpus, ci->ci_cpuset, ci->ci_mondo);
+		if (err != H_EWOULDBLOCK)
+			break;
+		delay(10);
+	}
+
+	splx(s);
+
+	if (err != H_EOK)
+		panic("Unable to broadcast mondo %llx: %d",
+		    (u_int64_t)func, err);
+	return ncpus;
+}
+
+static void
+smp_tlb_flush(void (*func)(void), vaddr_t va, uint64_t ctx)
+{
+	struct tlb_flush tf = { .tf_ctx = ctx };
+	u_int i, ncpus;
+	int s;
+
+	s = splhigh();
+	if (db_active || panicstr != NULL) {
+		splx(s);
+		return;
+	}
+
+	/* Other senders must be able to interrupt us while we wait. */
+	KASSERT(cold || (getpstate() & PSTATE_IE));
+
+	membar_sync();
+	if (CPU_ISSUN4V)
+		ncpus = sun4v_broadcast_ipi(func, va, (vaddr_t)&tf);
+	else
+		ncpus = sun4u_broadcast_ipi(func, va, (vaddr_t)&tf);
+	splx(s);
+
+	KASSERT(ncpus == 0 || (getpstate() & PSTATE_IE));
+
+	for (i = 0; i < SPARC64_TLB_SPINS && tf.tf_done != ncpus; i++)
+		CPU_BUSY_CYCLE();
+
+	/*
+	 * Allow ten seconds of polling. A debugger stop consumes only the
+	 * interrupted retry. Never return with an unfinished request.
+	 */
+	for (i = 0; i < SPARC64_TLB_RETRIES && tf.tf_done != ncpus; i++)
+		delay(1);
+
+	if (tf.tf_done != ncpus)
+		panic("TLB demap timeout: cpu%d va %#lx ctx %#llx: %u/%u",
+		    cpu_number(), va, (unsigned long long)ctx, tf.tf_done,
+		    ncpus);
+
+	membar_sync();
+	if (tf.tf_error != H_EOK)
+		panic("TLB demap failed: %u", tf.tf_error);
+}
+
+void
+smp_tlb_flush_pte(vaddr_t va, uint64_t ctx)
+{
+	(*sp_tlb_flush_pte)(va, ctx);
+
+	if (CPU_ISSUN4V)
+		smp_tlb_flush(sun4v_ipi_tlb_page_demap, va, ctx);
+	else
+		smp_tlb_flush(sun4u_ipi_tlb_page_demap, va, ctx);
+}
+
+void
+smp_tlb_flush_ctx(uint64_t ctx)
+{
+	(*sp_tlb_flush_ctx)(ctx);
+
+	if (CPU_ISSUN4V)
+		smp_tlb_flush(sun4v_ipi_tlb_context_demap, 0, ctx);
+	else
+		smp_tlb_flush(sun4u_ipi_tlb_context_demap, 0, ctx);
+}
+
+#else
 void
 sun4u_broadcast_ipi(void (*func)(void), u_int64_t arg0, u_int64_t arg1)
 {
@@ -244,6 +387,7 @@ smp_tlb_flush_ctx(uint64_t ctx)
 		sun4u_broadcast_ipi(sun4u_ipi_tlb_context_demap, ctx, 0);
 }
 
+#endif
 void
 cpu_unidle(struct cpu_info *ci)
 {

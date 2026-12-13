@@ -57,6 +57,9 @@ extern int prtactive;
 
 /* XXX */
 extern const struct vops nfs_vops;
+#ifdef UPC
+extern const struct vops nfs_page_vops;
+#endif
 
 /* filehandle to node lookup. */
 static __inline int
@@ -69,6 +72,25 @@ nfsnode_cmp(const struct nfsnode *a, const struct nfsnode *b)
 
 RBT_PROTOTYPE(nfs_nodetree, nfsnode, n_entry, nfsnode_cmp);
 RBT_GENERATE(nfs_nodetree, nfsnode, n_entry, nfsnode_cmp);
+
+#ifdef UPC
+/* Invalidate cached freshness before changing mount timeouts. */
+void
+nfs_attrcache_update_mount(struct nfsmount *nmp, int publish)
+{
+	struct nfsnode *np;
+
+	KERNEL_ASSERT_LOCKED();
+
+	RBT_FOREACH(np, nfs_nodetree, &nmp->nm_ntree) {
+		if (publish)
+			nfs_attrcache_setexpiry(NFSTOV(np));
+		else if (NFSTOV(np)->v_op->vop_pageio_mode == VNODE_PAGEIO_LOGICAL)
+			vn_attr_invalidate(NFSTOV(np));
+	}
+}
+#endif
+
 
 void
 nfs_ninit(struct nfsmount *nmp)
@@ -118,7 +140,11 @@ loop:
 	 * to see if this nfsnode has been added while we did not hold
 	 * the lock.
 	 */
-	error = getnewvnode(VT_NFS, mnt, &nfs_vops, &nvp);
+	error = getnewvnode(VT_NFS, mnt,
+#ifdef UPC
+	    nmp->nm_pagecache ? &nfs_page_vops :
+#endif
+	    &nfs_vops, &nvp);
 	/* note that we don't have this vnode set up completely yet */
 	if (error) {
 		*npp = NULL;
@@ -231,6 +257,13 @@ nfs_reclaim(void *v)
 	if (ap->a_vp->v_data == NULL)
 		panic("NULL v_data (no nfsnode set up?) in vnode %p",
 		    ap->a_vp);
+#endif
+#ifdef UPC
+	/* vclean releases VM state before the NFS node is freed. */
+	KASSERT(READ_ONCE(np->n_write_cookies) == 0);
+	KASSERT(np->n_attrfetches == 0);
+	KASSERT(np->n_unstable_pages == 0);
+	KASSERT(np->n_writerpcs == 0 && np->n_commitproc == NULL);
 #endif
 	nmp = VFSTONFS(vp->v_mount);
 	RBT_REMOVE(nfs_nodetree, &nmp->nm_ntree, np);

@@ -92,13 +92,13 @@
 
 int	elf_load_file(struct proc *, char *, struct exec_package *);
 int	elf_check_header(Elf_Ehdr *);
-int	elf_read_from(struct proc *, struct vnode *, u_long, void *, int);
+int	elf_read_from(struct proc *, struct vnode *, u_long, void *, int, int);
 void	elf_load_psection(struct exec_vmcmd_set *, struct vnode *,
 	    Elf_Phdr *, Elf_Addr *, Elf_Addr *, int *, int);
 int	elf_os_pt_note_name(Elf_Note *, int *);
 int	elf_os_pt_note(struct proc *, struct exec_package *, Elf_Ehdr *, int *);
 int	elf_read_pintable(struct proc *p, struct vnode *vp, Elf_Phdr *pp,
-	    u_int **pinp, int is_ldso, size_t len);
+	    u_int **pinp, int is_ldso, size_t len, int ioflag);
 
 /* round up and down to page boundaries. */
 #define ELF_ROUND(a, b)		(((a) + (b) - 1) & ~((b) - 1))
@@ -247,13 +247,13 @@ elf_load_psection(struct exec_vmcmd_set *vcset, struct vnode *vp,
  */
 int
 elf_read_from(struct proc *p, struct vnode *vp, u_long off, void *buf,
-    int size)
+    int size, int ioflag)
 {
 	int error;
 	size_t resid;
 
 	if ((error = vn_rdwr(UIO_READ, vp, buf, size, off, UIO_SYSSPACE,
-	    0, p->p_ucred, &resid, p)) != 0)
+	    ioflag, p->p_ucred, &resid, p)) != 0)
 		return error;
 	/*
 	 * See if we got all of it
@@ -283,7 +283,7 @@ elf_adjustpins(vaddr_t *basep, size_t *lenp, u_int *pins, int npins, u_int offse
 
 int
 elf_read_pintable(struct proc *p, struct vnode *vp, Elf_Phdr *pp,
-    u_int **pinp, int is_ldso, size_t len)
+    u_int **pinp, int is_ldso, size_t len, int ioflag)
 {
 	struct pinsyscalls {
 		u_int offset;
@@ -298,7 +298,7 @@ elf_read_pintable(struct proc *p, struct vnode *vp, Elf_Phdr *pp,
 	nsyscalls = pp->p_filesz / sizeof(*syscalls);
 	syscalls = malloc(pp->p_filesz, M_PINSYSCALL, M_WAITOK);
 	if (elf_read_from(p, vp, pp->p_offset, syscalls,
-	    pp->p_filesz) != 0)
+	    pp->p_filesz, ioflag) != 0)
 		goto bad;
 
 	/* Validate, and calculate pintable size */
@@ -340,7 +340,7 @@ bad:
 int
 elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 {
-	int error, i;
+	int error, i, textheld = 0;
 	struct nameidata nd;
 	Elf_Ehdr eh;
 	Elf_Phdr *ph = NULL, *syscall_ph = NULL;
@@ -358,8 +358,12 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 	int loop;
 	size_t randomizequota = ELF_RANDOMIZE_LIMIT;
 	vaddr_t text_start = -1, text_end = 0;
+#ifdef UPC
+	struct vn_io_guard guard = { 0 };
+#endif
 
-	NDINIT(&nd, LOOKUP, FOLLOW | LOCKLEAF, UIO_SYSSPACE, path, p);
+	NDINIT(&nd, LOOKUP, FOLLOW | LOCKLEAF | CN_MOUNTWAIT,
+	    UIO_SYSSPACE, path, p);
 	nd.ni_pledge = PLEDGE_RPATH;
 	nd.ni_unveil = UNVEIL_READ;
 	if ((error = namei(&nd)) != 0) {
@@ -370,6 +374,14 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 		error = EACCES;
 		goto bad;
 	}
+#ifdef UPC
+	/*
+	 * An exec reference protects the file from the initial state check
+	 * through the read.
+	 */
+	if ((error = vn_io_enter(vp, 1, &guard)) != 0)
+		goto bad;
+#endif
 	if ((error = VOP_GETATTR(vp, epp->ep_vap, p->p_ucred, p)) != 0)
 		goto bad;
 	if (vp->v_mount->mnt_flag & MNT_NOEXEC) {
@@ -378,7 +390,11 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 	}
 	if ((error = VOP_ACCESS(vp, VREAD, p->p_ucred, p)) != 0)
 		goto bad1;
-	if ((error = elf_read_from(p, nd.ni_vp, 0, &eh, sizeof(eh))) != 0)
+	if ((error = vn_exec_hold(vp)) != 0)
+		goto bad1;
+	textheld = 1;
+	if ((error = elf_read_from(p, nd.ni_vp, 0, &eh, sizeof(eh),
+	    IO_NODELOCKED)) != 0)
 		goto bad1;
 
 	if (elf_check_header(&eh) || eh.e_type != ET_DYN) {
@@ -393,7 +409,8 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 	ph = mallocarray(eh.e_phnum, sizeof(Elf_Phdr), M_TEMP, M_WAITOK);
 	phsize = eh.e_phnum * sizeof(Elf_Phdr);
 
-	if ((error = elf_read_from(p, nd.ni_vp, eh.e_phoff, ph, phsize)) != 0)
+	if ((error = elf_read_from(p, nd.ni_vp, eh.e_phoff, ph, phsize,
+	    IO_NODELOCKED)) != 0)
 		goto bad1;
 
 	for (i = 0; i < eh.e_phnum; i++) {
@@ -565,7 +582,7 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 		int npins;
 
 		npins = elf_read_pintable(p, nd.ni_vp, syscall_ph,
-		    &pins, 1, len);
+		    &pins, 1, len, IO_NODELOCKED);
 		if (npins) {
 			elf_adjustpins(&base, &len, pins, npins,
 			    text_start);
@@ -579,12 +596,15 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 		goto bad1;
 	}
 
-	vn_marktext(nd.ni_vp);
-
 bad1:
+	if (textheld)
+		vn_exec_rele(vp);
 	VOP_CLOSE(nd.ni_vp, FREAD, p->p_ucred, p);
 bad:
 	free(ph, M_TEMP, phsize);
+#ifdef UPC
+	vn_io_leave(&guard);
+#endif
 
 	vput(nd.ni_vp);
 	return (error);
@@ -618,16 +638,10 @@ exec_elf_makecmds(struct proc *p, struct exec_package *epp)
 		return (ENOEXEC);
 
 	/*
-	 * check if vnode is in open for writing, because we want to demand-
-	 * page out of it.  if it is, don't do it, for various reasons.
+	 * check_exec holds the executable-image reference before reading the
+	 * first header.
 	 */
-	if (epp->ep_vp->v_writecount != 0) {
-#ifdef DIAGNOSTIC
-		if (epp->ep_vp->v_flag & VTEXT)
-			panic("exec: a VTEXT vnode has writecount != 0");
-#endif
-		return (ETXTBSY);
-	}
+	KASSERT(epp->ep_vp->v_exec_refs != 0);
 	/*
 	 * Allocate space to hold all the program headers, and read them
 	 * from the file
@@ -636,7 +650,7 @@ exec_elf_makecmds(struct proc *p, struct exec_package *epp)
 	phsize = eh->e_phnum * sizeof(Elf_Phdr);
 
 	if ((error = elf_read_from(p, epp->ep_vp, eh->e_phoff, ph,
-	    phsize)) != 0)
+	    phsize, 0)) != 0)
 		goto bad;
 
 	epp->ep_tsize = ELF_NO_ADDR;
@@ -653,7 +667,7 @@ exec_elf_makecmds(struct proc *p, struct exec_package *epp)
 				goto bad;
 			interp = pool_get(&namei_pool, PR_WAITOK);
 			if ((error = elf_read_from(p, epp->ep_vp,
-			    pp->p_offset, interp, pp->p_filesz)) != 0) {
+			    pp->p_offset, interp, pp->p_filesz, 0)) != 0) {
 				goto bad;
 			}
 			if (interp[pp->p_filesz - 1] != '\0')
@@ -861,7 +875,7 @@ exec_elf_makecmds(struct proc *p, struct exec_package *epp)
 		int npins;
 
 		npins = elf_read_pintable(p, epp->ep_vp, syscall_ph,
-		    &pins, 0, len);
+		    &pins, 0, len, 0);
 		if (npins) {
 			elf_adjustpins(&base, &len, pins, npins,
 			    epp->ep_taddr - exe_base);
@@ -897,7 +911,6 @@ exec_elf_makecmds(struct proc *p, struct exec_package *epp)
 	epp->ep_interpaddr = exe_base;
 
 	free(ph, M_TEMP, phsize);
-	vn_marktext(epp->ep_vp);
 	return (exec_setup_stack(p, epp));
 
 bad:
@@ -1067,7 +1080,7 @@ elf_os_pt_note(struct proc *p, struct exec_package *epp, Elf_Ehdr *eh, int *name
 	hph = mallocarray(eh->e_phnum, sizeof(Elf_Phdr), M_TEMP, M_WAITOK);
 	phsize = eh->e_phnum * sizeof(Elf_Phdr);
 	if ((error = elf_read_from(p, epp->ep_vp, eh->e_phoff,
-	    hph, phsize)) != 0)
+	    hph, phsize, 0)) != 0)
 		goto out1;
 
 	for (ph = hph;  ph < &hph[eh->e_phnum]; ph++) {
@@ -1091,7 +1104,7 @@ elf_os_pt_note(struct proc *p, struct exec_package *epp, Elf_Ehdr *eh, int *name
 			np = malloc(ph->p_filesz, M_TEMP, M_WAITOK);
 		pfilesz = ph->p_filesz;
 		if ((error = elf_read_from(p, epp->ep_vp, ph->p_offset,
-		    np, ph->p_filesz)) != 0)
+		    np, ph->p_filesz, 0)) != 0)
 			goto out2;
 
 		for (offset = 0; offset < ph->p_filesz; offset += total) {

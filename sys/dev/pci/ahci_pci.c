@@ -19,6 +19,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/device.h>
 #include <sys/queue.h>
@@ -28,6 +29,9 @@
 
 #include <dev/pci/pcireg.h>
 #include <dev/pci/pcivar.h>
+#ifdef MPSTORAGE
+#include <sys/bus_dma.h>
+#endif
 #include <dev/pci/pcidevs.h>
 
 #include <dev/ic/ahcireg.h>
@@ -368,12 +372,22 @@ ahci_pci_attach(struct device *parent, struct device *self, void *aux)
 
 	if (ahci_attach(sc) != 0) {
 		/* error printed by ahci_attach */
+#ifdef MPSTORAGE
+		if (sc->sc_dma_unsafe)
+			/*
+			 * retain the MMIO mapping and interrupt cookie until
+			 * DMA stops
+			 */
+			return;
+#endif
 		goto unmap;
 	}
 
 	return;
 
 unmap:
+	if (sc->sc_ih != NULL)
+		ahci_unmap_intr(psc);
 	ahci_unmap_regs(psc);
 	return;
 }
@@ -384,7 +398,11 @@ ahci_pci_detach(struct device *self, int flags)
 	struct ahci_pci_softc		*psc = (struct ahci_pci_softc *)self;
 	struct ahci_softc		*sc = &psc->psc_ahci;
 
-	ahci_detach(sc, flags);
+	int error;
+
+	error = ahci_detach(sc, flags);
+	if (error != 0)
+		return (error);
 
 	ahci_unmap_intr(psc);
 	ahci_unmap_regs(psc);
@@ -422,8 +440,32 @@ ahci_map_intr(struct ahci_pci_softc *psc, struct pci_attach_args *pa,
     pci_intr_handle_t ih)
 {
 	struct ahci_softc		*sc = &psc->psc_ahci;
-	sc->sc_ih = pci_intr_establish(psc->psc_pc, ih, IPL_BIO,
-	    ahci_intr, sc, DEVNAME(sc));
+#ifdef MPSTORAGE
+	int flags = 0;
+
+	if (!ISSET(sc->sc_dev.dv_cfdata->cf_flags, AHCI_NOMPSAFE) &&
+	    pci_intr_mpsafe(psc->psc_pc, ih)) {
+		if (!bus_dmatag_mpsafe(sc->sc_dmat, 0) &&
+		    bus_dmatag_mpsafe(sc->sc_dmat, BUS_DMA_64BIT) &&
+		    (bus_space_read_4(sc->sc_iot, sc->sc_ioh, AHCI_REG_CAP) &
+		    AHCI_REG_CAP_S64A))
+			flags = BUS_DMA_64BIT;
+		if (bus_dmatag_mpsafe(sc->sc_dmat, flags) &&
+		    bus_dmatag_nobounce(sc->sc_dmat, flags) &&
+		    ahci_mpsafe_init(sc) == 0) {
+			sc->sc_ih = pci_intr_establish(psc->psc_pc, ih,
+			    IPL_BIO | IPL_MPSAFE | IPL_STORAGE, ahci_intr, sc,
+			    DEVNAME(sc));
+			if (sc->sc_ih == NULL)
+				ahci_mpsafe_fini(sc);
+			else
+				sc->sc_dma_flags = flags;
+		}
+	}
+#endif
+	if (sc->sc_ih == NULL)
+		sc->sc_ih = pci_intr_establish(psc->psc_pc, ih, IPL_BIO,
+		    ahci_intr, sc, DEVNAME(sc));
 	if (sc->sc_ih == NULL) {
 		printf("%s: unable to map interrupt\n", DEVNAME(sc));
 		return (1);
@@ -436,7 +478,18 @@ void
 ahci_unmap_intr(struct ahci_pci_softc *psc)
 {
 	struct ahci_softc		*sc = &psc->psc_ahci;
-	pci_intr_disestablish(psc->psc_pc, sc->sc_ih);
+	if (sc->sc_ih != NULL) {
+#ifdef MPSTORAGE
+		ahci_mpsafe_intr_stop(sc);
+#endif
+		intr_barrier(sc->sc_ih);
+		pci_intr_disestablish(psc->psc_pc, sc->sc_ih);
+		sc->sc_ih = NULL;
+	}
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		ahci_mpsafe_fini(sc);
+#endif
 }
 
 int

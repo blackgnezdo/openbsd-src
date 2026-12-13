@@ -107,6 +107,9 @@ umass_scsi_attach(struct umass_softc *sc)
 	}
 
 	scsi_iopool_init(&scbus->sc_iopool, scbus, umass_io_get, umass_io_put);
+#ifdef UPC
+	SET(scbus->sc_iopool.flags, SCSI_IOPOOL_WB_OPENINGS);
+#endif
 
 	saa.saa_adapter_buswidth = 2;
 	saa.saa_adapter = &umass_scsi_switch;
@@ -134,8 +137,12 @@ umass_scsi_detach(struct umass_softc *sc, int flags)
 	int rv = 0;
 
 	if (scbus != NULL) {
-		if (scbus->sc_child != NULL)
+		if (scbus->sc_child != NULL) {
 			rv = config_detach(scbus->sc_child, flags);
+			if (rv != 0)
+				return (rv);
+		}
+		scsi_iopool_destroy(&scbus->sc_iopool);
 		free(scbus, M_USBDEV, sizeof(*scbus));
 		sc->bus = NULL;
 	}

@@ -21,6 +21,7 @@
 #include "xcall.h"
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/proc.h>
 #include <sys/malloc.h>
@@ -2085,6 +2086,9 @@ cpu_halt(void)
 	u_long psw;
 	int32_t status;
 
+#ifdef __HAVE_CPU_DUMP_PARK
+	cpu_dump_park_check();
+#endif
 	KERNEL_ASSERT_UNLOCKED();
 	SCHED_ASSERT_UNLOCKED();
 

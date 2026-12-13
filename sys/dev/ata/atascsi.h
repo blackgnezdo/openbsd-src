@@ -21,6 +21,7 @@
 #ifndef _DEV_ATA_ATASCSI_H_
 #define _DEV_ATA_ATASCSI_H_
 
+#include <sys/mpstorage.h>
 #include <sys/task.h>
 
 struct atascsi;
@@ -314,6 +315,10 @@ struct ata_log_page_10h {
  * ATA interface
  */
 
+/*
+ * Locks used to protect struct members in struct ata_xfer:
+ *	x	exclusive access to this transfer
+ */
 struct ata_xfer {
 	struct ata_fis_h2d	*fis;
 	struct ata_fis_d2h	rfis;
@@ -322,6 +327,11 @@ struct ata_xfer {
 
 	void			*data;
 	size_t			datalen;
+#ifdef UPC
+	struct vm_page *const *data_pages;	/* [x] */
+	size_t			data_offset;	/* [x] */
+	int			data_npages;	/* [x] */
+#endif
 	size_t			resid;
 
 	void			(*complete)(struct ata_xfer *);
@@ -339,6 +349,12 @@ struct ata_xfer {
 #define ATA_F_NCQ			(1<<6)
 #define ATA_F_DONE			(1<<7)
 #define ATA_F_GET_RFIS			(1<<8)
+#ifdef MPSTORAGE
+#define ATA_F_MPSAFE			(1<<9)	/* immutable NCQ data command */
+#endif
+#ifdef UPC
+#define ATA_F_UNMAPPED			(1<<10)
+#endif
 #define ATA_FMT_FLAGS			"\020" "\011GET_RFIS" "\010DONE" \
 					"\007NCQ" "\006PACKET" "\005PIO" \
 					"\004POLL" "\003NOWAIT" "\002WRITE" \
@@ -363,12 +379,26 @@ struct ata_xfer {
  * atascsi
  */
 
+/*
+ * Locks used to protect struct members in struct atascsi_methods:
+ *	I	immutable after initialization
+ */
 struct atascsi_methods {
 	int			(*ata_probe)(void *, int, int);
 	void			(*ata_free)(void *, int, int);
 	struct ata_xfer *	(*ata_get_xfer)(void *, int);
 	void			(*ata_put_xfer)(struct ata_xfer *);
 	void			(*ata_cmd)(struct ata_xfer *);
+#ifdef MPSTORAGE
+	/* Optional direct-disk NCQ and independent stopped-CPU dump backend. */
+	int			(*ata_mpsafe)(void *, int,
+			    const struct ata_identify *);
+	int			(*ata_dump)(void *, int, uint64_t, caddr_t,
+			    size_t, uint32_t);
+#endif
+#ifdef UPC
+	int			(*ata_unmapped)(void *, int);	/* [I] */
+#endif
 };
 
 struct atascsi_attach_args {
@@ -392,6 +422,11 @@ struct atascsi_attach_args {
 
 struct atascsi	*atascsi_attach(struct device *, struct atascsi_attach_args *);
 int		atascsi_detach(struct atascsi *, int);
+#ifdef MPSTORAGE
+void		atascsi_port_pause(struct atascsi *, int);
+void		atascsi_port_resume(struct atascsi *, int);
+int		atascsi_port_change(struct atascsi *, int, int);
+#endif
 
 void		ata_complete(struct ata_xfer *);
 

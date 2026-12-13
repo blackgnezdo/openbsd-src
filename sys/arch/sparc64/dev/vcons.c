@@ -20,6 +20,7 @@
 #include <sys/device.h>
 #include <sys/proc.h>
 #include <sys/systm.h>
+#include <sys/timeout.h>
 #include <sys/tty.h>
 
 #ifdef DDB
@@ -42,6 +43,7 @@ struct vcons_softc {
 	uint64_t	sc_sysino;
 	struct tty	*sc_tty;
 	void		*sc_si;
+	struct timeout	sc_poll;
 };
 
 int	vcons_match(struct device *, void *, void *);
@@ -88,22 +90,27 @@ vcons_attach(struct device *parent, struct device *self, void *aux)
 	if (sc->sc_si == NULL)
 		panic(": can't establish soft interrupt");
 
-	if (vbus_intr_map(va->va_node, va->va_intr[0], &sc->sc_sysino))
-		printf(": can't map interrupt\n");
-	printf(": ivec 0x%llx", sc->sc_sysino);
-
-	sc->sc_bustag = va->va_bustag;
-	sc->sc_ih = bus_intr_establish(sc->sc_bustag, sc->sc_sysino, IPL_TTY,
-	    BUS_INTR_ESTABLISH_MPSAFE, vcons_intr, sc, sc->sc_dv.dv_xname);
-	if (sc->sc_ih == NULL) {
-		printf(", can't establish interrupt\n");
-		return;
-	}
-
 	node = OF_instance_to_package(OF_stdin());
 	vcons_is_input = (va->va_node == node);
 	node = OF_instance_to_package(OF_stdout());
 	vcons_is_output = (va->va_node == node);
+
+	sc->sc_bustag = va->va_bustag;
+	if (va->va_nintr > 0 && vbus_intr_map(va->va_node, va->va_intr[0],
+	    &sc->sc_sysino) == 0) {
+		printf(": ivec 0x%llx", sc->sc_sysino);
+		sc->sc_ih = bus_intr_establish(sc->sc_bustag, sc->sc_sysino,
+		    IPL_TTY, BUS_INTR_ESTABLISH_MPSAFE, vcons_intr, sc,
+		    sc->sc_dv.dv_xname);
+	}
+	if (sc->sc_ih == NULL) {
+		if (!vcons_is_input && !vcons_is_output) {
+			printf(": can't establish interrupt\n");
+			return;
+		}
+		timeout_set(&sc->sc_poll, softintr_schedule, sc->sc_si);
+		printf(": polling");
+	}
 
 	if (vcons_is_input || vcons_is_output) {
 		if (vcons_is_input) {
@@ -181,7 +188,8 @@ vconsopen(dev_t dev, int flag, int mode, struct proc *p)
 	if (unit >= vcons_cd.cd_ndevs)
 		return (ENXIO);
 	sc = vcons_cd.cd_devs[unit];
-	if (sc == NULL)
+	if (sc == NULL || (sc->sc_ih == NULL &&
+	    !timeout_initialized(&sc->sc_poll)))
 		return (ENXIO);
 
 	if (sc->sc_tty)
@@ -205,8 +213,13 @@ vconsopen(dev_t dev, int flag, int mode, struct proc *p)
 	tp->t_state |= TS_CARR_ON;
 
 	err = (*linesw[tp->t_line].l_open)(dev, tp, p);
-	if (err == 0)
-		vbus_intr_setenabled(sc->sc_bustag, sc->sc_sysino, INTR_ENABLED);
+	if (err == 0) {
+		if (sc->sc_ih != NULL)
+			vbus_intr_setenabled(sc->sc_bustag, sc->sc_sysino,
+			    INTR_ENABLED);
+		else
+			timeout_add(&sc->sc_poll, 1);
+	}
 
 	return err;
 }
@@ -224,7 +237,10 @@ vconsclose(dev_t dev, int flag, int mode, struct proc *p)
 	if (sc == NULL)
 		return (ENXIO);
 
-	vbus_intr_setenabled(sc->sc_bustag, sc->sc_sysino, INTR_DISABLED);
+	if (sc->sc_ih != NULL)
+		vbus_intr_setenabled(sc->sc_bustag, sc->sc_sysino, INTR_DISABLED);
+	else
+		timeout_del(&sc->sc_poll);
 
 	tp = sc->sc_tty;
 	(*linesw[tp->t_line].l_close)(tp, flag, p);
@@ -353,10 +369,15 @@ vcons_softintr(void *arg)
 	struct tty *tp = sc->sc_tty;
 	int c;
 
+	if (sc->sc_ih == NULL && (tp->t_state & TS_ISOPEN) == 0)
+		return;
 	while (vcons_cnlookc(tp->t_dev, &c)) {
 		if (tp->t_state & TS_ISOPEN)
 			(*linesw[tp->t_line].l_rint)(c, tp);
 	}
 
-	vbus_intr_setstate(sc->sc_bustag, sc->sc_sysino, INTR_IDLE);
+	if (sc->sc_ih != NULL)
+		vbus_intr_setstate(sc->sc_bustag, sc->sc_sysino, INTR_IDLE);
+	else if (tp->t_state & TS_ISOPEN)
+		timeout_add(&sc->sc_poll, 1);
 }

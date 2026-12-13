@@ -113,10 +113,10 @@ char *cpustatenames[] = {
 int *cpu_online;
 
 /* these are for detailing the memory statistics */
-int memory_stats[10];
+int memory_stats[11];
 char *memorynames[] = {
 	"Real: ", "K/", "K act/tot ", "Free: ", "K ",
-	"Cache: ", "K ",
+	"Cache: ", "k/", "k ",
 	"Swap: ", "K/", "K",
 	NULL
 };
@@ -255,7 +255,7 @@ get_system_info(struct system_info *si)
 	static int uvmexp_mib[] = {CTL_VM, VM_UVMEXP};
 	static int bcstats_mib[] = {CTL_VFS, VFS_GENERIC, VFS_BCACHESTAT};
 	struct loadavg sysload;
-	struct uvmexp uvmexp;
+	struct uvmexp uvmexp = { 0 };
 	struct bcachestats bcstats;
 	double *infoloadp;
 	size_t size;
@@ -302,11 +302,11 @@ get_system_info(struct system_info *si)
 	memory_stats[4] = pagetok(uvmexp.free);
 	memory_stats[5] = -1;
 	memory_stats[6] = pagetok(bcstats.numbufpages);
-	memory_stats[7] = -1;
-
-	if (!swapmode(&memory_stats[8], &memory_stats[9])) {
-		memory_stats[8] = 0;
+	memory_stats[7] = pagetok(uvmexp.filepages);
+	memory_stats[8] = -1;
+	if (!swapmode(&memory_stats[9], &memory_stats[10])) {
 		memory_stats[9] = 0;
+		memory_stats[10] = 0;
 	}
 
 	/* set arrays and strings */

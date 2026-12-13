@@ -190,6 +190,16 @@ stfpcie_match(struct device *parent, void *match, void *aux)
 	return OF_is_compatible(faa->fa_node, "starfive,jh7110-pcie");
 }
 
+#ifdef MPSTORAGE_IO
+static int
+stfpcie_check_irq(void *cookie, int *spec)
+{
+	struct stfpcie_softc *sc = cookie;
+
+	return spec[0] >= 1 && spec[0] <= nitems(sc->sc_intx);
+}
+#endif
+
 int	stfpcie_intr(void *);
 void	*stfpcie_intx_intr_establish(void *, int *, int,
  	    struct cpu_info *, int (*)(void *), void *, char *);
@@ -478,6 +488,9 @@ stfpcie_attach(struct device *parent, struct device *self, void *aux)
 	/* INTx handling. */
 	node = OF_getnodebyname(sc->sc_node, "interrupt-controller");
 	if (node) {
+#ifdef MPSTORAGE_IO
+		struct machine_intr_handle *ih = sc->sc_ih;
+#endif
 		int pin;
 
 		for (pin = 0; pin < nitems(sc->sc_intx); pin++)
@@ -487,6 +500,11 @@ stfpcie_attach(struct device *parent, struct device *self, void *aux)
 		sc->sc_ic.ic_establish = stfpcie_intx_intr_establish;
 		sc->sc_ic.ic_disestablish = stfpcie_intx_intr_disestablish;
 		sc->sc_ic.ic_barrier = stfpcie_intx_intr_barrier;
+#ifdef MPSTORAGE_IO
+		if (ih->ih_ic->ic_check_irq && ih->ih_ic->ic_barrier &&
+		    ih->ih_ic->ic_cells == 1)
+			sc->sc_ic.ic_check_irq = stfpcie_check_irq;
+#endif
 		fdt_intr_register(&sc->sc_ic);
 	}
 
@@ -548,6 +566,9 @@ stfpcie_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_pc.pc_conf_write = stfpcie_conf_write;
 	sc->sc_pc.pc_probe_device_hook = stfpcie_probe_device_hook;
 
+#ifdef MPSTORAGE_IO
+	sc->sc_pc.pc_intr_node = sc->sc_node;
+#endif
 	sc->sc_pc.pc_intr_v = sc;
 	sc->sc_pc.pc_intr_map = stfpcie_intr_map;
 	sc->sc_pc.pc_intr_map_msi = _pci_intr_map_msi;
@@ -581,6 +602,8 @@ stfpcie_intx_intr_establish(void *cookie, int *cell, int level,
 {
 	struct stfpcie_softc *sc = (struct stfpcie_softc *)cookie;
 	struct stfpcie_intx *si;
+	struct cpu_info *old;
+	u_long sie;
 	int pin = cell[0] - 1;
 	uint32_t mask;
 
@@ -589,12 +612,6 @@ stfpcie_intx_intr_establish(void *cookie, int *cell, int level,
 
 	if (pin < 0 || pin >= nitems(sc->sc_intx))
 		return NULL;
-
-	/* Mask the interrupt. */
-	mask = HREAD4(sc, IMASK_LOCAL);
-	mask &= ~(IMASK_INT_INTA << pin);
-	HWRITE4(sc, IMASK_LOCAL, mask);
-	intr_barrier(sc->sc_ih);
 
 	si = malloc(sizeof(*si), M_DEVBUF, M_WAITOK | M_ZERO);
 	si->si_func = func;
@@ -606,12 +623,17 @@ stfpcie_intx_intr_establish(void *cookie, int *cell, int level,
 	if (name != NULL)
 		evcount_attach(&si->si_count, name, &si->si_pin);
 	si->si_sc = sc;
+
+	old = riscv_intr_peg(&cpu_info_primary);
+	sie = intr_disable();
 	TAILQ_INSERT_TAIL(&sc->sc_intx[pin], si, si_next);
 
 	/* Unmask the interrupt. */
 	mask = HREAD4(sc, IMASK_LOCAL);
 	mask |= (IMASK_INT_INTA << pin);
 	HWRITE4(sc, IMASK_LOCAL, mask);
+	intr_restore(sie);
+	riscv_intr_unpeg(old);
 
 	return si;
 }
@@ -621,26 +643,24 @@ stfpcie_intx_intr_disestablish(void *cookie)
 {
 	struct stfpcie_intx *si = cookie;
 	struct stfpcie_softc *sc = si->si_sc;
+	struct cpu_info *old;
 	uint32_t mask;
+	u_long sie;
 
-	/* Mask the interrupt. */
-	mask = HREAD4(sc, IMASK_LOCAL);
-	mask &= ~(IMASK_INT_INTA << si->si_pin);
-	HWRITE4(sc, IMASK_LOCAL, mask);
-	intr_barrier(sc->sc_ih);
+	old = riscv_intr_peg(&cpu_info_primary);
+	sie = intr_disable();
+	TAILQ_REMOVE(&sc->sc_intx[si->si_pin], si, si_next);
+
+	if (TAILQ_EMPTY(&sc->sc_intx[si->si_pin])) {
+		mask = HREAD4(sc, IMASK_LOCAL);
+		mask &= ~(IMASK_INT_INTA << si->si_pin);
+		HWRITE4(sc, IMASK_LOCAL, mask);
+	}
+	intr_restore(sie);
+	riscv_intr_unpeg(old);
 
 	if (si->si_name)
 		evcount_detach(&si->si_count);
-
-	TAILQ_REMOVE(&sc->sc_intx[si->si_pin], si, si_next);
-
-	if (!TAILQ_EMPTY(&sc->sc_intx[si->si_pin])) {
-		/* Unmask the interrupt. */
-		mask = HREAD4(sc, IMASK_LOCAL);
-		mask |= (IMASK_INT_INTA << si->si_pin);
-		HWRITE4(sc, IMASK_LOCAL, mask);
-	}
-
 	free(si, M_DEVBUF, sizeof(*si));
 }
 

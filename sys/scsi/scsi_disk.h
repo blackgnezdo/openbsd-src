@@ -168,6 +168,7 @@ struct scsi_rw_10 {
 	u_int8_t opcode;
 	u_int8_t byte2;
 #define	SRWB_RELADDR	0x01
+#define	SRWB_FUA	0x08
 	u_int8_t addr[4];
 	u_int8_t reserved;
 	u_int8_t length[2];

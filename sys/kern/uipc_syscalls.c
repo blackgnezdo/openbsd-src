@@ -1531,6 +1531,9 @@ sys_ypconnect(struct proc *p, void *v, register_t *retval)
 	char *name;
 	struct mbuf *nam = NULL;
 	int error, fd = -1;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	struct ypbinding {
 		u_short ypbind_port;
 		int status;
@@ -1557,13 +1560,18 @@ sys_ypconnect(struct proc *p, void *v, register_t *retval)
 	KERNEL_LOCK();
 	name = pool_get(&namei_pool, PR_WAITOK);
 	snprintf(name, MAXPATHLEN, "/var/yp/binding/%s.2", domainname);
-	NDINIT(&nid, 0, NOFOLLOW|LOCKLEAF|KERNELPATH, UIO_SYSSPACE, name, p);
+	NDINIT(&nid, LOOKUP, NOFOLLOW | LOCKLEAF | KERNELPATH | CN_MOUNTWAIT,
+	    UIO_SYSSPACE, name, p);
 	nid.ni_pledge = PLEDGE_RPATH;
 
 	error = namei(&nid);
 	pool_put(&namei_pool, name);
 	if (error)
 		goto out;
+#ifdef UPC
+	if ((error = vn_io_enter(nid.ni_vp, 1, &ioguard)) != 0)
+		goto verror;
+#endif
 	error = VOP_GETATTR(nid.ni_vp, &va, p->p_ucred, p);
 	if (error)
 		goto verror;
@@ -1600,14 +1608,22 @@ sys_ypconnect(struct proc *p, void *v, register_t *retval)
 	uio.uio_procp = p;
 
 	error = VOP_READ(nid.ni_vp, &uio, 0, p->p_ucred);
+	if (error == 0 && uio.uio_resid != 0)
+		error = EIO;
 	if (error) {
 verror:
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 		if (nid.ni_vp)
 			vput(nid.ni_vp);
 out:
 		KERNEL_UNLOCK();
 		return (error);
 	}
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
 	vput(nid.ni_vp);
 	KERNEL_UNLOCK();
 

@@ -26,6 +26,11 @@
 
 #include <machine/pte.h>
 
+/* Retained frames are read through CPU-private wired hash slots. */
+#define __HAVE_PMAP_MPSAFE_FRAME_CLAIM
+/* Busy, unwired, unmapped destinations use the same private slots. */
+#define __HAVE_PMAP_MPSAFE_IO_COPY
+
 /* V->P mapping data */
 #define VP_IDX1_CNT	256
 #define VP_IDX1_MASK	(VP_IDX1_CNT - 1)
@@ -71,6 +76,7 @@ extern struct pmap kernel_pmap_store;
 
 void	pmap_bootstrap(void);
 void	pmap_bootstrap_cpu(void);
+int	pmap_extract_wired(vaddr_t, paddr_t *);
 
 int	pmap_slbd_fault(pmap_t, vaddr_t);
 int	pmap_slbd_enter(pmap_t, vaddr_t);

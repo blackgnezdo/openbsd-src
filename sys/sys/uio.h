@@ -72,6 +72,9 @@ struct uio {
 	enum	uio_seg uio_segflg; /* see above */
 	enum	uio_rw uio_rw;	/* see above */
 	struct	proc *uio_procp;/* associated thread or NULL */
+	/* t: private to the thread performing this I/O. */
+	int	uio_wb_error;	/* [t] returned error was recorded */
+	size_t	uio_wb_done;	/* [t] bytes submitted successfully */
 };
 
 /*

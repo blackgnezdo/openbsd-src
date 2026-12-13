@@ -516,6 +516,28 @@ dosum(void)
 	(void)printf("%11u pages in per-cpu caches\n",
 		     uvmexp.percpucaches);
 
+	(void)printf("%11u resident file cache pages\n", uvmexp.filepages);
+	(void)printf("%11u file pages charged to dirty budget\n",
+	    uvmexp.filedirtypages);
+	(void)printf("%11u file pages in writeback\n", uvmexp.filewriteback);
+	(void)printf("%11u file writeback errors\n", uvmexp.filewberrors);
+	(void)printf("%11u waits for file dirty budget\n",
+	    uvmexp.filebudgetwaits);
+	(void)printf("%11u clean file pages reclaimed\n", uvmexp.filereclaimed);
+	(void)printf("%11u resident anonymous pages\n", uvmexp.anonpages);
+	(void)printf("%11u resident executable file pages\n",
+	    uvmexp.vtextpages);
+	(void)printf("%11u resident other file pages\n", uvmexp.vnodepages);
+	(void)printf("%11llu file pages read back within 30 seconds\n",
+	    (unsigned long long)uvmexp.filerefaults);
+	(void)printf("%11llu file pages entered in eviction history\n",
+	    (unsigned long long)uvmexp.fileevictions);
+	(void)printf("%11llu bytes in file eviction history\n",
+	    (unsigned long long)uvmexp.refaulthistbytes);
+	(void)printf("%11u file eviction history slots\n", uvmexp.refaultslots);
+	(void)printf("%11u anonymous reclaim preference active\n",
+	    uvmexp.refaultbias);
+
 	/* per-cpu cache */
 	(void)printf("%11u per-cpu cache hits\n", uvmexp.pcphit);
 	(void)printf("%11u per-cpu cache misses\n", uvmexp.pcpmiss);

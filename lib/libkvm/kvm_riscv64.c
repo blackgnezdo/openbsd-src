@@ -53,6 +53,7 @@
 #include <sys/types.h>
 #include <sys/kcore.h>
 
+#include <stdint.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <nlist.h>
@@ -64,66 +65,132 @@
 
 #include <machine/kcore.h>
 
+#include <machine/pte.h>
+
+#include "kvm_dump_ram.h"
+
+/* Earlier headers described only the kernel's static mapping. */
+struct riscv64_kcore_v0 {
+	uint64_t base, offset, size, unused[13];
+	phys_ram_seg_t ram[8];
+};
+
+static int
+legacy_header(kvm_t *kd)
+{
+	const struct riscv64_kcore_v0 *old = kd->cpu_data;
+
+	return kd->cpu_dsize >= sizeof(*old) &&
+	    ((const cpu_kcore_hdr_t *)kd->cpu_data)->magic !=
+	    RISCV64_KCORE_MAGIC;
+}
+
+static unsigned int
+legacy_segments(const struct riscv64_kcore_v0 *old)
+{
+	unsigned int n = 0;
+
+	while (n < 8 && old->ram[n].size != 0)
+		n++;
+	return n;
+}
+
 void
 _kvm_freevtop(kvm_t *kd)
 {
-	free(kd->vmst);
-	kd->vmst = NULL;
 }
 
 int
 _kvm_initvtop(kvm_t *kd)
 {
-	return (0);
-}
+	const cpu_kcore_hdr_t *hdr = kd->cpu_data;
 
-/*
- * Translate a kernel virtual address to a physical address by walking
- * the kernels page table.
- */
+	if (hdr != NULL && legacy_header(kd)) {
+		const struct riscv64_kcore_v0 *old = kd->cpu_data;
 
-int
-_kvm_kvatop(kvm_t *kd, u_long va, paddr_t *pa)
-{
-	cpu_kcore_hdr_t *cpup = kd->cpu_data;
-
-	if (ISALIVE(kd)) {
-		_kvm_err(kd, 0, "vatop called in live kernel!");
-		return (0);
+		if (old->size && old->base <= UINT64_MAX - old->offset &&
+		    kvm_ram_valid(old->ram, legacy_segments(old), kd->dump_off))
+			return 0;
 	}
 
-	/*
-	 * This relies upon the kernel text and data being contiguous
-	 * in the first memory segment.
-	 * Other virtual addresses are not reachable yet.
-	 */
-
-	if (va >= cpup->kernelbase + cpup->kerneloffs &&
-	    va < cpup->kernelbase + cpup->kerneloffs + cpup->staticsize) {
-		*pa = (va - cpup->kernelbase) +
-		    (paddr_t)cpup->ram_segs[0].start;
-		return (int)(kd->nbpg - (va & (kd->nbpg - 1)));
-	}
-
-	_kvm_err(kd, 0, "kvm_vatop: va %lx unreachable", va);
-	return (0);
+	if (hdr != NULL && kd->cpu_dsize >= sizeof(*hdr) &&
+	    hdr->magic == RISCV64_KCORE_MAGIC &&
+	    hdr->version == RISCV64_KCORE_VERSION &&
+	    hdr->satp >> 60 == 8 &&
+	    hdr->nmemsegs <= (kd->cpu_dsize - sizeof(*hdr)) /
+	    sizeof(phys_ram_seg_t) &&
+	    kvm_ram_valid((const phys_ram_seg_t *)(hdr + 1), hdr->nmemsegs,
+	    kd->dump_off))
+		return 0;
+	_kvm_err(kd, 0, "invalid CPU dump header");
+	return -1;
 }
 
 off_t
 _kvm_pa2off(kvm_t *kd, paddr_t pa)
 {
-	cpu_kcore_hdr_t *cpup = kd->cpu_data;
-	phys_ram_seg_t *mp = cpup->ram_segs;
-	off_t off = 0;
-	int block;
+	const cpu_kcore_hdr_t *hdr = kd->cpu_data;
 
-	for (block = 0; block < NPHYS_RAM_SEGS; block++, mp++) {
-		if (pa >= mp->start && pa < mp->start + mp->size)
-			return (kd->dump_off + off +
-			    (off_t)(pa - (paddr_t)mp->start));
-		off += (off_t)mp->size;
+	if (legacy_header(kd)) {
+		const struct riscv64_kcore_v0 *old = kd->cpu_data;
+
+		return kvm_ram_offset(kd, old->ram, legacy_segments(old), pa);
 	}
 
-	_kvm_err(kd, 0, "not a physical address: %lx", pa);
-	return (-1);
+	return kvm_ram_offset(kd, (const phys_ram_seg_t *)(hdr + 1),
+	    hdr->nmemsegs, pa);
+}
+
+int
+_kvm_kvatop(kvm_t *kd, u_long va, paddr_t *pa)
+{
+	const cpu_kcore_hdr_t *hdr = kd->cpu_data;
+	const uint64_t ppn_mask = (1ULL << 44) - 1;
+	uint64_t pte, table, address, mask;
+	off_t off;
+	int shift;
+
+	if (ISALIVE(kd) || hdr == NULL)
+		goto bad;
+	if (legacy_header(kd)) {
+		const struct riscv64_kcore_v0 *old = kd->cpu_data;
+
+		if (va < old->base + old->offset ||
+		    va - (old->base + old->offset) >= old->size ||
+		    va - old->base > UINT64_MAX - old->ram[0].start)
+			goto bad;
+		*pa = va - old->base + old->ram[0].start;
+		return 4096 - (va & 4095);
+	}
+	if ((int64_t)va >> 38 != 0 && (int64_t)va >> 38 != -1)
+		goto bad;
+
+	table = (hdr->satp & ppn_mask) << 12;
+	for (shift = L1_SHIFT; shift >= L3_SHIFT; shift -= Ln_ENTRIES_SHIFT) {
+		off = _kvm_pa2off(kd,
+		    table + ((va >> shift) & Ln_ADDR_MASK) * 8);
+		if (off == -1 || _kvm_pread(kd, kd->pmfd, &pte, sizeof(pte),
+		    off) != sizeof(pte) || !(pte & PTE_V) ||
+		    ((pte & (PTE_W | PTE_R)) == PTE_W))
+			goto bad;
+		address = ((pte >> PTE_PPN0_S) & ppn_mask) << 12;
+		if (pte & (PTE_R | PTE_X)) {
+			mask = (1ULL << shift) - 1;
+			if (address & mask)
+				goto bad;
+			address |= va & mask;
+			if (hdr->uncached_end &&
+			    address >= hdr->uncached_start &&
+			    address <= hdr->uncached_end)
+				address = hdr->cached_start +
+				    (address - hdr->uncached_start);
+			*pa = address;
+			return 4096 - (va & 4095);
+		}
+		table = address;
+	}
+
+bad:
+	_kvm_err(kd, 0, "kernel address %lx outside dump", va);
+	return 0;
 }

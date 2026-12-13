@@ -68,6 +68,8 @@ void	ext2fs_inode_free(struct inode *, ufsino_t, mode_t);
 /* ext2fs_balloc.c */
 int	ext2fs_buf_alloc(struct inode *, u_int32_t, int, struct ucred *,
 	    struct buf **, int);
+int	ext2fs_buf_alloc_report(struct inode *, u_int32_t, int, struct ucred *,
+	    struct buf **, int, int *);
 
 /* ext2fs_bmap.c */
 int	ext2fs_bmap(void *);

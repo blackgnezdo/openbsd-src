@@ -747,7 +747,8 @@ file kern/kern_resource.c
 file kern/kern_pledge.c
 file kern/kern_unveil.c
 file kern/kern_sched.c
-file kern/kern_intrmap.c		intrmap
+file kern/kern_intrmap.c		intrmap | (nvme & (mpstorage |
+				    (multiprocessor & (upc | nvme_mpsafe))))
 file kern/kern_sensors.c
 file kern/kern_sig.c
 file kern/kern_smr.c
@@ -812,6 +813,8 @@ file kern/uipc_usrreq.c
 file kern/vfs_bio.c
 file kern/vfs_biomem.c
 file kern/vfs_cache.c
+file kern/vfs_cache_smr.c
+file kern/vfs_fplookup.c
 file kern/vfs_default.c
 file kern/vfs_init.c
 file kern/vfs_lockf.c
@@ -999,11 +1002,15 @@ file nfs/nfs_syscalls.c			nfsserver | nfsclient
 file nfs/nfs_vfsops.c			nfsclient
 file nfs/nfs_vnops.c			nfsclient
 file ufs/ffs/ffs_alloc.c		ffs | mfs
+file ufs/ffs/ffs_cg.c			ffs | mfs
+file ufs/ffs/ffs_cgcache.c		upc & (ffs | mfs)
 file ufs/ffs/ffs_balloc.c		ffs | mfs
+file ufs/ffs/ffs_pageio.c		upc & (ffs | mfs)
 file ufs/ffs/ffs_inode.c		ffs | mfs
 file ufs/ffs/ffs_subr.c			ffs | mfs
 file ufs/ffs/ffs_tables.c		ffs | mfs
 file ufs/ffs/ffs_vfsops.c		ffs | mfs
+file ufs/ffs/ffs_page_vnops.c		upc & (ffs | mfs)
 file ufs/ffs/ffs_vnops.c		ffs | mfs
 file ufs/mfs/mfs_vfsops.c		mfs
 file ufs/mfs/mfs_vnops.c		mfs
@@ -1042,13 +1049,22 @@ file uvm/uvm_meter.c
 file uvm/uvm_mmap.c
 file uvm/uvm_object.c
 file uvm/uvm_page.c
+file uvm/uvm_page_smr.c upc
 file uvm/uvm_pager.c
 file uvm/uvm_pdaemon.c
 file uvm/uvm_pmemrange.c
+file uvm/uvm_reclaim.c			upc
 file uvm/uvm_swap.c
 file uvm/uvm_swap_encrypt.c		uvm_swap_encrypt
 file uvm/uvm_unix.c
 file uvm/uvm_vnode.c
+file uvm/uvm_pc.c		upc
+file uvm/uvm_pc_read.c		upc
+file uvm/uvm_pc_worker.c		upc
+file uvm/uvm_pc_io.c		upc
+file uvm/uvm_pc_resource.c		upc
+file uvm/uvm_pc_backing.c		upc
+file uvm/uvm_pc_trace.c		upc & dt
 
 # IPv6
 file net/if_gif.c			gif			needs-count

@@ -100,6 +100,8 @@ struct cpu_info {
 	uint32_t		ci_cpl;
 	uint32_t		ci_ipending;
 	uint32_t		ci_idepth;
+	/* [o] current CPU, nonfaulting user copy */
+	u_int			ci_inatomic;
 #ifdef DIAGNOSTIC
 	int			ci_mutex_level;
 #endif
@@ -134,6 +136,11 @@ struct cpu_info {
 
 	char			ci_panicbuf[512];
 };
+
+/* Storage can use CPU numbering, interrupt depth and DDB stop state. */
+#define __HAVE_MPSTORAGE_CPU_TOPOLOGY
+#define MPSTORAGE_CPU_INFO(i)	cpu_info[(i)]
+#define MPSTORAGE_PRIMARY_CPU	(&cpu_info_primary)
 
 #define CPUF_PRIMARY		(1<<0)
 #define CPUF_AP			(1<<1)

@@ -125,6 +125,24 @@ vaddr_t zero_page;
 vaddr_t copy_src_page;
 vaddr_t copy_dst_page;
 
+/*
+ * Locks used to protect struct members:
+ *
+ * I	Immutable after pmap_bootstrap().
+ * c	Current CPU at IPL_VM.
+ *
+ * Direct-map ports need only the nesting guard, not a second mapping.
+ */
+struct pmap_copy_cpu {
+#ifndef __HAVE_PMAP_DIRECT
+	vaddr_t		pc_va;		/* [I] */
+	/* [I] PTE contents [c] */
+	uint64_t	*pc_pte[PMAP_COPY_MAXPAGES];
+#endif
+	u_int		pc_busy;	/* [c] */
+};
+static struct pmap_copy_cpu pmap_copy_cpu[MAXCPUS];
+
 struct pool pmap_pmap_pool;
 struct pool pmap_pted_pool;
 struct pool pmap_vp_pool;
@@ -616,7 +634,9 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	if (pted && PTED_VALID(pted)) {
 		if ((pted->pted_pte & PTE_RPGN) == (pa & PTE_RPGN) &&
 		    (pted->pted_va & PROT_MASK) == (prot & PROT_MASK) &&
-		    (pted->pted_va & PMAP_CACHE_BITS) == cache) {
+		    (pted->pted_va & PMAP_CACHE_BITS) == cache &&
+		    (pted->pted_pte & (flags & PROT_MASK)) ==
+		    (flags & PROT_MASK)) {
 			pmap_unlock(pm);
 			return 0;
 		}
@@ -925,6 +945,136 @@ pmap_copy_page(struct vm_page *srcpg, struct vm_page *dstpg)
 	pmap_kremove_pg(srcva);
 	pmap_kremove_pg(dstva);
 	splx(s);
+}
+
+/*
+ * Copy without allocating mappings or resolving user faults. IPL_VM pins
+ * the CPU. The busy guard prevents an interrupt from reusing its slots.
+ * Source slots may coexist with managed mappings of the retained frame.
+ * All use Normal WB, Inner Shareable memory, so CPU data-cache coherence
+ * covers those aliases. Only this CPU uses its slot VAs. Local TLBI is
+ * sufficient, including when another CPU removes the managed mappings.
+ * Clear each slot and finish its TLBI before restoring IPL or returning
+ * the frame to the caller. No slot changes a PV list or pmap statistic.
+ * Each credited piece ends at both the physical and user page boundaries.
+ * A failed copy may have changed bytes in that piece, but never advances
+ * the caller's cursor past it.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	struct pmap_copy_cpu *pc;
+	vaddr_t addr = (vaddr_t)buffer, va;
+	vsize_t n, pos;
+	u_int i, needed;
+	int error = 0, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if (flags & PMAP_COPY_USER) {
+		if (curproc == NULL || addr >= VM_MAXUSER_ADDRESS)
+			return EFAULT;
+	} else if (buffer != NULL && len > (vaddr_t)-1 - addr)
+		return EINVAL;
+
+	needed = atop(round_page(off + len));
+	for (i = 0; i < needed; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	s = splvm();
+	ci = curcpu();
+	pc = &pmap_copy_cpu[cpu_number()];
+	if (pc->pc_busy) {
+		splx(s);
+		return EBUSY;
+	}
+
+	pc->pc_busy = 1;
+#ifndef __HAVE_PMAP_DIRECT
+	for (i = 0; i < needed; i++) {
+		*pc->pc_pte[i] =
+		    (VM_PAGE_TO_PHYS(pages[i]) & PTE_RPGN) |
+		    ATTR_nG | ATTR_IDX(PTE_ATTR_WB) | ATTR_SH(SH_INNER) |
+		    ap_bits_kern[(flags & PMAP_COPY_TO_PAGE) ?
+		    PROT_READ | PROT_WRITE : PROT_READ] | L3_P;
+		cpu_tlb_flush_all_asid_local(
+		    ((pc->pc_va + i * PAGE_SIZE) >> PAGE_SHIFT) &
+		    ((1ULL << 44) - 1));
+	}
+#endif
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic++;
+
+	while (*done < len) {
+		pos = off + *done;
+		i = atop(pos);
+		n = MIN(len - *done, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			n = MIN(n, PAGE_SIZE - (addr & PAGE_MASK));
+			n = MIN(n, VM_MAXUSER_ADDRESS - addr);
+		}
+
+#ifdef __HAVE_PMAP_DIRECT
+		va = pmap_map_direct(pages[i]);
+#else
+		va = pc->pc_va + i * PAGE_SIZE;
+#endif
+		if (flags & PMAP_COPY_TO_PAGE)
+			atomic_clearbits_int(&pages[i]->pg_flags, PG_PMAP_EXE);
+		va += pos & PAGE_MASK;
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((const void *)addr, (void *)va, n);
+			else
+				error = copyout((const void *)va, (void *)addr, n);
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, n);
+			else
+				memcpy((void *)va, (const void *)addr, n);
+		} else
+			memcpy((void *)addr, (const void *)va, n);
+#ifdef __HAVE_PMAP_DIRECT
+		pmap_unmap_direct(va - (pos & PAGE_MASK));
+#endif
+
+		if (error != 0)
+			break;
+		*done += n;
+		if (buffer != NULL || (flags & PMAP_COPY_USER))
+			addr += n;
+	}
+
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic--;
+
+#ifndef __HAVE_PMAP_DIRECT
+	for (i = 0; i < needed; i++) {
+		*pc->pc_pte[i] = 0;
+		cpu_tlb_flush_all_asid_local(
+		    ((pc->pc_va + i * PAGE_SIZE) >> PAGE_SHIFT) &
+		    ((1ULL << 44) - 1));
+	}
+#endif
+	pc->pc_busy = 0;
+	splx(s);
+	return error;
 }
 
 void
@@ -1414,6 +1564,19 @@ pmap_bootstrap(long kvo, paddr_t lpt1, long kernelstart, long kernelend,
 
 	vmmap = vstart;
 	vstart += PAGE_SIZE;
+
+#ifndef __HAVE_PMAP_DIRECT
+	/* Reserve CPU-private slots in the preallocated kernel page tables. */
+	for (i = 0; i < MAXCPUS; i++) {
+		pmap_copy_cpu[i].pc_va = vstart;
+		for (j = 0; j < PMAP_COPY_MAXPAGES; j++) {
+			if (pmap_vp_lookup(pmap_kernel(), vstart,
+			    &pmap_copy_cpu[i].pc_pte[j]) == NULL)
+				panic("pmap_bootstrap: copy slot has no PTE");
+			vstart += PAGE_SIZE;
+		}
+	}
+#endif
 
 	return vstart;
 }

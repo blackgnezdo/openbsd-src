@@ -74,6 +74,9 @@
 #include <uvm/uvm.h>
 #include <uvm/uvm_device.h>
 #include <uvm/uvm_vnode.h>
+#ifdef UPC
+#include <uvm/uvm_pc.h>
+#endif
 
 /*
  * Locks used to protect data:
@@ -84,6 +87,26 @@ int uvm_mmapanon(vm_map_t, vaddr_t *, vsize_t, vm_prot_t, vm_prot_t, int,
     vsize_t, struct proc *);
 int uvm_mmapfile(vm_map_t, vaddr_t *, vsize_t, vm_prot_t, vm_prot_t, int,
     struct vnode *, voff_t, vsize_t, struct proc *);
+/* [p] Private to the mmap caller. */
+struct uvm_mmap_guard {
+	struct vn_lock_guard inode;	/* [p] */
+#if defined(UPC) && defined(MULTIPROCESSOR)
+	struct vn_io_guard reader;	/* [p] */
+#endif
+};
+
+static void
+uvm_mmap_release(struct uvm_mmap_guard *guard)
+{
+#if defined(UPC) && defined(MULTIPROCESSOR)
+	if (guard != NULL && guard->inode.vg_vp != NULL)
+		vn_getattr_leave(&guard->inode, &guard->reader);
+#endif
+}
+
+static int uvm_mmapfile_cred(vm_map_t, vaddr_t *, vsize_t, vm_prot_t,
+    vm_prot_t, int, struct vnode *, voff_t, vsize_t, struct proc *,
+    struct ucred *, struct uvm_mmap_guard *);
 
 
 /*
@@ -226,7 +249,8 @@ sys_mmap(struct proc *p, void *v, register_t *retval)
 	struct filedesc *fdp = p->p_fd;
 	struct file *fp = NULL;
 	struct vnode *vp;
-	int error;
+	struct uvm_mmap_guard guard = { 0 };
+	int error, held = 0;
 
 	/* first, extract syscall args from the uap. */
 	addr = (vaddr_t) SCARG(uap, addr);
@@ -289,7 +313,6 @@ sys_mmap(struct proc *p, void *v, register_t *retval)
 
 	/* check for file mappings (i.e. not anonymous) and verify file. */
 	if ((flags & MAP_ANON) == 0) {
-		KERNEL_LOCK();
 		if ((fp = fd_getfile(fdp, fd)) == NULL) {
 			error = EBADF;
 			goto out;
@@ -300,6 +323,12 @@ sys_mmap(struct proc *p, void *v, register_t *retval)
 			goto out;
 		}
 		vp = (struct vnode *)fp->f_data;	/* convert to vnode */
+#if defined(UPC) && defined(MULTIPROCESSOR)
+		(void)vn_mmap_tryenter(vp, &guard.inode, &guard.reader);
+#endif
+		if (guard.inode.vg_vp == NULL)
+			held = vfs_kernel_enter();
+checkfile:
 
 		if (vp->v_type != VREG && vp->v_type != VCHR &&
 		    vp->v_type != VBLK) {
@@ -317,7 +346,9 @@ sys_mmap(struct proc *p, void *v, register_t *retval)
 			flags |= MAP_ANON;
 			FRELE(fp, p);
 			fp = NULL;
-			KERNEL_UNLOCK();
+			if (held)
+				KERNEL_UNLOCK();
+			held = 0;
 			goto is_anon;
 		}
 
@@ -393,10 +424,17 @@ sys_mmap(struct proc *p, void *v, register_t *retval)
 				goto out;
 			}
 		}
-		error = uvm_mmapfile(&p->p_vmspace->vm_map, &addr, size, prot,
-		    maxprot, flags, vp, pos, lim_cur(RLIMIT_MEMLOCK), p);
-		FRELE(fp, p);
-		KERNEL_UNLOCK();
+		error = uvm_mmapfile_cred(&p->p_vmspace->vm_map, &addr, size, prot,
+		    maxprot, flags, vp, pos, lim_cur(RLIMIT_MEMLOCK), p,
+		    fp->f_cred, guard.inode.vg_vp != NULL ? &guard : NULL);
+		if (error == EAGAIN && guard.inode.vg_vp != NULL) {
+			/*
+			 * A blocked attach can wait after dropping the inode.
+			 */
+			uvm_mmap_release(&guard);
+			held = vfs_kernel_enter();
+			goto checkfile;
+		}
 	} else {		/* MAP_ANON case */
 		if (fd != -1)
 			return EINVAL;
@@ -427,16 +465,16 @@ is_anon:	/* label for SunOS style /dev/zero */
 		    maxprot, flags, lim_cur(RLIMIT_MEMLOCK), p);
 	}
 
+out:
+	uvm_mmap_release(&guard);
+	if (held)
+		KERNEL_UNLOCK();
+	if (fp != NULL)
+		FRELE(fp, p);
 	if (error == 0)
 		/* remember to add offset */
 		*retval = (register_t)(addr + pageoff);
 
-	return error;
-
-out:
-	KERNEL_UNLOCK();
-	if (fp)
-		FRELE(fp, p);
 	return error;
 }
 
@@ -477,9 +515,9 @@ sys_msync(struct proc *p, void *v, register_t *retval)
 	/* translate MS_ flags into PGO_ flags */
 	uvmflags = PGO_CLEANIT;
 	if (flags & MS_INVALIDATE)
-		uvmflags |= PGO_FREE;
+		uvmflags |= PGO_FREE|PGO_KEEPDIRTY;
 	if (flags & MS_SYNC)
-		uvmflags |= PGO_SYNCIO;
+		uvmflags |= PGO_SYNCIO|PGO_SYNCFILE;
 	else
 		uvmflags |= PGO_SYNCIO;	 /* XXXCDC: force sync for now! */
 
@@ -824,6 +862,7 @@ sys_mlock(struct proc *p, void *v, register_t *retval)
 	vaddr_t addr;
 	vsize_t size, pageoff;
 	int error;
+	unsigned int generation;
 
 	/* extract syscall args from uap */
 	addr = (vaddr_t)SCARG(uap, addr);
@@ -834,6 +873,8 @@ sys_mlock(struct proc *p, void *v, register_t *retval)
 	if (addr > SIZE_MAX - size)
 		return EINVAL;		/* disallow wrap-around. */
 
+retry:
+	generation = uvm_vnp_mapwiregen();
 	if (atop(size) + atomic_load_sint(&uvmexp.wired) > uvmexp.wiredmax)
 		return EAGAIN;
 
@@ -848,6 +889,9 @@ sys_mlock(struct proc *p, void *v, register_t *retval)
 
 	error = uvm_map_pageable(&p->p_vmspace->vm_map, addr, addr+size, FALSE,
 	    0);
+	/* All acquired wires and map-busy are released before retrying. */
+	if (error == EBUSY && uvm_vnp_mapwirewait(generation))
+		goto retry;
 	return error == 0 ? 0 : ENOMEM;
 }
 
@@ -907,8 +951,14 @@ sys_mlockall(struct proc *p, void *v, register_t *retval)
 		return error;
 #endif
 
-	error = uvm_map_pageable_all(&p->p_vmspace->vm_map, flags,
-	    lim_cur(RLIMIT_MEMLOCK));
+	for (;;) {
+		unsigned int generation = uvm_vnp_mapwiregen();
+
+		error = uvm_map_pageable_all(&p->p_vmspace->vm_map, flags,
+		    lim_cur(RLIMIT_MEMLOCK));
+		if (error != EBUSY || !uvm_vnp_mapwirewait(generation))
+			break;
+	}
 	if (error != 0 && error != ENOMEM)
 		return EAGAIN;
 	return error;
@@ -933,6 +983,7 @@ uvm_mmaplock(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
     vsize_t locklimit)
 {
 	int error;
+	unsigned int generation;
 
 	/*
 	 * POSIX 1003.1b -- if our address space was configured
@@ -945,8 +996,10 @@ uvm_mmaplock(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
 		return 0;
 	}
 
+retry:
 	vm_map_lock(map);
 	if (map->flags & VM_MAP_WIREFUTURE) {
+		generation = uvm_vnp_mapwiregen();
 		KERNEL_LOCK();
 		if ((atop(size) + atomic_load_sint(&uvmexp.wired)) > uvmexp.wiredmax
 #ifdef pmap_wired_count
@@ -968,6 +1021,15 @@ uvm_mmaplock(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
 		 */
 		error = uvm_map_pageable(map, *addr, *addr + size,
 		    FALSE, UVM_LK_ENTER);
+		/*
+		 * map_pageable released the map and every map-busy reference.
+		 */
+		if (error == EBUSY) {
+			KERNEL_UNLOCK();
+			if (uvm_vnp_mapwirewait(generation))
+				goto retry;
+			KERNEL_LOCK();
+		}
 		if (error != 0) {
 			/* unmap the region! */
 			uvm_unmap(map, *addr, *addr + size);
@@ -1044,6 +1106,16 @@ uvm_mmapfile(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
     vm_prot_t maxprot, int flags, struct vnode *vp, voff_t foff,
     vsize_t locklimit, struct proc *p)
 {
+	return uvm_mmapfile_cred(map, addr, size, prot, maxprot, flags, vp,
+	    foff, locklimit, p, p != NULL ? p->p_ucred : NULL, NULL);
+}
+
+static int
+uvm_mmapfile_cred(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
+    vm_prot_t maxprot, int flags, struct vnode *vp, voff_t foff,
+    vsize_t locklimit, struct proc *p, struct ucred *cred,
+    struct uvm_mmap_guard *guard)
+{
 	struct uvm_object *uobj;
 	int error;
 	int advice = MADV_NORMAL;
@@ -1069,8 +1141,28 @@ uvm_mmapfile(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
 	 * attach to underlying vm object.
 	 */
 	if (vp->v_type != VCHR) {
+#ifdef UPC
+		if ((flags & MAP_SHARED) && (maxprot & PROT_WRITE) &&
+		    vn_is_backing_file(vp))
+			return EBUSY;
+#endif
 		uobj = uvn_attach(vp, (flags & MAP_SHARED) ?
 		   maxprot : (maxprot & ~PROT_WRITE));
+#ifdef UPC
+		/*
+		 * Attach may sleep. Device registration either rejected the
+		 * attached object or completed before attach and is caught by
+		 * this second check. Testing maxprot covers a read-only mapping
+		 * that fork or mprotect could later make a shared writer.
+		 */
+		if (uobj != NULL && (flags & MAP_SHARED) &&
+		    (maxprot & PROT_WRITE) && vn_is_backing_file(vp)) {
+			uobj->pgops->pgo_detach(uobj);
+			return EBUSY;
+		}
+		if (uobj != NULL && (flags & MAP_SHARED) && (prot & PROT_WRITE))
+			uvm_pc_mmap_reserve(uobj, guard != NULL);
+#endif
 
 		/*
 		 * XXXCDC: hack from old code
@@ -1095,7 +1187,10 @@ uvm_mmapfile(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
 		 * uvn_attach above), and thus it is impossible for
 		 * the uncache to kill the uvn and trigger I/O.
 		 */
-		if (flags & MAP_SHARED) {
+		/*
+		 * A referenced UPC vnode object already persists across munmap.
+		 */
+		if (guard == NULL && (flags & MAP_SHARED)) {
 			if ((prot & PROT_WRITE) ||
 			    (maxprot & PROT_WRITE)) {
 				uvm_vnp_uncache(vp);
@@ -1119,8 +1214,15 @@ uvm_mmapfile(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
 		advice = MADV_RANDOM;
 	}
 
-	if (uobj == NULL)
+	if (uobj == NULL) {
+		if (guard != NULL)
+			return EAGAIN;
 		return vp->v_type == VREG ? ENOMEM : EINVAL;
+	}
+	/*
+	 * The object reference spans mapping installation and wiring faults.
+	 */
+	uvm_mmap_release(guard);
 
 	if ((flags & MAP_SHARED) == 0)
 		uvmflag |= UVM_FLAG_COPYONW;
@@ -1136,7 +1238,7 @@ uvm_mmapfile(vm_map_t map, vaddr_t *addr, vsize_t size, vm_prot_t prot,
 	    (flags & MAP_SHARED) ? MAP_INHERIT_SHARE : MAP_INHERIT_COPY,
 	    advice, uvmflag);
 
-	error = uvm_map(map, addr, size, uobj, foff, align, uvmflag);
+	error = uvm_map_cred(map, addr, size, uobj, foff, align, uvmflag, cred);
 
 	if (error == 0)
 		return uvm_mmaplock(map, addr, size, prot, locklimit);

@@ -27,6 +27,11 @@
 #ifndef _MACHINE_BUS_H_
 #define _MACHINE_BUS_H_
 
+#ifdef _KERNEL
+#include <sys/stdint.h>
+#include <sys/mpstorage.h>
+#endif
+
 #ifdef __STDC__
 #define CAT(a,b)	a##b
 #define CAT3(a,b,c)	a##b##c
@@ -429,6 +434,11 @@ struct machine_bus_dma_tag {
 	 * internal memory address translation information.
 	 */
 	bus_addr_t _dma_mask;
+#ifdef MPSTORAGE_IO
+	bus_dma_tag_t (*_dma_parent)(bus_dma_tag_t);	/* [I] identity bus */
+	/* [I] restricted DMA address space */
+	int	_dma_ranges;
+#endif
 };
 
 #define	bus_dmamap_create(t, s, n, m, b, f, p)			\
@@ -462,6 +472,24 @@ struct machine_bus_dma_tag {
 	(*(t)->_dmamem_unmap)((t), (k), (s))
 #define	bus_dmamem_mmap(t, sg, n, o, p, f)			\
 	(*(t)->_dmamem_mmap)((t), (sg), (n), (o), (p), (f))
+
+#ifdef MPSTORAGE_IO
+#define __HAVE_BUS_DMATAG_MPSAFE
+int	bus_dmatag_mpsafe(bus_dma_tag_t, int);
+int	bus_dmamap_mpsafe(bus_dma_tag_t, bus_dmamap_t);
+int	bus_dmatag_nobounce(bus_dma_tag_t, int);
+int	bus_dmamap_nobounce(bus_dma_tag_t, bus_dmamap_t);
+int	bus_dmamap_mpsafe_direct(bus_dma_tag_t, bus_dmamap_t);
+bus_dma_tag_t riscv_dma_restrict_tag(bus_dma_tag_t, int, int, int);
+int	riscv_dma_ranges_direct(const uint32_t *, int, int, int, int);
+extern int riscv_dma32_ram;
+
+static inline int
+riscv_dma32_range(paddr_t pa, paddr_t size)
+{
+	return size != 0 && pa <= UINT32_MAX && size - 1 <= UINT32_MAX - pa;
+}
+#endif
 
 void	bus_dma_init(void);
 
@@ -504,6 +532,9 @@ struct machine_bus_dmamap {
 	int		_dm_segcnt;	/* number of segs this map can map */
 	bus_size_t	_dm_maxsegsz;	/* largest possible segment */
 	bus_size_t	_dm_boundary;	/* don't cross this */
+#ifdef MPSTORAGE_IO
+	bus_dma_tag_t	_dm_tag;	/* [I] creating tag */
+#endif
 	int		_dm_flags;	/* misc. flags */
 
 	void		*_dm_cookie;	/* cookie for bus-specific functions */

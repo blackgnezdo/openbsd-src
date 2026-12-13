@@ -124,7 +124,13 @@ mfs_strategy(void *v)
 	struct buf *bp = ap->a_bp;
 	struct mfsnode *mfsp;
 	struct vnode *vp = ap->a_vp;
+	int held;
 
+	/*
+	 * The kernel lock serializes requests with the server's queue check
+	 * and sleep.
+	 */
+	held = vfs_kernel_enter();
 	if (vp->v_type != VBLK || vp->v_usecount == 0)
 		panic("mfs_strategy: bad dev");
 
@@ -135,6 +141,8 @@ mfs_strategy(void *v)
 		bufq_queue(&mfsp->mfs_bufq, bp);
 		wakeup(vp);
 	}
+	if (held)
+		KERNEL_UNLOCK();
 	return (0);
 }
 

@@ -732,6 +732,13 @@ m8820x_apr_cmode()
 		    CMMU_VERSION(cmmu->cmmu_idr) <= 6)
 			return CACHE_WT;
 	}
+#if defined(__luna88k__) && defined(MULTIPROCESSOR)
+	/*
+	 * Secondary CPU revisions are not known yet. Avoid the xmem
+	 * writeback erratum on any processor in the system.
+	 */
+	return CACHE_WT | CACHE_GLOBAL;
+#else
 	/*
 	 * XXX 88100 v9 could not be tested. Might be unaffected, but
 	 * XXX better be safe than sorry.
@@ -740,6 +747,7 @@ m8820x_apr_cmode()
 		return CACHE_WT | CACHE_GLOBAL;
 
 	return CACHE_DFL | CACHE_GLOBAL;
+#endif
 }
 
 /*

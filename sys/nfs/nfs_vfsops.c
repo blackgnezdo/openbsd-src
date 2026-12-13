@@ -36,9 +36,14 @@
  */
 
 #include <sys/param.h>
+#include <sys/buf.h>
 #include <sys/conf.h>
 #include <sys/proc.h>
 #include <sys/vnode.h>
+#ifdef UPC
+#include <uvm/uvm.h>
+#include <uvm/uvm_pc.h>
+#endif
 #include <sys/lock.h>
 #include <sys/kernel.h>
 #include <sys/mount.h>
@@ -62,7 +67,6 @@
 #include <nfs/nfs_var.h>
 #include <nfs/nfsm_subs.h>
 
-extern struct nfsstats nfsstats;
 extern int nfs_ticks;
 
 int	nfs_sysctl(int *, u_int, void *, size_t *, void *, size_t,
@@ -77,6 +81,14 @@ int	nfs_root(struct mount *, struct vnode **);
 int	nfs_start(struct mount *, int, struct proc *);
 int	nfs_statfs(struct mount *, struct statfs *, struct proc *);
 int	nfs_sync(struct mount *, int, int, struct ucred *, struct proc *);
+static int nfs_iopending(struct mount *);
+#ifdef UPC
+/* The choice applies to new mounts. */
+static int nfs_pagecache_enabled = 1;
+static int nfs_dirty_page_limit = 4096;
+
+#endif
+
 int	nfs_unmount(struct mount *, int, struct proc *);
 void	nfs_reaper(void *);
 int	nfs_vget(struct mount *, ino_t, struct vnode **);
@@ -97,6 +109,7 @@ const struct vfsops nfs_vfsops = {
 	.vfs_quotactl	= nfs_quotactl,
 	.vfs_statfs	= nfs_statfs,
 	.vfs_sync	= nfs_sync,
+	.vfs_iopending	= nfs_iopending,
 	.vfs_vget	= nfs_vget,
 	.vfs_fhtovp	= nfs_fhtovp,
 	.vfs_vptofh	= nfs_vptofh,
@@ -118,7 +131,7 @@ nfs_statfs(struct mount *mp, struct statfs *sbp, struct proc *p)
 	struct nfsm_info	info;
 	struct mbuf *mb;
 	struct nfsmount *nmp = VFSTONFS(mp);
-	int error = 0, retattr;
+	int error = 0, retattr, rsize, wsize;
 	struct ucred *cred;
 	u_quad_t tquad;
 
@@ -132,7 +145,7 @@ nfs_statfs(struct mount *mp, struct statfs *sbp, struct proc *p)
 	cred->cr_ngroups = 0;
 	if (info.nmi_v3 && (nmp->nm_flag & NFSMNT_GOTFSINFO) == 0)
 		(void)nfs_fsinfo(nmp, vp, cred, p);
-	nfsstats.rpccnt[NFSPROC_FSSTAT]++;
+	NFSSTAT_INC(rpccnt[NFSPROC_FSSTAT]);
 	mb = info.nmi_mreq = nfsm_reqhead(NFSX_FH(info.nmi_v3));
 	nfsm_fhtom(&mb, vp, info.nmi_v3);
 
@@ -152,7 +165,9 @@ nfs_statfs(struct mount *mp, struct statfs *sbp, struct proc *p)
 	    nfsm_dissect(&info, NFSX_STATFS(info.nmi_v3));
 	if (sfp == NULL)
 		goto nfsmout;
-	sbp->f_iosize = min(nmp->nm_rsize, nmp->nm_wsize);
+	rsize = READ_ONCE(nmp->nm_rsize);
+	wsize = READ_ONCE(nmp->nm_wsize);
+	sbp->f_iosize = min(rsize, wsize);
 	if (info.nmi_v3) {
 		sbp->f_bsize = NFS_FABLKSIZE;
 		tquad = fxdr_hyper(&sfp->sf_tbytes);
@@ -195,9 +210,9 @@ nfs_fsinfo(struct nfsmount *nmp, struct vnode *vp, struct ucred *cred,
 	struct nfsm_info	info;
 	struct mbuf *mb;
 	u_int32_t pref, max;
-	int error = 0, retattr;
+	int error = 0, retattr, rsize, wsize, readdirsize;
 
-	nfsstats.rpccnt[NFSPROC_FSINFO]++;
+	NFSSTAT_INC(rpccnt[NFSPROC_FSINFO]);
 	mb = info.nmi_mreq = nfsm_reqhead(NFSX_FH(1));
 	nfsm_fhtom(&mb, vp, 1);
 
@@ -216,36 +231,42 @@ nfs_fsinfo(struct nfsmount *nmp, struct vnode *vp, struct ucred *cred,
 	fsp = (struct nfsv3_fsinfo *)nfsm_dissect(&info, NFSX_V3FSINFO);
 	if (fsp == NULL)
 		goto nfsmout;
+	rsize = READ_ONCE(nmp->nm_rsize);
+	wsize = READ_ONCE(nmp->nm_wsize);
+	readdirsize = READ_ONCE(nmp->nm_readdirsize);
 	pref = fxdr_unsigned(u_int32_t, fsp->fs_wtpref);
-	if (pref < nmp->nm_wsize)
-		nmp->nm_wsize = (pref + NFS_FABLKSIZE - 1) &
+	if (pref < wsize)
+		wsize = (pref + NFS_FABLKSIZE - 1) &
 			~(NFS_FABLKSIZE - 1);
 	max = fxdr_unsigned(u_int32_t, fsp->fs_wtmax);
-	if (max < nmp->nm_wsize) {
-		nmp->nm_wsize = max & ~(NFS_FABLKSIZE - 1);
-		if (nmp->nm_wsize == 0)
-			nmp->nm_wsize = max;
+	if (max < wsize) {
+		wsize = max & ~(NFS_FABLKSIZE - 1);
+		if (wsize == 0)
+			wsize = max;
 	}
 	pref = fxdr_unsigned(u_int32_t, fsp->fs_rtpref);
-	if (pref < nmp->nm_rsize)
-		nmp->nm_rsize = (pref + NFS_FABLKSIZE - 1) &
+	if (pref < rsize)
+		rsize = (pref + NFS_FABLKSIZE - 1) &
 			~(NFS_FABLKSIZE - 1);
 	max = fxdr_unsigned(u_int32_t, fsp->fs_rtmax);
-	if (max < nmp->nm_rsize) {
-		nmp->nm_rsize = max & ~(NFS_FABLKSIZE - 1);
-		if (nmp->nm_rsize == 0)
-			nmp->nm_rsize = max;
+	if (max < rsize) {
+		rsize = max & ~(NFS_FABLKSIZE - 1);
+		if (rsize == 0)
+			rsize = max;
 	}
 	pref = fxdr_unsigned(u_int32_t, fsp->fs_dtpref);
-	if (pref < nmp->nm_readdirsize)
-		nmp->nm_readdirsize = (pref + NFS_DIRBLKSIZ - 1) &
+	if (pref < readdirsize)
+		readdirsize = (pref + NFS_DIRBLKSIZ - 1) &
 			~(NFS_DIRBLKSIZ - 1);
-	if (max < nmp->nm_readdirsize) {
-		nmp->nm_readdirsize = max & ~(NFS_DIRBLKSIZ - 1);
-		if (nmp->nm_readdirsize == 0)
-			nmp->nm_readdirsize = max;
+	if (max < readdirsize) {
+		readdirsize = max & ~(NFS_DIRBLKSIZ - 1);
+		if (readdirsize == 0)
+			readdirsize = max;
 	}
-	nmp->nm_flag |= NFSMNT_GOTFSINFO;
+	WRITE_ONCE(nmp->nm_wsize, wsize);
+	WRITE_ONCE(nmp->nm_rsize, rsize);
+	WRITE_ONCE(nmp->nm_readdirsize, readdirsize);
+	WRITE_ONCE(nmp->nm_flag, nmp->nm_flag | NFSMNT_GOTFSINFO);
 
 	m_freem(info.nmi_mrep);
 nfsmout: 
@@ -291,7 +312,7 @@ nfs_mountroot(void)
 	/*
 	 * Link it into the mount list.
 	 */
-	TAILQ_INSERT_TAIL(&mountlist, mp, mnt_list);
+	vfs_mount_insert(mp);
 	rootvp = vp;
 	vfs_unbusy(mp);
 
@@ -389,7 +410,7 @@ nfs_mount_diskless(struct nfs_dlmount *ndmntp, char *mntname, int mntflag,
 
 	if (vfs_rootmountalloc("nfs", mntname, &mp))
 		panic("nfs_mount_diskless: vfs_rootmountalloc failed");
-	mp->mnt_flag |= mntflag;
+	atomic_setbits_int(&mp->mnt_flag, mntflag);
 
 	/* Get mbuf for server sockaddr. */
 	m = m_get(M_WAIT, MT_SONAME);
@@ -401,6 +422,8 @@ nfs_mount_diskless(struct nfs_dlmount *ndmntp, char *mntname, int mntflag,
 	if (error)
 		panic("nfs_mountroot: mount %s failed: %d", mntname, error);
 
+	/* Both root and diskless swap return a fully initialized mount. */
+	vfs_mount_read_publish(mp);
 	return (mp);
 }
 
@@ -409,7 +432,9 @@ nfs_decode_args(struct nfsmount *nmp, struct nfs_args *argp,
     struct nfs_args *nargp)
 {
 	int adjsock = 0;
-	int maxio;
+	int maxio, rsize = READ_ONCE(nmp->nm_rsize);
+	int wsize = READ_ONCE(nmp->nm_wsize);
+	int readdirsize = READ_ONCE(nmp->nm_readdirsize);
 
 #if 0
 	/* Re-bind if rsrvd port requested and wasn't on one */
@@ -420,8 +445,8 @@ nfs_decode_args(struct nfsmount *nmp, struct nfs_args *argp,
 	adjsock |= ((nmp->nm_flag & NFSMNT_NOCONN) !=
 	    (argp->flags & NFSMNT_NOCONN));
 
-	nmp->nm_flag =
-	    (argp->flags & ~NFSMNT_INTERNAL) | (nmp->nm_flag & NFSMNT_INTERNAL);
+	WRITE_ONCE(nmp->nm_flag,
+	    (argp->flags & ~NFSMNT_INTERNAL) | (nmp->nm_flag & NFSMNT_INTERNAL));
 
 	if ((argp->flags & NFSMNT_TIMEO) && argp->timeo > 0) {
 		nmp->nm_timeo = (argp->timeo * NFS_HZ + 5) / 10;
@@ -445,44 +470,49 @@ nfs_decode_args(struct nfsmount *nmp, struct nfs_args *argp,
 		maxio = NFS_V2MAXDATA;
 
 	if ((argp->flags & NFSMNT_WSIZE) && argp->wsize > 0) {
-		int osize = nmp->nm_wsize;
-		nmp->nm_wsize = argp->wsize;
+		int osize = wsize;
+
+		wsize = argp->wsize;
 		/* Round down to multiple of blocksize */
-		nmp->nm_wsize &= ~(NFS_FABLKSIZE - 1);
-		if (nmp->nm_wsize <= 0)
-			nmp->nm_wsize = NFS_FABLKSIZE;
-		adjsock |= (nmp->nm_wsize != osize);
+		wsize &= ~(NFS_FABLKSIZE - 1);
+		if (wsize <= 0)
+			wsize = NFS_FABLKSIZE;
+		adjsock |= (wsize != osize);
 	}
-	if (nmp->nm_wsize > maxio)
-		nmp->nm_wsize = maxio;
-	if (nmp->nm_wsize > MAXBSIZE)
-		nmp->nm_wsize = MAXBSIZE;
+	if (wsize > maxio)
+		wsize = maxio;
+	if (wsize > MAXBSIZE)
+		wsize = MAXBSIZE;
 
 	if ((argp->flags & NFSMNT_RSIZE) && argp->rsize > 0) {
-		int osize = nmp->nm_rsize;
-		nmp->nm_rsize = argp->rsize;
+		int osize = rsize;
+
+		rsize = argp->rsize;
 		/* Round down to multiple of blocksize */
-		nmp->nm_rsize &= ~(NFS_FABLKSIZE - 1);
-		if (nmp->nm_rsize <= 0)
-			nmp->nm_rsize = NFS_FABLKSIZE;
-		adjsock |= (nmp->nm_rsize != osize);
+		rsize &= ~(NFS_FABLKSIZE - 1);
+		if (rsize <= 0)
+			rsize = NFS_FABLKSIZE;
+		adjsock |= (rsize != osize);
 	}
-	if (nmp->nm_rsize > maxio)
-		nmp->nm_rsize = maxio;
-	if (nmp->nm_rsize > MAXBSIZE)
-		nmp->nm_rsize = MAXBSIZE;
-
+	if (rsize > maxio)
+		rsize = maxio;
+	if (rsize > MAXBSIZE)
+		rsize = MAXBSIZE;
 	if ((argp->flags & NFSMNT_READDIRSIZE) && argp->readdirsize > 0) {
-		nmp->nm_readdirsize = argp->readdirsize;
+		readdirsize = argp->readdirsize;
 		/* Round down to multiple of blocksize */
-		nmp->nm_readdirsize &= ~(NFS_DIRBLKSIZ - 1);
-		if (nmp->nm_readdirsize < NFS_DIRBLKSIZ)
-			nmp->nm_readdirsize = NFS_DIRBLKSIZ;
+		readdirsize &= ~(NFS_DIRBLKSIZ - 1);
+		if (readdirsize < NFS_DIRBLKSIZ)
+			readdirsize = NFS_DIRBLKSIZ;
 	} else if (argp->flags & NFSMNT_RSIZE)
-		nmp->nm_readdirsize = nmp->nm_rsize;
+		readdirsize = rsize;
 
-	if (nmp->nm_readdirsize > maxio)
-		nmp->nm_readdirsize = maxio;
+	if (readdirsize > maxio)
+		readdirsize = maxio;
+	/* Unlocked readers see only completed transfer-size hints. */
+	WRITE_ONCE(nmp->nm_wsize, wsize);
+	WRITE_ONCE(nmp->nm_rsize, rsize);
+	WRITE_ONCE(nmp->nm_readdirsize, readdirsize);
 
 	if ((argp->flags & NFSMNT_MAXGRPS) && argp->maxgrouplist >= 0 &&
 		argp->maxgrouplist <= NFS_MAXGRPS)
@@ -490,6 +520,10 @@ nfs_decode_args(struct nfsmount *nmp, struct nfs_args *argp,
 	if ((argp->flags & NFSMNT_READAHEAD) && argp->readahead >= 0 &&
 		argp->readahead <= NFS_MAXRAHEAD)
 		nmp->nm_readahead = argp->readahead;
+#ifdef UPC
+	if (argp->flags & (NFSMNT_ACREGMIN | NFSMNT_ACREGMAX))
+		nfs_attrcache_update_mount(nmp, 0);
+#endif
 	if (argp->flags & NFSMNT_ACREGMIN && argp->acregmin >= 0) {
 		if (argp->acregmin > 0xffff)
 			nmp->nm_acregmin = 0xffff;
@@ -504,6 +538,10 @@ nfs_decode_args(struct nfsmount *nmp, struct nfs_args *argp,
 	}
 	if (nmp->nm_acregmin > nmp->nm_acregmax)
 	  nmp->nm_acregmin = nmp->nm_acregmax;
+#ifdef UPC
+	if (argp->flags & (NFSMNT_ACREGMIN | NFSMNT_ACREGMAX))
+		nfs_attrcache_update_mount(nmp, 1);
+#endif
 
 	if (argp->flags & NFSMNT_ACDIRMIN && argp->acdirmin >= 0) {
 		if (argp->acdirmin > 0xffff)
@@ -559,6 +597,7 @@ nfs_mount(struct mount *mp, const char *path, void *data,
 {
 	int error;
 	struct nfs_args *args = data;
+	struct nfs_args saved;
 	struct mbuf *nam;
 	struct vnode *vp;
 	char hst[MNAMELEN];
@@ -586,7 +625,13 @@ nfs_mount(struct mount *mp, const char *path, void *data,
 		if (args) {
 			args->flags = (args->flags & ~(NFSMNT_NFSV3)) |
 			    (nmp->nm_flag & (NFSMNT_NFSV3));
-			nfs_decode_args(nmp, args, &mp->mnt_stat.mount_info.nfs_args);
+			mtx_enter(&mp->mnt_mtx);
+			saved = mp->mnt_stat.mount_info.nfs_args;
+			mtx_leave(&mp->mnt_mtx);
+			nfs_decode_args(nmp, args, &saved);
+			mtx_enter(&mp->mnt_mtx);
+			mp->mnt_stat.mount_info.nfs_args = saved;
+			mtx_leave(&mp->mnt_mtx);
 		}
 		return (0);
 	}
@@ -663,6 +708,24 @@ mountnfs(struct nfs_args *argp, struct mount *mp, struct mbuf *nam,
 	TAILQ_INIT(&nmp->nm_reqsq);
 	timeout_set_proc(&nmp->nm_rtimeout, nfs_timer, nmp);
 
+#ifdef UPC
+	/* Updates retain the original policy and never switch live caches. */
+	nmp->nm_pagecache = nfs_pagecache_enabled;
+	nmp->nm_dirty_page_limit = nfs_dirty_page_limit;
+	KASSERT(mp->mnt_writeback_domain == NULL);
+	if (nmp->nm_pagecache) {
+		error = nfs_unstable_init(nmp);
+		if (error != 0)
+			goto bad;
+		WRITE_ONCE(mp->mnt_writeback_domain,
+		    uvm_pc_domain_create(nmp->nm_dirty_page_limit));
+		if (mp->mnt_writeback_domain == NULL) {
+			error = ENOMEM;
+			goto bad;
+		}
+	}
+#endif
+
 	/* Set up the sockets and per-host congestion */
 	nmp->nm_sotype = argp->sotype;
 	nmp->nm_soproto = argp->proto;
@@ -709,9 +772,21 @@ mountnfs(struct nfs_args *argp, struct mount *mp, struct mbuf *nam,
 
 	return (0);
 bad:
+	/* A failed root GETATTR may have left a cached node on this mount. */
+	(void)vflush(mp, NULL, FORCECLOSE);
+#ifdef UPC
+	uvm_pc_domain_destroy(mp->mnt_writeback_domain);
+	WRITE_ONCE(mp->mnt_writeback_domain, NULL);
+	nfs_unstable_destroy(nmp);
+#endif
 	nfs_disconnect(nmp);
-	free(nmp, M_NFSMNT, sizeof(*nmp));
 	m_freem(nam);
+	mp->mnt_data = NULL;
+	/* The failed root RPC may have a pending or sleeping timer callback. */
+	timeout_del(&nmp->nm_rtimeout);
+	timeout_set_proc(&nmp->nm_rtimeout, nfs_reaper, nmp);
+	timeout_add(&nmp->nm_rtimeout, 0);
+	/* The deferred unmount task frees nmp, as in nfs_unmount. */
 	return (error);
 }
 
@@ -749,6 +824,11 @@ nfs_unmount(struct mount *mp, int mntflags, struct proc *p)
 	vrele(vp);
 	vput(vp);
 	vgone(vp);
+#ifdef UPC
+	uvm_pc_domain_destroy(mp->mnt_writeback_domain);
+	WRITE_ONCE(mp->mnt_writeback_domain, NULL);
+	nfs_unstable_destroy(nmp);
+#endif
 	nfs_disconnect(nmp);
 	m_freem(nmp->nm_nam);
 	timeout_del(&nmp->nm_rtimeout);
@@ -791,49 +871,86 @@ nfs_root(struct mount *mp, struct vnode **vpp)
 	return (0);
 }
 
+struct nfs_sync_args {
+	int allerror;
+	int waitfor;
+	struct ucred *cred;
+	struct proc *p;
+};
+
+static int
+nfs_sync_vnode(struct vnode *vp, void *arg)
+{
+	struct nfs_sync_args *nsa = arg;
+	int empty, error, s;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (VOP_ISLOCKED(vp))
+		return 0;
+	s = splbio();
+#ifdef UPC
+	empty = !vn_syncer_has_dirty(vp);
+#else
+	empty = buf_vlist_empty(vp, BUF_VLIST_DIRTY);
+#endif
+	splx(s);
+	if (empty)
+		return 0;
+	if (vget(vp, LK_EXCLUSIVE))
+		return EAGAIN;
+	error = VOP_FSYNC(vp, nsa->cred, nsa->waitfor, nsa->p);
+	if (error)
+		nsa->allerror = error;
+	vput(vp);
+	return 0;
+}
+
 /*
- * Flush out the buffer cache
+ * Shutdown observes queued buffers, linked RPCs and server retry waits.
+ * The kernel lock keeps the mount and the NFS queues stable during the scan.
+ */
+static int
+nfs_iopending(struct mount *mp)
+{
+	struct nfsmount *nmp = VFSTONFS(mp);
+	struct buf *bp;
+	int state;
+
+	KERNEL_ASSERT_LOCKED();
+
+	state = nfs_shutdown_iostate(nmp);
+	if (state != VFS_IO_IDLE)
+		return state;
+#ifdef UPC
+	if (nmp->nm_write_commit_rpcs != 0)
+		return 1;
+#endif
+	TAILQ_FOREACH(bp, &nfs_bufq, b_freelist) {
+		if (bp->b_vp->v_mount == mp)
+			return 1;
+	}
+	return sleepq_haswaiters(&nmp->nm_reqsq);
+}
+
+/*
+ * Each vnode selected for this flush stays valid if another vnode is removed
+ * from the mount.
  */
 int
 nfs_sync(struct mount *mp, int waitfor, int stall, struct ucred *cred, struct proc *p)
 {
-	struct vnode *vp;
-	int allerror = 0;
-	int empty, error, s;
+	struct nfs_sync_args nsa;
 
-	/*
-	 * Don't traverse the vnode list if we want to skip all of them.
-	 */
 	if (waitfor == MNT_LAZY)
-		return (allerror);
-
-	/*
-	 * Force stale buffer cache information to be flushed.
-	 */
-loop:
-	TAILQ_FOREACH(vp, &mp->mnt_vnodelist, v_mntvnodes) {
-		/*
-		 * If the vnode that we are about to sync is no longer
-		 * associated with this mount point, start over.
-		 */
-		if (vp->v_mount != mp)
-			goto loop;
-		if (VOP_ISLOCKED(vp))
-			continue;
-		s = splbio();
-		empty = LIST_EMPTY(&vp->v_dirtyblkhd);
-		splx(s);
-		if (empty)
-			continue;
-		if (vget(vp, LK_EXCLUSIVE))
-			goto loop;
-		error = VOP_FSYNC(vp, cred, waitfor, p);
-		if (error)
-			allerror = error;
-		vput(vp);
-	}
-
-	return (allerror);
+		return 0;
+	nsa.allerror = 0;
+	nsa.waitfor = waitfor;
+	nsa.cred = cred;
+	nsa.p = p;
+	while (vfs_mount_foreach_vnode(mp, nfs_sync_vnode, &nsa) == EAGAIN)
+		continue;
+	return nsa.allerror;
 }
 
 /*
@@ -848,6 +965,44 @@ nfs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
 }
 
 #ifndef SMALL_KERNEL
+/*
+ * The sysctl lock serializes readers and resets. Change the origin
+ * of each counter instead of clearing a remote CPU's live counters.
+ * Events after the snapshot remain visible across a reset.
+ */
+static int
+nfs_stats_sysctl(void *oldp, size_t *oldlenp, void *newp, size_t newlen)
+{
+	static uint64_t origin[NFS_NCOUNTERS];
+	uint64_t values[NFS_NCOUNTERS], raw[NFS_NCOUNTERS];
+	unsigned int i;
+	int error;
+
+	if (oldp == NULL) {
+		*oldlenp = sizeof(values);
+		return 0;
+	}
+	if (*oldlenp < sizeof(values)) {
+		*oldlenp = sizeof(values);
+		return ENOMEM;
+	}
+	*oldlenp = sizeof(values);
+	counters_read(nfs_counters, raw, NFS_NCOUNTERS, values);
+	for (i = 0; i < NFS_NCOUNTERS; i++)
+		values[i] = raw[i] - origin[i];
+	error = copyout(values, oldp, sizeof(values));
+	if (error != 0 || newp == NULL)
+		return error;
+	if (newlen != sizeof(values))
+		return EINVAL;
+	error = copyin(newp, values, sizeof(values));
+	if (error == 0) {
+		for (i = 0; i < NFS_NCOUNTERS; i++)
+			origin[i] = raw[i] - values[i];
+	}
+	return error;
+}
+
 /*
  * Do that sysctl thang...
  */
@@ -865,26 +1020,13 @@ nfs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 
 	switch(name[0]) {
 	case NFS_NFSSTATS:
-		if(!oldp) {
-			*oldlenp = sizeof nfsstats;
-			return 0;
-		}
+		return nfs_stats_sysctl(oldp, oldlenp, newp, newlen);
 
-		if(*oldlenp < sizeof nfsstats) {
-			*oldlenp = sizeof nfsstats;
-			return ENOMEM;
-		}
-
-		rv = copyout(&nfsstats, oldp, sizeof nfsstats);
-		if(rv) return rv;
-
-		if(newp && newlen != sizeof nfsstats)
-			return EINVAL;
-
-		if(newp) {
-			return copyin(newp, &nfsstats, sizeof nfsstats);
-		}
-		return 0;
+#ifdef UPC
+	case NFS_UPCENABLE:
+		return sysctl_int_bounded(oldp, oldlenp, newp, newlen,
+		    &nfs_pagecache_enabled, 0, 1);
+#endif
 
 	case NFS_NIOTHREADS:
 		nfs_getset_niothreads(0);

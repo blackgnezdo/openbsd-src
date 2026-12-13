@@ -62,13 +62,13 @@ struct bdevsw   bdevsw[] =
 {
 	bdev_swap_init(1,sw),		/*  0: swap pseudo-device */
 	bdev_notdef(),			/*  1: was: concatenated disk driver */
-	bdev_disk_init(NVND,vnd),	/*  2: vnode disk driver */
+	bdev_disk_bio(NVND,vnd),	/*  2: vnode disk driver */
 	bdev_disk_init(NRD,rd),		/*  3: RAM disk */
-	bdev_disk_init(NSD,sd),		/*  4: SCSI disk */
+	bdev_disk_bio(NSD,sd),		/*  4: SCSI disk */
 	bdev_notdef(),			/*  5: was: SCSI tape */
-	bdev_disk_init(NCD,cd),		/*  6: SCSI CD-ROM */
+	bdev_disk_bio(NCD,cd),		/*  6: SCSI CD-ROM */
 	bdev_disk_init(NFD,fd),		/*  7: floppy drive */
-	bdev_disk_init(NWD,wd),		/*  8: ST506 drive */
+	bdev_disk_bio(NWD,wd),		/*  8: ST506 drive */
 	bdev_notdef(),			/*  9: */
 	bdev_notdef(),			/* 10: */
 	bdev_notdef(),			/* 11: */

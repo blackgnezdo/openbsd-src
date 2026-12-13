@@ -55,10 +55,89 @@
 
 #include <ufs/ffs/fs.h>
 #include <ufs/ffs/ffs_extern.h>
+#include <ufs/ffs/ffs_cgcache.h>
 
-int ffs1_balloc(struct inode *, off_t, int, struct ucred *, int, struct buf **);
+int ffs1_balloc(struct inode *, off_t, int, struct ucred *, int,
+    struct buf **, struct ffs_pagealloc *, int *);
 #ifdef FFS2
-int ffs2_balloc(struct inode *, off_t, int, struct ucred *, int, struct buf **);
+int ffs2_balloc(struct inode *, off_t, int, struct ucred *, int,
+    struct buf **, struct ffs_pagealloc *, int *);
+#endif
+
+static int
+ffs_balloc_realloc(struct inode *ip, daddr_t lbn, daddr_t pref, int osize,
+    int nsize, struct ucred *cred, struct buf **bpp, daddr_t *newb,
+    struct ffs_pagealloc *pa, int previous)
+{
+#ifdef UPC
+	int error;
+
+	if (pa == NULL)
+		return (ffs_realloccg(ip, lbn, pref, osize, nsize, cred,
+		    bpp, newb));
+	KASSERT(bpp == NULL);
+
+	/* An image may have its EOF tail zeroed before an I/O error. */
+	if (!(pa->fpa_flags & FFS_PA_PAGES))
+		pa->fpa_modified |= previous ? FFS_PA_PREVIOUS : FFS_PA_TARGET;
+	error = ffs_realloccg_pages(ip, lbn, pref, osize, nsize, cred,
+	    (pa->fpa_flags & FFS_PA_PAGES) ? NULL :
+	    previous ? pa->fpa_previous : pa->fpa_target,
+	    pa->fpa_flags & (FFS_PA_DEFER | FFS_PA_PAGES), newb,
+	    &pa->fpa_wb_error);
+	return (error);
+#else
+	return (ffs_realloccg(ip, lbn, pref, osize, nsize, cred,
+	    bpp, newb));
+#endif
+}
+
+/* Save committed allocation state if a later block allocation fails. */
+static void
+ffs_balloc_published(struct inode *ip, struct ffs_pagealloc *pa,
+    daddr_t bn, size_t bytes, int previous)
+{
+	if (pa == NULL)
+		return;
+
+	if (previous) {
+		pa->fpa_previous_published = fsbtodb(ip->i_fs, bn);
+		pa->fpa_previous_allocated = bytes;
+	} else {
+		pa->fpa_published = fsbtodb(ip->i_fs, bn);
+		pa->fpa_allocated = bytes;
+	}
+}
+
+/*
+ * A full new block already has valid contents in the file pages. A buffered
+ * write marks those pages dirty before releasing them, preserving FFS write
+ * ordering without softdep. A synchronous write sends the contiguous data here
+ * once. A new EOF fragment uses the same saved data and records its allocated
+ * length. Deferred initialization similarly holds the pages busy and records
+ * the new block address for both the target and old EOF block. Installing
+ * their dirty-page maps must require no further lookup that could fail.
+ * A caller retaining busy pages can initialize them after allocation and
+ * before releasing them.
+ */
+#ifdef UPC
+static int
+ffs_balloc_init(struct inode *ip, daddr_t bn, daddr_t lbn, int len,
+    int flags, struct ffs_pagealloc *pa)
+{
+	struct fs *fs = ip->i_fs;
+
+	if (pa->fpa_flags & (FFS_PA_PAYLOAD | FFS_PA_DEFER | FFS_PA_PAGES)) {
+		KASSERT(len > 0 && len <= fs->fs_bsize &&
+		    fragoff(fs, len) == 0);
+		KASSERT(!(pa->fpa_flags & FFS_PA_PAGES) || !(flags & B_SYNC));
+		if (!(flags & B_SYNC))
+			return (0);
+	}
+	KASSERT(pa->fpa_target != NULL);
+	return (ffs_pageio_phys_report(ip, fsbtodb(fs, bn), lblktosize(fs, lbn),
+	    pa->fpa_target, len, UIO_WRITE, &pa->fpa_wb_error));
+}
 #endif
 
 /*
@@ -68,7 +147,7 @@ int ffs2_balloc(struct inode *, off_t, int, struct ucred *, int, struct buf **);
  */
 int
 ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
-    int flags, struct buf **bpp)
+    int flags, struct buf **bpp, struct ffs_pagealloc *pa, int *recorded)
 {
 	daddr_t lbn, nb, newb, pref;
 	struct fs *fs;
@@ -102,21 +181,26 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 	if (nb < NDADDR && nb < lbn) {
 		osize = blksize(fs, ip, nb);
 		if (osize < fs->fs_bsize && osize > 0) {
-			error = ffs_realloccg(ip, nb,
+			error = ffs_balloc_realloc(ip, nb,
 			    ffs1_blkpref(ip, nb, (int)nb, &ip->i_ffs1_db[0]),
-			    osize, (int)fs->fs_bsize, cred, bpp, &newb);
+			    osize, (int)fs->fs_bsize, cred, bpp, &newb, pa, 1);
 			if (error)
 				return (error);
 
-			ip->i_ffs1_size = lblktosize(fs, nb + 1);
-			uvm_vnp_setsize(vp, ip->i_ffs1_size);
+			UFS_SET_SIZE(ip, lblktosize(fs, nb + 1));
+			uvm_vnp_setsize(vp, DIP(ip, size));
 			ip->i_ffs1_db[nb] = newb;
-			ip->i_flag |= IN_CHANGE | IN_UPDATE;
+			ffs_balloc_published(ip, pa, newb, fs->fs_bsize, 1);
+			UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 			if (bpp != NULL) {
-				if (flags & B_SYNC)
-					bwrite(*bpp);
-				else
-					bawrite(*bpp);
+				bp = *bpp;
+				*bpp = NULL;
+				if (flags & B_SYNC) {
+					error = bwrite_report(bp, recorded);
+					if (error)
+						return (error);
+				} else
+					bawrite(bp);
 			}
 		}
 	}
@@ -169,10 +253,10 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 				 * The existing block is smaller than we
 				 * want, grow it.
 				 */
-				error = ffs_realloccg(ip, lbn,
+				error = ffs_balloc_realloc(ip, lbn,
 				    ffs1_blkpref(ip, lbn, (int)lbn,
 					&ip->i_ffs1_db[0]),
-				    osize, nsize, cred, bpp, &newb);
+				    osize, nsize, cred, bpp, &newb, pa, 0);
 				if (error)
 					return (error);
 			}
@@ -182,15 +266,34 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 			 * allocate a new block or fragment.
 			 */
 
-			if (ip->i_ffs1_size < lblktosize(fs, lbn + 1))
+			if (ip->i_ffs1_size < lblktosize(fs, lbn + 1)) {
 				nsize = fragroundup(fs, size);
-			else
+				if (pa != NULL &&
+				    lblkno(fs, ip->i_ffs1_size) == lbn)
+					nsize = MAX(nsize, fragroundup(fs,
+					    blkoff(fs, ip->i_ffs1_size)));
+			} else
 				nsize = fs->fs_bsize;
 			error = ffs_alloc(ip, lbn,
 			    ffs1_blkpref(ip, lbn, (int)lbn, &ip->i_ffs1_db[0]),
 			    nsize, cred, &newb);
 			if (error)
 				return (error);
+#ifdef UPC
+			if (pa != NULL) {
+				error = ffs_balloc_init(ip, newb, lbn, nsize,
+				    flags, pa);
+				if (error != 0) {
+					(void)ffs_blkfree(ip, newb, nsize);
+					mtx_enter(&ip->i_mtx);
+					DIP_ADD(ip, blocks, -btodb(nsize));
+					mtx_leave(&ip->i_mtx);
+					(void)ufs_quota_free_blocks(ip,
+					    btodb(nsize), cred);
+					return (error);
+				}
+			}
+#endif
 			if (bpp != NULL) {
 				*bpp = getblk(vp, lbn, fs->fs_bsize, 0, INFSLP);
 				if (nsize < fs->fs_bsize)
@@ -201,7 +304,8 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 			}
 		}
 		ip->i_ffs1_db[lbn] = newb;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		ffs_balloc_published(ip, pa, newb, nsize, 0);
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 		return (0);
 	}
 
@@ -224,6 +328,8 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 	allocib = NULL;
 	allocblk = allociblk;
 	if (nb == 0) {
+		/* A new indirect parent invalidates all cached block runs. */
+		ufs_bmap_invalidate(ip);
 		pref = ffs1_blkpref(ip, lbn, -indirs[0].in_off - 1, NULL);
 	        error = ffs_alloc(ip, lbn, pref, (int)fs->fs_bsize,
 				  cred, &newb);
@@ -240,18 +346,19 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 		 * Write synchronously so that indirect blocks
 		 * never point at garbage.
 		 */
-		if ((error = bwrite(bp)) != 0)
+		if ((error = bwrite_report(bp, recorded)) != 0)
 			goto fail;
 		allocib = &ip->i_ffs1_ib[indirs[0].in_off];
 		*allocib = nb;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	}
 
 	/*
 	 * Fetch through the indirect blocks, allocating as necessary.
 	 */
 	for (i = 1;;) {
-		error = bread(vp, indirs[i].in_lbn, (int)fs->fs_bsize, &bp);
+		error = bread(vp, indirs[i].in_lbn,
+		    (int)fs->fs_bsize, &bp);
 		if (error) {
 			brelse(bp);
 			goto fail;
@@ -265,6 +372,8 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 			brelse(bp);
 			continue;
 		}
+		/* The new parent may cover more than the requested leaf. */
+		ufs_bmap_invalidate(ip);
 		if (pref == 0)
 			pref = ffs1_blkpref(ip, lbn, i - num - 1, NULL);
 		error = ffs_alloc(ip, lbn, pref, (int)fs->fs_bsize, cred,
@@ -283,7 +392,7 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 		 * Write synchronously so that indirect blocks
 		 * never point at garbage.
 		 */
-		if ((error = bwrite(nbp)) != 0) {
+		if ((error = bwrite_report(nbp, recorded)) != 0) {
 			brelse(bp);
 			goto fail;
 		}
@@ -295,7 +404,9 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 		 * delayed write.
 		 */
 		if (flags & B_SYNC) {
-			bwrite(bp);
+			error = bwrite_report(bp, recorded);
+			if (error)
+				goto writefail;
 		} else {
 			bdwrite(bp);
 		}
@@ -313,6 +424,16 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 		}
 		nb = newb;
 		*allocblk++ = nb;
+#ifdef UPC
+		if (pa != NULL) {
+			error = ffs_balloc_init(ip, nb, lbn, fs->fs_bsize,
+			    flags, pa);
+			if (error != 0) {
+				brelse(bp);
+				goto fail;
+			}
+		}
+#endif
 		if (bpp != NULL) {
 			nbp = getblk(vp, lbn, fs->fs_bsize, 0, INFSLP);
 			nbp->b_blkno = fsbtodb(fs, nb);
@@ -321,12 +442,15 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 			*bpp = nbp;
 		}
 		bap[indirs[i].in_off] = nb;
+		ffs_balloc_published(ip, pa, nb, fs->fs_bsize, 0);
 		/*
 		 * If required, write synchronously, otherwise use
 		 * delayed write.
 		 */
 		if (flags & B_SYNC) {
-			bwrite(bp);
+			error = bwrite_report(bp, recorded);
+			if (error)
+				goto writefail;
 		} else {
 			bdwrite(bp);
 		}
@@ -348,61 +472,101 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 	}
 	return (0);
 
-fail:
+writefail:
 	/*
-	 * If we have failed to allocate any blocks, simply return the error.
-	 * This is the usual case and avoids the need to fsync the file.
+	 * A failed metadata write may have installed the new block pointer
+	 * on disk. Keep the allocation and quota charge. Initialize and
+	 * submit the data buffer if the caller has not filled it. Return the
+	 * metadata error even if the data write also fails.
 	 */
-	if (allocblk == allociblk && allocib == NULL && unwindidx == -1)
-		return (error);
-	/*
-	 * If we have failed part way through block allocation, we have to
-	 * deallocate any indirect blocks that we have allocated. We have to
-	 * fsync the file before we start to get rid of all of its
-	 * dependencies so that we do not leave them dangling. We have to sync
-	 * it at the end so that the softdep code does not find any untracked
-	 * changes. Although this is really slow, running out of disk space is
-	 * not expected to be a common occurrence. The error return from fsync
-	 * is ignored as we already have an error to return to the user.
-	 */
-	VOP_FSYNC(vp, p->p_ucred, MNT_WAIT, p);
-	for (deallocated = 0, blkp = allociblk; blkp < allocblk; blkp++) {
-		ffs_blkfree(ip, *blkp, fs->fs_bsize);
-		deallocated += fs->fs_bsize;
+	if (bpp != NULL && *bpp != NULL) {
+		bp = *bpp;
+		*bpp = NULL;
+		clrbuf(bp);
+		bp->b_flags |= B_NOCACHE;
+		(void)bwrite(bp);
 	}
+	return (error);
+
+fail:
+	/* No new allocation needs initialization. */
+	if (allocblk == allociblk)
+		return (error);
+
 	if (allocib != NULL) {
+		/* Force the inode unlink even on an async mount. */
+		nb = *allocib;
 		*allocib = 0;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
+		if (ffs_update(ip, FFS_UPDATE_FORCE) != 0) {
+			/* The on-disk root is uncertain. Keep its storage. */
+			*allocib = nb;
+			UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
+			return (error);
+		}
+		unwindidx = 0;
 	} else if (unwindidx >= 0) {
 		int r;
 
-		r = bread(vp, indirs[unwindidx].in_lbn, (int)fs->fs_bsize, &bp);
-		if (r)
-			panic("Could not unwind indirect block, error %d", r);
+		/*
+		 * The new branch is detached before any referenced blocks are
+		 * freed.
+		 */
+		r = bread(vp, indirs[unwindidx].in_lbn,
+		    (int)fs->fs_bsize, &bp);
+		if (r) {
+			brelse(bp);
+			return (error);
+		}
 		bap = (int32_t *)bp->b_data;
 		bap[indirs[unwindidx].in_off] = 0;
-		if (flags & B_SYNC) {
-			bwrite(bp);
-		} else {
-			bdwrite(bp);
+		/* B_NOCACHE prevents MNT_ASYNC from delaying the unlink. */
+		bp->b_flags |= B_NOCACHE;
+		if (bwrite(bp) != 0)
+			return (error);
+	}
+
+	if (unwindidx >= 0) {
+		/*
+		 * getblk waits for any in-flight descendant write. Discard
+		 * delayed descendants so none can write after block reuse.
+		 */
+		for (i = unwindidx + 1; i <= num; i++) {
+			bp = getblk(vp, indirs[i].in_lbn, (int)fs->fs_bsize,
+			    0, INFSLP);
+			bp->b_flags |= B_INVAL;
+			brelse(bp);
 		}
 	}
+
+	for (deallocated = 0, blkp = allociblk; blkp < allocblk; blkp++) {
+		(void)ffs_blkfree(ip, *blkp, fs->fs_bsize);
+		deallocated += fs->fs_bsize;
+	}
+
 	if (deallocated) {
 		/*
 		 * Restore user's disk quota because allocation failed.
 		 */
 		(void)ufs_quota_free_blocks(ip, btodb(deallocated), cred);
 
+		mtx_enter(&ip->i_mtx);
+
 		ip->i_ffs1_blocks -= btodb(deallocated);
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+
+		mtx_leave(&ip->i_mtx);
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	}
-	VOP_FSYNC(vp, p->p_ucred, MNT_WAIT, p);
+	/* fsync would wait for pages that this allocation still holds BUSY. */
+	if (pa == NULL)
+		VOP_FSYNC(vp, p->p_ucred, MNT_WAIT, p);
 	return (error);
 }
 
 #ifdef FFS2
 int
 ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
-    int flags, struct buf **bpp)
+    int flags, struct buf **bpp, struct ffs_pagealloc *pa, int *recorded)
 {
 	daddr_t lbn, lastlbn, nb, newb, *blkp;
 	daddr_t pref, *allocblk, allociblk[NIADDR + 1];
@@ -441,22 +605,27 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 		nb = lastlbn;
 		osize = blksize(fs, ip, nb);
 		if (osize < fs->fs_bsize && osize > 0) {
-			error = ffs_realloccg(ip, nb, ffs2_blkpref(ip,
+			error = ffs_balloc_realloc(ip, nb, ffs2_blkpref(ip,
 			    lastlbn, nb, &ip->i_ffs2_db[0]), osize,
-			    (int) fs->fs_bsize, cred, bpp, &newb);
+			    (int) fs->fs_bsize, cred, bpp, &newb, pa, 1);
 			if (error)
 				return (error);
 
-			ip->i_ffs2_size = lblktosize(fs, nb + 1);
-			uvm_vnp_setsize(vp, ip->i_ffs2_size);
+			UFS_SET_SIZE(ip, lblktosize(fs, nb + 1));
+			uvm_vnp_setsize(vp, DIP(ip, size));
 			ip->i_ffs2_db[nb] = newb;
-			ip->i_flag |= IN_CHANGE | IN_UPDATE;
+			ffs_balloc_published(ip, pa, newb, fs->fs_bsize, 1);
+			UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 
 			if (bpp) {
-				if (flags & B_SYNC)
-					bwrite(*bpp);
-				else
-					bawrite(*bpp);
+				bp = *bpp;
+				*bpp = NULL;
+				if (flags & B_SYNC) {
+					error = bwrite_report(bp, recorded);
+					if (error)
+						return (error);
+				} else
+					bawrite(bp);
 			}
 		}
 	}
@@ -513,10 +682,10 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 				 * The existing block is smaller than we want,
 				 * grow it.
 				 */
-				error = ffs_realloccg(ip, lbn,
+				error = ffs_balloc_realloc(ip, lbn,
 				    ffs2_blkpref(ip, lbn, (int) lbn,
 				    &ip->i_ffs2_db[0]), osize, nsize, cred,
-				    bpp, &newb);
+				    bpp, &newb, pa, 0);
 				if (error)
 					return (error);
 			}
@@ -525,15 +694,34 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 			 * The block was not previously allocated, allocate a
 			 * new block or fragment.
 			 */
-			if (ip->i_ffs2_size < lblktosize(fs, lbn + 1))
+			if (ip->i_ffs2_size < lblktosize(fs, lbn + 1)) {
 				nsize = fragroundup(fs, size);
-			else
+				if (pa != NULL &&
+				    lblkno(fs, ip->i_ffs2_size) == lbn)
+					nsize = MAX(nsize, fragroundup(fs,
+					    blkoff(fs, ip->i_ffs2_size)));
+			} else
 				nsize = fs->fs_bsize;
 
 			error = ffs_alloc(ip, lbn, ffs2_blkpref(ip, lbn,
 			    (int) lbn, &ip->i_ffs2_db[0]), nsize, cred, &newb);
 			if (error)
 				return (error);
+#ifdef UPC
+			if (pa != NULL) {
+				error = ffs_balloc_init(ip, newb, lbn, nsize,
+				    flags, pa);
+				if (error != 0) {
+					(void)ffs_blkfree(ip, newb, nsize);
+					mtx_enter(&ip->i_mtx);
+					DIP_ADD(ip, blocks, -btodb(nsize));
+					mtx_leave(&ip->i_mtx);
+					(void)ufs_quota_free_blocks(ip,
+					    btodb(nsize), cred);
+					return (error);
+				}
+			}
+#endif
 
 			if (bpp != NULL) {
 				bp = getblk(vp, lbn, fs->fs_bsize, 0, INFSLP);
@@ -547,7 +735,8 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 		}
 
 		ip->i_ffs2_db[lbn] = newb;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		ffs_balloc_published(ip, pa, newb, nsize, 0);
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 
 		return (0);
 	}
@@ -574,6 +763,8 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 	allocblk = allociblk;
 
 	if (nb == 0) {
+		/* A new indirect parent invalidates all cached block runs. */
+		ufs_bmap_invalidate(ip);
 		pref = ffs2_blkpref(ip, lbn, -indirs[0].in_off - 1, NULL);
 		error = ffs_alloc(ip, lbn, pref, (int) fs->fs_bsize, cred,
 		    &newb);
@@ -590,21 +781,22 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 		 * Write synchronously so that indirect blocks never
 		 * point at garbage.
 		 */
-		error = bwrite(bp);
+		error = bwrite_report(bp, recorded);
 		if (error)
 			goto fail;
 
 		unwindidx = 0;
 		allocib = &ip->i_ffs2_ib[indirs[0].in_off];
 		*allocib = nb;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	}
 
 	/*
 	 * Fetch through the indirect blocks, allocating as necessary.
 	 */
 	for (i = 1;;) {
-		error = bread(vp, indirs[i].in_lbn, (int)fs->fs_bsize, &bp);
+		error = bread(vp, indirs[i].in_lbn,
+		    (int)fs->fs_bsize, &bp);
 		if (error) {
 			brelse(bp);
 			goto fail;
@@ -623,6 +815,8 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 			continue;
 		}
 
+		/* The new parent may cover more than the requested leaf. */
+		ufs_bmap_invalidate(ip);
 		if (pref == 0)
 			pref = ffs2_blkpref(ip, lbn, i - num - 1, NULL);
 
@@ -643,7 +837,7 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 		 * Write synchronously so that indirect blocks never
 		 * point at garbage.
 		 */
-		error = bwrite(nbp);
+		error = bwrite_report(nbp, recorded);
 		if (error) {
 			brelse(bp);
 			goto fail;
@@ -658,9 +852,11 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 		 * If required, write synchronously, otherwise use delayed
 		 * write.
 		 */
-		if (flags & B_SYNC)
-			bwrite(bp);
-		else
+		if (flags & B_SYNC) {
+			error = bwrite_report(bp, recorded);
+			if (error)
+				goto writefail;
+		} else
 			bdwrite(bp);
 	}
 
@@ -679,7 +875,16 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 
 		nb = newb;
 		*allocblk++ = nb;
-
+#ifdef UPC
+		if (pa != NULL) {
+			error = ffs_balloc_init(ip, nb, lbn, fs->fs_bsize,
+			    flags, pa);
+			if (error != 0) {
+				brelse(bp);
+				goto fail;
+			}
+		}
+#endif
 		if (bpp != NULL) {
 			nbp = getblk(vp, lbn, fs->fs_bsize, 0, INFSLP);
 			nbp->b_blkno = fsbtodb(fs, nb);
@@ -689,6 +894,7 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 		}
 
 		bap[indirs[num].in_off] = nb;
+		ffs_balloc_published(ip, pa, nb, fs->fs_bsize, 0);
 
 		if (allocib == NULL && unwindidx < 0)
 			unwindidx = i - 1;
@@ -697,9 +903,11 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 		 * If required, write synchronously, otherwise use delayed
 		 * write.
 		 */
-		if (flags & B_SYNC)
-			bwrite(bp);
-		else
+		if (flags & B_SYNC) {
+			error = bwrite_report(bp, recorded);
+			if (error)
+				goto writefail;
+		} else
 			bdwrite(bp);
 
 		return (0);
@@ -725,83 +933,73 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 
 	return (0);
 
+writefail:
+	/*
+	 * A failed metadata write may have installed the new block pointer
+	 * on disk. Keep the allocation and quota charge. Initialize and
+	 * submit the data buffer if the caller has not filled it. Return the
+	 * metadata error even if the data write also fails.
+	 */
+	if (bpp != NULL && *bpp != NULL) {
+		bp = *bpp;
+		*bpp = NULL;
+		clrbuf(bp);
+		bp->b_flags |= B_NOCACHE;
+		(void)bwrite(bp);
+	}
+	return (error);
+
 fail:
-	/*
-	 * If we have failed to allocate any blocks, simply return the error.
-	 * This is the usual case and avoids the need to fsync the file.
-	 */
-	if (allocblk == allociblk && allocib == NULL && unwindidx == -1)
+	/* No new allocation needs initialization. */
+	if (allocblk == allociblk)
 		return (error);
-	/*
-	 * If we have failed part way through block allocation, we have to
-	 * deallocate any indirect blocks that we have allocated. We have to
-	 * fsync the file before we start to get rid of all of its
-	 * dependencies so that we do not leave them dangling. We have to sync
-	 * it at the end so that the softdep code does not find any untracked
-	 * changes. Although this is really slow, running out of disk space is
-	 * not expected to be a common occurrence. The error return from fsync
-	 * is ignored as we already have an error to return to the user.
-	 */
-	VOP_FSYNC(vp, p->p_ucred, MNT_WAIT, p);
+
+	if (allocib != NULL) {
+		/* Force the inode unlink even on an async mount. */
+		nb = *allocib;
+		*allocib = 0;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
+		if (ffs_update(ip, FFS_UPDATE_FORCE) != 0) {
+			/* The on-disk root is uncertain. Keep its storage. */
+			*allocib = nb;
+			UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
+			return (error);
+		}
+		unwindidx = 0;
+	} else if (unwindidx >= 0) {
+		/*
+		 * The new branch is detached before any referenced blocks are
+		 * freed.
+		 */
+		r = bread(vp, indirs[unwindidx].in_lbn,
+		    (int)fs->fs_bsize, &bp);
+		if (r) {
+			brelse(bp);
+			return (error);
+		}
+		bap = (int64_t *)bp->b_data;
+		bap[indirs[unwindidx].in_off] = 0;
+		/* B_NOCACHE prevents MNT_ASYNC from delaying the unlink. */
+		bp->b_flags |= B_NOCACHE;
+		if (bwrite(bp) != 0)
+			return (error);
+	}
+
 	if (unwindidx >= 0) {
 		/*
-		 * First write out any buffers we've created to resolve their
-		 * softdeps. This must be done in reverse order of creation so
-		 * that we resolve the dependencies in one pass.
-		 * Write the cylinder group buffers for these buffers too.
+		 * getblk waits for any in-flight descendant write. Discard
+		 * delayed descendants so none can write after block reuse.
 		 */
-		for (i = num; i >= unwindidx; i--) {
-		 	if (i == 0)
-				break;
-
-			bp = getblk(vp, indirs[i].in_lbn, (int) fs->fs_bsize,
-			    0, INFSLP);
-			if (bp->b_flags & B_DELWRI) {
-				nb = fsbtodb(fs, cgtod(fs, dtog(fs,
-				    dbtofsb(fs, bp->b_blkno))));
-				bwrite(bp);
-				bp = getblk(ip->i_devvp, nb,
-				    (int) fs->fs_cgsize, 0, INFSLP);
-				if (bp->b_flags & B_DELWRI)
-					bwrite(bp);
-				else {
-					bp->b_flags |= B_INVAL;
-					brelse(bp);
-				}
-			} else {
-				bp->b_flags |= B_INVAL;
-				brelse(bp);
-			}
-		}
-
-		/*
-		 * Now that any dependencies that we created have been
-		 * resolved, we can undo the partial allocation.
-		 */
-		if (unwindidx == 0) {
-			*allocib = 0;
-			ip->i_flag |= IN_CHANGE | IN_UPDATE;
-		} else {
-			r = bread(vp, indirs[unwindidx].in_lbn,
-			    (int)fs->fs_bsize, &bp);
-			if (r)
-				panic("ffs2_balloc: unwind failed");
-
-			bap = (int64_t *) bp->b_data;
-			bap[indirs[unwindidx].in_off] = 0;
-			bwrite(bp);
-		}
-
 		for (i = unwindidx + 1; i <= num; i++) {
-			bp = getblk(vp, indirs[i].in_lbn, (int)fs->fs_bsize, 0,
-			    INFSLP);
+			bp = getblk(vp, indirs[i].in_lbn, (int)fs->fs_bsize,
+			    0, INFSLP);
 			bp->b_flags |= B_INVAL;
 			brelse(bp);
 		}
 	}
 
 	for (deallocated = 0, blkp = allociblk; blkp < allocblk; blkp++) {
-		ffs_blkfree(ip, *blkp, fs->fs_bsize);
+		(void)ffs_blkfree(ip, *blkp, fs->fs_bsize);
 		deallocated += fs->fs_bsize;
 	}
 
@@ -811,10 +1009,16 @@ fail:
 	 	 */
 		(void) ufs_quota_free_blocks(ip, btodb(deallocated), cred);
 
+		mtx_enter(&ip->i_mtx);
+
 		ip->i_ffs2_blocks -= btodb(deallocated);
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+
+		mtx_leave(&ip->i_mtx);
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	}
-	VOP_FSYNC(vp, p->p_ucred, MNT_WAIT, p);
+	/* fsync would wait for pages that this allocation still holds BUSY. */
+	if (pa == NULL)
+		VOP_FSYNC(vp, p->p_ucred, MNT_WAIT, p);
 	return (error);
 }
 #endif /* FFS2 */
@@ -827,10 +1031,94 @@ int
 ffs_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
     int flags, struct buf **bpp)
 {
+	return ffs_balloc_report(ip, off, size, cred, flags, bpp, NULL);
+}
+
+int
+ffs_balloc_report(struct inode *ip, off_t off, int size, struct ucred *cred,
+    int flags, struct buf **bpp, int *recorded)
+{
+	int error;
+
+	if (recorded != NULL)
+		*recorded = 0;
+	/* Fragment relocation must preserve the old contents in a buffer. */
+	KASSERT(bpp != NULL);
+	/* Regular file data resides in the vnode object. */
+	KASSERT(!uvm_pc_enabled(ITOV(ip)));
+	/*
+	 * A mount reference keeps geometry valid across cylinder-group waits
+	 * and rollback.
+	 */
+	ffs_cgcache_hold(ip->i_ump);
+	/*
+	 * A valid range invalidates just the corresponding logical blocks. An
+	 * invalid range clears the entire map cache.
+	 */
+	if (off < 0 || size <= 0 || off > LLONG_MAX - (size - 1))
+		ufs_bmap_update_begin(ip);
+	else
+		ufs_bmap_update_range(ip, lblkno(ip->i_fs, off),
+		    lblkno(ip->i_fs, off + size - 1));
 #ifdef FFS2
 	if (ip->i_fs->fs_magic == FS_UFS2_MAGIC)
-		return (ffs2_balloc(ip, off, size, cred, flags, bpp));
+		error = ffs2_balloc(ip, off, size, cred, flags, bpp, NULL, recorded);
 	else
 #endif
-		return (ffs1_balloc(ip, off, size, cred, flags, bpp));
+		error = ffs1_balloc(ip, off, size, cred, flags, bpp, NULL, recorded);
+	/*
+	 * Rollback or a metadata write with uncertain results invalidates all
+	 * cached runs.
+	 */
+	if (error != 0)
+		ufs_bmap_invalidate(ip);
+	ufs_bmap_update_end(ip);
+	ffs_cgcache_release(ip->i_ump);
+	return (error);
 }
+
+/* The caller holds the object pages busy before taking any indirect buffer. */
+#ifdef UPC
+int
+ffs_balloc_pages(struct inode *ip, off_t off, int size, struct ucred *cred,
+    int flags, struct ffs_pagealloc *pa)
+{
+	int error;
+
+	KASSERT(pa != NULL);
+
+	pa->fpa_wb_error = 0;
+
+	/*
+	 * A mount reference keeps geometry valid across cylinder-group waits
+	 * and rollback.
+	 */
+	ffs_cgcache_hold(ip->i_ump);
+
+	/*
+	 * A valid range invalidates just the corresponding logical blocks. An
+	 * invalid range clears the entire map cache.
+	 */
+	if (off < 0 || size <= 0 || off > LLONG_MAX - (size - 1))
+		ufs_bmap_update_begin(ip);
+	else
+		ufs_bmap_update_range(ip, lblkno(ip->i_fs, off),
+		    lblkno(ip->i_fs, off + size - 1));
+#ifdef FFS2
+	if (ip->i_fs->fs_magic == FS_UFS2_MAGIC)
+		error = ffs2_balloc(ip, off, size, cred, flags, NULL, pa, &pa->fpa_wb_error);
+	else
+#endif
+		error = ffs1_balloc(ip, off, size, cred, flags, NULL, pa, &pa->fpa_wb_error);
+
+	/*
+	 * Rollback or a metadata write with uncertain results invalidates all
+	 * cached runs.
+	 */
+	if (error != 0)
+		ufs_bmap_invalidate(ip);
+	ufs_bmap_update_end(ip);
+	ffs_cgcache_release(ip->i_ump);
+	return error;
+}
+#endif

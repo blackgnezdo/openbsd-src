@@ -42,7 +42,11 @@
 
 #include <dev/softraidvar.h>
 
+#ifdef MPSTORAGE
+static uint8_t gf_map[256][256];
+#else
 uint8_t *gf_map[256];
+#endif
 uint8_t	gf_pow[768];
 int	gf_log[256];
 
@@ -62,7 +66,11 @@ void	sr_raid6_set_vol_state(struct sr_discipline *);
 void	sr_raid6_xorp(void *, void *, int);
 void	sr_raid6_xorq(void *, void *, int, int);
 int	sr_raid6_addio(struct sr_workunit *wu, int, daddr_t, long,
-	    void *, int, int, void *, void *, int);
+	    void *, int, int, void *, void *, int, int);
+#ifdef MPSTORAGE
+int	sr_raid6_write_degraded(struct sr_workunit *, struct sr_workunit *,
+	    int, int, int, int, int, daddr_t, long, void *);
+#endif
 
 void	gf_init(void);
 uint8_t gf_inv(uint8_t);
@@ -77,6 +85,9 @@ uint8_t gf_mul(uint8_t, uint8_t);
 
 struct sr_raid6_opaque {
 	int	gn;
+#ifdef MPSTORAGE
+	int	pgn;
+#endif
 	void	*pbuf;
 	void	*qbuf;
 };
@@ -170,6 +181,9 @@ sr_raid6_set_chunk_state(struct sr_discipline *sd, int c, int new_state)
 
 	/* ok to go to splbio since this only happens in error path */
 	s = splbio();
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
 	old_state = sd->sd_vol.sv_chunks[c]->src_meta.scm_status;
 
 	/* multiple IOs to the same chunk that fail will come through here */
@@ -216,6 +230,9 @@ sr_raid6_set_chunk_state(struct sr_discipline *sd, int c, int new_state)
 
 	default:
 die:
+#ifdef MPSTORAGE
+		mtx_leave(&sd->sd_io_mtx);
+#endif
 		splx(s); /* XXX */
 		panic("%s: %s: %s: invalid chunk state transition %d -> %d",
 		    DEVNAME(sd->sd_sc),
@@ -229,8 +246,16 @@ die:
 	sd->sd_set_vol_state(sd);
 
 	sd->sd_must_flush = 1;
+#ifdef MPSTORAGE
+	sd->sd_meta_changes++;
+	task_add(sd->sd_control_taskq, &sd->sd_meta_save_task);
+#else
 	task_add(systq, &sd->sd_meta_save_task);
+#endif
 done:
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 	splx(s);
 }
 
@@ -358,12 +383,12 @@ die:
 }
 
 /*  modes:
- *   readq: sr_raid6_addio(i, lba, length, NULL, SCSI_DATA_IN,
- *		0, qbuf, NULL, 0);
- *   readp: sr_raid6_addio(i, lba, length, NULL, SCSI_DATA_IN,
- *		0, pbuf, NULL, 0);
- *   readx: sr_raid6_addio(i, lba, length, NULL, SCSI_DATA_IN,
- *		0, pbuf, qbuf, gf_pow[i]);
+ *   readq: sr_raid6_addio(wu, i, lba, length, NULL, SCSI_DATA_IN,
+ *		0, qbuf, NULL, 1, 0);
+ *   readp: sr_raid6_addio(wu, i, lba, length, NULL, SCSI_DATA_IN,
+ *		0, pbuf, NULL, 1, 0);
+ *   readx: sr_raid6_addio(wu, i, lba, length, NULL, SCSI_DATA_IN,
+ *		0, pbuf, qbuf, 1, gf_pow[i]);
  */
 
 int
@@ -372,14 +397,13 @@ sr_raid6_rw(struct sr_workunit *wu)
 	struct sr_workunit	*wu_r = NULL;
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct scsi_xfer	*xs = wu->swu_xs;
-	struct sr_chunk		*scp;
-	int			s, fail, i, gxinv, pxinv;
+	int			s, fail, nfail, i, gxinv, pxinv, error;
 	daddr_t			blkno, lba;
 	int64_t			chunk_offs, lbaoffs, offset, strip_offs;
 	int64_t			strip_no, strip_size, strip_bits, row_size;
 	int64_t			fchunk, no_chunk, chunk, qchunk, pchunk;
 	long			length, datalen;
-	void			*pbuf, *data, *qbuf;
+	void			*pbuf = NULL, *data, *qbuf = NULL;
 
 	/* blkno and scsi error will be handled by sr_validate_io */
 	if (sr_validate_io(wu, &blkno, "sr_raid6_rw"))
@@ -434,15 +458,16 @@ sr_raid6_rw(struct sr_workunit *wu)
 		wu->swu_blk_end = (strip_no / no_chunk) * row_size + (row_size - 1);
 
 		fail = 0;
+		nfail = 0;
 		fchunk = -1;
 
 		/* Get disk-fail flags */
 		for (i=0; i< no_chunk+2; i++) {
-			scp = sd->sd_vol.sv_chunks[i];
-			switch (scp->src_meta.scm_status) {
+			switch (sr_chunk_state(sd, i)) {
 			case BIOC_SDOFFLINE:
 			case BIOC_SDREBUILD:
 			case BIOC_SDHOTSPARE:
+				nfail++;
 				if (i == qchunk)
 					fail |= SR_FAILQ;
 				else if (i == pchunk)
@@ -457,11 +482,13 @@ sr_raid6_rw(struct sr_workunit *wu)
 				break;
 			}
 		}
+		if (nfail > 2)
+			goto bad;
 		if (xs->flags & SCSI_DATA_IN) {
 			if (!(fail & SR_FAILX)) {
 				/* drive is good. issue single read request */
 				if (sr_raid6_addio(wu, chunk, lba, length,
-				    data, xs->flags, 0, NULL, NULL, 0))
+				    data, xs->flags, 0, NULL, NULL, 0, 0))
 					goto bad;
 			} else if (fail & SR_FAILP) {
 				/* Dx, P failed */
@@ -473,7 +500,8 @@ sr_raid6_rw(struct sr_workunit *wu)
 				/* Calculate: Dx = (Q^Dz*gz)*inv(gx) */
 				memset(data, 0, length);
 				if (sr_raid6_addio(wu, qchunk, lba, length,
-				    NULL, SCSI_DATA_IN, 0, NULL, data, gxinv))
+				    NULL, SCSI_DATA_IN, 0, NULL, data,
+				    0, gxinv))
 					goto bad;
 
 				/* Read Dz * gz * inv(gx) */
@@ -483,7 +511,7 @@ sr_raid6_rw(struct sr_workunit *wu)
 
 					if (sr_raid6_addio(wu, i, lba, length,
 					    NULL, SCSI_DATA_IN, 0, NULL, data,
-					    gf_mul(gf_pow[i], gxinv)))
+					    0, gf_mul(gf_pow[i], gxinv)))
 						goto bad;
 				}
 
@@ -499,12 +527,14 @@ sr_raid6_rw(struct sr_workunit *wu)
 				/* read Q * inv(gx + gy) */
 				memset(data, 0, length);
 				if (sr_raid6_addio(wu, qchunk, lba, length,
-				    NULL, SCSI_DATA_IN, 0, NULL, data, gxinv))
+				    NULL, SCSI_DATA_IN, 0, NULL, data,
+				    0, gxinv))
 					goto bad;
 
 				/* read P * gy * inv(gx + gy) */
 				if (sr_raid6_addio(wu, pchunk, lba, length,
-				    NULL, SCSI_DATA_IN, 0, NULL, data, pxinv))
+				    NULL, SCSI_DATA_IN, 0, NULL, data,
+				    0, pxinv))
 					goto bad;
 
 				/* Calculate: Dx*gx^Dy*gy = Q^(Dz*gz) ; Dx^Dy = P^Dz
@@ -521,7 +551,7 @@ sr_raid6_rw(struct sr_workunit *wu)
 					/* read Dz * (gz + gy) * inv(gx + gy) */
 					if (sr_raid6_addio(wu, i, lba, length,
 					    NULL, SCSI_DATA_IN, 0, NULL, data,
-					    pxinv ^ gf_mul(gf_pow[i], gxinv)))
+					    0, pxinv ^ gf_mul(gf_pow[i], gxinv)))
 						goto bad;
 				}
 			} else {
@@ -542,7 +572,7 @@ sr_raid6_rw(struct sr_workunit *wu)
 						/* Read Dz */
 						if (sr_raid6_addio(wu, i, lba,
 						    length, NULL, SCSI_DATA_IN,
-						    0, data, NULL, 0))
+						    0, data, NULL, 1, 0))
 							goto bad;
 					}
 				}
@@ -550,9 +580,17 @@ sr_raid6_rw(struct sr_workunit *wu)
 				/* data will contain correct value on completion */
 			}
 		} else {
-			/* XXX handle writes to failed/offline disk? */
-			if (fail & (SR_FAILX|SR_FAILQ|SR_FAILP))
+			if (fail & (SR_FAILX|SR_FAILQ|SR_FAILP)) {
+#ifdef MPSTORAGE
+				if (sr_raid6_write_degraded(wu, wu_r, chunk,
+				    pchunk, qchunk, fchunk, fail, lba, length,
+				    data))
+					goto bad;
+				goto next;
+#else
 				goto bad;
+#endif
+			}
 
 			/*
 			 * initialize pbuf with contents of new data to be
@@ -576,35 +614,42 @@ sr_raid6_rw(struct sr_workunit *wu)
 
 			/* Read old data: P ^= Dn' ; Q ^= (gn * Dn') */
 			if (sr_raid6_addio(wu_r, chunk, lba, length, NULL,
-				SCSI_DATA_IN, 0, pbuf, qbuf, gf_pow[chunk]))
+				SCSI_DATA_IN, 0, pbuf, qbuf, 1, gf_pow[chunk]))
 				goto bad;
 
 			/* Read old xor-parity: P ^= P' */
 			if (sr_raid6_addio(wu_r, pchunk, lba, length, NULL,
-				SCSI_DATA_IN, 0, pbuf, NULL, 0))
+				SCSI_DATA_IN, 0, pbuf, NULL, 1, 0))
 				goto bad;
 
 			/* Read old q-parity: Q ^= Q' */
 			if (sr_raid6_addio(wu_r, qchunk, lba, length, NULL,
-				SCSI_DATA_IN, 0, qbuf, NULL, 0))
+				SCSI_DATA_IN, 0, qbuf, NULL, 1, 0))
 				goto bad;
 
 			/* write new data */
 			if (sr_raid6_addio(wu, chunk, lba, length, data,
-			    xs->flags, 0, NULL, NULL, 0))
+			    xs->flags, 0, NULL, NULL, 0, 0))
 				goto bad;
 
 			/* write new xor-parity */
-			if (sr_raid6_addio(wu, pchunk, lba, length, pbuf,
-			    xs->flags, SR_CCBF_FREEBUF, NULL, NULL, 0))
+			error = sr_raid6_addio(wu, pchunk, lba, length, pbuf,
+			    xs->flags, SR_CCBF_FREEBUF, NULL, NULL, 0, 0);
+			pbuf = NULL;
+			if (error)
 				goto bad;
 
 			/* write new q-parity */
-			if (sr_raid6_addio(wu, qchunk, lba, length, qbuf,
-			    xs->flags, SR_CCBF_FREEBUF, NULL, NULL, 0))
+			error = sr_raid6_addio(wu, qchunk, lba, length, qbuf,
+			    xs->flags, SR_CCBF_FREEBUF, NULL, NULL, 0, 0);
+			qbuf = NULL;
+			if (error)
 				goto bad;
 		}
 
+#ifdef MPSTORAGE
+next:
+#endif
 		/* advance to next block */
 		lbaoffs += length;
 		datalen -= length;
@@ -613,15 +658,14 @@ sr_raid6_rw(struct sr_workunit *wu)
 
 	s = splbio();
 	if (wu_r) {
-		/* collide write request with reads */
-		wu_r->swu_blk_start = wu->swu_blk_start;
-		wu_r->swu_blk_end = wu->swu_blk_end;
-
-		wu->swu_state = SR_WU_DEFERRED;
-		wu_r->swu_collider = wu;
-		TAILQ_INSERT_TAIL(&sd->sd_wu_defq, wu, swu_link);
-
-		wu = wu_r;
+		if (wu_r->swu_io_count != 0) {
+			/* collide write request with reads */
+			wu_r->swu_blk_start = wu->swu_blk_start;
+			wu_r->swu_blk_end = wu->swu_blk_end;
+			sr_wu_defer(wu_r, wu);
+			wu = wu_r;
+		} else
+			sr_scsi_wu_put(sd, wu_r);
 	}
 	splx(s);
 
@@ -629,12 +673,115 @@ sr_raid6_rw(struct sr_workunit *wu)
 
 	return (0);
 bad:
-	/* XXX - can leak pbuf/qbuf on error. */
+	if (pbuf != NULL)
+		sr_block_put(sd, pbuf, length);
+	if (qbuf != NULL)
+		sr_block_put(sd, qbuf, length);
 	/* wu is unwound by sr_wu_put */
 	if (wu_r)
 		sr_scsi_wu_put(sd, wu_r);
 	return (1);
 }
+
+#ifdef MPSTORAGE
+int
+sr_raid6_write_degraded(struct sr_workunit *wu, struct sr_workunit *wu_r,
+    int chunk, int pchunk, int qchunk, int fchunk, int fail, daddr_t lba,
+    long length, void *data)
+{
+	struct sr_discipline *sd = wu->swu_dis;
+	void *pbuf = NULL, *qbuf = NULL;
+	int i, error, gx, a, b, c;
+
+	gx = gf_pow[chunk];
+	if (!(fail & SR_FAILP)) {
+		pbuf = sr_block_get(sd, length);
+		if (pbuf == NULL)
+			goto bad;
+		memcpy(pbuf, data, length);
+	}
+	if (!(fail & SR_FAILQ)) {
+		qbuf = sr_block_get(sd, length);
+		if (qbuf == NULL || gf_premul(gx))
+			goto bad;
+		sr_raid6_xorq(qbuf, data, length, gx);
+	}
+
+	if (!(fail & SR_FAILX)) {
+		/* Update each surviving parity with new data ^ old data. */
+		if ((pbuf || qbuf) &&
+		    sr_raid6_addio(wu_r, chunk, lba, length, NULL,
+		    SCSI_DATA_IN, 0, pbuf, qbuf, 1, gx))
+			goto bad;
+		if (pbuf && sr_raid6_addio(wu_r, pchunk, lba, length, NULL,
+		    SCSI_DATA_IN, 0, pbuf, NULL, 1, 0))
+			goto bad;
+		if (qbuf && sr_raid6_addio(wu_r, qchunk, lba, length, NULL,
+		    SCSI_DATA_IN, 0, qbuf, NULL, 1, 0))
+			goto bad;
+
+		if (sr_raid6_addio(wu, chunk, lba, length, data,
+		    wu->swu_xs->flags, 0, NULL, NULL, 0, 0))
+			goto bad;
+	} else if (!(fail & SR_FAILY)) {
+		/* Recompute surviving parity from new X and the other data. */
+		for (i = 0; i < sd->sd_meta->ssdi.ssd_chunk_no; i++) {
+			if (i == chunk || i == pchunk || i == qchunk)
+				continue;
+			if (sr_raid6_addio(wu_r, i, lba, length, NULL,
+			    SCSI_DATA_IN, 0, pbuf, qbuf, 1, gf_pow[i]))
+				goto bad;
+		}
+	} else {
+		/*
+		 * X and Y are missing. Reconstruct old X in each parity
+		 * update, using a = 1/(gx ^ gy), b = gy*a:
+		 * old X = a*Q ^ b*P ^ sum((b ^ gi*a)*Di).
+		 * Apply P ^= old X ^ old P and Q ^= gx*old X ^ old Q.
+		 */
+		KASSERT(pbuf != NULL && qbuf != NULL);
+		a = gf_inv(gx ^ gf_pow[fchunk]);
+		b = gf_mul(gf_pow[fchunk], a);
+		if (sr_raid6_addio(wu_r, pchunk, lba, length, NULL,
+		    SCSI_DATA_IN, 0, pbuf, qbuf, 1 ^ b, gf_mul(gx, b)))
+			goto bad;
+		if (sr_raid6_addio(wu_r, qchunk, lba, length, NULL,
+		    SCSI_DATA_IN, 0, pbuf, qbuf, a, 1 ^ gf_mul(gx, a)))
+			goto bad;
+		for (i = 0; i < sd->sd_meta->ssdi.ssd_chunk_no; i++) {
+			if (i == chunk || i == fchunk ||
+			    i == pchunk || i == qchunk)
+				continue;
+			c = b ^ gf_mul(gf_pow[i], a);
+			if (sr_raid6_addio(wu_r, i, lba, length, NULL,
+			    SCSI_DATA_IN, 0, pbuf, qbuf, c, gf_mul(gx, c)))
+				goto bad;
+		}
+	}
+
+	if (pbuf != NULL) {
+		error = sr_raid6_addio(wu, pchunk, lba, length, pbuf,
+		    wu->swu_xs->flags, SR_CCBF_FREEBUF, NULL, NULL, 0, 0);
+		pbuf = NULL;
+		if (error)
+			goto bad;
+	}
+	if (qbuf != NULL) {
+		error = sr_raid6_addio(wu, qchunk, lba, length, qbuf,
+		    wu->swu_xs->flags, SR_CCBF_FREEBUF, NULL, NULL, 0, 0);
+		qbuf = NULL;
+		if (error)
+			goto bad;
+	}
+	return (0);
+bad:
+	if (pbuf != NULL)
+		sr_block_put(sd, pbuf, length);
+	if (qbuf != NULL)
+		sr_block_put(sd, qbuf, length);
+	return (1);
+}
+#endif
 
 void
 sr_raid6_intr(struct buf *bp)
@@ -653,10 +800,16 @@ sr_raid6_intr(struct buf *bp)
 
 	/* XOR data to result. */
 	if (ccb->ccb_state == SR_CCB_OK && pq) {
-		if (pq->pbuf)
-			/* Calculate xor-parity */
-			sr_raid6_xorp(pq->pbuf, ccb->ccb_buf.b_data,
-			    ccb->ccb_buf.b_bcount);
+		if (pq->pbuf) {
+#ifdef MPSTORAGE
+			if (pq->pgn != 1)
+				sr_raid6_xorq(pq->pbuf, ccb->ccb_buf.b_data,
+				    ccb->ccb_buf.b_bcount, pq->pgn);
+			else
+#endif
+				sr_raid6_xorp(pq->pbuf, ccb->ccb_buf.b_data,
+				    ccb->ccb_buf.b_bcount);
+		}
 		if (pq->qbuf)
 			/* Calculate q-parity */
 			sr_raid6_xorq(pq->qbuf, ccb->ccb_buf.b_data,
@@ -712,7 +865,7 @@ sr_raid6_wu_done(struct sr_workunit *wu)
 int
 sr_raid6_addio(struct sr_workunit *wu, int chunk, daddr_t blkno,
     long len, void *data, int xsflags, int ccbflags, void *pbuf,
-    void *qbuf, int gn)
+    void *qbuf, int pgn, int gn)
 {
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct sr_ccb		*ccb;
@@ -737,9 +890,10 @@ sr_raid6_addio(struct sr_workunit *wu, int chunk, daddr_t blkno,
 		return (-1);
 	}
 	if (pbuf || qbuf) {
-		/* XXX - can leak data and ccb on failure. */
-		if (qbuf && gf_premul(gn))
+		if (qbuf && gf_premul(gn)) {
+			sr_ccb_put(ccb);
 			return (-1);
+		}
 
 		/* XXX - should be preallocated? */
 		pqbuf = malloc(sizeof(struct sr_raid6_opaque),
@@ -751,6 +905,9 @@ sr_raid6_addio(struct sr_workunit *wu, int chunk, daddr_t blkno,
 		pqbuf->pbuf = pbuf;
 		pqbuf->qbuf = qbuf;
 		pqbuf->gn = gn;
+#ifdef MPSTORAGE
+		pqbuf->pgn = pgn;
+#endif
 		ccb->ccb_opaque = pqbuf;
 	}
 	sr_wu_enqueue_ccb(wu, ccb);
@@ -792,6 +949,14 @@ gf_init(void)
 {
 	int i;
 	uint8_t p = 1;
+#ifdef MPSTORAGE
+	static int initialized;
+	int j;
+
+	KERNEL_ASSERT_LOCKED();
+	if (initialized)
+		return;
+#endif
 
 	/* use 2N pow table to avoid using % in multiply */
 	for (i=0; i<256; i++) {
@@ -800,6 +965,13 @@ gf_init(void)
 		p = ((p << 1) ^ ((p & 0x80) ? 0x1D : 0x00));
 	}
 	gf_log[0] = 512;
+#ifdef MPSTORAGE
+	/* The zero multiplier's row is already zero. */
+	for (i = 1; i < 256; i++)
+		for (j = 0; j < 256; j++)
+			gf_map[i][j] = gf_mul(i, j);
+	initialized = 1;
+#endif
 }
 
 uint8_t
@@ -818,6 +990,9 @@ gf_mul(uint8_t a, uint8_t b)
 int
 gf_premul(uint8_t gn)
 {
+#ifdef MPSTORAGE
+	return (0);
+#else
 	int i;
 
 	if (gf_map[gn] != NULL)
@@ -829,4 +1004,5 @@ gf_premul(uint8_t gn)
 	for (i=0; i<256; i++)
 		gf_map[gn][i] = gf_pow[gf_log[i] + gf_log[gn]];
 	return (0);
+#endif
 }

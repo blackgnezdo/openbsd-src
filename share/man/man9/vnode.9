@@ -85,7 +85,9 @@ struct vnode {
 	struct	buf_rb_bufs v_bufs_tree;	/* lookup of all bufs */
 	struct	buflists v_cleanblkhd;		/* clean blocklist head */
 	struct	buflists v_dirtyblkhd;		/* dirty blocklist head */
-	u_int   v_numoutput;			/* num of writes in progress */
+	struct mutex v_output_mtx;		/* output count and waiters */
+	u_int   v_numoutput;			/* writes awaiting retirement */
+	u_int   v_iowait;			/* threads waiting for output */
 	LIST_ENTRY(vnode) v_synclist;		/* vnode with dirty buffers */
 	union {
 		struct mount	*vu_mountedhere;/* ptr to mounted vfs (VDIR) */
@@ -360,15 +362,26 @@ the file system (such as an inode pointer in the case of FFS).
 .Pp
 The
 .Va v_numoutput
-attribute indicates the number of pending synchronous
-and asynchronous writes on the vnode.
+attribute counts synchronous and asynchronous writes registered with
+.Fn vstartio
+and awaiting retirement through
+.Xr vwakeup 9 .
 It does not track the number of dirty buffers attached to the vnode.
 The attribute is used by code like
 .Xr fsync 2
 to wait for all writes
 to complete before returning to the user.
-This attribute must be manipulated at
-.Xr splbio 9 .
+The
+.Va v_output_mtx
+mutex protects this count and the
+.Va v_iowait
+waiter count.
+Use
+.Fn vnumoutput
+to obtain a count snapshot and
+.Xr vwaitforio 9
+to wait for registered writes to retire.
+The snapshot does not prevent new output.
 .Pp
 The
 .Va v_writecount
@@ -378,16 +391,26 @@ on the vnode.
 The vast majority of vnode functions may not be called from interrupt
 context.
 The exceptions are
-.Fn bgetvp
+.Fn bgetvp ,
+.Fn brelvp ,
+.Fn vstartio ,
+.Fn vnumoutput ,
 and
-.Fn brelvp .
+.Fn vwakeup .
+The sleeping
+.Fn vwaitforio
+function requires process context.
 The following fields of the vnode are manipulated at interrupt level:
-.Va v_numoutput , v_holdcnt , v_dirtyblkhd ,
+.Va v_holdcnt , v_dirtyblkhd ,
 .Va v_cleanblkhd , v_bioflag , v_freelist ,
 and
 .Va v_synclist .
 Any access to these fields should be protected by
 .Xr splbio 9 .
+The output count and waiters instead use
+.Va v_output_mtx .
+Their accessors provide interrupt protection and may run without the
+kernel lock.
 .Sh SEE ALSO
 .Xr uvn_attach 9 ,
 .Xr vaccess 9 ,

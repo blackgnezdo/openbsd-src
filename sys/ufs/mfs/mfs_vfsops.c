@@ -55,10 +55,19 @@
 
 static	int mfs_minor;	/* used for building internal dev_t */
 
+static int
+mfs_iopending(struct mount *mp)
+{
+	struct mfsnode *mfsp = VTOMFS(VFSTOUFS(mp)->um_devvp);
+
+	return (bufq_iopending(&mfsp->mfs_bufq));
+}
+
 /*
  * mfs vfs operations.
  */
 const struct vfsops mfs_vfsops = {
+	.vfs_flags	= VFS_STATFS_MPSAFE | VFS_SYNC_MPSAFE,
 	.vfs_mount	= mfs_mount,
 	.vfs_start	= mfs_start,
 	.vfs_unmount	= ffs_unmount,
@@ -66,7 +75,9 @@ const struct vfsops mfs_vfsops = {
 	.vfs_quotactl	= ufs_quotactl,
 	.vfs_statfs	= ffs_statfs,
 	.vfs_sync	= ffs_sync,
+	.vfs_iopending	= mfs_iopending,
 	.vfs_vget	= ffs_vget,
+	.vfs_fhget	= ffs_fhget,
 	.vfs_fhtovp	= ffs_fhtovp,
 	.vfs_vptofh	= ffs_vptofh,
 	.vfs_init	= mfs_init,
@@ -106,13 +117,19 @@ mfs_mount(struct mount *mp, const char *path, void *data,
 			if (error)
 				return (error);
 		}
-		if (fs->fs_ronly && (mp->mnt_flag & MNT_WANTRDWR))
-			fs->fs_ronly = 0;
 #ifdef EXPORTMFS
-		if (args && args->fspec == NULL)
-			return (vfs_export(mp, &ump->um_export, 
-			    &args->export_info));
+		if (args && args->fspec == NULL) {
+			error = vfs_export(mp, &ump->um_export, &args->export_info);
+			if (error)
+				return (error);
+		}
 #endif
+		if (fs->fs_ronly && (mp->mnt_flag & MNT_WANTRDWR)) {
+			vfs_sync_enter(mp);
+			error = ffs_set_rw(mp);
+			vfs_sync_leave(mp);
+			return (error);
+		}
 		return (0);
 	}
 	error = copyinstr(args->fspec, fspec, sizeof(fspec), NULL);

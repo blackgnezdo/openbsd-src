@@ -35,21 +35,21 @@ const struct sysent sysent[] = {
 	    sys_getentropy },			/* 7 = getentropy */
 	{ 2, s(struct sys___tfork_args), 0,
 	    sys___tfork },			/* 8 = __tfork */
-	{ 2, s(struct sys_link_args), 0,
+	{ 2, s(struct sys_link_args), SY_NOLOCK | 0,
 	    sys_link },				/* 9 = link */
-	{ 1, s(struct sys_unlink_args), 0,
+	{ 1, s(struct sys_unlink_args), SY_NOLOCK | 0,
 	    sys_unlink },			/* 10 = unlink */
 	{ 4, s(struct sys_wait4_args), 0,
 	    sys_wait4 },			/* 11 = wait4 */
-	{ 1, s(struct sys_chdir_args), 0,
+	{ 1, s(struct sys_chdir_args), SY_NOLOCK | 0,
 	    sys_chdir },			/* 12 = chdir */
-	{ 1, s(struct sys_fchdir_args), 0,
+	{ 1, s(struct sys_fchdir_args), SY_NOLOCK | 0,
 	    sys_fchdir },			/* 13 = fchdir */
-	{ 3, s(struct sys_mknod_args), 0,
+	{ 3, s(struct sys_mknod_args), SY_NOLOCK | 0,
 	    sys_mknod },			/* 14 = mknod */
-	{ 2, s(struct sys_chmod_args), 0,
+	{ 2, s(struct sys_chmod_args), SY_NOLOCK | 0,
 	    sys_chmod },			/* 15 = chmod */
-	{ 3, s(struct sys_chown_args), 0,
+	{ 3, s(struct sys_chown_args), SY_NOLOCK | 0,
 	    sys_chown },			/* 16 = chown */
 	{ 1, s(struct sys_obreak_args), 0,
 	    sys_obreak },			/* 17 = break */
@@ -88,13 +88,13 @@ const struct sysent sysent[] = {
 	    sys_getpeername },			/* 31 = getpeername */
 	{ 3, s(struct sys_getsockname_args), SY_NOLOCK | 0,
 	    sys_getsockname },			/* 32 = getsockname */
-	{ 2, s(struct sys_access_args), 0,
+	{ 2, s(struct sys_access_args), SY_NOLOCK | 0,
 	    sys_access },			/* 33 = access */
-	{ 2, s(struct sys_chflags_args), 0,
+	{ 2, s(struct sys_chflags_args), SY_NOLOCK | 0,
 	    sys_chflags },			/* 34 = chflags */
-	{ 2, s(struct sys_fchflags_args), 0,
+	{ 2, s(struct sys_fchflags_args), SY_NOLOCK | 0,
 	    sys_fchflags },			/* 35 = fchflags */
-	{ 0, 0, 0,
+	{ 0, 0, SY_NOLOCK | 0,
 	    sys_sync },				/* 36 = sync */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 37 = obsolete msyscall */
@@ -146,21 +146,21 @@ const struct sysent sysent[] = {
 	    sys_reboot },			/* 55 = reboot */
 	{ 1, s(struct sys_revoke_args), 0,
 	    sys_revoke },			/* 56 = revoke */
-	{ 2, s(struct sys_symlink_args), 0,
+	{ 2, s(struct sys_symlink_args), SY_NOLOCK | 0,
 	    sys_symlink },			/* 57 = symlink */
-	{ 3, s(struct sys_readlink_args), 0,
+	{ 3, s(struct sys_readlink_args), SY_NOLOCK | 0,
 	    sys_readlink },			/* 58 = readlink */
 	{ 3, s(struct sys_execve_args), 0,
 	    sys_execve },			/* 59 = execve */
 	{ 1, s(struct sys_umask_args), SY_NOLOCK | 0,
 	    sys_umask },			/* 60 = umask */
-	{ 1, s(struct sys_chroot_args), 0,
+	{ 1, s(struct sys_chroot_args), SY_NOLOCK | 0,
 	    sys_chroot },			/* 61 = chroot */
-	{ 3, s(struct sys_getfsstat_args), 0,
+	{ 3, s(struct sys_getfsstat_args), SY_NOLOCK | 0,
 	    sys_getfsstat },			/* 62 = getfsstat */
-	{ 2, s(struct sys_statfs_args), 0,
+	{ 2, s(struct sys_statfs_args), SY_NOLOCK | 0,
 	    sys_statfs },			/* 63 = statfs */
-	{ 2, s(struct sys_fstatfs_args), 0,
+	{ 2, s(struct sys_fstatfs_args), SY_NOLOCK | 0,
 	    sys_fstatfs },			/* 64 = fstatfs */
 	{ 2, s(struct sys_fhstatfs_args), 0,
 	    sys_fhstatfs },			/* 65 = fhstatfs */
@@ -182,11 +182,11 @@ const struct sysent sysent[] = {
 	    sys_munmap },			/* 73 = munmap */
 	{ 3, s(struct sys_mprotect_args), SY_NOLOCK | 0,
 	    sys_mprotect },			/* 74 = mprotect */
-	{ 3, s(struct sys_madvise_args), 0,
+	{ 3, s(struct sys_madvise_args), SY_NOLOCK | 0,
 	    sys_madvise },			/* 75 = madvise */
-	{ 2, s(struct sys_utimes_args), 0,
+	{ 2, s(struct sys_utimes_args), SY_NOLOCK | 0,
 	    sys_utimes },			/* 76 = utimes */
-	{ 2, s(struct sys_futimes_args), 0,
+	{ 2, s(struct sys_futimes_args), SY_NOLOCK | 0,
 	    sys_futimes },			/* 77 = futimes */
 	{ 6, s(struct sys_mquery_args), 0,
 	    sys_mquery },			/* 78 = mquery */
@@ -200,9 +200,9 @@ const struct sysent sysent[] = {
 	    sys_setpgid },			/* 82 = setpgid */
 	{ 5, s(struct sys_futex_args), SY_NOLOCK | 0,
 	    sys_futex },			/* 83 = futex */
-	{ 4, s(struct sys_utimensat_args), 0,
+	{ 4, s(struct sys_utimensat_args), SY_NOLOCK | 0,
 	    sys_utimensat },			/* 84 = utimensat */
-	{ 2, s(struct sys_futimens_args), 0,
+	{ 2, s(struct sys_futimens_args), SY_NOLOCK | 0,
 	    sys_futimens },			/* 85 = futimens */
 	{ 3, s(struct sys_kbind_args), SY_NOLOCK | 0,
 	    sys_kbind },			/* 86 = kbind */
@@ -222,7 +222,7 @@ const struct sysent sysent[] = {
 	    sys_accept4 },			/* 93 = accept4 */
 	{ 5, s(struct sys___thrsleep_args), SY_NOLOCK | 0,
 	    sys___thrsleep },			/* 94 = __thrsleep */
-	{ 1, s(struct sys_fsync_args), 0,
+	{ 1, s(struct sys_fsync_args), SY_NOLOCK | 0,
 	    sys_fsync },			/* 95 = fsync */
 	{ 3, s(struct sys_setpriority_args), 0,
 	    sys_setpriority },			/* 96 = setpriority */
@@ -230,7 +230,7 @@ const struct sysent sysent[] = {
 	    sys_socket },			/* 97 = socket */
 	{ 3, s(struct sys_connect_args), SY_NOLOCK | 0,
 	    sys_connect },			/* 98 = connect */
-	{ 3, s(struct sys_getdents_args), 0,
+	{ 3, s(struct sys_getdents_args), SY_NOLOCK | 0,
 	    sys_getdents },			/* 99 = getdents */
 	{ 2, s(struct sys_getpriority_args), 0,
 	    sys_getpriority },			/* 100 = getpriority */
@@ -246,7 +246,7 @@ const struct sysent sysent[] = {
 	    sys_setsockopt },			/* 105 = setsockopt */
 	{ 2, s(struct sys_listen_args), SY_NOLOCK | 0,
 	    sys_listen },			/* 106 = listen */
-	{ 4, s(struct sys_chflagsat_args), 0,
+	{ 4, s(struct sys_chflagsat_args), SY_NOLOCK | 0,
 	    sys_chflagsat },			/* 107 = chflagsat */
 	{ 2, s(struct sys_pledge_args), SY_NOLOCK | 0,
 	    sys_pledge },			/* 108 = pledge */
@@ -278,9 +278,9 @@ const struct sysent sysent[] = {
 	    sys_writev },			/* 121 = writev */
 	{ 2, s(struct sys_kill_args), 0,
 	    sys_kill },				/* 122 = kill */
-	{ 3, s(struct sys_fchown_args), 0,
+	{ 3, s(struct sys_fchown_args), SY_NOLOCK | 0,
 	    sys_fchown },			/* 123 = fchown */
-	{ 2, s(struct sys_fchmod_args), 0,
+	{ 2, s(struct sys_fchmod_args), SY_NOLOCK | 0,
 	    sys_fchmod },			/* 124 = fchmod */
 	{ 3, s(struct sys___pledge_open_args), SY_NOLOCK | 0,
 	    sys___pledge_open },		/* 125 = __pledge_open */
@@ -288,7 +288,7 @@ const struct sysent sysent[] = {
 	    sys_setreuid },			/* 126 = setreuid */
 	{ 2, s(struct sys_setregid_args), 0,
 	    sys_setregid },			/* 127 = setregid */
-	{ 2, s(struct sys_rename_args), 0,
+	{ 2, s(struct sys_rename_args), SY_NOLOCK | 0,
 	    sys_rename },			/* 128 = rename */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 129 = obsolete otruncate */
@@ -296,7 +296,7 @@ const struct sysent sysent[] = {
 	    sys_nosys },			/* 130 = obsolete oftruncate */
 	{ 2, s(struct sys_flock_args), SY_NOLOCK | 0,
 	    sys_flock },			/* 131 = flock */
-	{ 2, s(struct sys_mkfifo_args), 0,
+	{ 2, s(struct sys_mkfifo_args), SY_NOLOCK | 0,
 	    sys_mkfifo },			/* 132 = mkfifo */
 	{ 6, s(struct sys_sendto_args), SY_NOLOCK | 0,
 	    sys_sendto },			/* 133 = sendto */
@@ -304,9 +304,9 @@ const struct sysent sysent[] = {
 	    sys_shutdown },			/* 134 = shutdown */
 	{ 4, s(struct sys_socketpair_args), SY_NOLOCK | 0,
 	    sys_socketpair },			/* 135 = socketpair */
-	{ 2, s(struct sys_mkdir_args), 0,
+	{ 2, s(struct sys_mkdir_args), SY_NOLOCK | 0,
 	    sys_mkdir },			/* 136 = mkdir */
-	{ 1, s(struct sys_rmdir_args), 0,
+	{ 1, s(struct sys_rmdir_args), SY_NOLOCK | 0,
 	    sys_rmdir },			/* 137 = rmdir */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 138 = obsolete t32_utimes */
@@ -343,7 +343,7 @@ const struct sysent sysent[] = {
 	{ 0, 0, 0,
 	    sys_nosys },			/* 154 = unimplemented */
 #if defined(NFSCLIENT) || defined(NFSSERVER)
-	{ 2, s(struct sys_nfssvc_args), 0,
+	{ 2, s(struct sys_nfssvc_args), SY_NOLOCK | 0,
 	    sys_nfssvc },			/* 155 = nfssvc */
 #else
 	{ 0, 0, 0,
@@ -371,9 +371,9 @@ const struct sysent sysent[] = {
 	    sys_sysarch },			/* 165 = sysarch */
 	{ 3, s(struct sys_lseek_args), SY_NOLOCK | 0,
 	    sys_lseek },			/* 166 = lseek */
-	{ 2, s(struct sys_truncate_args), 0,
+	{ 2, s(struct sys_truncate_args), SY_NOLOCK | 0,
 	    sys_truncate },			/* 167 = truncate */
-	{ 2, s(struct sys_ftruncate_args), 0,
+	{ 2, s(struct sys_ftruncate_args), SY_NOLOCK | 0,
 	    sys_ftruncate },			/* 168 = ftruncate */
 	{ 4, s(struct sys_pread_args), SY_NOLOCK | 0,
 	    sys_pread },			/* 169 = pread */
@@ -417,11 +417,11 @@ const struct sysent sysent[] = {
 	    sys_nosys },			/* 188 = obsolete stat35 */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 189 = obsolete fstat35 */
-	{ 4, s(struct sys_pathconfat_args), 0,
+	{ 4, s(struct sys_pathconfat_args), SY_NOLOCK | 0,
 	    sys_pathconfat },			/* 190 = pathconfat */
-	{ 2, s(struct sys_pathconf_args), 0,
+	{ 2, s(struct sys_pathconf_args), SY_NOLOCK | 0,
 	    sys_pathconf },			/* 191 = pathconf */
-	{ 2, s(struct sys_fpathconf_args), 0,
+	{ 2, s(struct sys_fpathconf_args), SY_NOLOCK | 0,
 	    sys_fpathconf },			/* 192 = fpathconf */
 	{ 3, s(struct sys_swapctl_args), 0,
 	    sys_swapctl },			/* 193 = swapctl */
@@ -443,9 +443,9 @@ const struct sysent sysent[] = {
 	    sys_nosys },			/* 201 = obsolete pad_ftruncate */
 	{ 6, s(struct sys_sysctl_args), SY_NOLOCK | 0,
 	    sys_sysctl },			/* 202 = sysctl */
-	{ 2, s(struct sys_mlock_args), 0,
+	{ 2, s(struct sys_mlock_args), SY_NOLOCK | 0,
 	    sys_mlock },			/* 203 = mlock */
-	{ 2, s(struct sys_munlock_args), 0,
+	{ 2, s(struct sys_munlock_args), SY_NOLOCK | 0,
 	    sys_munlock },			/* 204 = munlock */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 205 = unimplemented sys_undelete */
@@ -572,11 +572,11 @@ const struct sysent sysent[] = {
 	    sys_poll },				/* 252 = poll */
 	{ 0, 0, SY_NOLOCK | 0,
 	    sys_issetugid },			/* 253 = issetugid */
-	{ 3, s(struct sys_lchown_args), 0,
+	{ 3, s(struct sys_lchown_args), SY_NOLOCK | 0,
 	    sys_lchown },			/* 254 = lchown */
 	{ 1, s(struct sys_getsid_args), 0,
 	    sys_getsid },			/* 255 = getsid */
-	{ 3, s(struct sys_msync_args), 0,
+	{ 3, s(struct sys_msync_args), SY_NOLOCK | 0,
 	    sys_msync },			/* 256 = msync */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 257 = obsolete semctl35 */
@@ -697,7 +697,7 @@ const struct sysent sysent[] = {
 	    sys___threxit },			/* 302 = __threxit */
 	{ 3, s(struct sys___thrsigdivert_args), SY_NOLOCK | 0,
 	    sys___thrsigdivert },		/* 303 = __thrsigdivert */
-	{ 2, s(struct sys___getcwd_args), 0,
+	{ 2, s(struct sys___getcwd_args), SY_NOLOCK | 0,
 	    sys___getcwd },			/* 304 = __getcwd */
 	{ 2, s(struct sys_adjfreq_args), SY_NOLOCK | 0,
 	    sys_adjfreq },			/* 305 = adjfreq */
@@ -715,31 +715,31 @@ const struct sysent sysent[] = {
 	    sys_getrtable },			/* 311 = getrtable */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 312 = obsolete t32_getdirentries */
-	{ 4, s(struct sys_faccessat_args), 0,
+	{ 4, s(struct sys_faccessat_args), SY_NOLOCK | 0,
 	    sys_faccessat },			/* 313 = faccessat */
-	{ 4, s(struct sys_fchmodat_args), 0,
+	{ 4, s(struct sys_fchmodat_args), SY_NOLOCK | 0,
 	    sys_fchmodat },			/* 314 = fchmodat */
-	{ 5, s(struct sys_fchownat_args), 0,
+	{ 5, s(struct sys_fchownat_args), SY_NOLOCK | 0,
 	    sys_fchownat },			/* 315 = fchownat */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 316 = obsolete t32_fstatat */
-	{ 5, s(struct sys_linkat_args), 0,
+	{ 5, s(struct sys_linkat_args), SY_NOLOCK | 0,
 	    sys_linkat },			/* 317 = linkat */
-	{ 3, s(struct sys_mkdirat_args), 0,
+	{ 3, s(struct sys_mkdirat_args), SY_NOLOCK | 0,
 	    sys_mkdirat },			/* 318 = mkdirat */
-	{ 3, s(struct sys_mkfifoat_args), 0,
+	{ 3, s(struct sys_mkfifoat_args), SY_NOLOCK | 0,
 	    sys_mkfifoat },			/* 319 = mkfifoat */
-	{ 4, s(struct sys_mknodat_args), 0,
+	{ 4, s(struct sys_mknodat_args), SY_NOLOCK | 0,
 	    sys_mknodat },			/* 320 = mknodat */
 	{ 4, s(struct sys_openat_args), SY_NOLOCK | 0,
 	    sys_openat },			/* 321 = openat */
-	{ 4, s(struct sys_readlinkat_args), 0,
+	{ 4, s(struct sys_readlinkat_args), SY_NOLOCK | 0,
 	    sys_readlinkat },			/* 322 = readlinkat */
-	{ 4, s(struct sys_renameat_args), 0,
+	{ 4, s(struct sys_renameat_args), SY_NOLOCK | 0,
 	    sys_renameat },			/* 323 = renameat */
-	{ 3, s(struct sys_symlinkat_args), 0,
+	{ 3, s(struct sys_symlinkat_args), SY_NOLOCK | 0,
 	    sys_symlinkat },			/* 324 = symlinkat */
-	{ 3, s(struct sys_unlinkat_args), 0,
+	{ 3, s(struct sys_unlinkat_args), SY_NOLOCK | 0,
 	    sys_unlinkat },			/* 325 = unlinkat */
 	{ 0, 0, 0,
 	    sys_nosys },			/* 326 = obsolete t32_utimensat */

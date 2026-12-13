@@ -69,7 +69,8 @@ static struct vm_amap *amap_alloc1(int, int, int);
 static inline void amap_list_insert(struct vm_amap *);
 static inline void amap_list_remove(struct vm_amap *);   
 
-struct vm_amap_chunk *amap_chunk_get(struct vm_amap *, int, int, int);
+struct vm_amap_chunk *amap_chunk_get(struct vm_amap *, int, int, int,
+	    struct vm_amap_chunk *);
 void amap_chunk_free(struct vm_amap *, struct vm_amap_chunk *);
 
 #define PPREF_NONE ((int *) -1)	/* not using ppref */
@@ -99,15 +100,17 @@ amap_list_remove(struct vm_amap *amap)
 /*
  * amap_chunk_get: lookup a chunk for slot. if create is non-zero,
  * the chunk is created if it does not yet exist.
+ * A zeroed candidate may be supplied. The caller releases it if unused.
  *
  * => returns the chunk on success or NULL on error
  */
 struct vm_amap_chunk *
-amap_chunk_get(struct vm_amap *amap, int slot, int create, int waitf)
+amap_chunk_get(struct vm_amap *amap, int slot, int create, int waitf,
+    struct vm_amap_chunk *newchunk)
 {
 	int bucket, baseslot;
 	int n;
-	struct vm_amap_chunk *chunk, *newchunk, *pchunk = NULL;
+	struct vm_amap_chunk *chunk, *pchunk = NULL;
 
 	if (UVM_AMAP_SMALL(amap))
 		return &amap->am_small;
@@ -131,9 +134,11 @@ amap_chunk_get(struct vm_amap *amap, int slot, int create, int waitf)
 	else
 		n = amap->am_nslot - baseslot;
 
-	newchunk = pool_get(&uvm_amap_chunk_pool, waitf | PR_ZERO);
-	if (newchunk == NULL)
-		return NULL;
+	if (newchunk == NULL) {
+		newchunk = pool_get(&uvm_amap_chunk_pool, waitf | PR_ZERO);
+		if (newchunk == NULL)
+			return NULL;
+	}
 
 	if (pchunk == NULL) {
 		TAILQ_INSERT_TAIL(&amap->am_chunks, newchunk, ac_list);
@@ -637,11 +642,11 @@ amap_copy(struct vm_map *map, struct vm_map_entry *entry, int waitf,
 		if (lcv + n > slots)
 			n = slots - lcv;
 
-		srcchunk = amap_chunk_get(srcamap, srcslot, 0, PR_NOWAIT);
+		srcchunk = amap_chunk_get(srcamap, srcslot, 0, PR_NOWAIT, NULL);
 		if (srcchunk == NULL)
 			continue;
 
-		chunk = amap_chunk_get(amap, lcv, 1, PR_NOWAIT);
+		chunk = amap_chunk_get(amap, lcv, 1, PR_NOWAIT, NULL);
 		if (chunk == NULL) {
 			/* amap_wipeout() releases the shared lock. */
 			amap->am_ref--;
@@ -1136,7 +1141,7 @@ amap_lookup(struct vm_aref *aref, vaddr_t offset)
 	slot += aref->ar_pageoff;
 	KASSERT(slot < amap->am_nslot);
 
-	chunk = amap_chunk_get(amap, slot, 0, PR_NOWAIT);
+	chunk = amap_chunk_get(amap, slot, 0, PR_NOWAIT, NULL);
 	if (chunk == NULL)
 		return NULL;
 
@@ -1167,7 +1172,7 @@ amap_lookups(struct vm_aref *aref, vaddr_t offset,
 		if (lcv + n > slot + npages)
 			n = slot + npages - lcv;
 
-		chunk = amap_chunk_get(amap, lcv, 0, PR_NOWAIT);
+		chunk = amap_chunk_get(amap, lcv, 0, PR_NOWAIT, NULL);
 		if (chunk == NULL)
 			memset(&anons[i], 0, n * sizeof(*anons));
 		else
@@ -1178,23 +1183,38 @@ amap_lookups(struct vm_aref *aref, vaddr_t offset,
 }
 
 /*
- * amap_populate: ensure that the amap can store an anon for the page at
- * offset. This function can sleep until memory to store the anon is
- * available.
+ * amap_populate ensures that the amap has a slot for the page at offset and may
+ * wait for memory. The caller supplies a stable aref and holds an amap
+ * reference, with the amap unlocked. After allocation the slot is checked again
+ * under the amap lock because a concurrent fault may have installed the chunk.
  */
 void
 amap_populate(struct vm_aref *aref, vaddr_t offset)
 {
 	int slot;
 	struct vm_amap *amap = aref->ar_amap;
-	struct vm_amap_chunk *chunk;
+	struct vm_amap_chunk *chunk, *newchunk;
 
 	AMAP_B2SLOT(slot, offset);
 	slot += aref->ar_pageoff;
-	KASSERT(slot < amap->am_nslot);
+	amap_lock(amap, RW_WRITE);
+	KASSERT(amap->am_ref > 0);
+	KASSERT(slot >= 0 && slot < amap->am_nslot);
+	chunk = amap_chunk_get(amap, slot, 0, PR_NOWAIT, NULL);
+	if (chunk != NULL) {
+		amap_unlock(amap);
+		return;
+	}
+	amap_unlock(amap);
 
-	chunk = amap_chunk_get(amap, slot, 1, PR_WAITOK);
-	KASSERT(chunk != NULL);
+	newchunk = pool_get(&uvm_amap_chunk_pool, PR_WAITOK | PR_ZERO);
+	KASSERT(newchunk != NULL);
+
+	amap_lock(amap, RW_WRITE);
+	chunk = amap_chunk_get(amap, slot, 1, PR_NOWAIT, newchunk);
+	amap_unlock(amap);
+	if (chunk != newchunk)
+		pool_put(&uvm_amap_chunk_pool, newchunk);
 }
 
 /*
@@ -1215,7 +1235,7 @@ amap_add(struct vm_aref *aref, vaddr_t offset, struct vm_anon *anon,
 	slot += aref->ar_pageoff;
 	KASSERT(slot < amap->am_nslot);
 
-	chunk = amap_chunk_get(amap, slot, 1, PR_NOWAIT);
+	chunk = amap_chunk_get(amap, slot, 1, PR_NOWAIT, NULL);
 	if (chunk == NULL)
 		return 1;
 
@@ -1259,7 +1279,7 @@ amap_unadd(struct vm_aref *aref, vaddr_t offset)
 	AMAP_B2SLOT(slot, offset);
 	slot += aref->ar_pageoff;
 	KASSERT(slot < amap->am_nslot);
-	chunk = amap_chunk_get(amap, slot, 0, PR_NOWAIT);
+	chunk = amap_chunk_get(amap, slot, 0, PR_NOWAIT, NULL);
 	KASSERT(chunk != NULL);
 
 	slot = UVM_AMAP_SLOTIDX(slot);
@@ -1302,6 +1322,47 @@ amap_adjref_anons(struct vm_amap *amap, vaddr_t offset, vsize_t len,
 }
 
 /*
+ * The caller retains the amap write lock. This reference keeps the amap
+ * allocated without adding mapping or per-page references.
+ */
+void
+amap_hold(struct vm_amap *amap)
+{
+	KASSERT(rw_write_held(amap->am_lock));
+	KASSERT(amap->am_ref > 0);
+
+	/* A later partial unmap must not count this hold as a mapping. */
+	if (amap->am_ppref == NULL)
+		amap_pp_establish(amap);
+	amap->am_ref++;
+}
+
+/*
+ * Dropping this reference does not affect per-page references or sharing flags.
+ * The caller enters with the amap write locked and returns unlocked.
+ */
+void
+amap_drop(struct vm_amap *amap)
+{
+	KASSERT(rw_write_held(amap->am_lock));
+	KASSERT(amap->am_ref > 0);
+
+	if (--amap->am_ref != 0) {
+		amap_unlock(amap);
+		return;
+	}
+	if ((amap->am_flags & AMAP_SWAPOFF) != 0) {
+		amap_wipeout(amap);
+		return;
+	}
+
+	amap_unlock(amap);
+	amap_list_remove(amap);
+	amap_lock(amap, RW_WRITE);
+	amap_wipeout(amap);
+}
+
+/*
  * amap_ref: gain a reference to an amap.
  *
  * => amap must not be locked (we will lock).
@@ -1335,15 +1396,7 @@ amap_unref(struct vm_amap *amap, vaddr_t offset, vsize_t len, boolean_t all)
 		/*
 		 * If the last reference - wipeout and destroy the amap.
 		 */
-		amap->am_ref--;
-		if ((amap->am_flags & AMAP_SWAPOFF) != 0) {
-			amap_wipeout(amap);
-			return;
-		}
-		amap_unlock(amap);
-		amap_list_remove(amap);
-		amap_lock(amap, RW_WRITE);
-		amap_wipeout(amap);
+		amap_drop(amap);
 		return;
 	}
 

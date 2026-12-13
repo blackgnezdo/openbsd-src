@@ -125,6 +125,7 @@ namei(struct nameidata *ndp)
 	struct iovec aiov;		/* uio for reading symbolic links */
 	struct uio auio;
 	int error, linklen;
+	struct vnode *root = NULL, *cwd = NULL;
 	struct componentname *cnp = &ndp->ni_cnd;
 	struct proc *p = cnp->cn_proc;
 
@@ -194,9 +195,19 @@ namei(struct nameidata *ndp)
 	/*
 	 * Get starting point for the translation.
 	 */
-	if ((ndp->ni_rootdir = fdp->fd_rdir) == NULL ||
-	    (ndp->ni_cnd.cn_flags & KERNELPATH))
-		ndp->ni_rootdir = rootvnode;
+	mtx_enter(&fdp->fd_dirmtx);
+	if ((cnp->cn_flags & KERNELPATH) == 0)
+		root = fdp->fd_rdir;
+	if (root != NULL)
+		vref(root);
+	if (cnp->cn_pnbuf[0] != '/' && ndp->ni_dirfd == AT_FDCWD) {
+		cwd = fdp->fd_cdir;
+		vref(cwd);
+	}
+	mtx_leave(&fdp->fd_dirmtx);
+	if (root == NULL)
+		root = vfs_rootref();
+	ndp->ni_rootdir = root;
 
 	if (ndp->ni_cnd.cn_flags & KERNELPATH) {
 		ndp->ni_cnd.cn_flags |= BYPASSUNVEIL;
@@ -218,8 +229,8 @@ namei(struct nameidata *ndp)
 			cnp->cn_rpi = 1;
 		}
 	} else if (ndp->ni_dirfd == AT_FDCWD) {
-		dp = fdp->fd_cdir;
-		vref(dp);
+		dp = cwd;
+		cwd = NULL;
 		unveil_start_relative(p, ndp, dp);
 		unveil_check_component(p, ndp, dp);
 	} else {
@@ -262,6 +273,8 @@ namei(struct nameidata *ndp)
 					    (cnp->cn_flags & ISLASTCN) &&
 					    (ndp->ni_vp != ndp->ni_dvp))
 						vput(ndp->ni_dvp);
+					else if (cnp->cn_flags & LOCKLEAF)
+						vrele_defer(ndp->ni_dvp);
 					else
 						vrele(ndp->ni_dvp);
 				}
@@ -279,13 +292,23 @@ namei(struct nameidata *ndp)
 			}
 			if ((cnp->cn_flags & (LOCKPARENT | WANTPARENT)) == 0 &&
 			    ndp->ni_vp != NULL && ndp->ni_dvp != NULL) {
-				vrele(ndp->ni_dvp);
+				if (cnp->cn_flags & LOCKLEAF)
+					vrele_defer(ndp->ni_dvp);
+				else
+					vrele(ndp->ni_dvp);
 				ndp->ni_dvp = NULL;
 			}
 			if ((cnp->cn_flags & (SAVENAME | SAVESTART)) == 0)
 				pool_put(&namei_pool, cnp->cn_pnbuf);
 			else
 				cnp->cn_flags |= HASBUF;
+			/*
+			 * A last ancestor release must not
+			 * wait beneath the leaf.
+			 */
+			vrele_defer(root);
+			ndp->ni_rootdir = NULL;
+			cnp->cn_flags &= ~CN_MOUNTWAIT;
 			return (0);
 		}
 		if ((cnp->cn_flags & LOCKPARENT) && (cnp->cn_flags & ISLASTCN))
@@ -366,6 +389,11 @@ badlink:
 	vrele(ndp->ni_dvp);
 	vput(ndp->ni_vp);
 fail:
+	if (cwd != NULL)
+		vrele(cwd);
+	if (root != NULL)
+		vrele(root);
+	ndp->ni_rootdir = NULL;
 	pool_put(&namei_pool, cnp->cn_pnbuf);
 	ndp->ni_vp = NULL;
 	return (error);
@@ -426,7 +454,7 @@ vfs_lookup_internal(struct nameidata *ndp, int keep_parent)
 	int docache;			/* == 0 do not cache last component */
 	int wantparent;			/* 1 => wantparent or lockparent flag */
 	int rdonly;			/* lookup read-only flag bit */
-	int error = 0;
+	int error = 0, busy, held;
 	int dpunlocked = 0;		/* dp has already been unlocked */
 	int slashes;
 	struct componentname *cnp = &ndp->ni_cnd;
@@ -441,6 +469,24 @@ vfs_lookup_internal(struct nameidata *ndp, int keep_parent)
 	rdonly = cnp->cn_flags & RDONLY;
 	ndp->ni_dvp = NULL;
 	cnp->cn_flags &= ~ISSYMLINK;
+	/* A declined prefix leaves the original locked lookup unchanged. */
+	(void)cache_fplookup(ndp);
+	if (keep_parent) {
+		error = cache_fpl_terminal(ndp);
+		if (error != EAGAIN) {
+			dp = ndp->ni_startdir;
+			ndp->ni_startdir = NULL;
+			if (error == CACHE_FPL_CONTINUE) {
+				slashes = 0;
+				goto crossmount;
+			}
+			if (error) {
+				vrele(dp);
+				ndp->ni_dvp = NULL;
+			}
+			return (error);
+		}
+	}
 	dp = ndp->ni_startdir;
 	ndp->ni_startdir = NULL;
 	vn_lock(dp, LK_EXCLUSIVE | LK_RETRY);
@@ -576,7 +622,7 @@ dirloop:
 	if (cnp->cn_flags & ISDOTDOT) {
 		for (;;) {
 			unveil_check_component(curproc, ndp, dp);
-			if (dp == ndp->ni_rootdir || dp == rootvnode) {
+			if (dp == ndp->ni_rootdir || dp == READ_ONCE(rootvnode)) {
 				ndp->ni_dvp = dp;
 				ndp->ni_vp = dp;
 				vref(dp);
@@ -586,10 +632,36 @@ dirloop:
 			if ((dp->v_flag & VROOT) == 0 ||
 			    (cnp->cn_flags & NOCROSSMOUNT))
 				break;
-			tdp = dp;
-			dp = dp->v_mount->mnt_vnodecovered;
-			vput(tdp);
-			vref(dp);
+			mp = vfs_vnode_mount_ref(dp);
+			if (mp == NULL) {
+				error = ENOENT;
+				goto bad;
+			}
+			/*
+			 * The caller may already hold a read reference, so
+			 * waiting behind a writer here could deadlock.
+			 */
+			busy = vfs_busy(mp, VB_READ | VB_NOWAIT | VB_DUPOK) == 0;
+			/*
+			 * If a writer prevents the extra read reference, the
+			 * kernel lock protects the covered vnode lookup.
+			 */
+			held = busy ? 0 : vfs_kernel_enter();
+			tdp = ISSET(mp->mnt_flag, MNT_UNMOUNT) ? NULL :
+			    mp->mnt_vnodecovered;
+			if (tdp != NULL)
+				vref(tdp);
+			if (busy)
+				vfs_unbusy(mp);
+			else if (held)
+				KERNEL_UNLOCK();
+			vfs_mount_rele(mp);
+			if (tdp == NULL) {
+				error = ENOENT;
+				goto bad;
+			}
+			vput(dp);
+			dp = tdp;
 			unveil_check_component(curproc, ndp, dp);
 			vn_lock(dp, LK_EXCLUSIVE | LK_RETRY);
 		}
@@ -671,23 +743,31 @@ dirloop:
 			cnp->cn_flags |= ISLASTCN;
 	}
 
+crossmount:
 	dp = ndp->ni_vp;
 	/*
 	 * Check to see if the vnode has been mounted on;
 	 * if so find the root of the mounted file system.
 	 */
-	while (dp->v_type == VDIR && (mp = dp->v_mountedhere) &&
-	    (cnp->cn_flags & NOCROSSMOUNT) == 0) {
-		if (vfs_busy(mp, VB_READ|VB_WAIT))
+	while (dp->v_type == VDIR &&
+	    (cnp->cn_flags & NOCROSSMOUNT) == 0 &&
+	    (mp = vfs_mountedhere_ref(dp)) != NULL) {
+		error = vfs_busy(mp, VB_READ | VB_WAIT);
+		vfs_mount_rele(mp);
+		if (error)
 			continue;
 		VOP_UNLOCK(dp);
 		error = VFS_ROOT(mp, &tdp);
-		vfs_unbusy(mp);
+		if (error == 0)
+			cache_fpl_mount(dp, mp, tdp);
 		if (error) {
+			vfs_unbusy(mp);
 			dpunlocked = 1;
 			goto bad2;
 		}
+		/* The mount still holds a reference to the covered vnode. */
 		vrele(dp);
+		vfs_unbusy(mp);
 		ndp->ni_vp = dp = tdp;
 	}
 
@@ -723,7 +803,7 @@ nextname:
 	 */
 	if (!(cnp->cn_flags & ISLASTCN)) {
 		cnp->cn_nameptr = ndp->ni_next;
-		vrele(ndp->ni_dvp);
+		vrele_defer(ndp->ni_dvp);
 		goto dirloop;
 	}
 
@@ -748,16 +828,25 @@ terminal:
 			goto bad2;
 		}
 	}
+	/*
+	 * An unlocked-result leaf is released before the final reference to
+	 * its parent.
+	 */
+	if ((cnp->cn_flags & LOCKLEAF) == 0)
+		VOP_UNLOCK(dp);
 	if (ndp->ni_dvp != NULL) {
 		if (cnp->cn_flags & SAVESTART) {
 			ndp->ni_startdir = ndp->ni_dvp;
 			vref(ndp->ni_startdir);
 		}
-		if (!wantparent && !keep_parent)
-			vrele(ndp->ni_dvp);
+		if (!wantparent && !keep_parent) {
+			if (cnp->cn_flags & LOCKLEAF)
+				vrele_defer(ndp->ni_dvp);
+			else
+				vrele(ndp->ni_dvp);
+			ndp->ni_dvp = NULL;
+		}
 	}
-	if ((cnp->cn_flags & LOCKLEAF) == 0)
-		VOP_UNLOCK(dp);
 	return (0);
 
 bad2:

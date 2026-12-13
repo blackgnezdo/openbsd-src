@@ -689,11 +689,17 @@ int
 qle_detach(struct device *self, int flags)
 {
 	struct qle_softc *sc = (struct qle_softc *)self;
+	int rv;
 
 	if (sc->sc_ih == NULL) {
 		/* we didn't attach properly, so nothing to detach */
 		return (0);
 	}
+
+	if ((rv = config_detach_children(self, flags)) != 0)
+		return (rv);
+	if (timeout_initialized(&sc->sc_iopool.retry_tmo))
+		scsi_iopool_destroy(&sc->sc_iopool);
 
 	pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
 	sc->sc_ih = NULL;

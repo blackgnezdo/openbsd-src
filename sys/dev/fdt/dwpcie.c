@@ -767,6 +767,10 @@ dwpcie_attach_deferred(struct device *self)
 	sc->sc_pc.pc_conf_write = dwpcie_conf_write;
 	sc->sc_pc.pc_probe_device_hook = dwpcie_probe_device_hook;
 
+#ifdef __HAVE_PCI_MSI_AFFINITY_FDT
+	if (sc->sc_msi_addr == 0)
+		sc->sc_pc.pc_msi_node = sc->sc_node;
+#endif
 	sc->sc_pc.pc_intr_v = sc;
 	sc->sc_pc.pc_intr_map = dwpcie_intr_map;
 	sc->sc_pc.pc_intr_map_msi = _pci_intr_map_msi;

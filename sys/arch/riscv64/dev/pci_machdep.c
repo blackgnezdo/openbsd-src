@@ -24,6 +24,46 @@
 #include <dev/pci/pcivar.h>
 #include <dev/pci/pcireg.h>
 
+#ifdef MPSTORAGE_IO
+int
+pci_intr_mpsafe(pci_chipset_tag_t pc, pci_intr_handle_t ih)
+{
+	struct interrupt_controller *ic;
+	int bus, dev, fn, reg[4], spec[MAX_INTERRUPT_CELLS];
+	uint64_t limit = UINT64_MAX - 3;
+	pcireg_t cap;
+
+	if (pc == NULL || pc != ih.ih_pc || pc->pc_intr_node == 0)
+		return 0;
+
+	if (ih.ih_type == PCI_MSI || ih.ih_type == PCI_MSIX) {
+		if (ih.ih_type == PCI_MSI) {
+			if (!pci_get_capability(pc, ih.ih_tag, PCI_CAP_MSI,
+			    NULL, &cap))
+				return 0;
+			if ((cap & PCI_MSI_MC_C64) == 0)
+				limit = UINT32_MAX - 3;
+		}
+		if (!pc->pc_msi_fdt)
+			return 0;
+		return riscv_intr_msi_mpsafe(pc->pc_intr_node,
+		    pci_requester_id(pc, ih.ih_tag), limit);
+	}
+
+	if (ih.ih_type != PCI_INTX)
+		return 0;
+
+	pci_decompose_tag(pc, ih.ih_tag, &bus, &dev, &fn);
+	reg[0] = bus << 16 | dev << 11 | fn << 8;
+	reg[1] = reg[2] = 0;
+	reg[3] = ih.ih_intrpin;
+	ic = riscv_intr_find_imap(pc->pc_intr_node, reg, sizeof(reg), spec);
+	return ic != NULL && ic->ic_cells == 1 && ic->ic_barrier &&
+	    ic->ic_disestablish && ic->ic_check_irq &&
+	    ic->ic_check_irq(ic->ic_cookie, spec);
+}
+#endif
+
 void
 pci_msi_enable(pci_chipset_tag_t pc, pcitag_t tag,
     bus_addr_t addr, uint32_t data)

@@ -33,6 +33,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/atomic.h>
 #include <sys/clockintr.h>
@@ -694,6 +695,39 @@ x2apic_ipi(int vec, int target, int dl)
 	__asm volatile("mfence; lfence" ::: "memory");
 	x2apic_writeicr(hi, lo);
 }
+
+#ifdef __HAVE_CPU_DUMP_PARK
+int
+cpu_dump_park_ipi(void)
+{
+	struct cpu_info *ci;
+	CPU_INFO_ITERATOR cii;
+	int t;
+
+	CPU_INFO_FOREACH(cii, ci) {
+		if (ci != curcpu() && CPU_IS_RUNNING(ci))
+			atomic_setbits_int(&ci->ci_ipis, X86_IPI_HALT);
+	}
+
+	if (x2apic_enabled) {
+		x2apic_ipi(LAPIC_IPI_VECTOR, LAPIC_DEST_ALLEXCL,
+		    LAPIC_DLMODE_FIXED);
+		return 0;
+	}
+
+	/* The usual ICR wait has no timeout. */
+	for (t = 0; t < 1000; t++) {
+		if (!(i82489_readreg(LAPIC_ICRLO) & LAPIC_DLSTAT_BUSY)) {
+			i82489_writereg(LAPIC_ICRLO, LAPIC_DEST_ALLEXCL |
+			    LAPIC_IPI_VECTOR | LAPIC_DLMODE_FIXED | LAPIC_LVL_ASSERT);
+			return 0;
+		}
+		delay(10);
+	}
+
+	return EBUSY;
+}
+#endif
 
 void
 x86_ipi_init(int target)

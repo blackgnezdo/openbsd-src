@@ -65,6 +65,9 @@ struct ppc64_pci_chipset {
 	void		(*pc_conf_write)(void *, pcitag_t, int, pcireg_t);
 
 	void		*pc_intr_v;
+#ifdef MPSTORAGE_IO
+	int		(*pc_intr_mpsafe)(void *, pci_intr_handle_t, int);
+#endif
 	int		(*pc_intr_map)(struct pci_attach_args *,
 			    pci_intr_handle_t *);
 	int		(*pc_intr_map_msi)(struct pci_attach_args *,
@@ -121,10 +124,28 @@ struct ppc64_pci_chipset {
 void	pci_mcfg_init(bus_space_tag_t, bus_addr_t, int, int, int);
 
 void	pci_msi_enable(pci_chipset_tag_t, pcitag_t, bus_addr_t, uint32_t);
-void	pci_msix_enable(pci_chipset_tag_t, pcitag_t, bus_space_tag_t,
+int	pci_msix_enable(pci_chipset_tag_t, pcitag_t, bus_space_tag_t,
 	    int, bus_addr_t, uint32_t);
 int	_pci_intr_map_msi(struct pci_attach_args *, pci_intr_handle_t *);
 int	_pci_intr_map_msix(struct pci_attach_args *, int, pci_intr_handle_t *);
+
+#ifdef MPSTORAGE_IO
+#define IPL_STORAGE	0x200	/* check the selected storage IRQ */
+#define __HAVE_PCI_INTR_MPSAFE
+static inline int
+pci_intr_mpsafe(pci_chipset_tag_t pc, pci_intr_handle_t ih)
+{
+	return pc != NULL && pc->pc_intr_mpsafe != NULL &&
+	    pc->pc_intr_mpsafe(pc->pc_intr_v, ih, 0);
+}
+
+static inline int
+pci_intr_mpsafe_affinity(pci_chipset_tag_t pc, pci_intr_handle_t ih)
+{
+	return pc != NULL && pc->pc_intr_mpsafe != NULL &&
+	    pc->pc_intr_mpsafe(pc->pc_intr_v, ih, 1);
+}
+#endif
 
 #define __HAVE_PCI_MSIX
 

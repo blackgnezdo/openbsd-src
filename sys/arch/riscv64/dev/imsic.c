@@ -50,6 +50,7 @@ struct imsic_softc {
 	bus_space_handle_t	sc_ioh;
 
 	bus_addr_t		sc_msi_addr;
+	bus_addr_t		sc_boot_addr;	/* [I] primary interrupt file */
 
 	uint32_t		sc_nmsi;
 	uint32_t		sc_guest_index_bits;
@@ -85,7 +86,6 @@ struct cfdriver imsic_cd = {
 };
 
 void	imsic_csr_write(uint64_t, uint64_t);
-uint64_t imsic_csr_read(uint64_t);
 
 int	imsic_spllower(int);
 int	imsic_splraise(int);
@@ -104,6 +104,51 @@ imsic_match(struct device *parent, void *match, void *aux)
 	struct fdt_attach_args *faa = aux;
 
 	return OF_is_compatible(faa->fa_node, "riscv,imsics");
+}
+
+/* Resolve the primary hart in a single interrupt-file group. */
+static bus_addr_t
+imsic_boot_addr(struct fdt_attach_args *faa, unsigned int guestbits)
+{
+	uint32_t *cells;
+	bus_addr_t addr = 0;
+	bus_size_t stride, offset;
+	int i, len, node;
+
+	if (faa->fa_nreg != 1 || guestbits > 12 ||
+	    OF_getpropint(faa->fa_node, "riscv,group-index-bits", 0) != 0)
+		return 0;
+
+	stride = (bus_size_t)PAGE_SIZE << guestbits;
+	len = OF_getproplen(faa->fa_node, "interrupts-extended");
+	if (len <= 0 || len % (2 * sizeof(*cells)) != 0)
+		return 0;
+
+	cells = malloc(len, M_TEMP, M_WAITOK);
+	if (OF_getpropintarray(faa->fa_node, "interrupts-extended",
+	    cells, len) != len)
+		goto out;
+
+	for (i = 0; i < len / sizeof(*cells); i += 2) {
+		node = OF_getnodebyphandle(cells[i]);
+		if (node == 0 ||
+		    OF_getpropint(node, "#interrupt-cells", 0) != 1)
+			break;
+		if (cells[i + 1] != IRQ_EXTERNAL_SUPERVISOR ||
+		    OF_parent(node) != cpu_info_primary.ci_node)
+			continue;
+
+		offset = (bus_size_t)(i / 2) * stride;
+		if (offset <= faa->fa_reg[0].size &&
+		    PAGE_SIZE <= faa->fa_reg[0].size - offset &&
+		    offset <= UINT64_MAX - faa->fa_reg[0].addr)
+			addr = faa->fa_reg[0].addr + offset;
+		break;
+	}
+
+out:
+	free(cells, M_TEMP, len);
+	return addr;
 }
 
 void
@@ -155,6 +200,7 @@ imsic_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_threshold[IPL_BIO] = 56 << shift;
 
 	sc->sc_msi_addr = faa->fa_reg[0].addr;
+	sc->sc_boot_addr = imsic_boot_addr(faa, sc->sc_guest_index_bits);
 
 	sc->sc_ih = mallocarray(sizeof(*sc->sc_ih), sc->sc_nmsi,
 	    M_DEVBUF, M_WAITOK | M_ZERO);
@@ -185,6 +231,11 @@ imsic_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_msi_ic.ic_establish_msi = imsic_intr_establish_msi;
 	sc->sc_msi_ic.ic_disestablish = imsic_intr_disestablish_msi;
 	sc->sc_msi_ic.ic_barrier = imsic_barrier;
+#ifdef MPSTORAGE_IO
+	if (sc->sc_nmsi >= 64 && sc->sc_nmsi <= 2048 &&
+	    sc->sc_nmsi % 64 == 0)
+		sc->sc_msi_ic.ic_msi_addr = sc->sc_boot_addr;
+#endif
 	fdt_intr_register(&sc->sc_msi_ic);
 }
 
@@ -193,13 +244,6 @@ imsic_csr_write(uint64_t reg, uint64_t val)
 {
 	csr_write(siselect, reg);
 	csr_write(sireg, val);
-}
-
-uint64_t
-imsic_csr_read(uint64_t reg)
-{
-	csr_write(siselect, reg);
-	return csr_read(sireg);
 }
 
 void
@@ -302,6 +346,9 @@ imsic_msi_addr(struct imsic_softc *sc, struct cpu_info *ci)
 {
 	uint64_t hart_offset;
 
+	if (ci == &cpu_info_primary && sc->sc_boot_addr != 0)
+		return sc->sc_boot_addr;
+
 	/* XXX This assumes hart ID and hart index are the same. */
 	hart_offset = ci->ci_hartid << (PAGE_SHIFT + sc->sc_guest_index_bits);
 	return sc->sc_msi_addr | hart_offset;
@@ -313,21 +360,31 @@ imsic_intr_establish_msi(void *cookie, uint64_t *addr, uint64_t *data,
 {
 	struct imsic_softc *sc = cookie;
 	struct imsic_intrhand *ih;
-	uint64_t eie, reg;
+	struct cpu_info *old;
+	uint64_t bit, reg;
+	u_long sie;
 	int msi;
 
 	if (ci == NULL)
 		ci = &cpu_info_primary;
+	if (!CPU_IS_PRIMARY(ci))
+		return NULL;
+
+	ih = malloc(sizeof(*ih), M_DEVBUF, M_WAITOK | M_ZERO);
+	old = riscv_intr_peg(ci);
+	sie = intr_disable();
 
 	msi = sc->sc_threshold[level & IPL_IRQMASK];
 	for (; msi < sc->sc_nmsi; msi++) {
 		if (sc->sc_ih[msi] == NULL)
 			break;
 	}
-	if (msi == sc->sc_nmsi)
+	if (msi == sc->sc_nmsi) {
+		intr_restore(sie);
+		riscv_intr_unpeg(old);
+		free(ih, M_DEVBUF, sizeof(*ih));
 		return NULL;
-
-	ih = malloc(sizeof(struct imsic_intrhand), M_DEVBUF, M_WAITOK);
+	}
 	ih->ih_sc = sc;
 	ih->ih_func = func;
 	ih->ih_arg = arg;
@@ -340,10 +397,14 @@ imsic_intr_establish_msi(void *cookie, uint64_t *addr, uint64_t *data,
 	if (name)
 		evcount_attach(&ih->ih_count, name, &ih->ih_msi);
 
-	/* Enable interrupt. */
-	reg = IMSIC_EIE((msi / 64) * 2);
-	eie = imsic_csr_read(reg);
-	imsic_csr_write(reg, eie | (1ULL << (msi % 64)));
+	reg = (msi / 64) * 2;
+	bit = 1ULL << (msi % 64);
+	csr_write(siselect, IMSIC_EIP(reg));
+	csr_clear(sireg, bit);
+	csr_write(siselect, IMSIC_EIE(reg));
+	csr_set(sireg, bit);
+	intr_restore(sie);
+	riscv_intr_unpeg(old);
 
 	*addr = imsic_msi_addr(sc, ci);
 	*data = msi;
@@ -355,14 +416,18 @@ imsic_intr_disestablish_msi(void *cookie)
 {
 	struct imsic_intrhand *ih = cookie;
 	struct imsic_softc *sc = ih->ih_sc;
-	uint64_t eie, reg;
+	struct cpu_info *old;
+	u_long sie;
 
-	/* Disable interrupt. */
-	reg = IMSIC_EIE((ih->ih_msi / 64) * 2);
-	eie = imsic_csr_read(reg);
-	imsic_csr_write(reg, eie & ~(1ULL << (ih->ih_msi % 64)));
-
+	old = riscv_intr_peg(ih->ih_ci);
+	sie = intr_disable();
+	csr_write(siselect, IMSIC_EIE((ih->ih_msi / 64) * 2));
+	csr_clear(sireg, 1ULL << (ih->ih_msi % 64));
 	sc->sc_ih[ih->ih_msi] = NULL;
+	intr_restore(sie);
+	riscv_intr_unpeg(old);
+	if (ih->ih_count.ec_name != NULL)
+		evcount_detach(&ih->ih_count);
 	free(ih, M_DEVBUF, sizeof(*ih));
 }
 

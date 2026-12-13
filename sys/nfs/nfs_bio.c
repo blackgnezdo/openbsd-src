@@ -41,6 +41,10 @@
 #include <sys/proc.h>
 #include <sys/buf.h>
 #include <sys/vnode.h>
+#ifdef UPC
+#include <uvm/uvm.h>
+#include <uvm/uvm_pc.h>
+#endif
 #include <sys/mount.h>
 #include <sys/queue.h>
 #include <sys/time.h>
@@ -52,7 +56,6 @@
 #include <nfs/nfs_var.h>
 
 extern int nfs_numasync;
-extern struct nfsstats nfsstats;
 struct nfs_bufqhead nfs_bufq = TAILQ_HEAD_INITIALIZER(nfs_bufq);
 uint32_t nfs_bufqmax, nfs_bufqlen;
 
@@ -76,6 +79,10 @@ nfs_bioread(struct vnode *vp, struct uio *uio, int ioflag, struct ucred *cred)
 	int got_buf = 0, nra, error = 0, n = 0, on = 0, not_readin;
 	off_t offdiff;
 
+#ifdef UPC
+	/* No second regular-file cache may be created by a private caller. */
+	KASSERT(!uvm_pc_enabled(vp));
+#endif
 #ifdef DIAGNOSTIC
 	if (uio->uio_rw != UIO_READ)
 		panic("nfs_read mode");
@@ -133,7 +140,7 @@ nfs_bioread(struct vnode *vp, struct uio *uio, int ioflag, struct ucred *cred)
 	    baddr = NULL;
 	    switch (vp->v_type) {
 	    case VREG:
-		nfsstats.biocache_reads++;
+		NFSSTAT_INC(biocache_reads);
 		lbn = uio->uio_offset / biosize;
 		on = uio->uio_offset & (biosize - 1);
 		bn = lbn * (biosize / DEV_BSIZE);
@@ -146,7 +153,7 @@ nfs_bioread(struct vnode *vp, struct uio *uio, int ioflag, struct ucred *cred)
 		    for (nra = 0; nra < nmp->nm_readahead &&
 			(lbn + 1 + nra) * biosize < np->n_size; nra++) {
 			rabn = (lbn + 1 + nra) * (biosize / DEV_BSIZE);
-			if (!incore(vp, rabn)) {
+			if (!buf_incore(vp, rabn)) {
 			    rabp = nfs_getcacheblk(vp, rabn, biosize, p);
 			    if (!rabp)
 				return (EINTR);
@@ -198,7 +205,7 @@ again:
 			n = diff;
 		break;
 	    case VLNK:
-		nfsstats.biocache_readlinks++;
+		NFSSTAT_INC(biocache_readlinks);
 		bp = nfs_getcacheblk(vp, 0, NFS_MAXPATHLEN, p);
 		if (!bp)
 			return (EINTR);
@@ -255,6 +262,10 @@ nfs_write(void *v)
 	int n, on, error = 0, extended = 0, wrotedta = 0, truncated = 0;
 	ssize_t overrun;
 
+#ifdef UPC
+	if (uvm_pc_enabled(vp))
+		return (nfs_write_pages(v));
+#endif
 #ifdef DIAGNOSTIC
 	if (uio->uio_rw != UIO_WRITE)
 		panic("nfs_write mode");
@@ -265,6 +276,9 @@ nfs_write(void *v)
 		return (EIO);
 	if (np->n_flag & NWRITEERR) {
 		np->n_flag &= ~NWRITEERR;
+		/* The RPC saved the error before setting NWRITEERR. */
+		if (ioflag & IO_WBERROR)
+			uio->uio_wb_error = 1;
 		return (np->n_error);
 	}
 	if ((nmp->nm_flag & (NFSMNT_NFSV3 | NFSMNT_GOTFSINFO)) == NFSMNT_NFSV3)
@@ -314,7 +328,7 @@ nfs_write(void *v)
 		 */
 		uvm_vnp_uncache(vp);
 
-		nfsstats.biocache_writes++;
+		NFSSTAT_INC(biocache_writes);
 		lbn = uio->uio_offset / biosize;
 		on = uio->uio_offset & (biosize-1);
 		n = ulmin(biosize - on, uio->uio_resid);
@@ -350,7 +364,10 @@ again:
 
 		error = uiomove((char *)bp->b_data + on, n, uio);
 		if (error) {
+			bp->b_error = error;
 			bp->b_flags |= B_ERROR;
+			if ((ioflag & IO_WBERROR) && !(bp->b_flags & B_READ))
+				uio->uio_wb_error = 1;
 			brelse(bp);
 			goto out;
 		}
@@ -451,6 +468,10 @@ nfs_vinvalbuf(struct vnode *vp, int flags, struct ucred *cred, struct proc *p)
 	uint64_t		 stimeo;
 	int			 error, sintr;
 
+#ifdef UPC
+	if (uvm_pc_enabled(vp))
+		return (nfs_invalidate_pages(vp, flags, cred, p));
+#endif
 	stimeo = INFSLP;
 	error = sintr = 0;
 
@@ -518,7 +539,7 @@ nfs_asyncio(struct buf *bp, int readahead)
 	return (0);
 
 out:
-	nfsstats.forcedsync++;
+	NFSSTAT_INC(forcedsync);
 	return (EIO);
 }
 
@@ -556,12 +577,12 @@ nfs_doio(struct buf *bp, struct proc *p)
 	    uiop->uio_offset = ((off_t)bp->b_blkno) << DEV_BSHIFT;
 	    if (bp->b_flags & B_READ) {
 		uiop->uio_rw = UIO_READ;
-		nfsstats.read_physios++;
+		NFSSTAT_INC(read_physios);
 		error = nfs_readrpc(vp, uiop);
 	    } else {
 		iomode = NFSV3WRITE_DATASYNC;
 		uiop->uio_rw = UIO_WRITE;
-		nfsstats.write_physios++;
+		NFSSTAT_INC(write_physios);
 		error = nfs_writerpc(vp, uiop, &iomode, &must_commit);
 	    }
 	    if (error) {
@@ -575,9 +596,9 @@ nfs_doio(struct buf *bp, struct proc *p)
 	    switch (vp->v_type) {
 	    case VREG:
 		uiop->uio_offset = ((off_t)bp->b_blkno) << DEV_BSHIFT;
-		nfsstats.read_bios++;
-		bcstats.pendingreads++;
-		bcstats.numreads++;
+		NFSSTAT_INC(read_bios);
+		if (!ISSET(bp->b_flags, B_RAW))
+		    bio_read_start();
 		error = nfs_readrpc(vp, uiop);
 		if (!error) {
 		    bp->b_validoff = 0;
@@ -608,9 +629,9 @@ nfs_doio(struct buf *bp, struct proc *p)
 		break;
 	    case VLNK:
 		uiop->uio_offset = (off_t)0;
-		nfsstats.readlink_bios++;
-		bcstats.pendingreads++;
-		bcstats.numreads++;
+		NFSSTAT_INC(readlink_bios);
+		if (!ISSET(bp->b_flags, B_RAW))
+		    bio_read_start();
 		error = nfs_readlinkrpc(vp, uiop, curproc->p_ucred);
 		break;
 	    default:
@@ -628,9 +649,9 @@ nfs_doio(struct buf *bp, struct proc *p)
 		+ bp->b_dirtyoff;
 	    io.iov_base = (char *)bp->b_data + bp->b_dirtyoff;
 	    uiop->uio_rw = UIO_WRITE;
-	    nfsstats.write_bios++;
-	    bcstats.pendingwrites++;
-	    bcstats.numwrites++;
+	    NFSSTAT_INC(write_bios);
+	    if (!ISSET(bp->b_flags, B_RAW))
+		bio_write_start();
 	    if ((bp->b_flags & (B_ASYNC | B_NEEDCOMMIT | B_NOCACHE)) == B_ASYNC)
 		iomode = NFSV3WRITE_UNSTABLE;
 	    else
@@ -673,6 +694,14 @@ nfs_doio(struct buf *bp, struct proc *p)
 		if (error) {
 		    bp->b_flags |= B_ERROR;
 		    bp->b_error = np->n_error = error;
+		    /*
+		     * The vnode records this error before a later write can
+		     * clear NWRITEERR.
+		     */
+		    if (vp->v_type == VREG && !bp->b_wb_error) {
+			bp->b_wb_error = 1;
+			vbioerror_set(vp, error);
+		    }
 		    np->n_flag |= NWRITEERR;
 		}
 		bp->b_dirtyoff = bp->b_dirtyend = 0;

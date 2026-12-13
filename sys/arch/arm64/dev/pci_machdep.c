@@ -20,9 +20,25 @@
 #include <sys/systm.h>
 
 #include <machine/bus.h>
+#include <machine/intr.h>
 
 #include <dev/pci/pcivar.h>
 #include <dev/pci/pcireg.h>
+
+int
+pci_intr_mpsafe_affinity(pci_chipset_tag_t pc, pci_intr_handle_t ih)
+{
+	if (pc == NULL || pc != ih.ih_pc ||
+	    (ih.ih_type != PCI_MSI && ih.ih_type != PCI_MSIX))
+		return 0;
+	if (pc->pc_msi_affinity != NULL)
+		return pc->pc_msi_affinity(pc->pc_intr_v, ih);
+	if (pc->pc_msi_node == 0)
+		return 0;
+
+	return arm_intr_msi_affinity(pc->pc_msi_node,
+	    pci_requester_id(pc, ih.ih_tag));
+}
 
 int
 pci_intr_enable_msivec(struct pci_attach_args *pa, int num_vec)

@@ -22,6 +22,8 @@
 #include <sys/pool.h>
 #include <sys/proc.h>
 #include <sys/rwlock.h>
+#include <sys/mutex.h>
+#include <sys/queue.h>
 #include <sys/limits.h>
 #include <sys/atomic.h>
 #include <sys/tracepoint.h>
@@ -247,11 +249,11 @@ rw_do_enter_write(struct rwlock *rwl, int flags)
 
 #ifdef MULTIPROCESSOR
 	/*
-	 * If process holds the kernel lock, then we want to give up on CPU
-	 * as soon as possible so other processes waiting for the kernel lock
-	 * can progress. Hence no spinning if we hold the kernel lock.
+	 * A caller requesting RW_NOSPIN can hold a mutex needed to release
+	 * this rwlock. Holding the kernel lock also rules out spinning, so
+	 * another thread can acquire it and run.
 	 */
-	if (!_kernel_lock_held()) {
+	if (!_kernel_lock_held() && !ISSET(flags, RW_NOSPIN)) {
 		struct schedstate_percpu *spc = &curcpu()->ci_schedstate;
 		int spins;
 
@@ -509,12 +511,579 @@ rw_exited(struct rwlock *rwl)
 		wakeup(&rwl->rwl_readers);
 }
 
+struct rwlock_waiter;
+TAILQ_HEAD(rwlock_waitq, rwlock_waiter);
+
+/* The bucket mutex protects each queue and its waiting stack entries. */
+struct rwlock_queue {
+	LIST_ENTRY(rwlock_queue) rwq_link;
+	struct rwlock	*rwq_lock;
+	struct rwlock_waitq rwq_readers;
+	struct rwlock_waitq rwq_writers;
+	int		 rwq_readturn;
+};
+
+struct rwlock_waiter {
+	TAILQ_ENTRY(rwlock_waiter) rw_link;
+	struct proc	*rw_proc;
+	u_int		 rw_granted;
+	int		 rw_sleeping;
+	struct rwlock_queue rw_queue;
+};
+
+struct rwlock_bucket {
+	struct mutex	rwb_mtx;
+	LIST_HEAD(, rwlock_queue) rwb_queues;
+};
+
+#define RWQ_NBUCKETS	64
+static struct rwlock_bucket rwq_buckets[RWQ_NBUCKETS] = {
+	[0 ... RWQ_NBUCKETS - 1] = {
+		.rwb_mtx = MUTEX_INITIALIZER(IPL_NONE)
+	}
+};
+
+/* Limit writer bypasses before the next queued turn. */
+#define RWQ_BYPASS_MAX	8
+
+static int	rwq_next(struct rwlock *, struct rwlock_queue *, u_long);
+
+static struct rwlock_bucket *
+rwq_bucket(struct rwlock *rwl)
+{
+	u_long key = (u_long)rwl >> 3;
+
+	return &rwq_buckets[(key ^ (key >> 8)) & (RWQ_NBUCKETS - 1)];
+}
+
+static struct rwlock_queue *
+rwq_find(struct rwlock_bucket *bucket, struct rwlock *rwl)
+{
+	struct rwlock_queue *rwq;
+
+	MUTEX_ASSERT_LOCKED(&bucket->rwb_mtx);
+	LIST_FOREACH(rwq, &bucket->rwb_queues, rwq_link) {
+		if (rwq->rwq_lock == rwl)
+			return rwq;
+	}
+	return NULL;
+}
+
+/* A returning waiter must first move any queue still using its stack. */
+static void
+rwq_rehome(struct rwlock_bucket *bucket, struct rwlock *rwl,
+    struct rwlock_waiter *waiter)
+{
+	struct rwlock_queue *rwq, *next;
+	struct rwlock_waiter *first;
+
+	rwq = rwq_find(bucket, rwl);
+	if (rwq != &waiter->rw_queue)
+		return;
+	first = TAILQ_FIRST(&rwq->rwq_readers);
+	if (first == NULL)
+		first = TAILQ_FIRST(&rwq->rwq_writers);
+	KASSERT(first != NULL && first != waiter);
+	next = &first->rw_queue;
+	next->rwq_lock = rwl;
+	next->rwq_readturn = rwq->rwq_readturn;
+	TAILQ_INIT(&next->rwq_readers);
+	TAILQ_INIT(&next->rwq_writers);
+	TAILQ_CONCAT(&next->rwq_readers, &rwq->rwq_readers, rw_link);
+	TAILQ_CONCAT(&next->rwq_writers, &rwq->rwq_writers, rw_link);
+	LIST_INSERT_AFTER(rwq, next, rwq_link);
+	LIST_REMOVE(rwq, rwq_link);
+}
+
+static int
+rwq_try(struct rwlock *rwl, int op)
+{
+	struct rwlock_bucket *bucket;
+	struct rwlock_queue *rwq;
+	u_long self = rw_self();
+	u_long state, actual;
+
+	state = rw_cas(&rwl->rwl_owner, 0,
+	    op == RW_READ ? RWLOCK_READ_INCR : self);
+	if (state == 0)
+		return 0;
+	if (__predict_false((state & ~RWLOCK_QUEUED) == self))
+		panic("%s rwlock %p: recursive entry", rwl->rwl_name, rwl);
+
+	if (op == RW_WRITE) {
+		if (state != RWLOCK_QUEUED)
+			return EBUSY;
+		bucket = rwq_bucket(rwl);
+		mtx_enter(&bucket->rwb_mtx);
+		if (READ_ONCE(rwl->rwl_owner) == RWLOCK_QUEUED) {
+			rwq = rwq_find(bucket, rwl);
+			KASSERT(rwq != NULL);
+			/* The last reader may not have chosen a waiter yet. */
+			(void)rwq_next(rwl, rwq, 0);
+			if (READ_ONCE(rwl->rwl_owner) ==
+			    RWLOCK_QUEUED &&
+			    rwl->rwl_bypasses < RWQ_BYPASS_MAX) {
+				rwl->rwl_bypasses++;
+				WRITE_ONCE(rwl->rwl_owner,
+				    self | RWLOCK_QUEUED);
+				mtx_leave(&bucket->rwb_mtx);
+				return 0;
+			}
+		}
+		mtx_leave(&bucket->rwb_mtx);
+		return EBUSY;
+	}
+
+	for (;;) {
+		if (state & (RWLOCK_WRLOCK | RWLOCK_QUEUED))
+			return EBUSY;
+		actual = rw_cas(&rwl->rwl_owner, state,
+		    state + RWLOCK_READ_INCR);
+		if (actual == state)
+			return 0;
+		state = actual;
+	}
+}
+
+/*
+ * An interruptible sleep can stop before clearing P_INSCHED, even after
+ * a wakeup. Unsleep such a thread without assigning the lock. It retries
+ * after sleep_finish() returns. The bucket mutex keeps its stack entry alive.
+ */
+static int
+rwq_runnable(struct rwlock_waiter *waiter)
+{
+	struct proc *p = waiter->rw_proc;
+
+	SCHED_ASSERT_LOCKED();
+
+	if (waiter->rw_sleeping &&
+	    (p->p_stat == SSTOP || (p->p_flag & P_INSCHED))) {
+		(void)wakeup_proc(p);
+		return 0;
+	}
+	return 1;
+}
+
+static void
+rwq_ready(struct rwlock_waiter *waiter)
+{
+	SCHED_ASSERT_LOCKED();
+
+	WRITE_ONCE(waiter->rw_granted, 1);
+	if (waiter->rw_sleeping)
+		(void)wakeup_proc(waiter->rw_proc);
+}
+
+static u_long
+rwq_select_readers(struct rwlock_queue *rwq, struct rwlock_waitq *selected,
+    struct rwlock_waiter **blocked)
+{
+	struct rwlock_waiter *waiter, *next;
+	u_long count = 0;
+
+	TAILQ_FOREACH_SAFE(waiter, &rwq->rwq_readers, rw_link, next) {
+		if (!rwq_runnable(waiter)) {
+			if (waiter->rw_proc->p_stat != SSTOP) {
+				*blocked = waiter;
+				break;
+			}
+			continue;
+		}
+		KASSERT(count <= ULONG_MAX - RWLOCK_READ_INCR);
+		count += RWLOCK_READ_INCR;
+		TAILQ_REMOVE(&rwq->rwq_readers, waiter, rw_link);
+		TAILQ_INSERT_TAIL(selected, waiter, rw_link);
+	}
+	return count;
+}
+
+static void
+rwq_restore_readers(struct rwlock_queue *rwq, struct rwlock_waitq *selected)
+{
+	TAILQ_CONCAT(selected, &rwq->rwq_readers, rw_link);
+	TAILQ_CONCAT(&rwq->rwq_readers, selected, rw_link);
+}
+
+static struct rwlock_waiter *
+rwq_select_writer(struct rwlock_queue *rwq, int awake)
+{
+	struct rwlock_waiter *waiter;
+
+	TAILQ_FOREACH(waiter, &rwq->rwq_writers, rw_link) {
+		if (awake && waiter->rw_sleeping)
+			continue;
+		if (rwq_runnable(waiter))
+			return waiter;
+		if (waiter->rw_proc->p_stat != SSTOP)
+			return waiter;
+	}
+	return NULL;
+}
+
+static int
+rwq_sleepers(struct rwlock_waitq *selected, struct rwlock_waiter *writer)
+{
+	struct rwlock_waiter *waiter;
+
+	if (writer != NULL)
+		return writer->rw_sleeping;
+	if (TAILQ_EMPTY(selected))
+		return 0;
+	TAILQ_FOREACH(waiter, selected, rw_link) {
+		if (!waiter->rw_sleeping)
+			return 0;
+	}
+	return 1;
+}
+
+/*
+ * Writers and reader batches take turns. Do not skip a waiter entering
+ * sleep, since repeated wakeups could otherwise keep it from the lock.
+ * Keep the same turn while writers pass sleeping waiters. Once the limit
+ * is reached, assign the lock before waking them, unless P_INSCHED is set.
+ * A nonzero return asks an entrant to retry until that transition ends.
+ */
+static int
+rwq_next(struct rwlock *rwl, struct rwlock_queue *rwq, u_long retained)
+{
+	struct rwlock_waitq selected;
+	struct rwlock_waiter *waiter, *writer = NULL, *blocked = NULL, *end;
+	u_long state = retained;
+	int bypass = 0, pending;
+
+	MUTEX_ASSERT_LOCKED(&rwq_bucket(rwl)->rwb_mtx);
+
+	if (TAILQ_EMPTY(&rwq->rwq_readers) &&
+	    TAILQ_EMPTY(&rwq->rwq_writers)) {
+		rwl->rwl_bypasses = 0;
+		LIST_REMOVE(rwq, rwq_link);
+		WRITE_ONCE(rwl->rwl_owner, retained);
+		return 0;
+	}
+
+	TAILQ_INIT(&selected);
+	SCHED_LOCK();
+	if (retained != 0 || rwq->rwq_readturn) {
+		state += rwq_select_readers(rwq, &selected, &blocked);
+		if (state == 0 && blocked == NULL)
+			writer = rwq_select_writer(rwq, 0);
+	} else {
+		writer = rwq_select_writer(rwq, 0);
+		if (writer == NULL)
+			state += rwq_select_readers(rwq, &selected, &blocked);
+	}
+
+	pending = writer != NULL ? !rwq_runnable(writer) :
+	    state == 0 && blocked != NULL;
+	if (retained == 0 && (pending ||
+	    (rwl->rwl_bypasses < RWQ_BYPASS_MAX &&
+	    rwq_sleepers(&selected, writer)))) {
+		waiter = rwl->rwl_bypasses < RWQ_BYPASS_MAX ?
+		    rwq_select_writer(rwq, 1) : NULL;
+		if (waiter == NULL) {
+			waiter = TAILQ_FIRST(&selected);
+			end = TAILQ_FIRST(&rwq->rwq_readers);
+			rwq_restore_readers(rwq, &selected);
+			WRITE_ONCE(rwl->rwl_owner, RWLOCK_QUEUED);
+			membar_producer();
+			if (pending) {
+				/* A pending thread can stop. */
+				TAILQ_FOREACH(waiter, &rwq->rwq_readers,
+				    rw_link)
+					(void)wakeup_proc(waiter->rw_proc);
+				TAILQ_FOREACH(waiter, &rwq->rwq_writers,
+				    rw_link)
+					(void)wakeup_proc(waiter->rw_proc);
+			} else if (writer != NULL)
+				(void)wakeup_proc(writer->rw_proc);
+			else if (waiter != NULL) {
+				for (; waiter != end;
+				    waiter = TAILQ_NEXT(waiter, rw_link))
+					(void)wakeup_proc(waiter->rw_proc);
+			}
+			SCHED_UNLOCK();
+			return pending;
+		}
+
+		rwq_restore_readers(rwq, &selected);
+		writer = waiter;
+		rwl->rwl_bypasses++;
+		bypass = 1;
+	}
+
+	if (writer != NULL) {
+		TAILQ_REMOVE(&rwq->rwq_writers, writer, rw_link);
+		state = ((u_long)writer->rw_proc & ~RWLOCK_MASK) |
+		    RWLOCK_WRLOCK;
+		if (!bypass) {
+			rwq->rwq_readturn = 1;
+			rwl->rwl_bypasses = 0;
+		}
+	} else if (!TAILQ_EMPTY(&selected)) {
+		rwq->rwq_readturn = 0;
+		/* A bypass followed by downgrade must not restart the limit. */
+		if (retained == 0)
+			rwl->rwl_bypasses = 0;
+	}
+
+	if (!TAILQ_EMPTY(&rwq->rwq_readers) ||
+	    !TAILQ_EMPTY(&rwq->rwq_writers))
+		state |= RWLOCK_QUEUED;
+	else
+		LIST_REMOVE(rwq, rwq_link);
+	WRITE_ONCE(rwl->rwl_owner, state);
+	membar_producer();
+
+	if (writer != NULL)
+		rwq_ready(writer);
+	while ((waiter = TAILQ_FIRST(&selected)) != NULL) {
+		TAILQ_REMOVE(&selected, waiter, rw_link);
+		rwq_ready(waiter);
+	}
+	SCHED_UNLOCK();
+	return 0;
+}
+
+static int
+rwq_downgrade(struct rwlock *rwl, int flags)
+{
+	struct rwlock_bucket *bucket;
+	struct rwlock_queue *rwq;
+	u_long self = rw_self();
+	u_long state;
+
+	membar_exit_before_atomic();
+	state = rw_cas(&rwl->rwl_owner, self, RWLOCK_READ_INCR);
+	if (state != self) {
+		KASSERT((state & ~RWLOCK_QUEUED) == self);
+		bucket = rwq_bucket(rwl);
+		mtx_enter(&bucket->rwb_mtx);
+		rwq = rwq_find(bucket, rwl);
+		if (rwq == NULL)
+			WRITE_ONCE(rwl->rwl_owner, RWLOCK_READ_INCR);
+		else
+			(void)rwq_next(rwl, rwq, RWLOCK_READ_INCR);
+		mtx_leave(&bucket->rwb_mtx);
+	}
+#ifdef WITNESS
+	{
+		int lop_flags = LOP_NEWORDER;
+		if (ISSET(flags, RW_DUPOK))
+			lop_flags |= LOP_DUPOK;
+		WITNESS_DOWNGRADE(&rwl->rwl_lock_obj, lop_flags);
+	}
+#endif
+	return 0;
+}
+
+/* Queue pointers are looked up again after every sleep or mutex release. */
+static int
+rwq_wait(struct rwlock *rwl, int flags)
+{
+	struct rwlock_bucket *bucket = rwq_bucket(rwl);
+	struct rwlock_queue *rwq;
+	struct rwlock_waiter waiter;
+	struct rwlock_waitq *waitq;
+	u_long state, actual;
+	int op = flags & RW_OPMASK;
+	int error, prio, retry;
+
+	memset(&waiter, 0, sizeof(waiter));
+	waiter.rw_proc = curproc;
+	mtx_enter(&bucket->rwb_mtx);
+	rwq = rwq_find(bucket, rwl);
+	if (rwq == NULL) {
+		rwq = &waiter.rw_queue;
+		rwq->rwq_lock = rwl;
+		TAILQ_INIT(&rwq->rwq_readers);
+		TAILQ_INIT(&rwq->rwq_writers);
+		LIST_INSERT_HEAD(&bucket->rwb_queues, rwq, rwq_link);
+	}
+	waitq = op == RW_READ ? &rwq->rwq_readers : &rwq->rwq_writers;
+	TAILQ_INSERT_TAIL(waitq, &waiter, rw_link);
+	state = READ_ONCE(rwl->rwl_owner);
+	while (!(state & RWLOCK_QUEUED)) {
+		actual = rw_cas(&rwl->rwl_owner, state,
+		    state | RWLOCK_QUEUED);
+		if (actual == state) {
+			rwq->rwq_readturn = (state & RWLOCK_WRLOCK) != 0;
+			break;
+		}
+		state = actual;
+	}
+	if ((state & ~RWLOCK_QUEUED) == 0)
+		(void)rwq_next(rwl, rwq, 0);
+	mtx_leave(&bucket->rwb_mtx);
+
+#ifdef MULTIPROCESSOR
+	/* Never delay a thread that needs the kernel lock to release this lock. */
+	if (!_kernel_lock_held() && !ISSET(flags, RW_NOSPIN)) {
+		struct schedstate_percpu *spc = &curcpu()->ci_schedstate;
+		int spins;
+
+		spc->spc_spinning++;
+		for (spins = 0; spins < RW_SPINS; spins++) {
+			if (READ_ONCE(waiter.rw_granted))
+				break;
+			CPU_BUSY_CYCLE();
+		}
+		spc->spc_spinning--;
+	}
+#endif
+
+	prio = PLOCK;
+	if (ISSET(flags, RW_INTR))
+		prio |= PCATCH;
+	mtx_enter(&bucket->rwb_mtx);
+	while (!waiter.rw_granted) {
+		rwq = rwq_find(bucket, rwl);
+		KASSERT(rwq != NULL);
+		retry = 0;
+		if (READ_ONCE(rwl->rwl_owner) == RWLOCK_QUEUED)
+			retry = rwq_next(rwl, rwq, 0);
+		if (waiter.rw_granted)
+			break;
+		waiter.rw_sleeping = 1;
+		if (retry && !cold && panicstr == NULL) {
+			/* Keep a retrying thread if the pending one stops. */
+			sleep_setup(&waiter, prio, rwl->rwl_name);
+			mtx_leave(&bucket->rwb_mtx);
+			error = sleep_finish(INFSLP, 0);
+			if (error == 0 && !READ_ONCE(waiter.rw_granted))
+				yield();
+			mtx_enter(&bucket->rwb_mtx);
+		} else
+			error = msleep_nsec(&waiter, &bucket->rwb_mtx, prio,
+			    rwl->rwl_name, RW_SLEEP_TMO);
+		waiter.rw_sleeping = 0;
+#ifdef RWDIAG
+		if (error == EWOULDBLOCK) {
+			printf("%s rwlock %p: queued entry timeout\n",
+			    rwl->rwl_name, rwl);
+			db_enter();
+		}
+#endif
+		if (ISSET(flags, RW_INTR) && error != 0 &&
+		    !waiter.rw_granted) {
+			rwq = rwq_find(bucket, rwl);
+			KASSERT(rwq != NULL);
+			waitq = op == RW_READ ? &rwq->rwq_readers :
+			    &rwq->rwq_writers;
+			TAILQ_REMOVE(waitq, &waiter, rw_link);
+			if (TAILQ_EMPTY(&rwq->rwq_readers) &&
+			    TAILQ_EMPTY(&rwq->rwq_writers)) {
+				rwl->rwl_bypasses = 0;
+				LIST_REMOVE(rwq, rwq_link);
+				state = READ_ONCE(rwl->rwl_owner);
+				for (;;) {
+					actual = rw_cas(&rwl->rwl_owner, state,
+					    state & ~RWLOCK_QUEUED);
+					if (actual == state)
+						break;
+					state = actual;
+				}
+			} else if (READ_ONCE(rwl->rwl_owner) == RWLOCK_QUEUED)
+				(void)rwq_next(rwl, rwq, 0);
+			rwq_rehome(bucket, rwl, &waiter);
+			mtx_leave(&bucket->rwb_mtx);
+			return error;
+		}
+	}
+	rwq_rehome(bucket, rwl, &waiter);
+	mtx_leave(&bucket->rwb_mtx);
+	return 0;
+}
+
+int
+rwq_enter(struct rwlock *rwl, int flags)
+{
+	int op = flags & RW_OPMASK;
+	int error;
+#ifdef WITNESS
+	int lop_flags = LOP_NEWORDER;
+#endif
+
+	if (op == RW_DOWNGRADE)
+		return rwq_downgrade(rwl, flags);
+	KASSERT(op == RW_READ || op == RW_WRITE);
+#ifdef WITNESS
+	if (op == RW_WRITE)
+		lop_flags |= LOP_EXCLUSIVE;
+	if (ISSET(flags, RW_DUPOK))
+		lop_flags |= LOP_DUPOK;
+	if (!ISSET(flags, RW_NOSLEEP))
+		WITNESS_CHECKORDER(&rwl->rwl_lock_obj, lop_flags, NULL);
+#endif
+	if (rwq_try(rwl, op) == 0)
+		goto locked;
+	if (ISSET(flags, RW_NOSLEEP))
+		return EBUSY;
+	error = rwq_wait(rwl, flags);
+	if (error != 0)
+		return error;
+
+locked:
+	membar_enter_after_atomic();
+	WITNESS_LOCK(&rwl->rwl_lock_obj, lop_flags);
+	return 0;
+}
+
+void
+rwq_exit(struct rwlock *rwl)
+{
+	struct rwlock_bucket *bucket;
+	struct rwlock_queue *rwq;
+	u_long self = rw_self();
+	u_long state, actual, next;
+
+	state = READ_ONCE(rwl->rwl_owner);
+	if (state & RWLOCK_WRLOCK) {
+		KASSERT((state & ~RWLOCK_QUEUED) == self);
+		WITNESS_UNLOCK(&rwl->rwl_lock_obj, LOP_EXCLUSIVE);
+		membar_exit_before_atomic();
+		if (rw_cas(&rwl->rwl_owner, self, 0) == self)
+			return;
+		bucket = rwq_bucket(rwl);
+		mtx_enter(&bucket->rwb_mtx);
+		rwq = rwq_find(bucket, rwl);
+		if (rwq == NULL)
+			WRITE_ONCE(rwl->rwl_owner, 0);
+		else
+			(void)rwq_next(rwl, rwq, 0);
+		mtx_leave(&bucket->rwb_mtx);
+		return;
+	}
+
+	WITNESS_UNLOCK(&rwl->rwl_lock_obj, 0);
+	membar_exit_before_atomic();
+	for (;;) {
+		KASSERT(!(state & RWLOCK_WRLOCK) &&
+		    (state & ~RWLOCK_QUEUED) >= RWLOCK_READ_INCR);
+		next = state - RWLOCK_READ_INCR;
+		actual = rw_cas(&rwl->rwl_owner, state, next);
+		if (actual == state)
+			break;
+		state = actual;
+	}
+	if (next != RWLOCK_QUEUED)
+		return;
+	bucket = rwq_bucket(rwl);
+	mtx_enter(&bucket->rwb_mtx);
+	if (READ_ONCE(rwl->rwl_owner) == RWLOCK_QUEUED) {
+		rwq = rwq_find(bucket, rwl);
+		KASSERT(rwq != NULL);
+		(void)rwq_next(rwl, rwq, 0);
+	}
+	mtx_leave(&bucket->rwb_mtx);
+}
+
 int
 rw_status(struct rwlock *rwl)
 {
 	unsigned long owner;
 
-	owner = atomic_load_long(&rwl->rwl_owner);
+	owner = atomic_load_long(&rwl->rwl_owner) & ~RWLOCK_QUEUED;
 	if (ISSET(owner, RWLOCK_WRLOCK)) {
 		if (rw_self() == owner)
 			return RW_WRITE;
@@ -536,7 +1105,8 @@ rw_assert_wrlock(struct rwlock *rwl)
 #ifdef WITNESS
 	witness_assert(&rwl->rwl_lock_obj, LA_XLOCKED);
 #else
-	if (atomic_load_long(&rwl->rwl_owner) != rw_self()) {
+	if ((atomic_load_long(&rwl->rwl_owner) & ~RWLOCK_QUEUED) !=
+	    rw_self()) {
 		panic("%s rwlock %p: lock not held by this process",
 		    rwl->rwl_name, rwl);
 	}
@@ -586,7 +1156,8 @@ rw_assert_unlocked(struct rwlock *rwl)
 #ifdef WITNESS
 	witness_assert(&rwl->rwl_lock_obj, LA_UNLOCKED);
 #else
-	if (atomic_load_long(&rwl->rwl_owner) == rw_self())
+	if ((atomic_load_long(&rwl->rwl_owner) & ~RWLOCK_QUEUED) ==
+	    rw_self())
 		panic("%s rwlock %p: lock held", rwl->rwl_name, rwl);
 #endif
 }

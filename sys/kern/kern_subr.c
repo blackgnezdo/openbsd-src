@@ -74,6 +74,13 @@ check_copyin(struct proc *p, const void *vstart, size_t len)
 	return (0);
 }
 
+/* Validate a user source before a machine-dependent nonfaulting copy. */
+int
+copyin_check(struct proc *p, const void *uaddr, size_t len)
+{
+	return (check_copyin(p, uaddr, len));
+}
+
 int
 copyinstr(const void *uaddr, void *kaddr, size_t len, size_t *done)
 {

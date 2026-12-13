@@ -216,6 +216,7 @@ ntfs_mount(struct mount *mp, const char *path, void *data,
 		 * upper level code.
 		 */
 		/* Save "last mounted on" info for mount point (NULL pad)*/
+		mtx_enter(&mp->mnt_mtx);
 		bzero(mp->mnt_stat.f_mntonname, MNAMELEN);
 		strlcpy(mp->mnt_stat.f_mntonname, path, MNAMELEN);
 		bzero(mp->mnt_stat.f_mntfromname, MNAMELEN);
@@ -223,6 +224,7 @@ ntfs_mount(struct mount *mp, const char *path, void *data,
 		bzero(mp->mnt_stat.f_mntfromspec, MNAMELEN);
 		strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 		bcopy(args, &mp->mnt_stat.mount_info.ntfs_args, sizeof(*args));
+		mtx_leave(&mp->mnt_mtx);
 		if ( !err) {
 			err = ntfs_mountfs(devvp, mp, args, p);
 		}
@@ -237,7 +239,7 @@ ntfs_mount(struct mount *mp, const char *path, void *data,
 	 *
 	 * This code is common to root and non-root mounts
 	 */
-	(void)VFS_STATFS(mp, &mp->mnt_stat, p);
+	(void)vfs_statfs_refresh(mp, p);
 
 	goto success;
 
@@ -417,7 +419,7 @@ ntfs_mountfs(struct vnode *devvp, struct mount *mp, struct ntfs_args *argsp,
 	mp->mnt_stat.f_fsid.val[0] = dev;
 	mp->mnt_stat.f_fsid.val[1] = mp->mnt_vfc->vfc_typenum;
 	mp->mnt_stat.f_namemax = NTFS_MAXFILENAME;
-	mp->mnt_flag |= MNT_LOCAL;
+	atomic_setbits_int(&mp->mnt_flag, MNT_LOCAL);
 	devvp->v_specmountpoint = mp;
 	return (0);
 
@@ -514,7 +516,7 @@ ntfs_unmount(struct mount *mp, int mntflags, struct proc *p)
 	free(ntmp->ntm_ad, M_NTFSMNT, 0);
 	free(ntmp, M_NTFSMNT, 0);
 	mp->mnt_data = NULL;
-	mp->mnt_flag &= ~MNT_LOCAL;
+	atomic_clearbits_int(&mp->mnt_flag, MNT_LOCAL);
 	return (0);
 }
 
@@ -790,6 +792,12 @@ ntfs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
 			LK_EXCLUSIVE | LK_RETRY, 0, vpp); /* XXX */
 }
 
+static int
+ntfs_iopending(struct mount *mp)
+{
+	return (bio_device_iopending(VFSTONTFS(mp)->ntm_devvp));
+}
+
 const struct vfsops ntfs_vfsops = {
 	.vfs_mount	= ntfs_mount,
 	.vfs_start	= ntfs_start,
@@ -798,6 +806,7 @@ const struct vfsops ntfs_vfsops = {
 	.vfs_quotactl	= ntfs_quotactl,
 	.vfs_statfs	= ntfs_statfs,
 	.vfs_sync	= ntfs_sync,
+	.vfs_iopending	= ntfs_iopending,
 	.vfs_vget	= ntfs_vget,
 	.vfs_fhtovp	= ntfs_fhtovp,
 	.vfs_vptofh	= ntfs_vptofh,

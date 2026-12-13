@@ -129,6 +129,7 @@ struct tusage {
 #ifdef __need_process
 struct proc;
 struct unveil;
+struct unveil_snapshot;
 
 struct pinsyscall {
 	vaddr_t		pn_start;
@@ -186,6 +187,7 @@ struct process {
 	pid_t	ps_pid;			/* [I] Process identifier. */
 
 	struct	rwlock	ps_lock;	/* per-process rwlock */
+	struct	rwlock	ps_uvlock;	/* unveil reads and vnode removal */
 	struct  mutex	ps_mtx;		/* per-process mutex */
 
 /* The following fields are all zeroed upon creation in process_new. */
@@ -226,6 +228,11 @@ struct process {
 	ssize_t	ps_uvvcount;		/* count of unveil vnodes held */
 	size_t	ps_uvncount;		/* count of unveil names allocated */
 	int	ps_uvdone;		/* no more unveil is permitted */
+	/* The kernel lock protects updates. SMR readers use the sequence. */
+	struct unveil_snapshot *ps_uvfast;	/* [K] */
+	u_int	ps_uvfast_seq;		/* [K] Odd values close fast readers. */
+	/* The kernel lock serializes nested writers. */
+	u_int	ps_uvfast_depth;	/* [K] */
 
 /* End area that is zeroed on creation. */
 #define	ps_endzero	ps_startcopy
@@ -346,6 +353,7 @@ struct process {
 struct kcov_dev;
 struct lock_list_entry;
 struct kqueue;
+struct vn_io_guard;
 
 struct p_inentry {
 	u_long	 ie_serial;
@@ -406,7 +414,20 @@ struct proc {
 	struct	kqueue *p_kq;		/* [o] select/poll queue of evts */
 	unsigned long p_kq_serial;	/* [o] to check against enqueued evts */
 
+#ifdef UPC
+	/* [o] read registrations and acquired I/O guards */
+	LIST_HEAD(, vn_io_guard) p_vnio_guards;
+#endif
+
 	int	 p_siglist;		/* [a] Signals arrived & not delivered*/
+
+#ifdef UPC
+	/* The callback updates this field. Allocation paths only read it. */
+	u_int	p_pageio_worker;	/* [o] */
+#endif
+
+	/* [o] callback keeps the mount busy and prevents updates */
+	struct mount *p_vfs_admitted;
 
 /* End area that is zeroed on creation. */
 #define	p_endzero	p_startcopy

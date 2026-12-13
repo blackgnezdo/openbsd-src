@@ -347,6 +347,14 @@ trap(const unsigned long a0, const unsigned long a1, const unsigned long a2,
 		    uvm_map_inentry_sp, p->p_vmspace->vm_map.sserial))
 			goto out;
 
+		/* Do not resolve a user fault during a pinned nonfaulting copy. */
+		if (!user && curcpu()->ci_inatomic != 0 &&
+		    a0 < VM_MAXUSER_ADDRESS &&
+		    p->p_addr->u_pcb.pcb_onfault != 0) {
+			framep->tf_regs[FRAME_PC] = p->p_addr->u_pcb.pcb_onfault;
+			goto out;
+		}
+
 		switch (a1) {
 		case ALPHA_MMCSR_FOR:
 		case ALPHA_MMCSR_FOE:
@@ -400,7 +408,8 @@ do_fault:
 			p->p_addr->u_pcb.pcb_onfault = 0;
 
 			KERNEL_LOCK();
-			rv = uvm_fault(map, va, 0, access_type);
+			rv = uvm_fault(map, va,
+			    user ? VM_FAULT_USER : 0, access_type);
 			KERNEL_UNLOCK();
 
 			p->p_addr->u_pcb.pcb_onfault = onfault;

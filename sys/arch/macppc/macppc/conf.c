@@ -53,10 +53,10 @@ cdev_decl(wd);
 #include "vnd.h"
 
 struct bdevsw bdevsw[] = {
-	bdev_disk_init(NWD,wd),		/* 0: ST506/ESDI/IDE disk */
+	bdev_disk_bio(NWD,wd),		/* 0: ST506/ESDI/IDE disk */
 	bdev_swap_init(1,sw),		/* 1 swap pseudo device */
-	bdev_disk_init(NSD,sd),		/* 2 SCSI Disk */
-	bdev_disk_init(NCD,cd),		/* 3 SCSI CD-ROM */
+	bdev_disk_bio(NSD,sd),		/* 2 SCSI Disk */
+	bdev_disk_bio(NCD,cd),		/* 3 SCSI CD-ROM */
 	bdev_notdef(),			/* 4 unknown*/
 	bdev_notdef(),			/* 5 was: SCSI tape */
 	bdev_notdef(),			/* 6 unknown*/
@@ -67,7 +67,7 @@ struct bdevsw bdevsw[] = {
 	bdev_notdef(),			/* 11 */
 	bdev_notdef(),			/* 12 */
 	bdev_notdef(),			/* 13 */
-	bdev_disk_init(NVND,vnd),	/* 14 vnode disk driver*/
+	bdev_disk_bio(NVND,vnd),	/* 14 vnode disk driver*/
 	bdev_notdef(),			/* 15 unknown*/
 	bdev_notdef(),			/* 16 was: concatenated disk driver*/
 	bdev_disk_init(NRD,rd),		/* 17 ram disk driver*/

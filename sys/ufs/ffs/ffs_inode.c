@@ -36,11 +36,17 @@
 #include <sys/systm.h>
 #include <sys/mount.h>
 #include <sys/proc.h>
+#include <sys/sched.h>
 #include <sys/buf.h>
 #include <sys/vnode.h>
 #include <sys/kernel.h>
 #include <sys/malloc.h>
 #include <sys/resourcevar.h>
+
+#include <uvm/uvm_extern.h>
+#ifdef UPC
+#include <uvm/uvm_pc.h>
+#endif
 
 #include <ufs/ufs/quota.h>
 #include <ufs/ufs/inode.h>
@@ -49,8 +55,37 @@
 
 #include <ufs/ffs/fs.h>
 #include <ufs/ffs/ffs_extern.h>
+#include <ufs/ffs/ffs_cgcache.h>
 
 int ffs_indirtrunc(struct inode *, daddr_t, daddr_t, daddr_t, int, long *);
+
+union ffs_inode_image {
+	struct ufs1_dinode d1;
+#ifdef FFS2
+	struct ufs2_dinode d2;
+#endif
+};
+
+/*
+ * The caller holds the buffer busy. Check the input and saved slot before
+ * changing any bytes. Pack from the saved image so a concurrent inode change
+ * cannot alter it.
+ */
+static int
+ffs_inode_image_pack(struct buf *bp, int size, int slot, const void *image,
+    size_t image_len)
+{
+	if (size <= 0 || bp->b_data == NULL || bp->b_resid != 0 ||
+	    bp->b_bcount != size || bp->b_bufsize < size || image_len == 0 ||
+	    image_len > (size_t)size || (size_t)size % image_len != 0 ||
+	    slot < 0 || (size_t)slot >= (size_t)size / image_len) {
+		bp->b_flags |= B_INVAL;
+		return EIO;
+	}
+
+	memcpy((char *)bp->b_data + (size_t)slot * image_len, image, image_len);
+	return 0;
+}
 
 /*
  * Update the access, modified, and inode change times as specified by the
@@ -65,54 +100,138 @@ int ffs_indirtrunc(struct inode *, daddr_t, daddr_t, daddr_t, int, long *);
 int
 ffs_update(struct inode *ip, int waitfor)
 {
-	struct vnode *vp;
+	struct vnode *vp, *devvp;
 	struct fs *fs;
 	struct buf *bp;
-	int error;
+	union ffs_inode_image image;
+	size_t image_len;
+	daddr_t blkno;
+	u_int mntflags;
+	int error, size, slot, update;
+#ifdef MULTIPROCESSOR
+	int metadata_locked = 0, unlocked;
+#ifdef BIO_PROVIDER_ENABLED
+	int policy = 0;
+#endif
+#endif
 
 	vp = ITOV(ip);
-	ufs_itimes(vp);
-
-	if ((ip->i_flag & IN_MODIFIED) == 0 && waitfor == 0)
-		return (0);
-
-	ip->i_flag &= ~(IN_MODIFIED | IN_LAZYMOD);
-	fs = ip->i_fs;
+	/* Reclaim records the calling process while draining the inode lock. */
+	if (rrw_status(&ip->i_lock) != RW_WRITE && !vnode_reclaiming(vp)) {
+		KERNEL_ASSERT_LOCKED();
+		KASSERT(vp->v_lflag & VXLOCK);
+	}
+	/*
+	 * The lazy callback holds a vnode pin and the exclusive inode lock.
+	 * Inactive can write an inode with its mode cleared. Reclaim has
+	 * already stopped new users and drained existing ones. The mount
+	 * policy reference and i_mtx are released before buffer I/O. If policy
+	 * reads are closed the kernel lock is taken before i_mtx and dropped
+	 * after the snapshot. Waiting and inactive callers keep their original
+	 * kernel lock depth.
+	 */
+#ifdef MULTIPROCESSOR
+	unlocked = !_kernel_lock_held();
+	if (unlocked) {
+		KASSERT(!cold && panicstr == NULL);
+#ifdef BIO_PROVIDER_ENABLED
+		if (vfs_mount_read_enter(vp->v_mount, &mntflags))
+			policy = 1;
+		else
+#endif
+		{
+			KERNEL_LOCK();
+			metadata_locked = 1;
+			mntflags = vp->v_mount->mnt_flag;
+		}
+	} else
+#endif
+	{
+		KERNEL_ASSERT_LOCKED();
+		mntflags = vp->v_mount->mnt_flag;
+	}
 
 	/*
-	 * Ensure that uid and gid are correct. This is a temporary
-	 * fix until fsck has been changed to do the update.
+	 * A single critical section copies the fields and clears their update
+	 * flags.
 	 */
-	if (fs->fs_magic == FS_UFS1_MAGIC && fs->fs_inodefmt < FS_44INODEFMT) {
-		ip->i_din1->di_ouid = ip->i_ffs1_uid;
-		ip->i_din1->di_ogid = ip->i_ffs1_gid;
+	mtx_enter(&ip->i_mtx);
+	(void)ufs_itimes_locked(vp, mntflags);
+	update = (UFS_INODE_FLAGS(ip) & IN_MODIFIED) != 0 || waitfor != 0;
+	if (update) {
+		UFS_INODE_CLEAR(ip, IN_MODIFIED | IN_LAZYMOD);
+		fs = ip->i_fs;
+		/*
+		 * Old-format UID and GID corrections apply to the dinode being
+		 * copied.
+		 */
+		if (fs->fs_magic == FS_UFS1_MAGIC &&
+		    fs->fs_inodefmt < FS_44INODEFMT) {
+			ip->i_din1->di_ouid = ip->i_ffs1_uid;
+			ip->i_din1->di_ogid = ip->i_ffs1_gid;
+		}
+		devvp = ip->i_devvp;
+		blkno = fsbtodb(fs, ino_to_fsba(fs, ip->i_number));
+		size = fs->fs_bsize;
+		slot = ino_to_fsbo(fs, ip->i_number);
+		/*
+		 * The exclusive inode lock or reclaim drain stabilizes the
+		 * image.
+		 */
+		if (ip->i_effnlink != DIP(ip, nlink))
+			panic("ffs_update: bad link cnt");
+#ifdef FFS2
+		if (ip->i_ump->um_fstype == UM_UFS2) {
+			image.d2 = *ip->i_din2;
+			image_len = sizeof(image.d2);
+		} else
+#endif
+		{
+			image.d1 = *ip->i_din1;
+			image_len = sizeof(image.d1);
+		}
 	}
+	mtx_leave(&ip->i_mtx);
+#ifdef MULTIPROCESSOR
+#ifdef BIO_PROVIDER_ENABLED
+	if (policy)
+		vfs_mount_read_leave(vp->v_mount);
+#endif
+	if (metadata_locked)
+		KERNEL_UNLOCK();
+#endif
+	if (!update)
+		return (0);
 
-	error = bread(ip->i_devvp, fsbtodb(fs, ino_to_fsba(fs, ip->i_number)),
-	    (int)fs->fs_bsize, &bp);
+	error = bread(devvp, blkno, size, &bp);
+	if (error == 0)
+		error = ffs_inode_image_pack(bp, size, slot, &image, image_len);
 	if (error) {
 		brelse(bp);
-		return (error);
+		goto out;
 	}
 
-	if (ip->i_effnlink != DIP(ip, nlink))
-		panic("ffs_update: bad link cnt");
-
-#ifdef FFS2
-	if (ip->i_ump->um_fstype == UM_UFS2)
-		*((struct ufs2_dinode *)bp->b_data +
-		    ino_to_fsbo(fs, ip->i_number)) = *ip->i_din2;
+	if (waitfor == FFS_UPDATE_FORCE)
+		/* Allocation rollback needs the unlink on disk before reuse. */
+		bp->b_flags |= B_NOCACHE;
+	/*
+	 * bwrite applies the mounted device's asynchronous write policy,
+	 * including the fallback path.
+	 */
+	if (waitfor != 0)
+		error = bwrite(bp);
 	else
-#endif
-		*((struct ufs1_dinode *)bp->b_data +
-		    ino_to_fsbo(fs, ip->i_number)) = *ip->i_din1;
-
-	if (waitfor && !DOINGASYNC(vp)) {
-		return (bwrite(bp));
-	} else {
 		bdwrite(bp);
-		return (0);
-	}
+	/*
+	 * Buffer output handles device completion and can release bp before
+	 * returning. On synchronous error, restore the inode update flags
+	 * without touching bp.
+	 */
+out:
+	if (error != 0)
+		/* The current inode still needs an on-disk update. */
+		UFS_INODE_SET(ip, IN_MODIFIED);
+	return (error);
 }
 
 #define	SINGLE	0	/* index of single indirect block */
@@ -123,18 +242,120 @@ ffs_update(struct inode *ip, int waitfor)
  * Truncate the inode oip to at most length size, freeing the
  * disk blocks.
  */
+static int ffs_truncate_common(struct inode *, off_t, int, struct ucred *,
+    int *);
+static int ffs_truncate_work(struct inode *, off_t, int, struct ucred *,
+    int *, int);
+#ifdef UPC
+static int ffs_indirtrunc_report(struct inode *, daddr_t, daddr_t, daddr_t,
+    int, long *, int *);
+#endif
 int
-ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
+ffs_truncate(struct inode *ip, off_t length, int flags, struct ucred *cred)
+{
+	return ffs_truncate_common(ip, length, flags, cred, NULL);
+}
+
+#ifdef UPC
+/* Only UPC shrink rollback uses the saved error details. */
+int
+ffs_truncate_report(struct inode *ip, off_t length, int flags,
+    struct ucred *cred, int *recorded)
+{
+	KASSERT(recorded != NULL);
+	KASSERT(uvm_pc_enabled(ITOV(ip)) && ITOV(ip)->v_type == VREG);
+	KASSERT(length >= 0 && length < DIP(ip, size));
+	return ffs_truncate_common(ip, length, flags, cred, recorded);
+}
+#endif
+
+static int
+ffs_truncate_locked(struct inode *ip, off_t length, int flags, struct ucred *cred,
+    int *recorded, int admitted)
+{
+	off_t start;
+	int error;
+
+	if (recorded != NULL)
+		*recorded = 0;
+
+	/*
+	 * A mount reference keeps geometry valid across cylinder-group waits
+	 * and rollback.
+	 */
+	ffs_cgcache_hold(ip->i_ump);
+
+	/* Every removed descendant lies at or beyond this cut. */
+	if (length < 0 || DIP(ip, size) > LLONG_MAX)
+		ufs_bmap_update_begin(ip);
+	else {
+		start = MIN(length, (off_t)DIP(ip, size));
+		ufs_bmap_update_range(ip, lblkno(ip->i_fs, start), LLONG_MAX);
+	}
+	error = ffs_truncate_work(ip, length, flags, cred, recorded, admitted);
+	if (error != 0)
+		ufs_bmap_invalidate(ip);
+	ufs_bmap_update_end(ip);
+	ffs_cgcache_release(ip->i_ump);
+	return (error);
+}
+
+static int
+ffs_truncate_common(struct inode *ip, off_t length, int flags, struct ucred *cred,
+    int *recorded)
+{
+	struct vnode *vp = ITOV(ip);
+	struct mount *mp = vp->v_mount;
+	int held = 0, admitted = 0, result;
+
+	KASSERT(rrw_status(&ip->i_lock) == RW_WRITE);
+
+	/* Inactive and rollback both try the lock without waiting. */
+	if (!cold && panicstr == NULL && mp != NULL)
+		admitted = vfs_mount_read_enter(mp, NULL);
+	if (!admitted)
+		held = vfs_kernel_enter();
+	result = ffs_truncate_locked(ip, length, flags, cred, recorded,
+	    admitted);
+	if (admitted)
+		vfs_mount_read_leave(mp);
+	if (held)
+		KERNEL_UNLOCK();
+	return result;
+}
+
+/*
+ * Classic mapped files retain uvn_flush and text-detach compatibility.
+ * The inode excludes activation of a newly allocated, invalid VM object.
+ */
+static void
+ffs_truncate_vm(struct vnode *vp, off_t length, int uncache)
+{
+	if (vnode_uvm(vp) == NULL && READ_ONCE(vp->v_exec_refs) == 0 &&
+	    (READ_ONCE(vp->v_flag) & VTEXT) == 0)
+		return;
+	uvm_vnp_setsize(vp, length);
+	if (uncache)
+		(void)uvm_vnp_uncache(vp);
+}
+
+
+static int
+ffs_truncate_work(struct inode *oip, off_t length, int flags, struct ucred *cred,
+    int *recorded, int admitted __unused)
 {
 	struct vnode *ovp;
 	daddr_t lastblock;
 	daddr_t bn, lbn, lastiblock[NIADDR], indir_lbn[NIADDR];
-	daddr_t oldblks[NDADDR + NIADDR], newblks[NDADDR + NIADDR];
+	daddr_t oldblks[NDADDR + NIADDR], newblks[NDADDR + NIADDR] __unused;
 	struct fs *fs;
 	struct buf *bp;
 	int offset, size, level;
 	long count, nblocks, vflags, blocksreleased = 0;
-	int i, aflags, error, allerror;
+	int i, aflags, error, allerror = 0;
+#ifdef UPC
+	int error_recorded;
+#endif
 	off_t osize;
 
 	if (length < 0)
@@ -156,8 +377,8 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 			panic("ffs_truncate: partial truncate of symlink");
 #endif
 		memset(SHORTLINK(oip), 0, (size_t) DIP(oip, size));
-		DIP_ASSIGN(oip, size, 0);
-		oip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_SET_SIZE(oip, 0);
+		UFS_INODE_SET(oip, IN_CHANGE | IN_UPDATE);
 		return (UFS_UPDATE(oip, 1));
 	}
 
@@ -168,11 +389,61 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	if (length > fs->fs_maxfilesize)
 		return (EFBIG);
 
-	uvm_vnp_setsize(ovp, length);
 	oip->i_ci.ci_lasta = oip->i_ci.ci_clen 
 	    = oip->i_ci.ci_cstart = oip->i_ci.ci_lastw = 0;
+#ifdef UPC
+	/*
+	 * Invalidate sequential write history on every attempted size
+	 * change.
+	 */
+	if (ovp->v_type == VREG)
+		oip->i_writeend_valid = oip->i_writeseq = 0;
+#endif
 
 	osize = DIP(oip, size);
+#ifdef UPC
+	if (uvm_pc_enabled(ovp)) {
+		/*
+		 * Block reuse must wait for faults and page I/O using the old
+		 * extent.
+		 */
+		error = uvm_pc_resize_begin(ovp, length,
+		    lblktosize(fs, lblkno(fs, MIN(osize, length))));
+		if (error != 0)
+			return (error);
+		if (osize < length) {
+			error = ffs_prepare_page_backing(ovp, length - 1, 1, length, cred,
+			    B_CLRBUF | ((flags & IO_SYNC) ? B_SYNC : 0));
+			/*
+			 * Expanding a fragment may already have increased the
+			 * file size.
+			 */
+			ffs_page_resize_commit(ovp, DIP(oip, size));
+			if (error != 0)
+				return (error);
+			if (flags & IO_SYNC) {
+				error = uvm_pc_flush(ovp, osize,
+				    ffs_page_flush_end(ovp, length) - osize,
+				    UVM_PC_SYNC |
+				    (admitted ? UVM_PC_ADMITTED : 0));
+				if (error != 0)
+					return (error);
+			}
+			UFS_INODE_SET(oip, IN_CHANGE | IN_UPDATE);
+			return (UFS_UPDATE(oip, 1));
+		}
+		error = ffs_truncate_page_tail(oip, length, cred, flags,
+		    &allerror, recorded);
+		if (error != 0) {
+			uvm_pc_resize_abort(ovp);
+			return (error);
+		}
+		/*
+		 * Keep pageout excluded until all removed extents are released.
+		 */
+		goto freeblocks;
+	}
+#endif
 	/*
 	 * Lengthen the size of the file. We must ensure that the
 	 * last byte of the file is allocated. Since the smallest
@@ -186,18 +457,16 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 				   cred, aflags, &bp);
 		if (error)
 			return (error);
-		DIP_ASSIGN(oip, size, length);
-		uvm_vnp_setsize(ovp, length);
-		(void) uvm_vnp_uncache(ovp);
+		UFS_SET_SIZE(oip, length);
+		ffs_truncate_vm(ovp, length, 1);
 		if (aflags & B_SYNC)
-			bwrite(bp);
+			allerror = bwrite(bp);
 		else
 			bawrite(bp);
-		oip->i_flag |= IN_CHANGE | IN_UPDATE;
-		return (UFS_UPDATE(oip, 1));
+		UFS_INODE_SET(oip, IN_CHANGE | IN_UPDATE);
+		error = UFS_UPDATE(oip, 1);
+		return (allerror ? allerror : error);
 	}
-	uvm_vnp_setsize(ovp, length);
-
 	/*
 	 * Shorten the size of the file. If the file is not being
 	 * truncated to a block boundary, the contents of the
@@ -208,7 +477,8 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	 */
 	offset = blkoff(fs, length);
 	if (offset == 0) {
-		DIP_ASSIGN(oip, size, length);
+		UFS_SET_SIZE(oip, length);
+		ffs_truncate_vm(ovp, length, 0);
 	} else {
 		lbn = lblkno(fs, length);
 		aflags = B_CLRBUF;
@@ -218,17 +488,20 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 				   cred, aflags, &bp);
 		if (error)
 			return (error);
-		DIP_ASSIGN(oip, size, length);
+		UFS_SET_SIZE(oip, length);
+		ffs_truncate_vm(ovp, length, 1);
 		size = blksize(fs, oip, lbn);
-		(void) uvm_vnp_uncache(ovp);
 		if (ovp->v_type != VDIR)
 			memset(bp->b_data + offset, 0, size - offset);
 		buf_adjcnt(bp, size);
 		if (aflags & B_SYNC)
-			bwrite(bp);
+			allerror = bwrite(bp);
 		else
 			bawrite(bp);
 	}
+#ifdef UPC
+freeblocks:
+#endif
 	/*
 	 * Calculate index into inode's block list of
 	 * last direct and indirect blocks (if any)
@@ -261,9 +534,12 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 			DIP_ASSIGN(oip, db[i], 0);
 	}
 
-	oip->i_flag |= IN_CHANGE | IN_UPDATE;
-	if ((error = UFS_UPDATE(oip, 1)) != 0)
+	UFS_INODE_SET(oip, IN_CHANGE | IN_UPDATE);
+	if ((error = UFS_UPDATE(oip, 1)) != 0 && allerror == 0) {
 		allerror = error;
+		if (recorded != NULL)
+			*recorded = 0;
+	}
 
 	/*
 	 * Having written the new inode to disk, save its new configuration
@@ -281,9 +557,19 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		DIP_ASSIGN(oip, ib[i], oldblks[NDADDR + i]);
 	}
 
-	DIP_ASSIGN(oip, size, osize);
-	vflags = ((length > 0) ? V_SAVE : 0) | V_SAVEMETA;
-	allerror = vinvalbuf(ovp, vflags, cred, curproc, 0, INFSLP);
+	UFS_SET_SIZE(oip, osize);
+	/*
+	 * UPC retains surviving object pages. Only metadata buffers remain.
+	 */
+	vflags = ((length > 0 && !uvm_pc_enabled(ovp)) ? V_SAVE : 0) |
+	    V_SAVEMETA;
+	error = vinvalbuf(ovp, vflags, cred, curproc, 0, INFSLP);
+	if (allerror == 0) {
+		allerror = error;
+		/* UPC skips V_SAVE: this is only a buffer-wait result. */
+		if (recorded != NULL)
+			*recorded = 0;
+	}
 
 	/*
 	 * Indirect blocks first.
@@ -294,14 +580,25 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	for (level = TRIPLE; level >= SINGLE; level--) {
 		bn = DIP(oip, ib[level]);
 		if (bn != 0) {
+#ifdef UPC
+			error = ffs_indirtrunc_report(oip, indir_lbn[level],
+			    fsbtodb(fs, bn), lastiblock[level], level, &count,
+			    &error_recorded);
+#else
 			error = ffs_indirtrunc(oip, indir_lbn[level],
 			    fsbtodb(fs, bn), lastiblock[level], level, &count);
-			if (error)
+#endif
+			if (error && allerror == 0) {
 				allerror = error;
+#ifdef UPC
+				if (recorded != NULL)
+					*recorded = error_recorded;
+#endif
+			}
 			blocksreleased += count;
 			if (lastiblock[level] < 0) {
 				DIP_ASSIGN(oip, ib[level], 0);
-				ffs_blkfree(oip, bn, fs->fs_bsize);
+				(void)ffs_blkfree(oip, bn, fs->fs_bsize);
 				blocksreleased += nblocks;
 			}
 		}
@@ -321,7 +618,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 
 		DIP_ASSIGN(oip, db[i], 0);
 		bsize = blksize(fs, oip, i);
-		ffs_blkfree(oip, bn, bsize);
+		(void)ffs_blkfree(oip, bn, bsize);
 		blocksreleased += btodb(bsize);
 	}
 	if (lastblock < 0)
@@ -340,7 +637,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		 * back as old block size minus new block size.
 		 */
 		oldspace = blksize(fs, oip, lastblock);
-		DIP_ASSIGN(oip, size, length);
+		UFS_SET_SIZE(oip, length);
 		newspace = blksize(fs, oip, lastblock);
 		if (newspace == 0)
 			panic("ffs_truncate: newspace");
@@ -351,7 +648,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 			 * required for the storage we're keeping.
 			 */
 			bn += numfrags(fs, newspace);
-			ffs_blkfree(oip, bn, oldspace - newspace);
+			(void)ffs_blkfree(oip, bn, oldspace - newspace);
 			blocksreleased += btodb(oldspace - newspace);
 		}
 	}
@@ -367,13 +664,19 @@ done:
 	/*
 	 * Put back the real size.
 	 */
-	DIP_ASSIGN(oip, size, length);
+	UFS_SET_SIZE(oip, length);
+	mtx_enter(&oip->i_mtx);
 	if (DIP(oip, blocks) >= blocksreleased)
 		DIP_ADD(oip, blocks, -blocksreleased);
 	else	/* sanity */
 		DIP_ASSIGN(oip, blocks, 0);
-	oip->i_flag |= IN_CHANGE;
+	mtx_leave(&oip->i_mtx);
+	UFS_INODE_SET(oip, IN_CHANGE);
 	(void)ufs_quota_free_blocks(oip, blocksreleased, NOCRED);
+#ifdef UPC
+	if (uvm_pc_enabled(ovp))
+		ffs_page_resize_commit(ovp, length);
+#endif
 	return (allerror);
 }
 
@@ -400,9 +703,36 @@ done:
  *
  * NB: triple indirect blocks are untested.
  */
+#ifdef UPC
+static int ffs_indirtrunc_work(struct inode *, daddr_t, daddr_t, daddr_t,
+    int, long *, unsigned int *, int *);
+
 int
 ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
     daddr_t lastbn, int level, long *countp)
+{
+	return ffs_indirtrunc_report(ip, lbn, dbn, lastbn, level, countp, NULL);
+}
+
+static int
+ffs_indirtrunc_report(struct inode *ip, daddr_t lbn, daddr_t dbn,
+    daddr_t lastbn, int level, long *countp, int *recorded)
+{
+	unsigned int work = 0;
+
+	return ffs_indirtrunc_work(ip, lbn, dbn, lastbn, level, countp, &work, recorded);
+}
+
+/* One budget covers the entire recursive traversal, including parent frees. */
+static int
+ffs_indirtrunc_work(struct inode *ip, daddr_t lbn, daddr_t dbn,
+    daddr_t lastbn, int level, long *countp, unsigned int *work,
+    int *recorded)
+#else
+int
+ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
+    daddr_t lastbn, int level, long *countp)
+#endif
 {
 	int i;
 	struct buf *bp;
@@ -413,11 +743,19 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 	long blkcount, factor;
 	int nblocks, blocksreleased = 0;
 	int error = 0, allerror = 0;
+#ifdef UPC
+	int error_recorded = 0;
+#endif
+	int count, limit;
 	int32_t *bap1 = NULL;
 #ifdef FFS2
 	int64_t *bap2 = NULL;
 #endif
 
+#ifdef UPC
+	if (recorded != NULL)
+		*recorded = 0;
+#endif
 	/*
 	 * Calculate index in current block of last
 	 * block to be kept.  -1 indicates the entire
@@ -442,12 +780,13 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 	bp = getblk(vp, lbn, (int)fs->fs_bsize, 0, INFSLP);
 	if (!(bp->b_flags & (B_DONE | B_DELWRI))) {
 		curproc->p_ru.ru_inblock++;		/* pay for read */
-		bcstats.pendingreads++;
-		bcstats.numreads++;
+		bio_read_start();
 		bp->b_flags |= B_READ;
 		if (bp->b_bcount > bp->b_bufsize)
 			panic("ffs_indirtrunc: bad buffer size");
 		bp->b_blkno = dbn;
+		/* Collect before allocating the recursive truncation copy. */
+		(void)bio_sync_prepare(bp);
 		VOP_STRATEGY(bp->b_vp, bp);
 		error = biowait(bp);
 	}
@@ -472,9 +811,18 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 			BAP_ASSIGN(ip, i, 0);
 
 		if (!DOINGASYNC(vp)) {
+#ifdef UPC
+			error = bwrite_report(bp, &error_recorded);
+#else
 			error = bwrite(bp);
-			if (error)
+#endif
+			if (error && allerror == 0) {
 				allerror = error;
+#ifdef UPC
+				if (recorded != NULL)
+					*recorded = error_recorded;
+#endif
+			}
 		} else {
 			bawrite(bp);
 		}
@@ -496,14 +844,51 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 		if (nb == 0)
 			continue;
 		if (level > SINGLE) {
+#ifdef UPC
+			error = ffs_indirtrunc_work(ip, nlbn, fsbtodb(fs, nb),
+			    -1, level - 1, &blkcount, work, &error_recorded);
+#else
 			error = ffs_indirtrunc(ip, nlbn, fsbtodb(fs, nb),
 					       -1, level - 1, &blkcount);
-			if (error)
+#endif
+			if (error && allerror == 0) {
 				allerror = error;
+#ifdef UPC
+				if (recorded != NULL)
+					*recorded = error_recorded;
+#endif
+			}
 			blocksreleased += blkcount;
 		}
-		ffs_blkfree(ip, nb, fs->fs_bsize);
-		blocksreleased += nblocks;
+		count = 1;
+		limit = FFS_BLKFREE_BATCH;
+#ifdef UPC
+		limit -= *work;
+#endif
+		/* Adjacent leaf pointers in one CG share one bitmap update. */
+		if (level == SINGLE && nb > 0 && nb < fs->fs_size) {
+			daddr_t groupbase = nb - dtogd(fs, nb);
+			daddr_t prev;
+
+			while (count < limit && i - count > last) {
+				prev = nb - count * fs->fs_frag;
+				if (prev <= 0 || prev < groupbase ||
+				    BAP(ip, i - count) != prev)
+					break;
+				count++;
+			}
+		}
+		if (ffs_blkfree_run(ip, nb, count) != 0)
+			count = 1;
+		blocksreleased += nblocks * count;
+		i -= count - 1;
+		nlbn += (count - 1) * factor;
+#ifdef UPC
+		if (uvm_pc_enabled(vp) && (*work += count) == FFS_BLKFREE_BATCH) {
+			*work = 0;
+			sched_pause(yield);
+		}
+#endif
 	}
 
 	/*
@@ -513,10 +898,20 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 		last = lastbn % factor;
 		nb = BAP(ip, i);
 		if (nb != 0) {
+#ifdef UPC
+			error = ffs_indirtrunc_work(ip, nlbn, fsbtodb(fs, nb),
+			    last, level - 1, &blkcount, work, &error_recorded);
+#else
 			error = ffs_indirtrunc(ip, nlbn, fsbtodb(fs, nb),
 					       last, level - 1, &blkcount);
-			if (error)
+#endif
+			if (error && allerror == 0) {
 				allerror = error;
+#ifdef UPC
+				if (recorded != NULL)
+					*recorded = error_recorded;
+#endif
+			}
 			blocksreleased += blkcount;
 		}
 	}

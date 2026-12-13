@@ -71,7 +71,6 @@
 extern u_int32_t rpc_reply, rpc_msgdenied, rpc_mismatch, rpc_vers,
 	rpc_auth_unix, rpc_msgaccepted, rpc_call, rpc_autherr;
 extern u_int32_t nfs_prog;
-extern struct nfsstats nfsstats;
 extern const int nfsv3_procid[NFS_NPROCS];
 extern int nfs_ticks;
 
@@ -135,7 +134,97 @@ int nfs_reply(struct nfsreq *);
 void nfs_msg(struct nfsreq *, char *);
 void nfs_rcvunlock(int *);
 
-int nfsrv_getstream(struct nfssvc_sock *, int);
+#ifdef NFSSERVER
+static int nfsrv_getstream(struct nfssvc_sock *);
+#endif
+
+#define NFS_NORESPONSE_RETRIES	4
+#define NFS_SHUTDOWN_WATCH	0x01
+#define NFS_SHUTDOWN_NORESPONSE	0x02
+#define NFS_SHUTDOWN_REPLIED	0x04
+#define NFS_SHUTDOWN_RECOVERED	0x08
+#define NFS_SHUTDOWN_SELECTED	0x10
+
+/*
+ * Shutdown watches one live request without retaining its storage. The
+ * kernel lock protects its XID and the reply indication. A matched reply
+ * remains visible until the arming shutdown thread consumes it, even if
+ * the RPC has already left the queue. Soft mounts retain their own timeouts.
+ */
+int
+nfs_shutdown_iostate(struct nfsmount *nmp)
+{
+	struct nfsreq *rep, *first = NULL;
+	int found = 0, unresponsive = 0;
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(!cold && panicstr == NULL);
+
+	TAILQ_FOREACH(rep, &nmp->nm_reqsq, r_chain) {
+		if (rep->r_mrep != NULL || ISSET(rep->r_flags, R_SOFTTERM))
+			continue;
+		if (first == NULL)
+			first = rep;
+		if (ISSET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_SELECTED) &&
+		    rep->r_xid == nmp->nm_shutdown_xid)
+			found = 1;
+		if (ISSET(rep->r_flags, R_TPRINTFMSG))
+			unresponsive = 1;
+	}
+	if (!ISSET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_WATCH)) {
+		nmp->nm_shutdown_proc = curproc;
+		nmp->nm_shutdown_flags = NFS_SHUTDOWN_WATCH;
+		if (unresponsive && !ISSET(nmp->nm_flag, NFSMNT_SOFT))
+			SET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_NORESPONSE);
+	}
+	if (!found) {
+		if (first != NULL) {
+			nmp->nm_shutdown_xid = first->r_xid;
+			SET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_SELECTED);
+		} else
+			CLR(nmp->nm_shutdown_flags, NFS_SHUTDOWN_SELECTED);
+		nmp->nm_shutdown_timeouts = 0;
+	}
+	if (ISSET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_REPLIED)) {
+		if (curproc == nmp->nm_shutdown_proc)
+			CLR(nmp->nm_shutdown_flags, NFS_SHUTDOWN_REPLIED);
+		return VFS_IO_PENDING;
+	}
+	if (!ISSET(nmp->nm_flag, NFSMNT_SOFT) &&
+	    ISSET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_NORESPONSE))
+		return VFS_IO_NORESPONSE;
+	return TAILQ_EMPTY(&nmp->nm_reqsq) ? VFS_IO_IDLE : VFS_IO_PENDING;
+}
+
+/*
+ * Reuse the client's no-response threshold. After any matched reply, stale
+ * diagnostic flags on other RPCs are insufficient. One watched request must
+ * cross that threshold again without another reply. Its actual retries and
+ * the soft-mount termination policy are unchanged. A timer scan contributes
+ * at most one expired timeout for this XID.
+ */
+static void
+nfs_shutdown_timeout(struct nfsmount *nmp, struct nfsreq *rep, int expired)
+{
+	KERNEL_ASSERT_LOCKED();
+
+	if (ISSET(nmp->nm_flag, NFSMNT_SOFT) ||
+	    ISSET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_NORESPONSE))
+		return;
+	if (!ISSET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_SELECTED)) {
+		nmp->nm_shutdown_xid = rep->r_xid;
+		nmp->nm_shutdown_timeouts = 0;
+		SET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_SELECTED);
+	}
+	if (nmp->nm_shutdown_xid != rep->r_xid)
+		return;
+	if (expired && nmp->nm_shutdown_timeouts <= NFS_NORESPONSE_RETRIES)
+		nmp->nm_shutdown_timeouts++;
+	if (ISSET(rep->r_flags, R_TPRINTFMSG) &&
+	    (!ISSET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_RECOVERED) ||
+	    nmp->nm_shutdown_timeouts > NFS_NORESPONSE_RETRIES))
+		SET(nmp->nm_shutdown_flags, NFS_SHUTDOWN_NORESPONSE);
+}
 
 /* Initialize the RTT estimator state for a new mount point. */
 void
@@ -448,8 +537,8 @@ nfs_disconnect(struct nfsmount *nmp)
 }
 
 /*
- * This is the nfs send routine. For connection based socket types, it
- * must be called with an nfs_sndlock() on the socket.
+ * The client holds nfs_sndlock() on connected streams.
+ * The server passes each complete reply to sosend() in one mbuf chain.
  * "rep == NULL" indicates that it has been called from a server.
  * For the client side:
  * - return EINTR if the RPC is terminated, 0 otherwise
@@ -481,7 +570,8 @@ nfs_send(struct socket *so, struct mbuf *nam, struct mbuf *top,
 		soflags = rep->r_nmp->nm_soflags;
 	} else
 		soflags = so->so_proto->pr_flags;
-	if ((soflags & PR_CONNREQUIRED) || (so->so_state & SS_ISCONNECTED))
+	if ((soflags & PR_CONNREQUIRED) ||
+	    (READ_ONCE(so->so_state) & SS_ISCONNECTED))
 		sendnam = NULL;
 	else
 		sendnam = nam;
@@ -576,7 +666,7 @@ tryagain:
 		}
 		while (rep->r_flags & R_MUSTRESEND) {
 			m = m_copym(rep->r_mreq, 0, M_COPYALL, M_WAIT);
-			nfsstats.rpcretries++;
+			NFSSTAT_INC(rpcretries);
 			rep->r_rtt = 0;
 			rep->r_flags &= ~R_TIMING;
 			error = nfs_send(so, rep->r_nmp->nm_nam, m, rep);
@@ -615,7 +705,7 @@ tryagain:
 					 */
 					if (rep->r_rexmit >=
 					    rep->r_nmp->nm_retry) {
-						nfsstats.rpctimeouts++;
+						NFSSTAT_INC(rpctimeouts);
 						error = EPIPE;
 					}
 				}
@@ -792,7 +882,7 @@ nfs_reply(struct nfsreq *myrep)
 			goto nfsmout;
 		rxid = *tl++;
 		if (*tl != rpc_reply) {
-			nfsstats.rpcinvalid++;
+			NFSSTAT_INC(rpcinvalid);
 			m_freem(info.nmi_mrep);
 nfsmout:
 			continue;
@@ -828,6 +918,16 @@ nfsmout:
 					nfs_update_rtt(rep);
 
 				nmp->nm_timeouts = 0;
+				if (nmp->nm_shutdown_flags != 0) {
+					CLR(nmp->nm_shutdown_flags,
+					    NFS_SHUTDOWN_NORESPONSE |
+					    NFS_SHUTDOWN_SELECTED);
+					SET(nmp->nm_shutdown_flags,
+					    NFS_SHUTDOWN_REPLIED |
+					    NFS_SHUTDOWN_RECOVERED);
+					nmp->nm_shutdown_xid = 0;
+					nmp->nm_shutdown_timeouts = 0;
+				}
 				break;
 			}
 		}
@@ -836,7 +936,7 @@ nfsmout:
 		 * If it's mine, get out.
 		 */
 		if (rep == 0) {
-			nfsstats.rpcunexpected++;
+			NFSSTAT_INC(rpcunexpected);
 			m_freem(info.nmi_mrep);
 		} else if (rep == myrep) {
 			if (rep->r_mrep == NULL)
@@ -856,8 +956,9 @@ nfsmout:
  *	  by mrep or error
  * nb: always frees up mreq mbuf list
  */
-int
-nfs_request(struct vnode *vp, int procnum, struct nfsm_info *infop)
+static int
+nfs_request1(struct vnode *vp, int procnum, struct nfsm_info *infop,
+    int purge)
 {
 	struct mbuf *m;
 	u_int32_t *tl;
@@ -907,7 +1008,7 @@ tryagain:
 	/*
 	 * Do the client side RPC.
 	 */
-	nfsstats.rpcrequests++;
+	NFSSTAT_INC(rpcrequests);
 	/*
 	 * Chain request into list of outstanding requests. Be sure
 	 * to put it LAST so timer finds oldest requests first.
@@ -972,6 +1073,8 @@ tryagain:
 	info.nmi_dpos = rep->r_dpos;
 	info.nmi_errorp = &error;
 	if (error) {
+		m_freem(info.nmi_mrep);
+		info.nmi_mrep = NULL;
 		infop->nmi_mrep = NULL;
 		goto nfsmout1;
 	}
@@ -987,6 +1090,8 @@ tryagain:
 			error = EOPNOTSUPP;
 		else
 			error = EACCES;	/* Should be EAUTH. */
+		m_freem(info.nmi_mrep);
+		info.nmi_mrep = NULL;
 		infop->nmi_mrep = NULL;
 		goto nfsmout1;
 	}
@@ -1019,8 +1124,11 @@ tryagain:
 				m_freem(info.nmi_mrep);
 				info.nmi_mrep = NULL;
 				error = 0;
-				tsleep_nsec(&nowake, PSOCK, "nfsretry",
-				    SEC_TO_NSEC(trylater_delay));
+				/*
+				 * Shutdown observes this unlinked retry wait.
+				 */
+				tsleep_nsec(&nmp->nm_reqsq, PSOCK,
+				    "nfsretry", SEC_TO_NSEC(trylater_delay));
 				trylater_delay *= NFS_TIMEOUTMUL;
 				if (trylater_delay > NFS_MAXTIMEO)
 					trylater_delay = NFS_MAXTIMEO;
@@ -1032,7 +1140,7 @@ tryagain:
 			 * If the File Handle was stale, invalidate the
 			 * lookup cache, just in case.
 			 */
-			if (error == ESTALE)
+			if (error == ESTALE && purge)
 				cache_purge(rep->r_vp);
 		}
 		goto nfsmout;
@@ -1049,6 +1157,30 @@ nfsmout1:
 	pool_put(&nfsreqpl, rep);
 	return (error);
 }
+
+int
+nfs_request(struct vnode *vp, int procnum, struct nfsm_info *info)
+{
+	return (nfs_request1(vp, procnum, info, 1));
+}
+
+#ifdef UPC
+/*
+ * An RPC for a busy page cannot call cache_purge(), which may lock vnodes.
+ * On ESTALE, defer the purge until revalidation with the vnode locked and
+ * the pages released.
+ */
+int
+nfs_request_nopurge(struct vnode *vp, int procnum, struct nfsm_info *info)
+{
+	int error;
+
+	error = nfs_request1(vp, procnum, info, 0);
+
+	/* A background output completion is not a restartable system call. */
+	return (error == ERESTART ? EINTR : error);
+}
+#endif
 #endif /* NFSCLIENT */
 
 /*
@@ -1129,7 +1261,7 @@ nfs_rephead(int siz, struct nfsrv_descript *nd, struct nfssvc_sock *slp,
 	if (mbp != NULL)
 		*mbp = mb;
 	if (err != 0 && err != NFSERR_RETVOID)
-		nfsstats.srvrpc_errs++;
+		NFSSTAT_INC(srvrpc_errs);
 	return (0);
 }
 
@@ -1169,12 +1301,15 @@ nfs_timer(void *arg)
 		}
 
 		/* Check for server not responding. */
-		if ((rep->r_flags & R_TPRINTFMSG) == 0 && rep->r_rexmit > 4) {
+		if ((rep->r_flags & R_TPRINTFMSG) == 0 &&
+		    rep->r_rexmit > NFS_NORESPONSE_RETRIES) {
 			nfs_msg(rep, "not responding");
 			rep->r_flags |= R_TPRINTFMSG;
 		}
+		if (nmp->nm_shutdown_flags != 0)
+			nfs_shutdown_timeout(nmp, rep, rep->r_rtt >= 0);
 		if (rep->r_rexmit >= nmp->nm_retry) {	/* too many */
-			nfsstats.rpctimeouts++;
+			NFSSTAT_INC(rpctimeouts);
 			rep->r_flags |= R_SOFTTERM;
 			continue;
 		}
@@ -1218,7 +1353,7 @@ nfs_timer(void *arg)
 					nmp->nm_cwnd >>= 1;
 					if (nmp->nm_cwnd < NFS_CWNDSCALE)
 						nmp->nm_cwnd = NFS_CWNDSCALE;
-					nfsstats.rpcretries++;
+					NFSSTAT_INC(rpcretries);
 				} else {
 					rep->r_flags |= R_SENT;
 					nmp->nm_sent += NFS_CWNDSCALE;
@@ -1433,32 +1568,27 @@ nfs_realign(struct mbuf **pm, int hsiz)
 }
 
 
+#ifdef NFSSERVER
 /*
  * Parse an RPC request
  * - verify it
  * - fill in the cred struct.
  */
-int
-nfs_getreq(struct nfsrv_descript *nd, struct nfsd *nfsd, int has_header)
+static int
+nfs_getreq(struct nfsrv_descript *nd)
 {
 	int len, i;
 	u_int32_t *tl;
 	u_int32_t nfsvers, auth_type;
 	int error = 0;
 
-	if (has_header) {
-		tl = (uint32_t *)nfsd_dissect(nd, 10 * NFSX_UNSIGNED, &error);
-		if (tl == NULL)
-			goto nfsmout;
-		nd->nd_retxid = fxdr_unsigned(u_int32_t, *tl++);
-		if (*tl++ != rpc_call) {
-			m_freem(nd->nd_mrep);
-			return (EBADRPC);
-		}
-	} else {
-		tl = (uint32_t *)nfsd_dissect(nd, 8 * NFSX_UNSIGNED, &error);
-		if (tl == NULL)
-			goto nfsmout;
+	tl = (uint32_t *)nfsd_dissect(nd, 10 * NFSX_UNSIGNED, &error);
+	if (tl == NULL)
+		goto nfsmout;
+	nd->nd_retxid = fxdr_unsigned(u_int32_t, *tl++);
+	if (*tl++ != rpc_call) {
+		m_freem(nd->nd_mrep);
+		return (EBADRPC);
 	}
 	nd->nd_repstat = 0;
 	nd->nd_flag = 0;
@@ -1512,10 +1642,8 @@ nfs_getreq(struct nfsrv_descript *nd, struct nfsd *nfsd, int has_header)
 		tl = (uint32_t *)nfsd_dissect(nd, 3 * NFSX_UNSIGNED, &error);
 		if (tl == NULL)
 			goto nfsmout;
-		memset(&nd->nd_cr, 0, sizeof (struct ucred));
-		refcnt_init(&nd->nd_cr.cr_refcnt);
-		nd->nd_cr.cr_uid = fxdr_unsigned(uid_t, *tl++);
-		nd->nd_cr.cr_gid = fxdr_unsigned(gid_t, *tl++);
+		nd->nd_cr->cr_uid = fxdr_unsigned(uid_t, *tl++);
+		nd->nd_cr->cr_gid = fxdr_unsigned(gid_t, *tl++);
 		len = fxdr_unsigned(int, *tl);
 		if (len < 0 || len > RPCAUTH_UNIXGIDS) {
 			m_freem(nd->nd_mrep);
@@ -1527,12 +1655,12 @@ nfs_getreq(struct nfsrv_descript *nd, struct nfsd *nfsd, int has_header)
 			goto nfsmout;
 		for (i = 0; i < len; i++) {
 			if (i < NGROUPS_MAX)
-				nd->nd_cr.cr_groups[i] =
+				nd->nd_cr->cr_groups[i] =
 				    fxdr_unsigned(gid_t, *tl++);
 			else
 				tl++;
 		}
-		nd->nd_cr.cr_ngroups = (len > NGROUPS_MAX) ? NGROUPS_MAX : len;
+		nd->nd_cr->cr_ngroups = (len > NGROUPS_MAX) ? NGROUPS_MAX : len;
 		len = fxdr_unsigned(int, *++tl);
 		if (len < 0 || len > RPCAUTH_MAXSIZ) {
 			m_freem(nd->nd_mrep);
@@ -1553,6 +1681,8 @@ nfsmout:
 	return (error);
 }
 
+#endif
+
 void
 nfs_msg(struct nfsreq *rep, char *msg)
 {
@@ -1570,114 +1700,66 @@ nfs_msg(struct nfsreq *rep, char *msg)
 
 #ifdef NFSSERVER
 /*
- * Socket upcall routine for the nfsd sockets.
- * The caddr_t arg is a pointer to the "struct nfssvc_sock".
- * Essentially do as much as possible non-blocking, else punt and it will
- * be called with M_WAIT from an nfsd.
+ * One nfsd owns the receive side. Remove one complete record and leave
+ * any following records and the incomplete fragment for the next nfsd.
  */
-void
-nfsrv_rcv(struct socket *so, caddr_t arg, int waitflag)
+int
+nfsrv_receive(struct nfssvc_sock *slp, struct mbuf **mp)
 {
-	struct nfssvc_sock *slp = (struct nfssvc_sock *)arg;
-	struct mbuf *m;
-	struct mbuf *mp, *nam;
-	struct uio auio;
-	int flags, error;
+	struct socket *so = slp->ns_so;
+	struct mbuf *m, *nam;
+	struct uio uio = { 0 };
+	int error, flags = MSG_DONTWAIT;
 
-	KERNEL_LOCK();
-
-	if ((slp->ns_flag & SLP_VALID) == 0)
-		goto out;
-
-	/* Defer soreceive() to an nfsd. */
-	if (waitflag == M_DONTWAIT) {
-		slp->ns_flag |= SLP_NEEDQ;
-		goto dorecs;
+	*mp = NULL;
+	uio.uio_resid = INT_MAX;
+	if (so->so_type == SOCK_DGRAM) {
+		error = soreceive(so, &nam, &uio, &m, NULL, &flags, 0);
+		if (m == NULL || nam == NULL) {
+			m_freem(nam);
+			m_freem(m);
+			return (error ? error : EWOULDBLOCK);
+		}
+		nam->m_next = m;
+		*mp = nam;
+		return (0);
 	}
 
-	auio.uio_procp = NULL;
-	if (so->so_type == SOCK_STREAM) {
-		/*
-		 * Do soreceive().
-		 */
-		auio.uio_resid = 1000000000;
-		flags = MSG_DONTWAIT;
-		error = soreceive(so, NULL, &auio, &mp, NULL,
-		    &flags, 0);
-		if (error || mp == NULL) {
-			if (error == EWOULDBLOCK)
-				slp->ns_flag |= SLP_NEEDQ;
-			else
-				slp->ns_flag |= SLP_DISCONN;
-			goto dorecs;
-		}
-		m = mp;
-		if (slp->ns_rawend) {
+	if (slp->ns_rec == NULL) {
+		error = soreceive(so, NULL, &uio, &m, NULL, &flags, 0);
+		if (m == NULL)
+			return (error ? error : EPIPE);
+		if (slp->ns_rawend)
 			slp->ns_rawend->m_next = m;
-			slp->ns_cc += 1000000000 - auio.uio_resid;
-		} else {
+		else
 			slp->ns_raw = m;
-			slp->ns_cc = 1000000000 - auio.uio_resid;
-		}
+		slp->ns_cc += INT_MAX - uio.uio_resid;
 		while (m->m_next)
 			m = m->m_next;
 		slp->ns_rawend = m;
-
-		/*
-		 * Now try and parse record(s) out of the raw stream data.
-		 */
-		error = nfsrv_getstream(slp, waitflag);
-		if (error) {
-			if (error == EPERM)
-				slp->ns_flag |= SLP_DISCONN;
-			else
-				slp->ns_flag |= SLP_NEEDQ;
-		}
-	} else {
-		do {
-			auio.uio_resid = 1000000000;
-			flags = MSG_DONTWAIT;
-			error = soreceive(so, &nam, &auio, &mp,
-			    NULL, &flags, 0);
-			if (mp) {
-				m = nam;
-				m->m_next = mp;
-				if (slp->ns_recend)
-					slp->ns_recend->m_nextpkt = m;
-				else
-					slp->ns_rec = m;
-				slp->ns_recend = m;
-				m->m_nextpkt = NULL;
-			}
-			if (error) {
-				if ((so->so_proto->pr_flags & PR_CONNREQUIRED)
-					&& error != EWOULDBLOCK) {
-					slp->ns_flag |= SLP_DISCONN;
-					goto dorecs;
-				}
-			}
-		} while (mp);
+		error = nfsrv_getstream(slp);
+		if (error)
+			return (error);
 	}
 
-	/*
-	 * Now try and process the request records, non-blocking.
-	 */
-dorecs:
-	if (waitflag == M_DONTWAIT &&
-		(slp->ns_rec || (slp->ns_flag & (SLP_NEEDQ | SLP_DISCONN))))
-		nfsrv_wakenfsd(slp);
-
-out:
-	KERNEL_UNLOCK();
+	m = slp->ns_rec;
+	if (m != NULL) {
+		slp->ns_rec = m->m_nextpkt;
+		m->m_nextpkt = NULL;
+		if (slp->ns_rec == NULL)
+			slp->ns_recend = NULL;
+		*mp = m;
+	}
+	return (0);
 }
 
 /*
- * Try and extract an RPC request from the mbuf data list received on a
- * stream socket. The "waitflag" argument indicates whether or not it
- * can sleep.
+ * Extract complete RPC records from the mbuf chain received on a
+ * stream socket. Splitting an mbuf may sleep, so only an nfsd can
+ * do this work. Leave a partial record for the next receive.
  */
-int
-nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
+static int
+nfsrv_getstream(struct nfssvc_sock *slp)
 {
 	struct mbuf *m, **mpp;
 	char *cp1, *cp2;
@@ -1685,15 +1767,10 @@ nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
 	struct mbuf *om, *m2, *recm;
 	u_int32_t recmark;
 
-	if (slp->ns_flag & SLP_GETSTREAM)
-		return (0);
-	slp->ns_flag |= SLP_GETSTREAM;
 	for (;;) {
 		if (slp->ns_reclen == 0) {
-			if (slp->ns_cc < NFSX_UNSIGNED) {
-				slp->ns_flag &= ~SLP_GETSTREAM;
+			if (slp->ns_cc < NFSX_UNSIGNED)
 				return (0);
-			}
 			m = slp->ns_raw;
 			if (m->m_len >= NFSX_UNSIGNED) {
 				bcopy(mtod(m, caddr_t), &recmark,
@@ -1716,14 +1793,9 @@ nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
 			slp->ns_cc -= NFSX_UNSIGNED;
 			recmark = ntohl(recmark);
 			slp->ns_reclen = recmark & ~0x80000000;
-			if (recmark & 0x80000000)
-				slp->ns_flag |= SLP_LASTFRAG;
-			else
-				slp->ns_flag &= ~SLP_LASTFRAG;
-			if (slp->ns_reclen > NFS_MAXPACKET) {
-				slp->ns_flag &= ~SLP_GETSTREAM;
+			slp->ns_lastfrag = (recmark & 0x80000000) != 0;
+			if (slp->ns_reclen > NFS_MAXPACKET)
 				return (EPERM);
-			}
 		}
 
 		/*
@@ -1740,8 +1812,8 @@ nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
 			om = NULL;
 			while (len < slp->ns_reclen) {
 				if ((len + m->m_len) > slp->ns_reclen) {
-					m2 = m_copym(m, 0, slp->ns_reclen - len,
-					    waitflag);
+					m2 = m_copym(m, 0,
+					    slp->ns_reclen - len, M_WAIT);
 					if (m2) {
 						if (om) {
 							om->m_next = m2;
@@ -1752,8 +1824,7 @@ nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
 						m->m_len -= slp->ns_reclen-len;
 						len = slp->ns_reclen;
 					} else {
-						slp->ns_flag &= ~SLP_GETSTREAM;
-						return (EWOULDBLOCK);
+						return (ENOBUFS);
 					}
 				} else if ((len + m->m_len) == slp->ns_reclen) {
 					om = m;
@@ -1771,7 +1842,6 @@ nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
 			slp->ns_cc -= len;
 			slp->ns_reclen = 0;
 		} else {
-			slp->ns_flag &= ~SLP_GETSTREAM;
 			return (0);
 		}
 
@@ -1782,7 +1852,7 @@ nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
 		while (*mpp)
 			mpp = &((*mpp)->m_next);
 		*mpp = recm;
-		if (slp->ns_flag & SLP_LASTFRAG) {
+		if (slp->ns_lastfrag && slp->ns_frag != NULL) {
 			if (slp->ns_recend)
 			    slp->ns_recend->m_nextpkt = slp->ns_frag;
 			else
@@ -1797,71 +1867,33 @@ nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
  * Parse an RPC header.
  */
 int
-nfsrv_dorec(struct nfssvc_sock *slp, struct nfsd *nfsd,
-    struct nfsrv_descript **ndp)
+nfsrv_dorec(struct mbuf *m, struct nfsrv_descript **ndp)
 {
-	struct mbuf *m, *nam;
+	struct mbuf *nam;
 	struct nfsrv_descript *nd;
 	int error;
 
-	*ndp = NULL;
-	if ((slp->ns_flag & SLP_VALID) == 0 ||
-	    (m = slp->ns_rec) == NULL)
-		return (ENOBUFS);
-	slp->ns_rec = m->m_nextpkt;
-	if (slp->ns_rec)
-		m->m_nextpkt = NULL;
-	else
-		slp->ns_recend = NULL;
 	if (m->m_type == MT_SONAME) {
 		nam = m;
 		m = m->m_next;
 		nam->m_next = NULL;
 	} else
 		nam = NULL;
-	nd = pool_get(&nfsrv_descript_pl, PR_WAITOK);
+	nd = pool_get(&nfsrv_descript_pl, PR_WAITOK | PR_ZERO);
+	/* Filesystem I/O can retain the credential after the reply. */
+	nd->nd_cr = crget();
 	nfs_realign(&m, 10 * NFSX_UNSIGNED);
 	nd->nd_md = nd->nd_mrep = m;
 	nd->nd_nam2 = nam;
 	nd->nd_dpos = mtod(m, caddr_t);
-	error = nfs_getreq(nd, nfsd, 1);
+	error = nfs_getreq(nd);
 	if (error) {
 		m_freem(nam);
+		crfree(nd->nd_cr);
 		pool_put(&nfsrv_descript_pl, nd);
 		return (error);
 	}
 	*ndp = nd;
-	nfsd->nfsd_nd = nd;
 	return (0);
-}
-
-
-/*
- * Search for a sleeping nfsd and wake it up.
- * SIDE EFFECT: If none found, set NFSD_CHECKSLP flag, so that one of the
- * running nfsds will go look for the work in the nfssvc_sock list.
- */
-void
-nfsrv_wakenfsd(struct nfssvc_sock *slp)
-{
-	struct nfsd	*nfsd;
-
-	if ((slp->ns_flag & SLP_VALID) == 0)
-		return;
-
-	TAILQ_FOREACH(nfsd, &nfsd_head, nfsd_chain) {
-		if (nfsd->nfsd_flag & NFSD_WAITING) {
-			nfsd->nfsd_flag &= ~NFSD_WAITING;
-			if (nfsd->nfsd_slp)
-				panic("nfsd wakeup");
-			slp->ns_sref++;
-			nfsd->nfsd_slp = slp;
-			wakeup_one(nfsd);
-			return;
-		}
-	}
-
-	slp->ns_flag |= SLP_DOREC;
-	nfsd_head_flag |= NFSD_CHECKSLP;
 }
 #endif /* NFSSERVER */

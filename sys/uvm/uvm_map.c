@@ -89,6 +89,7 @@
 #include <sys/acct.h>
 #include <sys/mman.h>
 #include <sys/proc.h>
+#include <sys/vnode.h>
 #include <sys/malloc.h>
 #include <sys/pool.h>
 #include <sys/sysctl.h>
@@ -102,6 +103,10 @@
 #endif
 
 #include <uvm/uvm.h>
+#include <uvm/uvm_vnode.h>
+#ifdef UPC
+#include <uvm/uvm_pc.h>
+#endif
 
 #ifdef DDB
 #include <uvm/uvm_ddb.h>
@@ -316,6 +321,45 @@ uvm_mapentry_addrcmp(const struct vm_map_entry *e1,
 }
 
 /*
+ * The map write lock protects the 64-bit serial. It must never wrap and
+ * identify an unrelated entry. A split copies the mapping serial. A clone
+ * receives a new serial and copies the last write-error number seen.
+ */
+static uint64_t
+uvm_map_wb_newid(struct vm_map *map)
+{
+	vm_map_assert_wrlock(map);
+	if (map->wb_serial == ~(uint64_t)0)
+		panic("uvm_map: vnode mapping identity exhausted");
+	return ++map->wb_serial;
+}
+
+#ifdef UPC
+/* Read-only objects may not have installed a write backing class yet. */
+static int
+uvm_map_logical(struct uvm_object *uobj)
+{
+	return (uobj != NULL && UVM_OBJ_IS_VNODE(uobj) &&
+	    (READ_ONCE(((struct uvm_vnode *)uobj)->u_flags) & UVM_VNODE_PC) &&
+	    vn_pageio_mode(((struct uvm_vnode *)uobj)->u_vnode) == VNODE_PAGEIO_LOGICAL);
+}
+
+/*
+ * The new credential reference is taken first in case both pointers name the
+ * same credential.
+ */
+static void
+uvm_mapent_cred_set(struct vm_map_entry *entry, struct ucred *cred)
+{
+	if (cred != NULL)
+		crhold(cred);
+	if (entry->write_cred != NULL)
+		crfree(entry->write_cred);
+	entry->write_cred = cred;
+}
+#endif
+
+/*
  * Copy mapentry.
  */
 static inline void
@@ -324,6 +368,13 @@ uvm_mapent_copy(struct vm_map_entry *src, struct vm_map_entry *dst)
 	caddr_t csrc, cdst;
 	size_t sz;
 
+#ifdef UPC
+	/*
+	 * On the second copy, clip_start's destination already has a credential
+	 * reference.
+	 */
+	uvm_mapent_cred_set(dst, src->write_cred);
+#endif
 	csrc = (caddr_t)src;
 	cdst = (caddr_t)dst;
 	csrc += offsetof(struct vm_map_entry, uvm_map_entry_start_copy);
@@ -938,8 +989,30 @@ unlock:
  */
 int
 uvm_map(struct vm_map *map, vaddr_t *addr, vsize_t sz,
+    struct uvm_object *uobj, voff_t uoffset, vsize_t align, unsigned int flags)
+{
+#ifdef UPC
+	struct ucred *cred;
+	int error;
+
+	/*
+	 * In-kernel mappings have an initiating process, not a file argument.
+	 */
+	if (uvm_map_logical(uobj)) {
+		cred = curproc->p_ucred;
+		crhold(cred);
+		error = uvm_map_cred(map, addr, sz, uobj, uoffset, align, flags, cred);
+		crfree(cred);
+		return error;
+	}
+#endif
+	return uvm_map_cred(map, addr, sz, uobj, uoffset, align, flags, NULL);
+}
+
+int
+uvm_map_cred(struct vm_map *map, vaddr_t *addr, vsize_t sz,
     struct uvm_object *uobj, voff_t uoffset,
-    vsize_t align, unsigned int flags)
+    vsize_t align, unsigned int flags, struct ucred *cred)
 {
 	struct vm_map_entry	*first, *last, *entry, *new;
 	struct uvm_map_deadq	 dead;
@@ -950,7 +1023,19 @@ uvm_map(struct vm_map *map, vaddr_t *addr, vsize_t sz,
 	int			 error;
 	vaddr_t			 pmap_align, pmap_offset;
 	vaddr_t			 hint;
+#ifdef UPC
+	struct ucred		*mapcred = NULL;
 
+	if (uvm_map_logical(uobj)) {
+		if (cred == NULL)
+			return EACCES;
+		/*
+		 * The caller retains this borrowed authority until map
+		 * insertion.
+		 */
+		mapcred = cred;
+	}
+#endif
 	if ((map->flags & VM_MAP_INTRSAFE) == 0)
 		splassert(IPL_NONE);
 	else
@@ -1140,7 +1225,15 @@ uvm_map(struct vm_map *map, vaddr_t *addr, vsize_t sz,
 	new = NULL;
 	KDASSERT(entry->start == *addr && entry->end == *addr + sz);
 	entry->object.uvm_obj = uobj;
+#ifdef UPC
+	uvm_mapent_cred_set(entry, mapcred);
+#endif
 	entry->offset = uoffset;
+	if (uobj != NULL && UVM_OBJ_IS_VNODE(uobj)) {
+		entry->wb_id = uvm_map_wb_newid(map);
+		entry->wb_cursor = vwb_error_sample(
+		    ((struct uvm_vnode *)uobj)->u_vnode);
+	}
 	entry->protection = prot;
 	entry->max_protection = maxprot;
 	entry->inheritance = inherit;
@@ -1223,6 +1316,18 @@ uvm_mapent_isjoinable(struct vm_map *map, struct vm_map_entry *e1,
 
 	/* Must be the same entry type and not have free memory between. */
 	if (e1->etype != e2->etype || e1->end != e2->start)
+		return 0;
+
+#ifdef UPC
+	/* Different open authorities remain independently faultable entries. */
+	if (e1->write_cred != e2->write_cred)
+		return 0;
+#endif
+	/*
+	 * Joined entries must retain the same mapping serial and write-error
+	 * cursor.
+	 */
+	if (e1->wb_cursor != e2->wb_cursor || e1->wb_id != e2->wb_id)
 		return 0;
 
 	/* Submaps are never joined. */
@@ -1526,6 +1631,11 @@ uvm_mapent_alloc(struct vm_map *map, int flags)
 		me->flags = 0;
 	}
 
+#ifdef UPC
+	me->write_cred = NULL;
+#endif
+	me->wb_id = 0;
+	me->wb_cursor = 0;
 	RBT_POISON(uvm_map_addr, me, UVMMAP_DEADBEEF);
 out:
 	return me;
@@ -1539,6 +1649,9 @@ out:
 void
 uvm_mapent_free(struct vm_map_entry *me)
 {
+#ifdef UPC
+	uvm_mapent_cred_set(me, NULL);
+#endif
 	if (me->flags & UVM_MAP_STATIC) {
 		mtx_enter(&uvm_kmapent_mtx);
 		SLIST_INSERT_HEAD(&uvm.kentry_free, me, daddrs.addr_kentry);
@@ -2067,6 +2180,19 @@ uvm_map_pageable_pgon(struct vm_map *map, struct vm_map_entry *first,
  * Lockflags determines the lock state on return from this function.
  * Lock must be exclusive on entry.
  */
+/* A writable private entry wires an anon, not its lower vnode page. */
+static int
+uvm_vnp_mapwire_needed(struct vm_map_entry *entry, int counted)
+{
+	return entry->wired_count == counted &&
+	    !UVM_ET_ISHOLE(entry) && !UVM_ET_ISSUBMAP(entry) &&
+	    entry->start != entry->end && entry->protection != PROT_NONE &&
+	    entry->object.uvm_obj != NULL &&
+	    UVM_OBJ_IS_VNODE(entry->object.uvm_obj) &&
+	    !(UVM_ET_ISCOPYONWRITE(entry) &&
+	    (entry->protection & PROT_WRITE));
+}
+
 int
 uvm_map_pageable_wire(struct vm_map *map, struct vm_map_entry *first,
     struct vm_map_entry *end, vaddr_t start_addr, vaddr_t end_addr,
@@ -2077,6 +2203,31 @@ uvm_map_pageable_wire(struct vm_map *map, struct vm_map_entry *first,
 	unsigned int timestamp_save;
 #endif
 	int error;
+	struct vm_map_entry *wire_iter, *wire_first = first;
+
+	/*
+	 * The lower-object wiring reservation must precede setting wired_count.
+	 * Otherwise a writer could start a rollback range while the faults are
+	 * pending or encounter a partly wired source during copyin. A conflict
+	 * returns without sleeping. Retrying requires releasing the map lock
+	 * and clearing map busy.
+	 */
+	for (iter = first; iter != end;
+	    iter = RBT_NEXT(uvm_map_addr, iter)) {
+		if (!uvm_vnp_mapwire_needed(iter, 0))
+			continue;
+		error = uvm_vnp_wire_enter(iter->object.uvm_obj,
+		    iter->offset, iter->offset + (iter->end - iter->start));
+		if (error == 0)
+			continue;
+		for (wire_iter = first; wire_iter != iter;
+		    wire_iter = RBT_NEXT(uvm_map_addr, wire_iter))
+			if (uvm_vnp_mapwire_needed(wire_iter, 0))
+				uvm_vnp_wire_leave(wire_iter->object.uvm_obj);
+		if ((lockflags & UVM_LK_EXIT) == 0)
+			vm_map_unlock(map);
+		return error;
+	}
 
 	/*
 	 * Wire pages in two passes:
@@ -2173,12 +2324,16 @@ uvm_map_pageable_wire(struct vm_map *map, struct vm_map_entry *first,
 
 			iter->wired_count--;
 		}
-
-		if ((lockflags & UVM_LK_EXIT) == 0)
-			vm_map_unlock(map);
-		return error;
 	}
 
+	/*
+	 * The wiring reservation survives until all pages wired by this call
+	 * are unwired.
+	 */
+	for (wire_iter = wire_first; wire_iter != end;
+	    wire_iter = RBT_NEXT(uvm_map_addr, wire_iter))
+		if (uvm_vnp_mapwire_needed(wire_iter, error ? 0 : 1))
+			uvm_vnp_wire_leave(wire_iter->object.uvm_obj);
 
 	if ((lockflags & UVM_LK_EXIT) == 0) {
 		vm_map_unlock(map);
@@ -2188,7 +2343,7 @@ uvm_map_pageable_wire(struct vm_map *map, struct vm_map_entry *first,
 			panic("uvm_map_pageable_wire: stale map");
 #endif
 	}
-	return 0;
+	return error;
 }
 
 /*
@@ -2427,6 +2582,7 @@ uvm_map_setup(struct vm_map *map, pmap_t pmap, vaddr_t min, vaddr_t max,
 	map->s_start = map->s_end = 0; /* Empty stack area by default. */
 	map->flags = flags;
 	map->timestamp = 0;
+	map->wb_serial = 0;
 	map->busy = NULL;
 	if (flags & VM_MAP_ISVMSPACE)
 		rw_init_flags(&map->lock, "vmmaplk", RWL_DUPOK);
@@ -2585,6 +2741,12 @@ uvm_map_splitentry(struct vm_map *map, struct vm_map_entry *orig,
 
 	uvm_mapent_copy(orig, next);
 	if (split >= orig->end) {
+		/* This is free space, not a descendant vnode mapping. */
+#ifdef UPC
+		uvm_mapent_cred_set(next, NULL);
+#endif
+		next->wb_id = 0;
+		next->wb_cursor = 0;
 		next->etype = 0;
 		next->offset = 0;
 		next->wired_count = 0;
@@ -3023,9 +3185,9 @@ uvm_page_printit(struct vm_page *pg, boolean_t full,
 			(*pr)("  >>> page not found in uvm_pmemrange <<<\n");
 		pgl = NULL;
 	} else if (pg->pg_flags & PQ_INACTIVE) {
-		pgl = &uvm.page_inactive;
+		pgl = &uvm_pageq_nodeof(pg)->inactive;
 	} else if (pg->pg_flags & PQ_ACTIVE) {
-		pgl = &uvm.page_active;
+		pgl = &uvm_pageq_nodeof(pg)->active;
 	} else {
 		pgl = NULL;
 	}
@@ -3045,6 +3207,18 @@ uvm_page_printit(struct vm_page *pg, boolean_t full,
 }
 #endif
 
+#ifdef UPC
+static int
+uvm_map_entry_pagecache(struct vm_map_entry *entry)
+{
+	struct uvm_object *uobj = entry->object.uvm_obj;
+
+	return !UVM_ET_ISSUBMAP(entry) && uobj != NULL &&
+	    UVM_OBJ_IS_VNODE(uobj) &&
+	    (READ_ONCE(((struct uvm_vnode *)uobj)->u_flags) & UVM_VNODE_PC);
+}
+#endif
+
 /*
  * uvm_map_protect: change map protection
  *
@@ -3060,6 +3234,10 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 	vm_prot_t mask;
 	vsize_t dused;
 	int error;
+#ifdef UPC
+	vm_prot_t prot;
+	int pagecache, protected, result;
+#endif
 
 	KASSERT((etype & ~UVM_ET_STACK) == 0);	/* only UVM_ET_STACK allowed */
 
@@ -3095,7 +3273,8 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 			goto out;
 		}
 		old_prot = iter->protection;
-		if (old_prot == PROT_NONE && new_prot != old_prot) {
+		if (iter->object.uvm_obj == NULL &&
+		    old_prot == PROT_NONE && new_prot != old_prot) {
 			dused += uvmspace_dused(
 			    map, MAX(start, iter->start), MIN(end, iter->end));
 		}
@@ -3152,6 +3331,22 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 
 		UVM_MAP_CLIP_START(map, iter, start);
 		UVM_MAP_CLIP_END(map, iter, end);
+#ifdef UPC
+		pagecache = uvm_map_entry_pagecache(iter);
+		protected = 0;
+		prot = set_max ? old_prot & new_prot : new_prot;
+		if (pagecache && VM_MAPENT_ISWIRED(iter) &&
+		    !UVM_ET_ISCOPYONWRITE(iter) && prot != old_prot &&
+		    prot != PROT_NONE) {
+			result = uvm_fault_protect_wired_file(map, iter, prot);
+			if (result != 0) {
+				error = result;
+				pmap_update(map->pmap);
+				goto out;
+			}
+			protected = 1;
+		}
+#endif
 
 		if (set_max) {
 			iter->max_protection = new_prot;
@@ -3167,8 +3362,14 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 		if (iter->protection != old_prot) {
 			mask = UVM_ET_ISCOPYONWRITE(iter) ?
 			    ~PROT_WRITE : PROT_MASK;
+#ifdef UPC
+			/* Writable lower PTEs require the pager's charged grant. */
+			if (pagecache && !protected)
+				mask &= ~PROT_WRITE;
+#endif
 
-			if (map->flags & VM_MAP_ISVMSPACE) {
+			if ((map->flags & VM_MAP_ISVMSPACE) &&
+			    iter->object.uvm_obj == NULL) {
 				if (old_prot == PROT_NONE) {
 					((struct vmspace *)map)->vm_dused +=
 					    uvmspace_dused(map, iter->start,
@@ -3182,6 +3383,10 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 			}
 
 			/* update pmap */
+#ifdef UPC
+			if (protected)
+				continue;
+#endif
 			if ((iter->protection & mask) == PROT_NONE &&
 			    VM_MAPENT_ISWIRED(iter)) {
 				/*
@@ -3197,6 +3402,12 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 				 * as well?)
 				 */
 				iter->wired_count = 0;
+#ifdef UPC
+				/* Unwire while the PTEs still identify their pages. */
+				if (pagecache)
+					uvm_fault_unwire_locked(map, iter->start,
+					    iter->end);
+#endif
 			}
 			uvm_map_lock_entry(iter);
 			pmap_protect(map->pmap, iter->start, iter->end,
@@ -3485,6 +3696,12 @@ uvm_mapent_clone(struct vm_map *dstmap, vaddr_t dstaddr, vsize_t dstlen,
 	/* old_entry -> new_entry */
 	new_entry->object = old_entry->object;
 	new_entry->offset = old_entry->offset;
+	new_entry->wb_cursor = old_entry->wb_cursor;
+#ifdef UPC
+	uvm_mapent_cred_set(new_entry, old_entry->write_cred);
+#endif
+	if (old_entry->wb_id != 0)
+		new_entry->wb_id = uvm_map_wb_newid(dstmap);
 	new_entry->aref = old_entry->aref;
 	new_entry->etype |= old_entry->etype & ~UVM_ET_FREEMAPPED;
 	new_entry->protection = prot;
@@ -3718,6 +3935,11 @@ uvm_mapent_forkzero(struct vmspace *new_vm, struct vm_map *new_map,
 			new_entry->object.uvm_obj->pgops->pgo_detach(
 			    new_entry->object.uvm_obj);
 		new_entry->object.uvm_obj = NULL;
+#ifdef UPC
+		uvm_mapent_cred_set(new_entry, NULL);
+#endif
+		new_entry->wb_id = 0;
+		new_entry->wb_cursor = 0;
 		new_entry->etype &= ~UVM_ET_OBJ;
 	}
 
@@ -4344,6 +4566,216 @@ fail:
 	return error;
 }
 
+/* [p] Private to one map-clean operation, including its unlocked I/O. */
+struct uvm_map_clean_entry {
+	struct uvm_object *uobj;	/* [p] referenced for pager I/O */
+	/* [p] vnode address at the time of the walk */
+	uintptr_t vnode;
+	voff_t start;			/* [p] */
+	voff_t end;			/* [p] */
+	vaddr_t va_start;		/* [p] */
+	vaddr_t va_end;			/* [p] */
+	uint64_t wb_id;			/* [p] */
+	int flags;			/* [p] */
+	int sync;			/* [p] observe write errors */
+	struct uvm_object *syncobj;	/* [p] held by an alias to sync */
+	int error;			/* [p] */
+	int wb_error;			/* [p] */
+	int observed;			/* [p] */
+	u_int word;			/* [p] */
+	struct uvm_map_clean_entry *leader;	/* [p] */
+	RBT_ENTRY(uvm_map_clean_entry) link;	/* [p] */
+};
+
+RBT_HEAD(uvm_map_sync_tree, uvm_map_clean_entry);
+
+static int
+uvm_map_sync_cmp(const struct uvm_map_clean_entry *a,
+    const struct uvm_map_clean_entry *b)
+{
+
+	if (a->vnode == b->vnode)
+		return 0;
+	return a->vnode < b->vnode ? -1 : 1;
+}
+
+RBT_PROTOTYPE(uvm_map_sync_tree, uvm_map_clean_entry, link, uvm_map_sync_cmp);
+RBT_GENERATE(uvm_map_sync_tree, uvm_map_clean_entry, link, uvm_map_sync_cmp);
+
+/*
+ * Only entries descended from the saved mappings can have their error cursors
+ * advanced. A remap at the same address receives a new serial even with the
+ * same vnode and offset. Splits copy serial and cursor. Merging requires both
+ * to match. Entries that only observe errors hold no pager reference.
+ * Look up the vnode again under the map lock before reading its error.
+ *
+ * The map lock protects cursor updates. One error sequence is sampled per vnode
+ * and used for all surviving aliases in the range. Reading the sequence again
+ * could acknowledge an error that arrived after that sample. Open files track
+ * errors separately.
+ */
+static void
+uvm_map_clean_observe(struct vm_map *map, struct uvm_map_clean_entry *clean,
+    size_t nclean)
+{
+	struct vm_map_entry *entry, *left, *right;
+	struct uvm_map_clean_entry *snap, *leader;
+	struct vnode *vp;
+	vaddr_t start, end, lo, hi;
+	size_t i;
+
+	if (nclean == 0)
+		return;
+	for (i = 0; i < nclean; i++)
+		if (clean[i].sync)
+			break;
+	if (i == nclean)
+		return;
+
+	/*
+	 * At most the two range boundaries need splitting. Never allocate
+	 * locked.
+	 */
+	left = uvm_mapent_alloc(map, 0);
+	right = uvm_mapent_alloc(map, 0);
+	start = clean[0].va_start;
+	end = clean[nclean - 1].va_end;
+	vm_map_lock(map);
+	for (i = 0; i < nclean; i++) {
+		snap = &clean[i];
+		if (!snap->sync)
+			continue;
+		leader = snap->leader;
+		for (entry = uvm_map_entrybyaddr(&map->addr, snap->va_start);
+		    entry != NULL && entry->start < snap->va_end;
+		    entry = RBT_NEXT(uvm_map_addr, entry)) {
+			lo = MAX(entry->start, snap->va_start);
+			hi = MIN(entry->end, snap->va_end);
+			if (lo >= hi || !UVM_ET_ISOBJ(entry) ||
+			    UVM_ET_ISSUBMAP(entry) || entry->wb_id != snap->wb_id ||
+			    !UVM_OBJ_IS_VNODE(entry->object.uvm_obj) ||
+			    entry->offset + (lo - entry->start) !=
+			    snap->start + (lo - snap->va_start))
+				continue;
+
+			vp = ((struct uvm_vnode *)entry->object.uvm_obj)->u_vnode;
+			if ((uintptr_t)vp != snap->vnode)
+				continue;
+			if (!leader->observed) {
+				leader->word = 0;
+				leader->wb_error = vwb_error_advance(vp,
+				    &leader->word);
+				leader->observed = 1;
+			}
+			/*
+			 * An unchanged error cursor leaves the mapping intact.
+			 */
+			if (entry->wb_cursor == leader->word)
+				continue;
+
+			/*
+			 * Entry fragments outside the requested range retain
+			 * their old error cursors.
+			 */
+			if (entry->start < start) {
+				KASSERT(left != NULL);
+				uvm_map_splitentry(map, entry, left, start);
+				entry = left;
+				left = NULL;
+			}
+			if (entry->end > end) {
+				KASSERT(right != NULL);
+				uvm_map_splitentry(map, entry, right, end);
+				right = NULL;
+			}
+			entry->wb_cursor = leader->word;
+			if (leader->error == 0)
+				leader->error = leader->wb_error;
+		}
+	}
+	vm_map_unlock(map);
+	if (left != NULL)
+		uvm_mapent_free(left);
+	if (right != NULL)
+		uvm_mapent_free(right);
+}
+
+/* The map is neither locked nor busy while pager I/O can wait for a vnode. */
+static int
+uvm_map_clean_objects(struct vm_map *map, struct uvm_map_clean_entry *clean,
+    size_t nclean)
+{
+	struct uvm_object *uobj;
+	struct uvm_map_clean_entry *entry, *leader;
+	struct uvm_map_sync_tree sync;
+	size_t i;
+	boolean_t rv;
+	int error = 0, syncerror;
+
+	RBT_INIT(uvm_map_sync_tree, &sync);
+	for (i = 0; i < nclean; i++) {
+		entry = &clean[i];
+		entry->error = 0;
+		entry->observed = 0;
+		entry->syncobj = NULL;
+		entry->leader = entry;
+		if (entry->sync) {
+			leader = RBT_INSERT(uvm_map_sync_tree, &sync, entry);
+			if (leader != NULL)
+				entry->leader = leader;
+		}
+		leader = entry->leader;
+		uobj = entry->uobj;
+		if (uobj == NULL)
+			continue;
+		if (entry->sync)
+			leader->syncobj = uobj;
+		rw_enter(uobj->vmobjlock, RW_WRITE);
+		/*
+		 * The final vnode barrier covers output on all selected
+		 * aliases.
+		 */
+		rv = uobj->pgops->pgo_flush(uobj, entry->start,
+		    entry->end, entry->flags |
+		    (entry->sync ? PGO_SYNCFILE : 0));
+		rw_exit(uobj->vmobjlock);
+		if (rv == FALSE && leader->error == 0)
+			leader->error = EIO;
+	}
+
+	/*
+	 * All aliases finish copying before one barrier per vnode, in range
+	 * order.
+	 */
+	for (i = 0; i < nclean; i++) {
+		entry = &clean[i];
+		if (entry->syncobj == NULL)
+			continue;
+		syncerror = uvm_vnp_fsync(entry->syncobj);
+		if (syncerror != 0 && entry->error == 0)
+			entry->error = syncerror;
+	}
+
+	uvm_map_clean_observe(map, clean, nclean);
+	for (i = 0; i < nclean; i++) {
+		entry = &clean[i];
+		if (error == 0)
+			error = entry->leader->error;
+		uobj = entry->uobj;
+		if (uobj != NULL && uobj->pgops->pgo_detach != NULL)
+			uobj->pgops->pgo_detach(uobj);
+	}
+	return error;
+}
+
+/* mprotect(2) changes protection, leaving max_protection intact. */
+static int
+uvm_map_shared_write(const struct vm_map_entry *entry)
+{
+	return (entry->max_protection & PROT_WRITE) &&
+	    !UVM_ET_ISCOPYONWRITE(entry);
+}
+
 /*
  * uvm_map_clean: clean out a map range
  *
@@ -4352,6 +4784,7 @@ fail:
  *   if (flags & PGO_SYNCIO): dirty pages are written synchronously
  *   if (flags & PGO_DEACTIVATE): any cached pages are deactivated after clean
  *   if (flags & PGO_FREE): any cached pages are freed after clean
+ *   if (flags & PGO_SYNCFILE): finish vnode work and advance map observers
  * => returns an error if any part of the specified range isn't mapped
  * => never a need to flush amap layer since the anonymous memory has
  *	no permanent home, but may deactivate pages there
@@ -4367,19 +4800,36 @@ uvm_map_clean(struct vm_map *map, vaddr_t start, vaddr_t end, int flags)
 	struct vm_anon *anon;
 	struct vm_page *pg;
 	struct uvm_object *uobj;
+	struct vnode *vp;
+	struct uvm_map_clean_entry *clean = NULL;
 	vaddr_t cp_start, cp_end;
+	size_t nclean = 0, maxclean = 0, needed;
 	int refs, imut = 0;
-	int error;
+	int error, flusherror, doflush, skip;
+	int syncfile = flags & PGO_SYNCFILE;
 	boolean_t rv;
 
+	flags &= ~PGO_SYNCFILE;
+	KASSERT(!syncfile || (flags & (PGO_CLEANIT|PGO_SYNCIO)) ==
+	    (PGO_CLEANIT|PGO_SYNCIO));
 	KASSERT((flags & (PGO_FREE|PGO_DEACTIVATE)) !=
 	    (PGO_FREE|PGO_DEACTIVATE));
 
 	if (start > end || start < map->min_offset || end > map->max_offset)
 		return EINVAL;
+	if (start == end)
+		return 0;
 
+restart:
 	vm_map_lock(map);
 	first = uvm_map_entrybyaddr(&map->addr, start);
+	if (first == NULL || first->start > start || first->end <= start) {
+		error = EFAULT;
+		goto out_unlock;
+	}
+	needed = 0;
+	imut = 0;
+	skip = flags & PGO_CLEANIT;
 
 	/* Make a first pass to check for various conditions. */
 	for (entry = first; entry != NULL && entry->start < end;
@@ -4387,16 +4837,72 @@ uvm_map_clean(struct vm_map *map, vaddr_t start, vaddr_t end, int flags)
 		if (entry->etype & UVM_ET_IMMUTABLE)
 			imut = 1;
 		if (UVM_ET_ISSUBMAP(entry)) {
-			vm_map_unlock(map);
-			return EINVAL;
+			error = EINVAL;
+			goto out_unlock;
 		}
 		if (UVM_ET_ISSUBMAP(entry) ||
 		    UVM_ET_ISHOLE(entry) ||
 		    (entry->end < end &&
 		    VMMAP_FREE_END(entry) != entry->end)) {
-			vm_map_unlock(map);
-			return EFAULT;
+			error = EFAULT;
+			goto out_unlock;
 		}
+		if ((flags & (PGO_CLEANIT | PGO_FREE)) ==
+		    (PGO_CLEANIT | PGO_FREE) && entry->wired_count != 0) {
+			error = EBUSY;
+			goto out_unlock;
+		}
+		if (entry->aref.ar_amap != NULL &&
+		    (flags & (PGO_DEACTIVATE | PGO_FREE)))
+			skip = 0;
+		if (!UVM_ET_ISOBJ(entry))
+			continue;
+		uobj = entry->object.uvm_obj;
+		if (!UVM_OBJ_IS_VNODE(uobj)) {
+			skip = 0;
+			continue;
+		}
+		if (!(flags & PGO_CLEANIT) || uvm_map_shared_write(entry)) {
+			skip = 0;
+			needed++;
+		} else if (syncfile) {
+			needed++;
+			vp = ((struct uvm_vnode *)uobj)->u_vnode;
+			if (vwb_error_check(vp, entry->wb_cursor))
+				skip = 0;
+		}
+	}
+
+	/*
+	 * The immutable-entry and amap checks cover the whole range before I/O.
+	 */
+	if (imut && (flags & (PGO_DEACTIVATE | PGO_FREE)) != 0) {
+		for (entry = first; entry != NULL && entry->start < end;
+		    entry = RBT_NEXT(uvm_map_addr, entry)) {
+			if (entry->aref.ar_amap != NULL) {
+				error = EPERM;
+				goto out_unlock;
+			}
+		}
+	}
+
+	/* The range has neither pages to process nor an unseen error. */
+	if (skip) {
+		error = 0;
+		goto out_unlock;
+	}
+
+	/* Allocate without blocking map writers, then revalidate the range. */
+	if (needed > maxclean) {
+		vm_map_unlock(map);
+		if (clean != NULL)
+			free(clean, M_VMMAP, maxclean * sizeof(*clean));
+		clean = mallocarray(needed, sizeof(*clean), M_VMMAP,
+		    M_WAITOK | M_CANFAIL);
+		if (clean == NULL)
+			return ENOMEM;
+		maxclean = needed;
+		goto restart;
 	}
 
 	vm_map_busy(map);
@@ -4418,10 +4924,7 @@ uvm_map_clean(struct vm_map *map, vaddr_t start, vaddr_t end, int flags)
 		if (amap == NULL || (flags & (PGO_DEACTIVATE|PGO_FREE)) == 0)
 			goto flush_object;
 
-		if (imut) {
-			vm_map_unbusy(map);
-			return EPERM;
-		}
+		KASSERT(!imut);
 
 		cp_start = MAX(entry->start, start);
 		cp_end = MIN(entry->end, end);
@@ -4480,29 +4983,61 @@ flush_object:
 		cp_end = MIN(entry->end, end);
 
 		/*
-		 * flush pages if we've got a valid backing object.
-		 *
-		 * Don't PGO_FREE if we don't have write permission
-		 * and don't flush if this is a copy-on-write object
-		 * since we can't know our permissions on it.
+		 * Free object pages only through a writable shared mapping.
 		 */
-		if (uobj != NULL &&
-		    ((flags & PGO_FREE) == 0 ||
-		     ((entry->max_protection & PROT_WRITE) != 0 &&
-		      (entry->etype & UVM_ET_COPYONWRITE) == 0))) {
-			rw_enter(uobj->vmobjlock, RW_WRITE);
-			rv = uobj->pgops->pgo_flush(uobj,
-			    cp_start - entry->start + entry->offset,
-			    cp_end - entry->start + entry->offset, flags);
-			rw_exit(uobj->vmobjlock);
-
-			if (rv == FALSE)
-				error = EFAULT;
+		if (uobj == NULL)
+			continue;
+		doflush = (flags & PGO_FREE) == 0 || uvm_map_shared_write(entry);
+		/* Anonymous freeing depends on the existing refcount. */
+		if (!UVM_OBJ_IS_VNODE(uobj)) {
+			if (doflush) {
+				rw_enter(uobj->vmobjlock, RW_WRITE);
+				rv = uobj->pgops->pgo_flush(uobj,
+				    cp_start - entry->start + entry->offset,
+				    cp_end - entry->start + entry->offset, flags);
+				rw_exit(uobj->vmobjlock);
+				if (rv == FALSE && error == 0)
+					error = EFAULT;
+			}
+			continue;
 		}
+		/*
+		 * A private or read-only mapping may observe a write error
+		 * without cleaning another mapping's shared pages.
+		 */
+		if (flags & PGO_CLEANIT)
+			doflush = uvm_map_shared_write(entry);
+		if (!doflush && !syncfile)
+			continue;
+		KASSERT(nclean < maxclean);
+		clean[nclean].vnode =
+		    (uintptr_t)((struct uvm_vnode *)uobj)->u_vnode;
+		clean[nclean].uobj = doflush ? uobj : NULL;
+		clean[nclean].start = cp_start - entry->start + entry->offset;
+		clean[nclean].end = cp_end - entry->start + entry->offset;
+		clean[nclean].flags = flags;
+		clean[nclean].sync = syncfile;
+		clean[nclean].va_start = cp_start;
+		clean[nclean].va_end = cp_end;
+		clean[nclean].wb_id = entry->wb_id;
+		KASSERT(!syncfile || entry->wb_id != 0);
+		if (doflush && uobj->pgops->pgo_reference != NULL)
+			uobj->pgops->pgo_reference(uobj);
+		nclean++;
 	}
 
 	vm_map_unbusy(map);
+	flusherror = uvm_map_clean_objects(map, clean, nclean);
+	if (error == 0)
+		error = flusherror;
+out_free:
+	if (clean != NULL)
+		free(clean, M_VMMAP, maxclean * sizeof(*clean));
 	return error;
+
+out_unlock:
+	vm_map_unlock(map);
+	goto out_free;
 }
 
 /*

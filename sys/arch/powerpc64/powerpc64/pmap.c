@@ -48,6 +48,10 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
+#ifdef MPSTORAGE
+#include <sys/diskdump.h>
+#endif
 #include <sys/systm.h>
 #include <sys/atomic.h>
 #include <sys/pool.h>
@@ -113,6 +117,28 @@ do {									\
 #endif
 
 struct pmap kernel_pmap_store;
+
+/* Updates to shared kernel pmap counts do not have a common VP lock. */
+static inline void
+pmap_stat_add(pmap_t pm, long *count, long change)
+{
+
+	PMAP_VP_ASSERT_LOCKED(pm);
+	if (pm == pmap_kernel())
+		atomic_add_long((volatile unsigned long *)count, change);
+	else
+		*count += change;
+}
+
+/* Permanent hash slots, updated by the assigned CPU while pinned. */
+struct pmap_copy_cpu {
+	vaddr_t		pc_va;
+	struct pte	*pc_pte[PMAP_COPY_MAXPAGES];
+	uint64_t	pc_hi[PMAP_COPY_MAXPAGES];
+	uint64_t	pc_ava[PMAP_COPY_MAXPAGES];
+	u_int		pc_busy;
+};
+static struct pmap_copy_cpu pmap_copy_cpu[MAXCPUS];
 
 struct pte *pmap_ptable;
 int	pmap_ptab_cnt;
@@ -465,8 +491,19 @@ pmap_set_user_slb(pmap_t pm, vaddr_t va, vaddr_t *kva, vsize_t *len)
 
 	KASSERT(pm != pmap_kernel());
 
-	PMAP_VP_LOCK(pm);
+#ifdef MULTIPROCESSOR
+	if (ci->ci_inatomic != 0) {
+		if (!mtx_enter_try(&pm->pm_mtx))
+			return EBUSY;
+	} else
+#endif
+		PMAP_VP_LOCK(pm);
 	slbd = pmap_slbd_lookup(pm, va);
+	if (slbd == NULL && ci->ci_inatomic != 0) {
+		/* A normal uvm_fault creates this with its page mapping. */
+		PMAP_VP_UNLOCK(pm);
+		return EFAULT;
+	}
 	if (slbd == NULL) {
 		slbd = pmap_slbd_alloc(pm, va);
 		if (slbd == NULL) {
@@ -586,6 +623,25 @@ pmap_vp_remove(pmap_t pm, vaddr_t va)
 	return pted;
 }
 
+#ifdef MPSTORAGE_IO
+static void *
+pmap_vp_install(pmap_t pm, void *volatile *slot, void *vp)
+{
+	void *old;
+
+	if (pm == pmap_kernel()) {
+		membar_producer();
+		old = atomic_cas_ptr(slot, NULL, vp);
+		if (old != NULL) {
+			pool_put(&pmap_vp_pool, vp);
+			return old;
+		}
+	} else
+		*slot = vp;
+	return vp;
+}
+#endif
+
 /*
  * Create a V -> P mapping for the given pmap and virtual address
  * with reference to the pte descriptor that is used to map the page.
@@ -617,7 +673,12 @@ pmap_vp_enter(pmap_t pm, vaddr_t va, struct pte_desc *pted, int flags)
 				panic("%s: unable to allocate L1", __func__);
 			return ENOMEM;
 		}
+#ifdef MPSTORAGE_IO
+		vp1 = pmap_vp_install(pm,
+		    (void *volatile *)&slbd->slbd_vp, vp1);
+#else
 		slbd->slbd_vp = vp1;
+#endif
 	}
 
 	vp2 = vp1->vp[VP_IDX1(va)];
@@ -628,20 +689,30 @@ pmap_vp_enter(pmap_t pm, vaddr_t va, struct pte_desc *pted, int flags)
 				panic("%s: unable to allocate L2", __func__);
 			return ENOMEM;
 		}
+#ifdef MPSTORAGE_IO
+		vp2 = pmap_vp_install(pm,
+		    (void *volatile *)&vp1->vp[VP_IDX1(va)], vp2);
+#else
 		vp1->vp[VP_IDX1(va)] = vp2;
+#endif
 	}
 
 	vp2->vp[VP_IDX2(va)] = pted;
 	return 0;
 }
 
+/*
+ * Managed mappings take the pmap, PV and hash locks in that order.
+ * Operations on all mappings of a page drop the PV lock before taking a
+ * pmap lock. Hold the PV lock while installing or removing an HPTE so
+ * protection and reference/modify changes see consistent mapping state.
+ */
 void
 pmap_enter_pv(struct pte_desc *pted, struct vm_page *pg)
 {
-	mtx_enter(&pg->mdpage.pv_mtx);
+	MUTEX_ASSERT_LOCKED(&pg->mdpage.pv_mtx);
 	LIST_INSERT_HEAD(&(pg->mdpage.pv_list), pted, pted_pv_list);
 	pted->pted_va |= PTED_VA_MANAGED_M;
-	mtx_leave(&pg->mdpage.pv_mtx);
 }
 
 void
@@ -649,9 +720,9 @@ pmap_remove_pv(struct pte_desc *pted)
 {
 	struct vm_page *pg = PHYS_TO_VM_PAGE(pted->pted_pte.pte_lo & PTE_RPGN);
 
-	mtx_enter(&pg->mdpage.pv_mtx);
+	MUTEX_ASSERT_LOCKED(&pg->mdpage.pv_mtx);
 	LIST_REMOVE(pted, pted_pv_list);
-	mtx_leave(&pg->mdpage.pv_mtx);
+	pted->pted_va &= ~PTED_VA_MANAGED_M;
 }
 
 struct pte *
@@ -695,7 +766,7 @@ pte_lookup(uint64_t vsid, vaddr_t va)
 void
 pte_del(struct pte *pte, uint64_t ava)
 {
-	pte->pte_hi &= ~PTE_VALID;
+	pte->pte_hi &= ~(PTE_VALID | PTE_WIRED);
 	ptesync();	/* Ensure update completed. */
 	tlbie(ava);	/* Invalidate old translation. */
 	eieio();	/* Order tlbie before tlbsync. */
@@ -786,7 +857,8 @@ pte_insert(struct pte_desc *pted)
 	/* first just try fill of primary hash */
 	pte = pmap_ptable + (idx * 8);
 	for (i = 0; i < 8; i++) {
-		if (pte[i].pte_hi & PTE_VALID)
+		/* Invalid CPU-private copy slots remain reserved. */
+		if (pte[i].pte_hi & (PTE_VALID | PTE_WIRED))
 			continue;
 
 		pted->pted_va |= i;
@@ -804,7 +876,8 @@ pte_insert(struct pte_desc *pted)
 	/* try fill of secondary hash */
 	pte = pmap_ptable + (idx ^ pmap_ptab_mask) * 8;
 	for (i = 0; i < 8; i++) {
-		if (pte[i].pte_hi & PTE_VALID)
+		/* Invalid CPU-private copy slots remain reserved. */
+		if (pte[i].pte_hi & (PTE_VALID | PTE_WIRED))
 			continue;
 
 		pted->pted_va |= (i | PTED_VA_HID_M);
@@ -871,16 +944,22 @@ out:
 void
 pmap_remove_pted(pmap_t pm, struct pte_desc *pted)
 {
+	struct vm_page *pg = NULL;
 	struct pte *pte;
 	int s;
 
 	KASSERT(pm == pted->pted_pmap);
 	PMAP_VP_ASSERT_LOCKED(pm);
 
-	pm->pm_stats.resident_count--;
+	if (PTED_MANAGED(pted)) {
+		pg = PHYS_TO_VM_PAGE(pted->pted_pte.pte_lo & PTE_RPGN);
+		mtx_enter(&pg->mdpage.pv_mtx);
+	}
+
+	pmap_stat_add(pm, &pm->pm_stats.resident_count, -1);
 
 	if (PTED_WIRED(pted)) {
-		pm->pm_stats.wired_count--;
+		pmap_stat_add(pm, &pm->pm_stats.wired_count, -1);
 		pted->pted_va &= ~PTED_VA_WIRED_M;
 	}
 
@@ -892,8 +971,10 @@ pmap_remove_pted(pmap_t pm, struct pte_desc *pted)
 	pted->pted_va &= ~PTED_VA_EXEC_M;
 	pted->pted_pte.pte_hi &= ~PTE_VALID;
 
-	if (PTED_MANAGED(pted))
+	if (pg != NULL) {
 		pmap_remove_pv(pted);
+		mtx_leave(&pg->mdpage.pv_mtx);
+	}
 
 	pmap_vp_remove(pm, pted->pted_va);
 	pool_put(&pmap_pted_pool, pted);
@@ -908,6 +989,12 @@ extern struct fdt_reg initrd_reg;
 
 void memreg_add(const struct fdt_reg *);
 void memreg_remove(const struct fdt_reg *);
+
+#ifdef MPSTORAGE
+static struct pte *dump_pte;
+static vaddr_t dump_va;
+static uint64_t dump_hi, dump_ava;
+#endif
 
 vaddr_t vmmap;
 vaddr_t zero_page;
@@ -1063,8 +1150,9 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	struct pte_desc *pted;
 	struct vm_page *pg;
 	int cache = PMAP_CACHE_WB;
+	int need_insert = 1;
 	int need_sync = 0;
-	int error = 0;
+	int error = 0, s;
 
 	if (pa & PMAP_NOCACHE)
 		cache = PMAP_CACHE_CI;
@@ -1077,22 +1165,41 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	if (pted && PTED_VALID(pted)) {
 		/* Check if entering a mapping that already exists. */
 		if ((pted->pted_pte.pte_lo & PTE_RPGN) == (pa & PTE_RPGN)) {
-			uint64_t old_pp = pted->pted_pte.pte_lo & PTE_PP;
-			uint64_t old_acwimgn = pted->pted_pte.pte_lo &
+			uint64_t old_pp, old_acwimgn;
+
+			if (pg != NULL)
+				mtx_enter(&pg->mdpage.pv_mtx);
+			old_pp = pted->pted_pte.pte_lo & PTE_PP;
+			old_acwimgn = pted->pted_pte.pte_lo &
 			    (PTE_AC | PTE_W | PTE_I | PTE_M | PTE_G | PTE_N);
 
 			if (old_acwimgn == pmap_acwimgn(prot, cache) &&
 			    ((old_pp == PTE_RO && !(flags & PROT_WRITE)) ||
 			     (old_pp == PTE_RW && (prot & PROT_WRITE)))) {
-				PMAP_VP_UNLOCK(pm);
-				return 0;
+				if ((flags & PMAP_WIRED) && !PTED_WIRED(pted)) {
+					pted->pted_va |= PTED_VA_WIRED_M;
+					pmap_stat_add(pm,
+					    &pm->pm_stats.wired_count, 1);
+				} else if (!(flags & PMAP_WIRED) &&
+				    PTED_WIRED(pted)) {
+					pted->pted_va &= ~PTED_VA_WIRED_M;
+					pmap_stat_add(pm,
+					    &pm->pm_stats.wired_count, -1);
+				}
+				if (old_pp == PTE_RO)
+					prot &= ~PROT_WRITE;
+				/* A fault may be refilling an evicted HPTE. */
+				PMAP_HASH_LOCK(s);
+				need_insert = (pmap_ptedinhash(pted) == NULL);
+				PMAP_HASH_UNLOCK(s);
+				goto entered;
 			}
+			if (pg != NULL)
+				mtx_leave(&pg->mdpage.pv_mtx);
 		}
 		pmap_remove_pted(pm, pted);
 		pted = NULL;
 	}
-
-	pm->pm_stats.resident_count++;
 
 	/* Do not have pted for this, get one and put it in VP */
 	if (pted == NULL) {
@@ -1103,6 +1210,12 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 			error = ENOMEM;
 			goto out;
 		}
+#ifdef MPSTORAGE_IO
+		if (pm == pmap_kernel()) {
+			pted->pted_pte.pte_lo = pa & PTE_RPGN;
+			membar_producer();
+		}
+#endif
 		if (pmap_vp_enter(pm, va, pted, flags)) {
 			if ((flags & PMAP_CANFAIL) == 0)
 				panic("%s: failed to allocate L2/L3", __func__);
@@ -1112,18 +1225,25 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 		}
 	}
 
+	pmap_stat_add(pm, &pm->pm_stats.resident_count, 1);
+
 	if ((flags & PROT_WRITE) == 0)
 		prot &= ~PROT_WRITE;
 
 	pmap_fill_pte(pm, va, pa, pted, prot, cache);
 	if (flags & PMAP_WIRED) {
 		pted->pted_va |= PTED_VA_WIRED_M;
-		pm->pm_stats.wired_count++;
+		pmap_stat_add(pm, &pm->pm_stats.wired_count, 1);
 	}
 
 	if (pg != NULL) {
+		/* Insert the PV entry and HPTE under the same page lock. */
+		mtx_enter(&pg->mdpage.pv_mtx);
 		pmap_enter_pv(pted, pg); /* only managed mem */
+	}
 
+entered:
+	if (pg != NULL) {
 		atomic_setbits_int(&pg->pg_flags, PG_PMAP_REF);
 		if (flags & PROT_WRITE)
 			atomic_setbits_int(&pg->pg_flags, PG_PMAP_MOD);
@@ -1132,7 +1252,8 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 			pmap_flush_page(pg);
 	}
 
-	pte_insert(pted);
+	if (need_insert)
+		pte_insert(pted);
 
 	if (prot & PROT_EXEC) {
 		if (pg != NULL) {
@@ -1156,6 +1277,8 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 
 	if (need_sync)
 		pmap_pted_syncicache(pted);
+	if (pg != NULL)
+		mtx_leave(&pg->mdpage.pv_mtx);
 
 out:
 	PMAP_VP_UNLOCK(pm);
@@ -1202,7 +1325,9 @@ pmap_pted_ro(struct pte_desc *pted, vm_prot_t prot)
 	int s;
 
 	pg = PHYS_TO_VM_PAGE(pted->pted_pte.pte_lo & PTE_RPGN);
-	if (pg->pg_flags & PG_PMAP_EXE) {
+	if (pg != NULL)
+		MUTEX_ASSERT_LOCKED(&pg->mdpage.pv_mtx);
+	if (pg != NULL && (pg->pg_flags & PG_PMAP_EXE)) {
 		if ((prot & (PROT_WRITE | PROT_EXEC)) == PROT_WRITE)
 			atomic_clearbits_int(&pg->pg_flags, PG_PMAP_EXE);
 		else
@@ -1225,7 +1350,8 @@ pmap_pted_ro(struct pte_desc *pted, vm_prot_t prot)
 		/* Add a Page Table Entry, section 5.10.1.1. */
 		pte->pte_lo = pted->pted_pte.pte_lo;
 		eieio();	/* Order 1st PTE update before 2nd. */
-		pte->pte_hi |= PTE_VALID;
+		pte->pte_hi |= PTE_VALID |
+		    (pted->pted_pte.pte_hi & PTE_WIRED);
 		ptesync();	/* Ensure updates completed. */
 	}
 	PMAP_HASH_UNLOCK(s);
@@ -1306,12 +1432,20 @@ pmap_protect(pmap_t pm, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 {
 	if (prot & (PROT_READ | PROT_EXEC)) {
 		struct pte_desc *pted;
+		struct vm_page *pg;
 
 		PMAP_VP_LOCK(pm);
 		while (sva < eva) {
 			pted = pmap_vp_lookup(pm, sva);
-			if (pted && PTED_VALID(pted))
+			if (pted && PTED_VALID(pted)) {
+				pg = PHYS_TO_VM_PAGE(pted->pted_pte.pte_lo &
+				    PTE_RPGN);
+				if (pg != NULL)
+					mtx_enter(&pg->mdpage.pv_mtx);
 				pmap_pted_ro(pted, prot);
+				if (pg != NULL)
+					mtx_leave(&pg->mdpage.pv_mtx);
+			}
 			sva += PAGE_SIZE;
 		}
 		PMAP_VP_UNLOCK(pm);
@@ -1328,7 +1462,7 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
 	struct vm_page *pg;
 	int cache = (pa & PMAP_NOCACHE) ? PMAP_CACHE_CI : PMAP_CACHE_WB;
 
-	pm->pm_stats.resident_count++;
+	pmap_stat_add(pm, &pm->pm_stats.resident_count, 1);
 
 	if (prot & PROT_WRITE) {
 		pg = PHYS_TO_VM_PAGE(pa);
@@ -1363,7 +1497,7 @@ pmap_kremove(vaddr_t va, vsize_t len)
 		PMAP_HASH_UNLOCK(s);
 
 		if (pte)
-			pm->pm_stats.resident_count--;
+			pmap_stat_add(pm, &pm->pm_stats.resident_count, -1);
 
 		va += PAGE_SIZE;
 	}
@@ -1387,8 +1521,6 @@ pmap_clear_reference(struct vm_page *pg)
 	struct pte_desc *pted;
 	int s;
 
-	atomic_clearbits_int(&pg->pg_flags, PG_PMAP_REF);
-
 	mtx_enter(&pg->mdpage.pv_mtx);
 	LIST_FOREACH(pted, &(pg->mdpage.pv_list), pted_pv_list) {
 		struct pte *pte;
@@ -1398,6 +1530,7 @@ pmap_clear_reference(struct vm_page *pg)
 			pte_zap(pte, pted);
 		PMAP_HASH_UNLOCK(s);
 	}
+	atomic_clearbits_int(&pg->pg_flags, PG_PMAP_REF);
 	mtx_leave(&pg->mdpage.pv_mtx);
 
 	return 0;
@@ -1408,8 +1541,6 @@ pmap_clear_modify(struct vm_page *pg)
 {
 	struct pte_desc *pted;
 	int s;
-
-	atomic_clearbits_int(&pg->pg_flags, PG_PMAP_MOD);
 
 	mtx_enter(&pg->mdpage.pv_mtx);
 	LIST_FOREACH(pted, &(pg->mdpage.pv_list), pted_pv_list) {
@@ -1425,15 +1556,58 @@ pmap_clear_modify(struct vm_page *pg)
 			/* Add a Page Table Entry, section 5.10.1.1. */
 			pte->pte_lo = pted->pted_pte.pte_lo;
 			eieio();	/* Order 1st PTE update before 2nd. */
-			pte->pte_hi |= PTE_VALID;
+			pte->pte_hi |= PTE_VALID |
+			    (pted->pted_pte.pte_hi & PTE_WIRED);
 			ptesync();	/* Ensure updates completed. */
 		}
 		PMAP_HASH_UNLOCK(s);
 	}
+	atomic_clearbits_int(&pg->pg_flags, PG_PMAP_MOD);
 	mtx_leave(&pg->mdpage.pv_mtx);
 
 	return 0;
 }
+
+#ifdef MPSTORAGE_IO
+/*
+ * The caller pins the mapping through unload.  Kernel VP tables live
+ * until reboot.  New tables are cleared before pmap_vp_install links
+ * them.  The physical address is set before the descriptor is linked.
+ */
+int
+pmap_extract_wired(vaddr_t va, paddr_t *pa)
+{
+	struct slb_desc *slbd;
+	struct pmapvp1 *vp1;
+	struct pmapvp2 *vp2;
+	struct pte_desc *pted;
+	struct pte *pte;
+	uint64_t vsid;
+
+	if (va >= (vaddr_t)_start && va < (vaddr_t)_end) {
+		*pa = va;
+		return 1;
+	}
+
+	slbd = pmap_slbd_lookup(pmap_kernel(), va);
+	if (slbd != NULL && (vp1 = READ_ONCE(slbd->slbd_vp)) != NULL &&
+	    (vp2 = READ_ONCE(vp1->vp[VP_IDX1(va)])) != NULL &&
+	    (pted = READ_ONCE(vp2->vp[VP_IDX2(va)])) != NULL) {
+		*pa = (READ_ONCE(pted->pted_pte.pte_lo) & PTE_RPGN) |
+		    (va & PAGE_MASK);
+		return 1;
+	}
+
+	/* pmap_kenter_pa() keeps only a wired hardware entry. */
+	vsid = pmap_kernel_vsid(va >> ADDR_ESID_SHIFT);
+	pte = pte_lookup(vsid, va);
+	if (pte == NULL || (READ_ONCE(pte->pte_hi) & PTE_WIRED) == 0)
+		return 0;
+	membar_consumer();
+	*pa = (READ_ONCE(pte->pte_lo) & PTE_RPGN) | (va & PAGE_MASK);
+	return 1;
+}
+#endif
 
 int
 pmap_extract(pmap_t pm, vaddr_t va, paddr_t *pa)
@@ -1477,12 +1651,20 @@ void
 pmap_unwire(pmap_t pm, vaddr_t va)
 {
 	struct pte_desc *pted;
+	struct vm_page *pg;
 
 	PMAP_VP_LOCK(pm);
 	pted = pmap_vp_lookup(pm, va);
-	if (pted && PTED_WIRED(pted)) {
-		pm->pm_stats.wired_count--;
-		pted->pted_va &= ~PTED_VA_WIRED_M;
+	if (pted != NULL) {
+		pg = PHYS_TO_VM_PAGE(pted->pted_pte.pte_lo & PTE_RPGN);
+		if (pg != NULL)
+			mtx_enter(&pg->mdpage.pv_mtx);
+		if (PTED_WIRED(pted)) {
+			pmap_stat_add(pm, &pm->pm_stats.wired_count, -1);
+			pted->pted_va &= ~PTED_VA_WIRED_M;
+		}
+		if (pg != NULL)
+			mtx_leave(&pg->mdpage.pv_mtx);
 	}
 	PMAP_VP_UNLOCK(pm);
 }
@@ -1526,6 +1708,138 @@ pmap_copy_page(struct vm_page *srcpg, struct vm_page *dstpg)
 	memcpy((void *)dstva, (void *)srcva, PAGE_SIZE);
 	pmap_kremove(srcva, PAGE_SIZE);
 	pmap_kremove(dstva, PAGE_SIZE);
+}
+
+/*
+ * Copy without allocating mappings or resolving user faults.  IPL_VM pins
+ * the CPU.  The busy guard prevents an interrupt from reusing its slots.
+ * Each credited piece ends at both the physical and user page boundaries.
+ * A failed copy may have changed bytes in that piece, but never advances
+ * the caller's cursor past it.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	struct pmap_copy_cpu *pc;
+	vaddr_t addr = (vaddr_t)buffer, va;
+	vsize_t n, pos;
+	u_int i, needed;
+	int error = 0, s;
+	struct slb saved_slb;
+	vaddr_t saved_userva = 0;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if (flags & PMAP_COPY_USER) {
+		if (curproc == NULL || addr >= VM_MAXUSER_ADDRESS)
+			return EFAULT;
+	} else if (buffer != NULL && len > (vaddr_t)-1 - addr)
+		return EINVAL;
+
+	needed = atop(round_page(off + len));
+	for (i = 0; i < needed; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	s = splvm();
+	ci = curcpu();
+	pc = &pmap_copy_cpu[cpu_number()];
+	if (pc->pc_busy) {
+		splx(s);
+		return EBUSY;
+	}
+
+	pc->pc_busy = 1;
+	if (flags & PMAP_COPY_USER) {
+		saved_slb = ci->ci_kernel_slb[31];
+		saved_userva = curpcb->pcb_userva;
+	}
+
+	for (i = 0; i < needed; i++) {
+		pc->pc_pte[i]->pte_lo =
+		    (VM_PAGE_TO_PHYS(pages[i]) & PTE_RPGN) |
+		    PTE_M | PTE_N | PTE_REF | ((flags & PMAP_COPY_TO_PAGE) ?
+		    PTE_RW | PTE_CHG : PTE_RO);
+		eieio();
+		pc->pc_pte[i]->pte_hi = pc->pc_hi[i];
+		ptesync();
+	}
+	/* Context synchronization precedes access through the new HPTEs. */
+	isync();
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic++;
+
+	while (*done < len) {
+		pos = off + *done;
+		i = atop(pos);
+		n = MIN(len - *done, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			n = MIN(n, PAGE_SIZE - (addr & PAGE_MASK));
+			n = MIN(n, VM_MAXUSER_ADDRESS - addr);
+		}
+
+		va = pc->pc_va + i * PAGE_SIZE;
+		if (flags & PMAP_COPY_TO_PAGE)
+			atomic_clearbits_int(&pages[i]->pg_flags, PG_PMAP_EXE);
+		va += pos & PAGE_MASK;
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((const void *)addr, (void *)va, n);
+			else
+				error = copyout((const void *)va, (void *)addr, n);
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, n);
+			else
+				memcpy((void *)va, (const void *)addr, n);
+		} else
+			memcpy((void *)addr, (const void *)va, n);
+
+		if (error != 0)
+			break;
+		*done += n;
+		if (buffer != NULL || (flags & PMAP_COPY_USER))
+			addr += n;
+	}
+
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic--;
+	if (flags & PMAP_COPY_USER) {
+		pmap_clear_user_slb();
+		ci->ci_kernel_slb[31] = saved_slb;
+		curpcb->pcb_userva = saved_userva;
+		if (saved_slb.slb_slbe != 0) {
+			isync();
+			slbmte(saved_slb.slb_slbv, saved_slb.slb_slbe);
+			isync();
+		}
+	}
+
+	for (i = 0; i < needed; i++) {
+		/* Preserve the reservation while invalidating the TLB entry. */
+		pc->pc_pte[i]->pte_hi = pc->pc_hi[i] & ~PTE_VALID;
+		ptesync();
+		tlbiel(pc->pc_ava[i]);
+		ptesync();
+	}
+	pc->pc_busy = 0;
+	splx(s);
+	return error;
 }
 
 void
@@ -1652,7 +1966,11 @@ pmap_bootstrap_cpu(void)
 void
 pmap_bootstrap(void)
 {
+	struct pmap_copy_cpu *pc;
+	struct pte_desc pted;
+	struct pte *pte;
 	paddr_t start, end, pa;
+	int cpu, slot;
 	vm_prot_t prot;
 	vaddr_t va;
 
@@ -1725,6 +2043,22 @@ pmap_bootstrap(void)
 	pmap_vsid[VSID_VRMA / 32] |= (1U << (VSID_VRMA % 32));
 #endif
 
+#ifdef MPSTORAGE
+	{
+		struct pte_desc dump_pted;
+
+		dump_va = virtual_avail;
+		virtual_avail += PAGE_SIZE;
+		pmap_fill_pte(pmap_kernel(), dump_va, 0, &dump_pted,
+		    PROT_READ, PMAP_CACHE_WB);
+		pte_insert(&dump_pted);
+		dump_pte = pte_lookup(dump_pted.pted_vsid, dump_va);
+		KASSERT(dump_pte != NULL);
+		dump_hi = dump_pte->pte_hi;
+		dump_ava = pmap_pted2ava(&dump_pted);
+	}
+#endif
+
 	vmmap = virtual_avail;
 	virtual_avail += PAGE_SIZE;
 	zero_page = virtual_avail;
@@ -1733,6 +2067,28 @@ pmap_bootstrap(void)
 	virtual_avail += MAXCPUS * PAGE_SIZE;
 	copy_dst_page = virtual_avail;
 	virtual_avail += MAXCPUS * PAGE_SIZE;
+
+	for (cpu = 0; cpu < MAXCPUS; cpu++) {
+		pc = &pmap_copy_cpu[cpu];
+		pc->pc_va = virtual_avail;
+		for (slot = 0; slot < PMAP_COPY_MAXPAGES; slot++) {
+			va = virtual_avail;
+			pmap_fill_pte(pmap_kernel(), va, 0, &pted,
+			    PROT_READ | PROT_WRITE, PMAP_CACHE_WB);
+			pte_insert(&pted);
+			pte = pte_lookup(pted.pted_vsid, va);
+			KASSERT(pte != NULL);
+			pc->pc_pte[slot] = pte;
+			pc->pc_hi[slot] = pte->pte_hi;
+			pc->pc_ava[slot] = pmap_pted2ava(&pted);
+			/* Keep WIRED while invalid, preventing HPT reuse. */
+			pte->pte_hi &= ~PTE_VALID;
+			ptesync();
+			tlbiel(pc->pc_ava[slot]);
+			ptesync();
+			virtual_avail += PAGE_SIZE;
+		}
+	}
 }
 
 #ifdef DDB
@@ -1747,5 +2103,27 @@ pmap_get_kernel_pte(vaddr_t va)
 
 	vsid = pmap_kernel_vsid(va >> ADDR_ESID_SHIFT);
 	return pte_lookup(vsid, va);
+}
+#endif
+
+#ifdef MPSTORAGE
+/*
+ * Other CPUs are stopped.  Replacing the reserved entry needs neither
+ * the hash lock nor the per-CPU copy window of the interrupted thread.
+ */
+void
+cpu_dump_copy(paddr_t pa, void *buf)
+{
+	dump_pte->pte_hi = dump_hi & ~PTE_VALID;
+	ptesync();
+	tlbiel(dump_ava);
+	ptesync();
+
+	dump_pte->pte_lo = pa | PTE_M | PTE_N | PTE_REF | PTE_RO;
+	eieio();
+	dump_pte->pte_hi = dump_hi;
+	ptesync();
+
+	memcpy(buf, (void *)dump_va, PAGE_SIZE);
 }
 #endif

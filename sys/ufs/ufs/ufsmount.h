@@ -32,6 +32,8 @@
  *	@(#)ufsmount.h	8.4 (Berkeley) 10/27/94
  */
 
+#include <sys/rwlock.h>
+
 struct buf;
 struct inode;
 struct nameidata;
@@ -40,12 +42,14 @@ struct ucred;
 struct uio;
 struct vnode;
 struct netexport;
+struct ffs_cgcache;
 
 /* This structure describes the UFS specific mount structure data. */
 struct ufsmount {
 	struct	mount *um_mountp;		/* filesystem vfs structure */
 	dev_t	um_dev;				/* device mounted */
 	struct	vnode *um_devvp;		/* block device mounted vnode */
+	struct rwlock um_rename;	/* Cross-parent directory moves. */
 	u_long	um_fstype;			/* type of file system */
 
 	union {					/* pointer to superblock */
@@ -64,9 +68,17 @@ struct ufsmount {
 	time_t	um_btime[MAXQUOTAS];		/* block quota time limit */
 	time_t	um_itime[MAXQUOTAS];		/* inode quota time limit */
 	char	um_qflags[MAXQUOTAS];		/* quota specific flags */
+#ifdef QUOTA
+	struct rwlock um_quotactllock;	/* administrative policy only */
+	/* kernel lock protects quota policy */
+	u_int64_t um_qgeneration[MAXQUOTAS];
+#endif
 	struct	netexport um_export;		/* export information */
 	u_int64_t um_savedmaxfilesize;		/* XXX - limit maxfilesize */
 	u_int	um_maxsymlinklen;		/* max size of short symlink */
+	struct ffs_cgcache *um_cgcache;	/* cylinder-group table and locks */
+#define UFS_RENAME_NAMES 16
+	struct rwlock um_names[UFS_RENAME_NAMES];
 };
 
 /*

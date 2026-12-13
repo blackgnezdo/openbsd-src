@@ -1,0 +1,35 @@
+The default root-only regression checks resident and dirty page gauges on
+16 wired, writable file pages before and after fsync. The directory must
+be on an UPC-enabled filesystem. It does not require a tracing device.
+
+On a disposable test machine, use "observe load directory 64" to sample
+peak gauges and dirty-budget sleeps while writing and syncing 64 MiB.
+Throttling a private backing disk makes in-flight writeback and budget
+waiting easier to observe. Repeat on a second device while tracing to
+check that the device keys and pressure remain distinct.
+
+"observe pressure directory" first writes 32 MiB of clean file data,
+then touches a bounded anonymous mapping. It verifies that the clean
+reclaim count increases. This is an explicit pressure test, not a default
+regress target; other workloads can change how much pressure it needs.
+
+With kern.allowdt enabled and /dev/dt available, run btrace upc.bt during
+these tests, stop it with SIGINT, and inspect the printed maps. Device
+keys are dev_t values; a logical filesystem uses NODEV plus an opaque
+mount-domain identity. A physical device's dirty value counts unwired
+budget charges. The global dirty gauge includes wired charges too.
+
+A leaf's active writeback interval includes preparation and provider
+waiting. A batch starts accounting after preparation, before submission
+can complete inline. These are file pages in writeback, not hardware
+queue-depth measurements. Failures count attempts, including validation
+and retained-output synchronization failures. Retries count separately;
+EAGAIN and EOPNOTSUPP representation refusals do not count as failures.
+
+UPC probes retain only copied native-word scalars and run later on systq.
+Their timestamps, CPU, process and stack are the drain task's context.
+Use the stock /usr/share/btrace/kprofile.bt for original-path stacks.
+The private queue has 64 entries; upc:dropped is a cumulative saturating
+counter, so use max, not sum. Native dt event drops are separate. Probe
+sums are incomplete if either queue drops records. On 32-bit ports,
+file IDs, offsets and counters retain their low native word.

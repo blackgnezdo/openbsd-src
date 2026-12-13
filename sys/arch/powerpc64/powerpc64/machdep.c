@@ -17,6 +17,11 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
+#ifdef MPSTORAGE
+#include <sys/diskdump.h>
+#include <machine/kcore.h>
+#endif
 #include <sys/buf.h>
 #include <sys/exec.h>
 #include <sys/exec_elf.h>
@@ -89,6 +94,16 @@ extern char initstack[];
 
 struct fdt_reg memreg[VM_PHYSSEG_MAX];
 int nmemreg;
+
+#ifdef MPSTORAGE
+static phys_ram_seg_t dumpsegs[VM_PHYSSEG_MAX];
+static unsigned int ndumpsegs;
+u_long dumpmag = 0x8fca0101;
+int dumpsize;
+long dumplo;
+void dumpconf(void);
+static void dumpsys(void);
+#endif
 
 #ifdef DDB
 struct fdt_reg initrd_reg;
@@ -198,6 +213,9 @@ init_powernv(void *fdt, void *tocbase)
 
 	/* Clear BSS. */
 	memset(__bss_start, 0, _end - __bss_start);
+#ifdef MULTIPROCESSOR
+	cpu_info_primary->ci_flags |= CPUF_RUNNING;
+#endif
 
 	if (!fdt_init(fdt) || fdt_get_size(fdt) == 0)
 		panic("no FDT");
@@ -295,13 +313,25 @@ init_powernv(void *fdt, void *tocbase)
 	if (node) {
 		for (node = fdt_child_node(node); node;
 		     node = fdt_next_node(node)) {
-			if (fdt_get_reg(node, 0, &reg))
-				continue;
-			if (reg.size == 0)
-				continue;
-			memreg_remove(&reg);
+			for (i = 0; fdt_get_reg(node, i, &reg) == 0; i++) {
+				if (reg.size != 0)
+					memreg_remove(&reg);
+			}
 		}
 	}
+
+#ifdef MPSTORAGE
+	/* Keep usable RAM, including the kernel and its hash table. */
+	for (i = 0; i < nmemreg; i++) {
+		paddr_t start = round_page(memreg[i].addr);
+		paddr_t end = trunc_page(memreg[i].addr + memreg[i].size);
+
+		if (end > start) {
+			dumpsegs[ndumpsegs].start = start;
+			dumpsegs[ndumpsegs++].size = end - start;
+		}
+	}
+#endif
 
 	/* Remove interrupt vectors. */
 	reg.addr = trunc_page(EXC_RSVD);
@@ -1156,9 +1186,16 @@ boot(int howto)
 	uvm_shutdown();
 	splhigh();
 	cold = 1;
+#ifdef MPSTORAGE
+	if (howto & RB_DUMP)
+		dumpsys();
+#endif
 
 haltsys:
-	config_suspend_all(DVACT_POWERDOWN);
+#ifdef MPSTORAGE
+	if (!cpu_dump_parked())
+#endif
+		config_suspend_all(DVACT_POWERDOWN);
 
 	if ((howto & RB_HALT) != 0) {
 		if ((howto & RB_POWERDOWN) != 0)
@@ -1178,3 +1215,31 @@ doreset:
 		continue;
 	/* NOTREACHED */
 }
+
+#ifdef MPSTORAGE
+void
+dumpconf(void)
+{
+	diskdump_conf(dumpsegs, ndumpsegs);
+}
+
+static void
+dumpsys(void)
+{
+	extern struct pte *pmap_ptable;
+	extern uint64_t pmap_ptab_mask;
+	cpu_kcore_hdr_t hdr;
+	int error;
+
+	hdr.version = POWERPC64_KCORE_VERSION;
+	hdr.kernel_start = (paddr_t)_start;
+	hdr.kernel_end = (paddr_t)_end;
+	hdr.htab = (paddr_t)pmap_ptable;
+	hdr.htab_mask = pmap_ptab_mask;
+	hdr.nmemsegs = ndumpsegs;
+
+	error = diskdump_write(&hdr, sizeof(hdr), dumpsegs, ndumpsegs);
+	if (error != 0)
+		printf("dump failed: error %d\n", error);
+}
+#endif

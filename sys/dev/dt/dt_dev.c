@@ -502,14 +502,14 @@ dt_ioctl_get_stats(struct dt_softc *sc, struct dtioc_stat *dtst)
 	uint64_t readevt, dropevt, skiptick, recurevt;
 	int i;
 
-	readevt = dropevt = skiptick = 0;
+	readevt = dropevt = skiptick = recurevt = 0;
 	for (i = 0; i < ncpusfound; i++) {
 		dc = &sc->ds_cpu[i];
 
 		membar_consumer();
 		dropevt += dc->dc_dropevt;
-		skiptick = dc->dc_skiptick;
-		recurevt = dc->dc_recurevt;
+		skiptick += dc->dc_skiptick;
+		recurevt += dc->dc_recurevt;
 		readevt += dc->dc_readevt;
 	}
 

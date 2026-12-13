@@ -21,6 +21,7 @@
 #include <sys/evcount.h>
 #include <sys/malloc.h>
 #include <sys/queue.h>
+#include <sys/rwlock.h>
 
 #include <machine/bus.h>
 #include <machine/fdt.h>
@@ -73,6 +74,7 @@ struct intrhand {
 	int			ih_ipl;
 	int			ih_flags;
 	uint32_t		ih_girq;
+	uint32_t		ih_lirq;	/* [I] logical interrupt */
 	struct evcount		ih_count;
 	const char		*ih_name;
 
@@ -101,6 +103,7 @@ struct xive_softc {
 };
 
 struct xive_softc *xive_sc;
+static struct rwlock xive_irq_lock = RWLOCK_INITIALIZER("xiveirq");
 
 struct xive_dmamem {
 	bus_dmamap_t		xdm_map;
@@ -153,6 +156,11 @@ void	xive_hvi(struct trapframe *);
 void 	*xive_intr_establish(uint32_t, int, int, struct cpu_info *,
 	    int (*)(void *), void *, const char *);
 void	xive_intr_send_ipi(void *);
+#ifdef PPC_INTR_CHECKS
+static int xive_ipi_usable(void *);
+static int xive_irq_usable(uint32_t);
+#endif
+static int xive_intr_setlevel(void *, struct cpu_info *, int);
 void	xive_setipl(int);
 
 int
@@ -191,8 +199,11 @@ xive_attach(struct device *parent, struct device *self, void *aux)
 	    "ibm,xive-provision-page-size", 0);
 
 	error = opal_xive_reset(OPAL_XIVE_MODE_EXPL);
-	if (error != OPAL_SUCCESS)
+	if (error != OPAL_SUCCESS) {
 		printf(": can't enable exploitation mode\n");
+		bus_space_unmap(sc->sc_iot, sc->sc_ioh, faa->fa_reg[1].size);
+		return;
+	}
 
 	printf("\n");
 
@@ -227,7 +238,15 @@ xive_attach(struct device *parent, struct device *self, void *aux)
 
 	_hvi = xive_hvi;
 	_intr_establish = xive_intr_establish;
+	_intr_setlevel = xive_intr_setlevel;
 	_intr_send_ipi = xive_intr_send_ipi;
+#ifdef PPC_INTR_CHECKS
+#ifdef MULTIPROCESSOR
+	intr_ipi_prepare = NULL;
+#endif
+	intr_ipi_usable = xive_ipi_usable;
+	intr_irq_usable = xive_irq_usable;
+#endif
 	_setipl = xive_setipl;
 
 	/* Synchronize hardware state to software state. */
@@ -247,8 +266,29 @@ xive_activate(struct device *self, int act)
 	return 0;
 }
 
-void *
-xive_intr_establish(uint32_t girq, int type, int level, struct cpu_info *ci,
+#ifdef PPC_INTR_CHECKS
+static int
+xive_source_usable(uint64_t flags)
+{
+	return (flags & (OPAL_XIVE_IRQ_MASK_VIA_FW | OPAL_XIVE_IRQ_EOI_VIA_FW |
+	    OPAL_XIVE_IRQ_SHIFT_BUG)) == 0;
+}
+
+static int
+xive_irq_usable(uint32_t girq)
+{
+	uint64_t flags, eoi, trig;
+	uint32_t shift;
+
+	return _intr_establish == xive_intr_establish &&
+	    opal_xive_get_irq_info(girq, opal_phys(&flags), opal_phys(&eoi),
+	    opal_phys(&trig), opal_phys(&shift), NULL) == OPAL_SUCCESS &&
+	    xive_source_usable(flags);
+}
+#endif
+
+static void *
+xive_intr_add(uint32_t girq, int type, int level, struct cpu_info *ci,
     int (*func)(void *), void *arg, const char *name)
 {
 	struct xive_softc *sc = xive_sc;
@@ -265,7 +305,7 @@ xive_intr_establish(uint32_t girq, int type, int level, struct cpu_info *ci,
 	/* Allocate a logical IRQ. */
 	if (sc->sc_lirq >= XIVE_NUM_IRQS)
 		return NULL;
-	lirq = sc->sc_lirq++;
+	lirq = sc->sc_lirq;
 
 	error = opal_xive_get_irq_info(girq, opal_phys(&flags),
 	    opal_phys(&eoi_page), opal_phys(&trig_page),
@@ -284,7 +324,7 @@ xive_intr_establish(uint32_t girq, int type, int level, struct cpu_info *ci,
 	else if (trig_page == 0)
 		trig = 0;
 	else if (bus_space_map(sc->sc_iot, trig_page, page_size, 0, &trig)) {
-		bus_space_unmap(sc->sc_iot, trig, page_size);
+		bus_space_unmap(sc->sc_iot, eoi, page_size);
 		return NULL;
 	}
 
@@ -297,17 +337,19 @@ xive_intr_establish(uint32_t girq, int type, int level, struct cpu_info *ci,
 		return NULL;
 	}
 
-	ih = malloc(sizeof(*ih), M_DEVBUF, M_WAITOK);
+	ih = malloc(sizeof(*ih), M_DEVBUF, M_WAITOK | M_ZERO);
 	ih->ih_func = func;
 	ih->ih_arg = arg;
 	ih->ih_ipl = level & IPL_IRQMASK;
 	ih->ih_flags = level & IPL_FLAGMASK;
 	ih->ih_girq = girq;
+	ih->ih_lirq = lirq;
 	ih->ih_name = name;
 	ih->ih_esb_eoi = eoi;
 	ih->ih_esb_trig = trig;
 	ih->ih_xive_flags = flags;
 	sc->sc_handler[lirq] = ih;
+	sc->sc_lirq++;
 
 	if (name != NULL)
 		evcount_attach(&ih->ih_count, name, &ih->ih_girq);
@@ -316,6 +358,29 @@ xive_intr_establish(uint32_t girq, int type, int level, struct cpu_info *ci,
 
 	return ih;
 }
+
+void *
+xive_intr_establish(uint32_t girq, int type, int level, struct cpu_info *ci,
+    int (*func)(void *), void *arg, const char *name)
+{
+	void *ih;
+
+	rw_enter_write(&xive_irq_lock);
+	ih = xive_intr_add(girq, type, level, ci, func, arg, name);
+	rw_exit_write(&xive_irq_lock);
+	return ih;
+}
+
+#ifdef PPC_INTR_CHECKS
+static int
+xive_ipi_usable(void *cookie)
+{
+	struct intrhand *ih = cookie;
+
+	return _intr_send_ipi == xive_intr_send_ipi && ih != NULL &&
+	    ih->ih_esb_trig != 0 && xive_source_usable(ih->ih_xive_flags);
+}
+#endif
 
 void
 xive_intr_send_ipi(void *cookie)
@@ -346,6 +411,21 @@ xive_eoi(struct xive_softc *sc, struct intrhand *ih)
 			bus_space_write_8(sc->sc_iot, ih->ih_esb_trig,
 			    XIVE_ESB_STORE_TRIGGER, 0);
 	}
+}
+
+static int
+xive_intr_setlevel(void *cookie, struct cpu_info *ci, int level)
+{
+	struct intrhand *ih = cookie;
+	int ipl = level & IPL_IRQMASK;
+
+	if (opal_xive_set_irq_config(ih->ih_girq, ci->ci_pir,
+	    xive_prio(ipl), ih->ih_lirq) != OPAL_SUCCESS)
+		return EIO;
+
+	ih->ih_ipl = ipl;
+	ih->ih_flags = level & IPL_FLAGMASK;
+	return 0;
 }
 
 void

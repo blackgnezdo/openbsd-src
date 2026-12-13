@@ -76,7 +76,7 @@
 
 #include <sys/syscallargs.h>
 
-#include <uvm/uvm_extern.h>
+#include <uvm/uvm.h>
 
 #include <net/if.h>
 #include <net/rtable.h>
@@ -161,6 +161,8 @@ int
 main(void *framep)
 {
 	struct proc *p;
+	struct mount *rootmp;
+	struct vnode *rootvp;
 	struct process *pr;
 	struct pdevinit *pdev;
 	extern struct pdevinit pdevinit[];
@@ -333,6 +335,7 @@ main(void *framep)
 
 	/* Configure the devices */
 	cpu_configure();
+	uvm_pageq_bootstrap();
 
 	/* Configure virtual memory system, set vm rlimits. */
 	uvm_init_limits(&limit0);
@@ -460,14 +463,21 @@ main(void *framep)
 	if (mountroot == NULL || ((*mountroot)() != 0))
 		panic("cannot mount root");
 
-	TAILQ_FIRST(&mountlist)->mnt_flag |= MNT_ROOTFS;
+	rootmp = vfs_mount_next(NULL, 0);
+	KASSERT(rootmp != NULL);
+	atomic_setbits_int(&rootmp->mnt_flag, MNT_ROOTFS);
 
+	if (vfs_busy(rootmp, VB_READ | VB_WAIT))
+		panic("cannot busy root mount");
 	/* Get the vnode for '/'.  Set p->p_fd->fd_cdir to reference it. */
-	if (VFS_ROOT(TAILQ_FIRST(&mountlist), &rootvnode))
+	if (VFS_ROOT(rootmp, &rootvp))
 		panic("cannot find root vnode");
+	SMR_PTR_SET_LOCKED(&rootvnode, rootvp);
+	vfs_mount_rele(rootmp);
 	p->p_fd->fd_cdir = rootvnode;
 	vref(p->p_fd->fd_cdir);
 	VOP_UNLOCK(rootvnode);
+	vfs_unbusy(rootmp);
 	p->p_fd->fd_rdir = NULL;
 
 	/*

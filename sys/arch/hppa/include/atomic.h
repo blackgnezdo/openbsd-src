@@ -254,7 +254,8 @@ atomic_clearbits_long(volatile unsigned long *uip, unsigned long v)
 static inline void
 __insn_barrier(void)
 {
-	__asm volatile("" : : : "memory");
+	/* Give GCC an instruction to nullify for conditional barriers. */
+	__asm volatile("nop" : : : "memory");
 }
 
 #define membar_enter()		__insn_barrier()

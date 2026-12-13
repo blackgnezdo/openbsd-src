@@ -42,8 +42,6 @@
 #define VIRTIO_ASSERT(x)
 #endif
 
-void		 virtio_init_vq(struct virtio_softc *,
-				struct virtqueue *);
 void		 vq_free_entry(struct virtqueue *, struct vq_entry *);
 struct vq_entry	*vq_alloc_entry(struct virtqueue *);
 
@@ -150,10 +148,52 @@ virtio_log_features(uint64_t host, uint64_t neg,
 void
 virtio_reset(struct virtio_softc *sc)
 {
+	(void)virtio_reset_wait(sc, -1);
+}
+
+/* Wait for the device to stop DMA before changing any of its rings. */
+int
+virtio_reset_wait(struct virtio_softc *sc, int msec)
+{
 	virtio_device_reset(sc);
+	while (virtio_get_status(sc) != 0) {
+		if (msec == 0)
+			return ETIMEDOUT;
+		if (msec < 0)
+			CPU_BUSY_CYCLE();
+		else {
+			delay(1000);
+			msec--;
+		}
+	}
+	virtio_reset_ack(sc);
+	return 0;
+}
+
+/* The transport has acknowledged the reset. */
+void
+virtio_reset_ack(struct virtio_softc *sc)
+{
 	sc->sc_active_features = 0;
 	virtio_set_status(sc, VIRTIO_CONFIG_DEVICE_STATUS_ACK);
 	virtio_set_status(sc, VIRTIO_CONFIG_DEVICE_STATUS_DRIVER);
+}
+
+int
+virtio_attach_prepare(struct virtio_softc *sc, struct virtio_attach_args *va,
+    int mpsafe)
+{
+	int ret;
+
+	if (sc->sc_intr_ready)
+		return 0;
+	sc->sc_intr_mpsafe = mpsafe;
+	ret = sc->sc_ops->attach_finish(sc, va);
+	if (ret == 0)
+		sc->sc_intr_ready = 1;
+	else
+		sc->sc_intr_mpsafe = 0;
+	return ret;
 }
 
 int
@@ -161,7 +201,7 @@ virtio_attach_finish(struct virtio_softc *sc, struct virtio_attach_args *va)
 {
 	int i, ret;
 
-	ret = sc->sc_ops->attach_finish(sc, va);
+	ret = virtio_attach_prepare(sc, va, 0);
 	if (ret != 0)
 		return ret;
 
@@ -288,17 +328,22 @@ virtio_check_vqs(struct virtio_softc *sc)
 int
 virtio_check_vq(struct virtio_softc *sc, struct virtqueue *vq)
 {
+	if (vq->vq_intr != NULL)
+		return vq->vq_intr(vq);
+	if (virtio_vq_pending(sc, vq) && vq->vq_done != NULL)
+		return vq->vq_done(vq);
+	return 0;
+}
+
+int
+virtio_vq_pending(struct virtio_softc *sc, struct virtqueue *vq)
+{
 	if (vq->vq_queued) {
 		vq->vq_queued = 0;
 		vq_sync_aring(sc, vq, BUS_DMASYNC_POSTWRITE);
 	}
 	vq_sync_uring(sc, vq, BUS_DMASYNC_POSTREAD);
-	if (vq->vq_used_idx != vq->vq_used->idx) {
-		if (vq->vq_done)
-			return (vq->vq_done)(vq);
-	}
-
-	return 0;
+	return vq->vq_used_idx != vq->vq_used->idx;
 }
 
 /*
@@ -499,15 +544,20 @@ virtio_free_vq(struct virtio_softc *sc, struct virtqueue *vq)
 
 	/* tell device that there's no virtqueue any longer */
 	virtio_setup_queue(sc, vq, 0);
+	virtio_free_vq_mem(sc, vq);
+	return 0;
+}
 
+/* The device must have no access to this ring. */
+void
+virtio_free_vq_mem(struct virtio_softc *sc, struct virtqueue *vq)
+{
 	free(vq->vq_entries, M_DEVBUF, 0);
 	bus_dmamap_unload(sc->sc_dmat, vq->vq_dmamap);
 	bus_dmamap_destroy(sc->sc_dmat, vq->vq_dmamap);
 	bus_dmamem_unmap(sc->sc_dmat, vq->vq_vaddr, vq->vq_bytesize);
 	bus_dmamem_free(sc->sc_dmat, &vq->vq_segs[0], 1);
 	memset(vq, 0, sizeof(*vq));
-
-	return 0;
 }
 
 /*

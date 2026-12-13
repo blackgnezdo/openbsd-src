@@ -86,7 +86,7 @@ fuse_session_loop(struct fuse_session *se)
 	struct fuse_chan *ch;
 	char *buf;
 	size_t bufsize;
-	int err;
+	int err = 0, len;
 
 	if (se == NULL)
 		return (-1);
@@ -115,11 +115,12 @@ fuse_session_loop(struct fuse_session *se)
 	}
 
 	while (!fuse_session_exited(se)) {
-		err = fuse_chan_recv(&ch, buf, bufsize);
-		if (err == -EINTR || err == -ENODEV) {
+		len = fuse_chan_recv(&ch, buf, bufsize);
+		if (len == -EINTR || len == -ENODEV) {
 			fuse_session_exit(se);
 			continue;
-		} else if (err <= 0) {
+		} else if (len <= 0) {
+			err = len;
 			DPERROR(__func__);
 			break;
 		}

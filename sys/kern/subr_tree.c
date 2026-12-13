@@ -437,6 +437,33 @@ _rb_insert(const struct rb_type *t, struct rb_tree *rbt, void *elm)
 	return (NULL);
 }
 
+/*
+ * Insert immediately after prev, which must belong to this tree. The caller
+ * must exclude tree changes and prove that elm's key lies strictly between
+ * prev's key and its successor's key, if any. There is no duplicate lookup.
+ */
+void
+_rb_insert_after(const struct rb_type *t, struct rb_tree *rbt, void *prev,
+    void *elm)
+{
+	struct rb_entry *rbe = rb_n2e(t, elm);
+	struct rb_entry *parent = rb_n2e(t, prev);
+	struct rb_entry *tmp = RBE_RIGHT(parent);
+
+	if (tmp != NULL) {
+		parent = tmp;
+		while ((tmp = RBE_LEFT(parent)) != NULL)
+			parent = tmp;
+		rbe_set(rbe, parent);
+		RBE_LEFT(parent) = rbe;
+	} else {
+		rbe_set(rbe, parent);
+		RBE_RIGHT(parent) = rbe;
+	}
+	rbe_if_augment(t, parent);
+	rbe_insert_color(t, rbt, rbe);
+}
+
 /* Finds the node with the same key as elm */
 void *
 _rb_find(const struct rb_type *t, struct rb_tree *rbt, const void *key)

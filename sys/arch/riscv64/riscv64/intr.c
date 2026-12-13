@@ -17,9 +17,11 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/atomic.h>
 #include <sys/malloc.h>
+#include <sys/proc.h>
 
 #include <uvm/uvm_extern.h>
 
@@ -74,6 +76,31 @@ riscv_cpu_intr(void *frame)
 	ci->ci_idepth--;
 }
 
+#ifdef MULTIPROCESSOR
+/* Run a non-sleeping register or handler-list update on its hart. */
+struct cpu_info *
+riscv_intr_peg(struct cpu_info *ci)
+{
+	struct cpu_info *old = curcpu();
+
+	if (ci != old) {
+		if (!ISSET(curproc->p_flag, P_CPUPEG))
+			old = NULL;
+		sched_peg_curproc(ci);
+	}
+	return old;
+}
+
+void
+riscv_intr_unpeg(struct cpu_info *old)
+{
+	if (old == NULL)
+		sched_unpeg_curproc();
+	else if (old != curcpu())
+		sched_peg_curproc(old);
+}
+#endif
+
 /*
  * Find the interrupt parent by walking up the tree.
  */
@@ -115,7 +142,9 @@ riscv_intr_map_msi(int node, uint64_t *data)
 	}
 
 	map = malloc(len, M_TEMP, M_WAITOK);
-	OF_getpropintarray(node, "msi-map", map, len);
+	if (len % sizeof(*map) != 0 ||
+	    OF_getpropintarray(node, "msi-map", map, len) != len)
+		goto out;
 
 	mask = OF_getpropint(node, "msi-map-mask", 0xffff);
 	rid = *data & mask;
@@ -134,17 +163,17 @@ riscv_intr_map_msi(int node, uint64_t *data)
 		 * case.
 		 */
 		mcells = OF_getpropint(node, "#msi-cells", 1);
-		if (ncells < mcells + 3)
+		if (mcells < 0 || mcells > 2 || ncells < mcells + 3)
 			goto out;
 
 		rid_base = cell[0];
 		length = cell[2 + mcells];
-		msi_base = cell[2];
+		msi_base = mcells ? cell[2] : 0;
 		for (i = 1; i < mcells; i++) {
 			msi_base <<= 32;
 			msi_base |= cell[2 + i];
 		}
-		if (rid >= rid_base && rid < rid_base + length) {
+		if (rid >= rid_base && rid - rid_base < (uint32_t)length) {
 			*data = msi_base + (rid - rid_base);
 			phandle = cell[1];
 			break;
@@ -171,8 +200,6 @@ out:
  * Later, when the real interrupt controller registers itself, we
  * establish those interrupt handlers based on that information.
  */
-
-#define MAX_INTERRUPT_CELLS	4
 
 struct intr_prereg {
 	LIST_ENTRY(intr_prereg) ip_list;
@@ -406,16 +433,14 @@ riscv_intr_establish_fdt_idx_cpu(int node, int idx, int level,
 	return ih;
 }
 
-void *
-riscv_intr_establish_fdt_imap_cpu(int node, int *reg, int nreg, int level,
-    struct cpu_info *ci, int (*func)(void *), void *cookie, char *name)
+struct interrupt_controller *
+riscv_intr_find_imap(int node, int *reg, int nreg, int *spec)
 {
 	struct interrupt_controller *ic;
-	struct machine_intr_handle *ih;
 	uint32_t *cell;
 	uint32_t map_mask[4], *map;
 	int len, acells, ncells;
-	void *val = NULL;
+	struct interrupt_controller *found = NULL;
 
 	if (nreg != sizeof(map_mask))
 		return NULL;
@@ -425,11 +450,12 @@ riscv_intr_establish_fdt_imap_cpu(int node, int *reg, int nreg, int level,
 		return NULL;
 
 	len = OF_getproplen(node, "interrupt-map");
-	if (len <= 0)
+	if (len <= 0 || len % sizeof(*map) != 0)
 		return NULL;
 
 	map = malloc(len, M_DEVBUF, M_WAITOK);
-	OF_getpropintarray(node, "interrupt-map", map, len);
+	if (OF_getpropintarray(node, "interrupt-map", map, len) != len)
+		goto out;
 
 	cell = map;
 	ncells = len / sizeof(uint32_t);
@@ -443,14 +469,18 @@ riscv_intr_establish_fdt_imap_cpu(int node, int *reg, int nreg, int level,
 			break;
 
 		acells = OF_getpropint(ic->ic_node, "#address-cells", 0);
-		if (ncells >= (5 + acells + ic->ic_cells) &&
-		    (reg[0] & map_mask[0]) == cell[0] &&
+		if (acells < 0 || acells > ncells - 5 ||
+		    ic->ic_cells > ncells - 5 - acells ||
+		    ic->ic_cells > MAX_INTERRUPT_CELLS)
+			break;
+		if ((reg[0] & map_mask[0]) == cell[0] &&
 		    (reg[1] & map_mask[1]) == cell[1] &&
 		    (reg[2] & map_mask[2]) == cell[2] &&
 		    (reg[3] & map_mask[3]) == cell[3] &&
 		    ic->ic_establish) {
-			val = ic->ic_establish(ic->ic_cookie, &cell[5 + acells],
-			    level, ci, func, cookie, name);
+			memcpy(spec, &cell[5 + acells],
+			    ic->ic_cells * sizeof(*spec));
+			found = ic;
 			break;
 		}
 
@@ -458,18 +488,54 @@ riscv_intr_establish_fdt_imap_cpu(int node, int *reg, int nreg, int level,
 		ncells -= (5 + acells + ic->ic_cells);
 	}
 
-	if (val == NULL) {
-		free(map, M_DEVBUF, len);
+out:
+	free(map, M_DEVBUF, len);
+	return found;
+}
+
+void *
+riscv_intr_establish_fdt_imap_cpu(int node, int *reg, int nreg, int level,
+    struct cpu_info *ci, int (*func)(void *), void *cookie, char *name)
+{
+	struct interrupt_controller *ic;
+	struct machine_intr_handle *ih;
+	int spec[MAX_INTERRUPT_CELLS];
+	void *val;
+
+	ic = riscv_intr_find_imap(node, reg, nreg, spec);
+	if (ic == NULL)
 		return NULL;
-	}
+	val = ic->ic_establish(ic->ic_cookie, spec, level, ci, func,
+	    cookie, name);
+	if (val == NULL)
+		return NULL;
 
 	ih = malloc(sizeof(*ih), M_DEVBUF, M_WAITOK);
 	ih->ih_ic = ic;
 	ih->ih_ih = val;
-
-	free(map, M_DEVBUF, len);
 	return ih;
 }
+
+#ifdef MPSTORAGE_IO
+int
+riscv_intr_msi_mpsafe(int node, uint64_t data, uint64_t limit)
+{
+	struct interrupt_controller *ic;
+	uint32_t phandle;
+
+	phandle = riscv_intr_map_msi(node, &data);
+	if (phandle == 0)
+		return 0;
+
+	LIST_FOREACH(ic, &interrupt_controllers, ic_list) {
+		if (ic->ic_phandle == phandle)
+			return ic->ic_barrier && ic->ic_disestablish &&
+			    ic->ic_establish_msi &&
+			    ic->ic_msi_addr != 0 && ic->ic_msi_addr <= limit;
+	}
+	return 0;
+}
+#endif
 
 void *
 riscv_intr_establish_fdt_msi_cpu(int node, uint64_t *addr, uint64_t *data,
@@ -751,17 +817,58 @@ intr_send_ipi(struct cpu_info *ci, int reason)
 	sbi_send_ipi(&hart_mask);
 }
 
+#ifdef __HAVE_CPU_DUMP_PARK
+int
+cpu_dump_park_ipi(void)
+{
+	struct cpu_info *ci;
+	CPU_INFO_ITERATOR cii;
+	unsigned long mask = 0;
+	struct sbi_ret ret;
+
+	if (sbi_spec_version && sbi_probe_extension(SBI_EXT_ID_IPI) > 0) {
+		CPU_INFO_FOREACH(cii, ci) {
+			if (ci == curcpu() || !CPU_IS_RUNNING(ci))
+				continue;
+			ret = SBI_CALL2(SBI_EXT_ID_IPI, SBI_IPI_SEND_IPI,
+			    1UL, ci->ci_hartid);
+			if (ret.error != SBI_SUCCESS)
+				return EIO;
+		}
+		return 0;
+	}
+
+	CPU_INFO_FOREACH(cii, ci) {
+		if (ci == curcpu() || !CPU_IS_RUNNING(ci))
+			continue;
+		mask |= 1UL << ci->ci_hartid;
+	}
+	if (mask != 0)
+		sbi_send_ipi(&mask);
+	return 0;
+}
+#endif
+
 int
 ipi_intr(void *frame)
 {
 	struct cpu_info *ci = curcpu();
+#ifdef DDB
 	int pending;
+#endif
 
+#ifdef __HAVE_CPU_DUMP_PARK
+	cpu_dump_park_check();
+#endif
 	csr_clear(sip, SIP_SSIP);
+#ifdef DDB
 	pending = atomic_swap_uint(&ci->ci_ipi_reason, IPI_NOP);
 
 	if (pending & IPI_DDB)
 		db_enter();
+#else
+	(void)atomic_swap_uint(&ci->ci_ipi_reason, IPI_NOP);
+#endif
 
 	return 1;
 }

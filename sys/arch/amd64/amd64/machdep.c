@@ -74,6 +74,7 @@
 #include <sys/exec.h>
 #include <sys/buf.h>
 #include <sys/reboot.h>
+#include <sys/mpstorage.h>
 #include <sys/conf.h>
 #include <sys/msgbuf.h>
 #include <sys/mount.h>
@@ -955,10 +956,18 @@ boot(int howto)
 		dumpsys();
 
 haltsys:
+#ifdef MPSTORAGE
+	/* A dump may have stopped a CPU in a device driver. */
+	if (cpu_dump_parked())
+		goto halted;
+#endif
 	config_suspend_all(DVACT_POWERDOWN);
 
 #ifdef MULTIPROCESSOR
 	x86_broadcast_ipi(X86_IPI_HALT);
+#endif
+#ifdef MPSTORAGE
+halted:
 #endif
 
 	if ((howto & RB_HALT) != 0) {

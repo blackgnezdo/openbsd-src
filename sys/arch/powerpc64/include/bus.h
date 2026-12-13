@@ -25,6 +25,7 @@
 
 #ifndef _MACHINE_BUS_H_
 #define _MACHINE_BUS_H_
+#include <sys/mpstorage.h>
 
 #define CAT(a,b)	a##b
 #define CAT3(a,b,c)	a##b##c
@@ -329,6 +330,9 @@ bus_space_barrier(bus_space_tag_t t, bus_space_handle_t h, bus_size_t offset,
 #define	BUS_DMA_STREAMING	0x0400	/* hint: sequential, unidirectional */
 #define	BUS_DMA_ZERO		0x0800	/* zero memory in dmamem_alloc */
 #define	BUS_DMA_NOCACHE		0x1000
+#ifdef MPSTORAGE_IO
+#define BUS_DMA_MPSAFE		0x4000	/* load a wired kernel buffer */
+#endif
 #define	BUS_DMA_64BIT		0x2000	/* device handles 64bit dva */
 
 /* Forwards needed by prototypes below. */
@@ -406,7 +410,14 @@ struct machine_bus_dma_tag {
 	 * internal memory address translation information.
 	 */
 	bus_addr_t _dma_mask;
+#ifdef MPSTORAGE_IO
+	int	(*_dmamap_mp)(bus_dma_tag_t);	/* [I] fixed DMA window */
+#endif
 };
+
+#ifdef MPSTORAGE_IO
+#define __HAVE_BUS_DMATAG_MPSAFE
+#endif
 
 #define	bus_dmamap_create(t, s, n, m, b, f, p)			\
 	(*(t)->_dmamap_create)((t), (s), (n), (m), (b), (f), (p))
@@ -471,6 +482,9 @@ struct machine_bus_dmamap {
 	/*
 	 * PRIVATE MEMBERS: not for use by machine-independent code.
 	 */
+#ifdef MPSTORAGE_IO
+	bus_dma_tag_t	_dm_tag;	/* [I] creating tag */
+#endif
 	bus_size_t	_dm_size;	/* largest DMA transfer mappable */
 	int		_dm_segcnt;	/* number of segs this map can map */
 	bus_size_t	_dm_maxsegsz;	/* largest possible segment */

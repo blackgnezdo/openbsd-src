@@ -129,7 +129,8 @@ dev_t	bootdev;
 int	physmem, resvmem, resvphysmem, esym;
 
 #ifdef MULTIPROCESSOR
-__cpu_simple_lock_t atomic_lock = __SIMPLELOCK_UNLOCKED;
+__cpu_simple_lock_t atomic_lock __attribute__((__aligned__(16))) =
+    __SIMPLELOCK_UNLOCKED;
 #endif
 
 /*

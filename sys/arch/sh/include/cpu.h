@@ -73,6 +73,7 @@ struct cpu_info {
 
 	int	ci_want_resched;
 	int	ci_idepth;
+	int	ci_inatomic;	/* [o] current CPU, nonfaulting user copy */
 
 	struct clockqueue ci_queue;
 

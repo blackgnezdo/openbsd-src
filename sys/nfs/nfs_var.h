@@ -37,6 +37,14 @@
 #define _NFS_NFS_VAR_H_
 
 #ifdef _KERNEL
+#include <sys/percpu.h>
+
+/* Each word in the public structure names one per-CPU counter. */
+extern struct cpumem *nfs_counters;
+#define NFS_NCOUNTERS	(sizeof(struct nfsstats) / sizeof(uint64_t))
+#define NFSSTAT_INC(field) \
+	counters_inc(nfs_counters, offsetof(struct nfsstats, field) / \
+	    sizeof(uint64_t))
 
 struct nfsnode;
 struct sillyrename;
@@ -47,6 +55,12 @@ struct nfsm_info;
 /* nfs_bio.c */
 int nfs_bioread(struct vnode *, struct uio *, int, struct ucred *);
 int nfs_write(void *);
+#ifdef UPC
+int nfs_write_pages(void *);
+int nfs_unstable_init(struct nfsmount *);
+void nfs_unstable_destroy(struct nfsmount *);
+int nfs_invalidate_pages(struct vnode *, int, struct ucred *, struct proc *);
+#endif
 int nfs_vinvalbuf(struct vnode *, int, struct ucred *, struct proc *);
 int nfs_asyncio(struct buf *, int readahead);
 int nfs_doio(struct buf *, struct proc *);
@@ -116,22 +130,30 @@ int nfsrv_null(struct nfsrv_descript *, struct nfssvc_sock *,
 int nfsrv_noop(struct nfsrv_descript *, struct nfssvc_sock *,
 		    struct proc *, struct mbuf **);
 
+#if defined(UPC) && defined(NFSCLIENT)
+time_t nfs_attrcache_expire(struct nfsnode *);
+void nfs_attrcache_setexpiry(struct vnode *);
+void nfs_attrcache_update_mount(struct nfsmount *, int);
+#endif
+
 /* nfs_socket.c */
+int nfs_shutdown_iostate(struct nfsmount *);
 int nfs_connect(struct nfsmount *, struct nfsreq *);
 void nfs_disconnect(struct nfsmount *);
 int nfs_send(struct socket *, struct mbuf *, struct mbuf *,
 		  struct nfsreq *);
 int nfs_request(struct vnode *, int, struct nfsm_info *);
+#if defined(UPC) && defined(NFSCLIENT)
+int nfs_request_nopurge(struct vnode *, int, struct nfsm_info *);
+#endif
 int nfs_rephead(int, struct nfsrv_descript *, struct nfssvc_sock *, int,
 		struct mbuf **, struct mbuf **);
 void nfs_timer(void *);
 int nfs_sigintr(struct nfsmount *, struct nfsreq *, struct proc *);
 int nfs_sndlock(int *, struct nfsreq *);
 void nfs_sndunlock(int *);
-void nfsrv_rcv(struct socket *, caddr_t, int);
-int nfsrv_dorec(struct nfssvc_sock *, struct nfsd *,
-		     struct nfsrv_descript **);
-void nfsrv_wakenfsd(struct nfssvc_sock *);
+int nfsrv_receive(struct nfssvc_sock *, struct mbuf **);
+int nfsrv_dorec(struct mbuf *, struct nfsrv_descript **);
 
 /* nfs_srvcache.c */
 void nfsrv_initcache(void );
@@ -141,9 +163,8 @@ void nfsrv_updatecache(struct nfsrv_descript *, int, struct mbuf *);
 void nfsrv_cleancache(void);
 
 /* nfs_srvsubs.c */
-int nfs_namei(struct nameidata *, fhandle_t *, int, struct nfssvc_sock *,
-		   struct mbuf *, struct mbuf **, caddr_t *, struct vnode **,
-		   struct proc *);
+int nfs_namei(struct nfsrv_descript *, struct nameidata *, fhandle_t *, int,
+    struct nfssvc_sock *, struct vnode **, struct proc *);
 void nfsm_adj(struct mbuf *, int, int);
 void nfsm_srvwcc(struct nfsrv_descript *, int, struct vattr *, int,
 		      struct vattr *, struct mbuf **);
@@ -151,8 +172,8 @@ void nfsm_srvpostop_attr(struct nfsrv_descript *, int, struct vattr *,
 			     struct mbuf **);
 void nfsm_srvfattr(struct nfsrv_descript *, struct vattr *,
 			struct nfs_fattr *);
-int nfsrv_fhtovp(fhandle_t *, int, struct vnode **, struct ucred *,
-		      struct nfssvc_sock *, struct mbuf *, int *);
+int nfsrv_fhtovp(struct nfsrv_descript *, fhandle_t *, int, struct vnode **,
+    struct nfssvc_sock *, int *);
 int netaddr_match(int, union nethostaddr *, struct mbuf *);
 int nfsm_srvsattr(struct nfsrv_descript *, struct vattr *);
 
@@ -169,6 +190,7 @@ int nfs_vfs_init(struct vfsconf *);
 int nfs_attrtimeo(struct nfsnode *);
 int nfs_loadattrcache(struct vnode **, struct mbuf **, caddr_t *,
 			   struct vattr *);
+int nfs_cacheattr(struct vnode **, const struct nfs_fattr *, struct vattr *);
 int nfs_getattrcache(struct vnode *, struct vattr *);
 void nfsm_v3attrbuild(struct mbuf **, struct vattr *, int);
 int nfsm_disct(struct mbuf **, caddr_t *, int, int, caddr_t *);

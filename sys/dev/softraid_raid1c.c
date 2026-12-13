@@ -71,8 +71,9 @@ extern void	sr_raid1_set_chunk_state(struct sr_discipline *, int, int);
 extern void	sr_raid1_set_vol_state(struct sr_discipline *);
 
 /* CRYPTO raid functions */
-extern struct sr_crypto_wu *sr_crypto_prepare(struct sr_workunit *,
-		    struct sr_crypto *, int);
+extern int	sr_crypto_rw_internal(struct sr_workunit *,
+		    struct sr_crypto *,
+		    int (*)(struct sr_workunit *, struct sr_crypto_wu *));
 extern int	sr_crypto_meta_create(struct sr_discipline *,
 		    struct sr_crypto *, struct bioc_createraid *);
 extern int	sr_crypto_set_key(struct sr_discipline *,
@@ -221,7 +222,6 @@ sr_raid1c_dev_rw(struct sr_workunit *wu, struct sr_crypto_wu *crwu)
 	struct sr_raid1c	*mdd_raid1c = &sd->mds.mdd_raid1c;
 	struct sr_ccb		*ccb;
 	struct uio		*uio;
-	struct sr_chunk		*scp;
 	int			ios, chunk, i, rt;
 	daddr_t			blkno;
 
@@ -237,10 +237,9 @@ sr_raid1c_dev_rw(struct sr_workunit *wu, struct sr_crypto_wu *crwu)
 			rt = 0;
 ragain:
 			/* interleave reads */
-			chunk = mdd_raid1c->sr1c_raid1.sr1_counter++ %
-			    sd->sd_meta->ssdi.ssd_chunk_no;
-			scp = sd->sd_vol.sv_chunks[chunk];
-			switch (scp->src_meta.scm_status) {
+			chunk = sr_read_chunk(sd,
+			    &mdd_raid1c->sr1c_raid1.sr1_counter);
+			switch (sr_chunk_state(sd, chunk)) {
 			case BIOC_SDONLINE:
 			case BIOC_SDSCRUB:
 				break;
@@ -261,8 +260,7 @@ ragain:
 		} else {
 			/* writes go on all working disks */
 			chunk = i;
-			scp = sd->sd_vol.sv_chunks[chunk];
-			switch (scp->src_meta.scm_status) {
+			switch (sr_chunk_state(sd, chunk)) {
 			case BIOC_SDONLINE:
 				if (ISSET(wu->swu_flags, SR_WUF_REBUILD))
 					continue;
@@ -318,41 +316,17 @@ sr_raid1c_meta_opt_handler(struct sr_discipline *sd, struct sr_meta_opt_hdr *om)
 int
 sr_raid1c_rw(struct sr_workunit *wu)
 {
-	struct sr_crypto_wu	*crwu;
-	struct sr_raid1c	*mdd_raid1c;
-	daddr_t			blkno;
-	int			rv, err;
-	int			s;
+	struct sr_raid1c *mdd_raid1c = &wu->swu_dis->mds.mdd_raid1c;
+	daddr_t blkno;
 
 	DNPRINTF(SR_D_DIS, "%s: sr_raid1c_rw wu %p\n",
 	    DEVNAME(wu->swu_dis->sd_sc), wu);
 
 	if (sr_validate_io(wu, &blkno, "sr_raid1c_rw"))
 		return (1);
-	
-	if (ISSET(wu->swu_xs->flags, SCSI_DATA_OUT) &&
-	    !ISSET(wu->swu_flags, SR_WUF_REBUILD)) {
-		mdd_raid1c = &wu->swu_dis->mds.mdd_raid1c;
-		crwu = sr_crypto_prepare(wu, &mdd_raid1c->sr1c_crypto, 1);
-		rv = crypto_invoke(crwu->cr_crp);
 
-		DNPRINTF(SR_D_INTR, "%s: sr_raid1c_rw: wu %p xs: %p\n",
-		    DEVNAME(wu->swu_dis->sd_sc), wu, wu->swu_xs);
-
-		if (rv) {
-			/* fail io */
-			wu->swu_xs->error = XS_DRIVER_STUFFUP;
-			s = splbio();
-			sr_scsi_done(wu->swu_dis, wu->swu_xs);
-			splx(s);
-		}
-
-		if ((err = sr_raid1c_dev_rw(wu, crwu)) != 0)
-			return (err);
-	} else
-		rv = sr_raid1c_dev_rw(wu, NULL);
-
-	return (rv);
+	return (sr_crypto_rw_internal(wu, &mdd_raid1c->sr1c_crypto,
+	    sr_raid1c_dev_rw));
 }
 
 void

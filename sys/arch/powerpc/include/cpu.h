@@ -61,6 +61,7 @@ struct cpu_info {
 #define	CI_FLAGS_SLEEPING		2
 
 	int ci_idepth;
+	int ci_inatomic;	/* [o] current CPU, nonfaulting user copy */
 	char *ci_intstk;
 #define CPUSAVE_LEN	8
 	register_t ci_tempsave[CPUSAVE_LEN];

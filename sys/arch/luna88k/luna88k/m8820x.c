@@ -124,6 +124,7 @@ void
 m8820x_setup_board_config()
 {
 	struct m8820x_cmmu *cmmup;
+	u_int i;
 #ifdef M8820X_DEBUG
 	int num;
 #endif
@@ -170,6 +171,12 @@ m8820x_setup_board_config()
 
 	*(u_int *)&max_cmmus = cmmup - m8820x_cmmu;
 	*(u_int *)&cmmu_shift = 1;	/* fixed 2:1 configuration */
+
+	/* Check all CMMU revisions before selecting the cache mode. */
+	for (i = 0; i < max_cmmus; i++) {
+		cmmup = (struct m8820x_cmmu *)&m8820x_cmmu[i];
+		cmmup->cmmu_idr = cmmup->cmmu_regs[CMMU_IDR];
+	}
 
 #ifdef M8820X_DEBUG
 	/*

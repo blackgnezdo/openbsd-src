@@ -45,15 +45,25 @@
 #include <sys/vnode.h>
 #include <sys/mount.h>
 #include <sys/ktrace.h>
+#include <sys/mutex.h>
+#include <sys/rwlock.h>
+#ifdef MULTIPROCESSOR
+#include <sys/mplock.h>
+#endif
 
 #include <ufs/ufs/quota.h>
 #include <ufs/ufs/inode.h>
 #include <ufs/ufs/ufsmount.h>
 #include <ufs/ufs/ufs_extern.h>
+#if defined(FFS) || defined(MFS)
+#include <ufs/ffs/ffs_cgcache.h>
+#endif
 
 #include <sys/queue.h>
 
 #include <crypto/siphash.h>
+
+#include <uvm/uvm_extern.h>
 
 /*
  * The following structure records disk usage for a user or group on a
@@ -61,9 +71,17 @@
  * filesystem for the current user or group. A cache is kept of recently
  * used entries.
  */
+/*
+ * Locks used to protect struct members in struct dquot:
+ *	m	dq_mtx
+ *	c	dqcache_mtx
+ */
 struct dquot {
 	LIST_ENTRY(dquot) dq_hash;	/* hash list */
 	TAILQ_ENTRY(dquot) dq_freelist;	/* free list */
+	struct mutex dq_mtx;		/* Record mutex */
+	u_long dq_vpid;			/* [c] backing vnode generation */
+	int dq_error;			/* [m] load result */
 	u_int16_t dq_flags;		/* flags, see below */
 	u_int16_t dq_type;		/* quota type of this dquot */
 	u_int32_t dq_cnt;		/* count of active references */
@@ -76,12 +94,14 @@ struct dquot {
 /*
  * Flag values.
  */
-#define	DQ_LOCK		0x01		/* this quota locked (no MODS) */
-#define	DQ_WANT		0x02		/* wakeup on unlock */
+#define	DQ_LOCK		0x01		/* initial record load pending */
+#define	DQ_INVALID	0x02		/* load failed (skip cached key) */
 #define	DQ_MOD		0x04		/* this quota modified since read */
 #define	DQ_FAKE		0x08		/* no limits here, just usage */
 #define	DQ_BLKS		0x10		/* has been warned about blk limit */
 #define	DQ_INODS	0x20		/* has been warned about inode limit */
+#define	DQ_SYNC		0x40		/* snapshot write in progress */
+#define	DQ_REVALIDATE	0x80		/* load crossed a policy change */
 
 /*
  * Shorthand notation.
@@ -102,33 +122,38 @@ struct dquot {
  */
 #define	NODQUOT		NULL
 
+static void dq_policy_advance(struct ufsmount *, int);
+
 void	dqref(struct dquot *);
 void	dqrele(struct vnode *, struct dquot *);
 int	dqsync(struct vnode *, struct dquot *);
+static void dqput(struct dquot *);
+static int dqfile_sync(struct vnode *);
+static int dqfile_retire(struct vnode *);
 
 #ifdef DIAGNOSTIC
 void	chkdquot(struct inode *);
 #endif
 
 int	getquota(struct mount *, u_long, int, caddr_t);
-int	quotaon(struct proc *, struct mount *, int, caddr_t);
+int	quotaon(struct proc *, struct mount *, int, struct vnode *);
 int	setquota(struct mount *, u_long, int, caddr_t);
 int	setuse(struct mount *, u_long, int, caddr_t);
 
-int	chkdqchg(struct inode *, long, struct ucred *, int);
-int	chkiqchg(struct inode *, long, struct ucred *, int);
 
 int dqget(struct vnode *, u_long, struct ufsmount *, int,
 	       struct dquot **);
 
 int     quotaon_vnode(struct vnode *, void *);
 int     quotaoff_vnode(struct vnode *, void *);
-int     qsync_vnode(struct vnode *, void *);
 
 /*
  * Quota name to error message mapping.
  */
 static char *quotatypes[] = INITQFNAMES;
+
+/* Protects hash entries, reference counts and the list of unused records. */
+static struct mutex dqcache_mtx = MUTEX_INITIALIZER(IPL_NONE);
 
 /*
  * Obtain a reference to a dquot.
@@ -136,7 +161,14 @@ static char *quotatypes[] = INITQFNAMES;
 void
 dqref(struct dquot *dq)
 {
+	/*
+	 * This caller already has a reference. Only a hash lookup may acquire
+	 * the first reference to an idle record.
+	 */
+	mtx_enter(&dqcache_mtx);
+	KASSERT(dq->dq_cnt > 0);
 	dq->dq_cnt++;
+	mtx_leave(&dqcache_mtx);
 }
 
 /*
@@ -150,279 +182,439 @@ dqref(struct dquot *dq)
 int
 getinoquota(struct inode *ip)
 {
-	struct ufsmount *ump;
+	struct ufsmount *ump = ip->i_ump;
 	struct vnode *vp = ITOV(ip);
-	int error;
+	struct dquot *dq;
+	u_long id;
+	int error, type;
+	int held;
 
-	ump = ip->i_ump;
 	/*
-	 * Set up the user quota based on file uid.
-	 * EINVAL means that quotas are not enabled.
+	 * A disabled policy needs no attachment or callback. Never wait here.
 	 */
-	if (ip->i_dquot[USRQUOTA] == NODQUOT &&
-	    (error =
-		dqget(vp, DIP(ip, uid), ump, USRQUOTA, &ip->i_dquot[USRQUOTA])) &&
-	    error != EINVAL)
-		return (error);
-	/*
-	 * Set up the group quota based on file gid.
-	 * EINVAL means that quotas are not enabled.
-	 */
-	if (ip->i_dquot[GRPQUOTA] == NODQUOT &&
-	    (error =
-		dqget(vp, DIP(ip, gid), ump, GRPQUOTA, &ip->i_dquot[GRPQUOTA])) &&
-	    error != EINVAL)
-		return (error);
-	return (0);
+	if (!rw_write_held(&ump->um_quotactllock) &&
+	    rw_enter(&ump->um_quotactllock,
+	    RW_READ | RW_NOSLEEP | RW_DUPOK) == 0) {
+		for (type = 0; type < MAXQUOTAS; type++) {
+			if (ump->um_quotas[type] != NULL)
+				break;
+		}
+		rw_exit_read(&ump->um_quotactllock);
+		if (type == MAXQUOTAS)
+			return 0;
+	}
+	held = vfs_kernel_enter();
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(VOP_ISLOCKED(vp) != 0);
+	for (type = 0; type < MAXQUOTAS; type++) {
+retry:
+		if (ip->i_dquot[type] != NODQUOT)
+			continue;
+		id = type == USRQUOTA ? DIP(ip, uid) : DIP(ip, gid);
+		error = dqget(vp, id, ump, type, &dq);
+		if (error != 0) {
+			if (error != EINVAL)
+				goto done;
+			continue;
+		}
+		/*
+		 * uid/gid normally cannot move under the caller's vnode lock.
+		 */
+		if (id != (type == USRQUOTA ? DIP(ip, uid) : DIP(ip, gid))) {
+			dqrele(vp, dq);
+			goto retry;
+		}
+		/*
+		 * Shared vnode callers may have attached
+		 * the same quota meanwhile.
+		 */
+		if (ip->i_dquot[type] == NODQUOT)
+			ip->i_dquot[type] = dq;
+		else
+			dqrele(vp, dq);
+	}
+	error = 0;
+done:
+	if (held)
+		KERNEL_UNLOCK();
+	return (error);
 }
 
 /*
  * Update disk usage, and take corrective action.
  */
-int 
+/*
+ * dq_mtx protects all mutable quota fields, including dirty, sync and warning
+ * flags. dqcache_mtx protects the keys, references and free list. Inode quota
+ * attachments and mount policy require the kernel lock. Callers hold inode or
+ * reservation references throughout. Nested dquot locks are taken once each in
+ * increasing address order. No cylinder group lock, summary lock or quota I/O
+ * is nested here.
+ */
+#define DQ_WARN_HARD	1
+#define DQ_WARN_SOFT	2
+#define DQ_WARN_TIME	3
+
+static int
+dq_dirty(struct dquot *dq)
+{
+	int dirty;
+
+	mtx_enter(&dq->dq_mtx);
+	dirty = (dq->dq_flags & (DQ_MOD | DQ_SYNC)) != 0;
+	mtx_leave(&dq->dq_mtx);
+	return dirty;
+}
+
+/* Accounting cannot use a cached record until its disk read completes. */
+static int
+dq_ready(struct dquot *dq, int *retry)
+{
+	int error;
+
+	mtx_enter(&dq->dq_mtx);
+	while (dq->dq_flags & DQ_LOCK)
+		msleep_nsec(dq, &dq->dq_mtx, PINOD + 1, "dqread", INFSLP);
+	error = dq->dq_error;
+	*retry = (dq->dq_flags & DQ_REVALIDATE) != 0;
+	mtx_leave(&dq->dq_mtx);
+	return error;
+}
+
+static void
+dq_warn(struct ufsmount *ump, int type, int inodes, int warning)
+{
+	const char *kind = inodes ? "inode" : "disk";
+
+	/*
+	 * Release all dquot mutexes before writing to the tty. The write can
+	 * sleep.
+	 */
+	KERNEL_ASSERT_LOCKED();
+	if (warning == DQ_WARN_HARD)
+		uprintf("\n%s: write failed, %s %s limit reached\n",
+		    ump->um_mountp->mnt_stat.f_mntonname, quotatypes[type], kind);
+	else if (warning == DQ_WARN_SOFT)
+		uprintf("\n%s: warning, %s %s quota exceeded\n",
+		    ump->um_mountp->mnt_stat.f_mntonname, quotatypes[type], kind);
+	else if (warning == DQ_WARN_TIME)
+		uprintf("\n%s: write failed, %s %s quota exceeded for too long\n",
+		    ump->um_mountp->mnt_stat.f_mntonname, quotatypes[type], kind);
+}
+
+/*
+ * All selected quotas are checked before any is charged, so a failed group
+ * quota cannot leave a user debit. Only changes to usage and grace times are
+ * marked dirty. Privileged callers bypass limits but still initialize grace
+ * times. The invoking credential determines privilege and warnings. uid
+ * identifies the inode charged and must not substitute for that credential.
+ */
+static int
+dq_change(struct ufsmount *ump, uid_t uid, struct dquot **records,
+    u_int64_t amount, int inodes, int release, struct ucred *cred,
+    enum ufs_quota_flags flags)
+{
+	struct dquot *ordered[MAXQUOTAS], *selected[MAXQUOTAS], *dq, *tmp;
+	u_int64_t next[MAXQUOTAS], delta;
+	u_int32_t cur, hard, soft, deadline, dates[MAXQUOTAS];
+
+	time_t grace[MAXQUOTAS], now;
+	int warnings[MAXQUOTAS] = { 0 };
+	int count = 0, enforce, notify, error = 0, i, j, k;
+	u_int warnbit = inodes ? DQ_INODS : DQ_BLKS;
+	int held;
+
+	if (amount == 0)
+		return 0;
+	for (i = 0; i < MAXQUOTAS; i++) {
+		if (!(flags & (1U << i)) && records[i] != NODQUOT)
+			break;
+	}
+	if (i == MAXQUOTAS)
+		return 0;
+	held = vfs_kernel_enter();
+	KERNEL_ASSERT_LOCKED();
+
+	/*
+	 * Sample mount policy and caller state before taking quota mutexes.
+	 */
+	enforce = !release && !(flags & UFS_QUOTA_FORCE) &&
+	    cred != NOCRED && cred->cr_uid != 0;
+	notify = enforce && uid == cred->cr_uid;
+	for (i = 0; i < MAXQUOTAS; i++) {
+		selected[i] = flags & (1U << i) ? NODQUOT : records[i];
+		grace[i] = inodes ? ump->um_itime[i] : ump->um_btime[i];
+		if ((dq = selected[i]) == NODQUOT)
+			continue;
+		for (j = 0; j < count && ordered[j] != dq; j++)
+			;
+		if (j != count)
+			continue;
+		ordered[count++] = dq;
+	}
+
+	/* With no applicable quota, no mutex or kernel lock is needed. */
+	if (count == 0)
+		goto done;
+	for (i = 1; i < count; i++) {
+		tmp = ordered[i];
+		for (j = i; j > 0 &&
+		    (uintptr_t)ordered[j - 1] > (uintptr_t)tmp; j--)
+			ordered[j] = ordered[j - 1];
+		ordered[j] = tmp;
+	}
+	for (i = 0; i < count; i++)
+		mtx_enter(&ordered[i]->dq_mtx);
+	now = gettime();
+	for (i = 0; i < count; i++) {
+		dq = ordered[i];
+		KASSERT((dq->dq_flags & (DQ_LOCK | DQ_INVALID)) == 0);
+		/*
+		 * A quota file used for both types can name one cached record.
+		 */
+		delta = 0;
+		k = -1;
+		for (j = 0; j < MAXQUOTAS; j++) {
+			if (selected[j] != dq)
+				continue;
+			if (k == -1)
+				k = j;
+			if (amount > UINT64_MAX - delta) {
+				error = EDQUOT;
+				goto out;
+			}
+			delta += amount;
+		}
+		KASSERT(k != -1);
+		cur = inodes ? dq->dq_curinodes : dq->dq_curblocks;
+		hard = inodes ? dq->dq_ihardlimit : dq->dq_bhardlimit;
+		soft = inodes ? dq->dq_isoftlimit : dq->dq_bsoftlimit;
+		deadline = inodes ? dq->dq_itime : dq->dq_btime;
+		dates[i] = deadline;
+		if (release) {
+			next[i] = delta >= cur ? 0 : cur - delta;
+			continue;
+		}
+		/* A charge must fit in the 32-bit on-disk counter. */
+		if (delta > UINT32_MAX - cur) {
+			error = EDQUOT;
+			goto out;
+		}
+		/*
+		 * Deny an allocation that reaches the hard limit. Start
+		 * the grace period on crossing the soft limit and deny
+		 * further allocations once that period has expired.
+		 */
+		next[i] = cur + delta;
+		if (enforce && hard && next[i] >= hard) {
+			if (notify && !(dq->dq_flags & warnbit)) {
+				dq->dq_flags |= warnbit;
+				warnings[k] = DQ_WARN_HARD;
+			}
+			error = EDQUOT;
+			goto out;
+		}
+		if (!soft || next[i] < soft)
+			continue;
+		if (cur < soft) {
+			dates[i] = now + grace[k];
+			if (notify)
+				warnings[k] = DQ_WARN_SOFT;
+		} else if (enforce && now > deadline) {
+			if (notify && !(dq->dq_flags & warnbit)) {
+				dq->dq_flags |= warnbit;
+				warnings[k] = DQ_WARN_TIME;
+			}
+			error = EDQUOT;
+			goto out;
+		}
+	}
+
+	/*
+	 * No wait, callback or unowned recheck separates validation and debit.
+	 */
+	for (i = 0; i < count; i++) {
+		dq = ordered[i];
+		cur = inodes ? dq->dq_curinodes : dq->dq_curblocks;
+		deadline = inodes ? dq->dq_itime : dq->dq_btime;
+		if (cur != next[i] || deadline != dates[i]) {
+			if (inodes) {
+				dq->dq_curinodes = next[i];
+				dq->dq_itime = dates[i];
+			} else {
+				dq->dq_curblocks = next[i];
+				dq->dq_btime = dates[i];
+			}
+			dq->dq_flags |= DQ_MOD;
+		}
+		if (release && (dq->dq_flags & warnbit))
+			dq->dq_flags &= ~warnbit;
+	}
+out:
+	for (i = count; i > 0; i--)
+		mtx_leave(&ordered[i - 1]->dq_mtx);
+
+	/*
+	 * Do not announce a soft crossing if another quota refused the debit.
+	 */
+	for (i = 0; i < MAXQUOTAS; i++) {
+		if (warnings[i] && !(error && warnings[i] == DQ_WARN_SOFT))
+			dq_warn(ump, i, inodes, warnings[i]);
+	}
+done:
+	if (held)
+		KERNEL_UNLOCK();
+	return (error);
+}
+
+int
 ufs_quota_alloc_blocks2(struct inode *ip, daddr_t change,
     struct ucred *cred, enum ufs_quota_flags flags)
 {
-	struct dquot *dq;
-	int i;
-	int error;
-
 #ifdef DIAGNOSTIC
 	chkdquot(ip);
 #endif
-
-	if (change == 0)
-		return (0);
-
-	if ((flags & UFS_QUOTA_FORCE) == 0 && 
-	    (cred != NOCRED && cred->cr_uid != 0)) {
-		for (i = 0; i < MAXQUOTAS; i++) {
-			if (flags & (1 << i)) 
-				continue;
-			if ((dq = ip->i_dquot[i]) == NODQUOT)
-				continue;
-			if ((error = chkdqchg(ip, change, cred, i)) != 0)
-				return (error);
-		}
-	}
-	for (i = 0; i < MAXQUOTAS; i++) {
-		if (flags & (1 << i))
-			continue;
-		if ((dq = ip->i_dquot[i]) == NODQUOT)
-			continue;
-		while (dq->dq_flags & DQ_LOCK) {
-			dq->dq_flags |= DQ_WANT;
-			tsleep_nsec(dq, PINOD+1, "chkdq", INFSLP);
-		}
-		dq->dq_curblocks += change;
-		dq->dq_flags |= DQ_MOD;
-	}
-	return (0);
+	KASSERT(change >= 0);
+	return dq_change(ip->i_ump, DIP(ip, uid), ip->i_dquot, change,
+	    0, 0, cred, flags);
 }
 
 int
 ufs_quota_free_blocks2(struct inode *ip, daddr_t change,
     struct ucred *cred, enum ufs_quota_flags flags)
 {
-	struct dquot *dq;
-	int i;
-
-#ifdef DIAGNOSTIC
-	if (!VOP_ISLOCKED(ITOV(ip))) 
-		panic ("ufs_quota_free_blocks2: vnode is not locked");
-#endif
-
-	if (change == 0) 
-		return (0);
-
-	for (i = 0; i < MAXQUOTAS; i++) {
-		if (flags & (1 << i))
-			continue;
-		if ((dq = ip->i_dquot[i]) == NODQUOT)
-			continue;
-		while (dq->dq_flags & DQ_LOCK) {
-			dq->dq_flags |= DQ_WANT;
-			tsleep_nsec(dq, PINOD+1, "chkdq", INFSLP);
-		}
-		if (dq->dq_curblocks >= change)
-			dq->dq_curblocks -= change;
-		else
-			dq->dq_curblocks = 0;
-		dq->dq_flags &= ~DQ_BLKS;
-		dq->dq_flags |= DQ_MOD;
-	}
-	return (0);
+	KASSERT(VOP_ISLOCKED(ITOV(ip)) == LK_EXCLUSIVE);
+	KASSERT(change >= 0);
+	return dq_change(ip->i_ump, DIP(ip, uid), ip->i_dquot, change,
+	    0, 1, cred, flags);
 }
 
-/*
- * Check for a valid change to a users allocation.
- * Issue an error message if appropriate.
- */
-int
-chkdqchg(struct inode *ip, long change, struct ucred *cred, int type)
-{
-	struct dquot *dq = ip->i_dquot[type];
-	long ncurblocks = dq->dq_curblocks + change;
-
-	/*
-	 * If user would exceed their hard limit, disallow space allocation.
-	 */
-	if (ncurblocks >= dq->dq_bhardlimit && dq->dq_bhardlimit) {
-		if ((dq->dq_flags & DQ_BLKS) == 0 &&
-		    DIP(ip, uid) == cred->cr_uid) {
-			uprintf("\n%s: write failed, %s disk limit reached\n",
-			    ITOV(ip)->v_mount->mnt_stat.f_mntonname,
-			    quotatypes[type]);
-			dq->dq_flags |= DQ_BLKS;
-		}
-		return (EDQUOT);
-	}
-	/*
-	 * If user is over their soft limit for too long, disallow space
-	 * allocation. Reset time limit as they cross their soft limit.
-	 */
-	if (ncurblocks >= dq->dq_bsoftlimit && dq->dq_bsoftlimit) {
-		if (dq->dq_curblocks < dq->dq_bsoftlimit) {
-			dq->dq_btime = gettime() + ip->i_ump->um_btime[type];
-			if (DIP(ip, uid) == cred->cr_uid)
-				uprintf("\n%s: warning, %s %s\n",
-				    ITOV(ip)->v_mount->mnt_stat.f_mntonname,
-				    quotatypes[type], "disk quota exceeded");
-			return (0);
-		}
-		if (gettime() > dq->dq_btime) {
-			if ((dq->dq_flags & DQ_BLKS) == 0 &&
-			    DIP(ip, uid) == cred->cr_uid) {
-				uprintf("\n%s: write failed, %s %s\n",
-				    ITOV(ip)->v_mount->mnt_stat.f_mntonname,
-				    quotatypes[type],
-				    "disk quota exceeded for too long");
-				dq->dq_flags |= DQ_BLKS;
-			}
-			return (EDQUOT);
-		}
-	}
-	return (0);
-}
-
-/*
- * Check the inode limit, applying corrective action.
- */
 int
 ufs_quota_alloc_inode2(struct inode *ip, struct ucred *cred,
     enum ufs_quota_flags flags)
 {
-	struct dquot *dq;
-	int i;
-	int error;
-
 #ifdef DIAGNOSTIC
 	chkdquot(ip);
 #endif
-
-	if ((flags & UFS_QUOTA_FORCE) == 0 && cred->cr_uid != 0) {
-		for (i = 0; i < MAXQUOTAS; i++) {
-			if (flags & (1 << i)) 
-				continue;
-			if ((dq = ip->i_dquot[i]) == NODQUOT)
-				continue;
-			if ((error = chkiqchg(ip, 1, cred, i)) != 0)
-				return (error);
-		}
-	}
-	for (i = 0; i < MAXQUOTAS; i++) {
-		if (flags & (1 << i)) 
-			continue;
-		if ((dq = ip->i_dquot[i]) == NODQUOT)
-			continue;
-		while (dq->dq_flags & DQ_LOCK) {
-			dq->dq_flags |= DQ_WANT;
-			tsleep_nsec(dq, PINOD+1, "chkiq", INFSLP);
-		}
-		dq->dq_curinodes++;
-		dq->dq_flags |= DQ_MOD;
-	}
-	return (0);
+	return dq_change(ip->i_ump, DIP(ip, uid), ip->i_dquot, 1,
+	    1, 0, cred, flags);
 }
 
 int
 ufs_quota_free_inode2(struct inode *ip, struct ucred *cred,
     enum ufs_quota_flags flags)
 {
-	struct dquot *dq;
-	int i;
-
-#ifdef DIAGNOSTIC
-	if (!VOP_ISLOCKED(ITOV(ip))) 
-		panic ("ufs_quota_free_blocks2: vnode is not locked");
-#endif
-
-	for (i = 0; i < MAXQUOTAS; i++) {
-		if (flags & (1 << i)) 
-			continue;
-		if ((dq = ip->i_dquot[i]) == NODQUOT)
-			continue;
-		while (dq->dq_flags & DQ_LOCK) {
-			dq->dq_flags |= DQ_WANT;
-			tsleep_nsec(dq, PINOD+1, "chkiq", INFSLP);
-		}
-		if (dq->dq_curinodes > 0)
-			dq->dq_curinodes--;
-		dq->dq_flags &= ~DQ_INODS;
-		dq->dq_flags |= DQ_MOD;
-	}
-	return (0);
+	KASSERT(VOP_ISLOCKED(ITOV(ip)) == LK_EXCLUSIVE);
+	return dq_change(ip->i_ump, DIP(ip, uid), ip->i_dquot, 1,
+	    1, 1, cred, flags);
 }
 
 /*
- * Check for a valid change to a users allocation.
- * Issue an error message if appropriate.
+ * The FFS allocation reference excludes concurrent quota-file policy changes.
+ * Accounting starts after both quota records have been loaded. The reservation
+ * holds their references until attach or cancellation. Quota waits and charges
+ * run without a cylinder group lock.
  */
 int
-chkiqchg(struct inode *ip, long change, struct ucred *cred, int type)
+ufs_quota_inode_reserve(struct inode *pip, uid_t uid, gid_t gid,
+    struct ucred *cred, struct ufs_quota_reservation *qr)
 {
-	struct dquot *dq = ip->i_dquot[type];
-	long ncurinodes = dq->dq_curinodes + change;
+	u_long ids[MAXQUOTAS];
+	int i, error;
+	int held;
 
-	/*
-	 * If user would exceed their hard limit, disallow inode allocation.
-	 */
-	if (ncurinodes >= dq->dq_ihardlimit && dq->dq_ihardlimit) {
-		if ((dq->dq_flags & DQ_INODS) == 0 &&
-		    DIP(ip, uid) == cred->cr_uid) {
-			uprintf("\n%s: write failed, %s inode limit reached\n",
-			    ITOV(ip)->v_mount->mnt_stat.f_mntonname,
-			    quotatypes[type]);
-			dq->dq_flags |= DQ_INODS;
-		}
-		return (EDQUOT);
+	/* The FFS operation reference excludes quota configuration changes. */
+	KASSERT(VOP_ISLOCKED(ITOV(pip)) == LK_EXCLUSIVE);
+	for (i = 0; i < MAXQUOTAS; i++) {
+		if (READ_ONCE(pip->i_ump->um_quotas[i]) != NULL)
+			break;
 	}
-	/*
-	 * If user is over their soft limit for too long, disallow inode
-	 * allocation. Reset time limit as they cross their soft limit.
-	 */
-	if (ncurinodes >= dq->dq_isoftlimit && dq->dq_isoftlimit) {
-		if (dq->dq_curinodes < dq->dq_isoftlimit) {
-			dq->dq_itime = gettime() + ip->i_ump->um_itime[type];
-			if (DIP(ip, uid) == cred->cr_uid)
-				uprintf("\n%s: warning, %s %s\n",
-				    ITOV(ip)->v_mount->mnt_stat.f_mntonname,
-				    quotatypes[type], "inode quota exceeded");
-			return (0);
-		}
-		if (gettime() > dq->dq_itime) {
-			if ((dq->dq_flags & DQ_INODS) == 0 &&
-			    DIP(ip, uid) == cred->cr_uid) {
-				uprintf("\n%s: write failed, %s %s\n",
-				    ITOV(ip)->v_mount->mnt_stat.f_mntonname,
-				    quotatypes[type],
-				    "inode quota exceeded for too long");
-				dq->dq_flags |= DQ_INODS;
-			}
-			return (EDQUOT);
-		}
+	if (i == MAXQUOTAS) {
+		memset(qr, 0, sizeof(*qr));
+		return 0;
 	}
-	return (0);
+
+	held = vfs_kernel_enter();
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(VOP_ISLOCKED(ITOV(pip)) == LK_EXCLUSIVE);
+	memset(qr, 0, sizeof(*qr));
+	ids[USRQUOTA] = uid;
+	ids[GRPQUOTA] = gid;
+	for (i = 0; i < MAXQUOTAS; i++) {
+		error = dqget(ITOV(pip), ids[i], pip->i_ump, i,
+		    &qr->qr_dquot[i]);
+		if (error != 0 && error != EINVAL)
+			goto fail;
+	}
+
+	error = dq_change(pip->i_ump, uid, qr->qr_dquot, 1, 1, 0, cred, 0);
+	if (error)
+		goto fail;
+	for (i = 0; i < MAXQUOTAS; i++) {
+		if (qr->qr_dquot[i] != NODQUOT)
+			qr->qr_charged |= 1U << i;
+	}
+	error = 0;
+	goto done;
+
+fail:
+	ufs_quota_inode_cancel(pip, qr);
+done:
+	if (held)
+		KERNEL_UNLOCK();
+	return (error);
+}
+
+/* The inode takes over the references and charge from the reservation. */
+void
+ufs_quota_inode_attach(struct inode *ip, struct ufs_quota_reservation *qr)
+{
+	int i;
+
+	KASSERT(VOP_ISLOCKED(ITOV(ip)) == LK_EXCLUSIVE);
+
+	for (i = 0; i < MAXQUOTAS; i++) {
+		KASSERT(ip->i_dquot[i] == NODQUOT);
+		KASSERT(qr->qr_dquot[i] == NODQUOT ||
+		    (qr->qr_charged & (1U << i)) != 0);
+		ip->i_dquot[i] = qr->qr_dquot[i];
+		qr->qr_dquot[i] = NODQUOT;
+	}
+	qr->qr_charged = 0;
+}
+
+void
+ufs_quota_inode_cancel(struct inode *pip, struct ufs_quota_reservation *qr)
+{
+	struct dquot *dq;
+	int i;
+	int held;
+
+	for (i = 0; i < MAXQUOTAS; i++) {
+		if (qr->qr_dquot[i] != NODQUOT)
+			break;
+	}
+	if (i == MAXQUOTAS) {
+		KASSERT(qr->qr_charged == 0);
+		return;
+	}
+
+	held = vfs_kernel_enter();
+	KERNEL_ASSERT_LOCKED();
+	if (qr->qr_charged != 0) {
+		(void)dq_change(pip->i_ump, DIP(pip, uid), qr->qr_dquot,
+		    1, 1, 1, NOCRED,
+		    (enum ufs_quota_flags)(~qr->qr_charged &
+		    ((1U << MAXQUOTAS) - 1)));
+		qr->qr_charged = 0;
+	}
+	for (i = 0; i < MAXQUOTAS; i++) {
+		dq = qr->qr_dquot[i];
+		qr->qr_dquot[i] = NODQUOT;
+		dqrele(ITOV(pip), dq);
+	}
+	if (held)
+		KERNEL_UNLOCK();
 }
 
 #ifdef DIAGNOSTIC
@@ -441,8 +633,8 @@ chkdquot(struct inode *ip)
 		panic ("chkdquot: vnode is not locked");
 		
 	for (i = 0; i < MAXQUOTAS; i++) {
-		if (ump->um_quotas[i] == NULL ||
-		    (ump->um_qflags[i] & (QTF_OPENING|QTF_CLOSING)))
+		if (READ_ONCE(ump->um_quotas[i]) == NULL ||
+		    (READ_ONCE(ump->um_qflags[i]) & (QTF_OPENING|QTF_CLOSING)))
 			continue;
 		if (ip->i_dquot[i] == NODQUOT) {
 			vprint("chkdquot: missing dquot", ITOV(ip));
@@ -477,14 +669,35 @@ quotaon_vnode(struct vnode *vp, void *arg)
 /*
  * Q_QUOTAON - set up a quota file for a particular file system.
  */
+#if defined(FFS) || defined(MFS)
+static int quotaon_work(struct proc *, struct mount *, int, struct vnode *);
+
 int
-quotaon(struct proc *p, struct mount *mp, int type, caddr_t fname)
+quotaon(struct proc *p, struct mount *mp, int type, struct vnode *vp)
+{
+	int error;
+
+	/*
+	 * Quota policy changes wait for allocations already running without a
+	 * charge.
+	 */
+	ffs_cgcache_block(mp);
+	error = quotaon_work(p, mp, type, vp);
+	ffs_cgcache_unblock(mp);
+	return error;
+}
+
+static int
+quotaon_work(struct proc *p, struct mount *mp, int type, struct vnode *vp)
+#else
+int
+quotaon(struct proc *p, struct mount *mp, int type, struct vnode *vp)
+#endif
 {
 	struct ufsmount *ump = VFSTOUFS(mp);
-	struct vnode *vp, **vpp;
+	struct vnode **vpp;
 	struct dquot *dq;
 	int error;
-	struct nameidata nd;
 
 #ifdef DIAGNOSTIC
 	if (!vfs_isbusy(mp))
@@ -492,21 +705,57 @@ quotaon(struct proc *p, struct mount *mp, int type, caddr_t fname)
 #endif
 
 	vpp = &ump->um_quotas[type];
-	NDINIT(&nd, 0, 0, UIO_USERSPACE, fname, p);
-	if ((error = vn_open(&nd, FREAD|FWRITE, 0)) != 0)
-		return (error);
-	vp = nd.ni_vp;
-	VOP_UNLOCK(vp);
 	if (vp->v_type != VREG) {
 		(void) vn_close(vp, FREAD|FWRITE, p->p_ucred, p);
 		return (EACCES);
+	}
+	/*
+	 * UPC writes data through before returning. A quota file on another
+	 * mount can write through vnd back to a locked quota inode.
+	 * Refuse cross-mount quota files before replacing an existing quota
+	 * file or its credentials.
+	 */
+	if (vp->v_mount != mp && uvm_pc_enabled(vp)) {
+		(void) vn_close(vp, FREAD|FWRITE, p->p_ucred, p);
+		return (EOPNOTSUPP);
 	}
 
 	/*
 	 * Update the vnode and ucred for quota file updates
 	 */
 	if (*vpp != vp) {
-		quotaoff(p, mp, type);
+#ifdef UPC
+		/*
+		 * The new quota file is claimed before the old configuration
+		 * is replaced.
+		 */
+		vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
+		error = vn_backing_claim(vp);
+		VOP_UNLOCK(vp);
+		if (error != 0) {
+			(void) vn_close(vp, FREAD|FWRITE, p->p_ucred, p);
+			return (error);
+		}
+#endif
+		error = quotaoff(p, mp, type);
+		if (error != 0) {
+#ifdef UPC
+			vn_backing_release(vp);
+#endif
+			(void)vn_close(vp, FREAD|FWRITE, p->p_ucred, p);
+			return error;
+		}
+#if defined(FFS) || defined(MFS)
+		/*
+		 * Opening the quota file may sleep. Check for reservations
+		 * again before installing it.
+		 */
+		ffs_cgcache_block(mp);
+		ffs_cgcache_unblock(mp);
+#endif
+		dq_policy_advance(ump, type);
+		KASSERT(vp->v_quota_refs != UINT_MAX);
+		vp->v_quota_refs++;
 		*vpp = vp;
 		crhold(p->p_ucred);
 		ump->um_cred[type] = p->p_ucred;
@@ -514,6 +763,7 @@ quotaon(struct proc *p, struct mount *mp, int type, caddr_t fname)
 		struct ucred *ocred = ump->um_cred[type];
 
 		(void) vn_close(vp, FREAD|FWRITE, ocred, p);
+		dq_policy_advance(ump, type);
 		if (ocred != p->p_ucred) {
 			crhold(p->p_ucred);
 			ump->um_cred[type] = p->p_ucred;
@@ -522,7 +772,7 @@ quotaon(struct proc *p, struct mount *mp, int type, caddr_t fname)
 	}
 
 	ump->um_qflags[type] |= QTF_OPENING;
-	mp->mnt_flag |= MNT_QUOTA;
+	atomic_setbits_int(&mp->mnt_flag, MNT_QUOTA);
 	vp->v_flag |= VSYSTEM;
 	/*
 	 * Set up the time limits for this quota.
@@ -530,10 +780,13 @@ quotaon(struct proc *p, struct mount *mp, int type, caddr_t fname)
 	ump->um_btime[type] = MAX_DQ_TIME;
 	ump->um_itime[type] = MAX_IQ_TIME;
 	if (dqget(NULL, 0, ump, type, &dq) == 0) {
+		mtx_enter(&dq->dq_mtx);
 		if (dq->dq_btime > 0)
 			ump->um_btime[type] = dq->dq_btime;
 		if (dq->dq_itime > 0)
 			ump->um_itime[type] = dq->dq_itime;
+		mtx_leave(&dq->dq_mtx);
+		dq_policy_advance(ump, type);
 		dqrele(NULL, dq);
 	}
 	/*
@@ -577,8 +830,27 @@ quotaoff_vnode(struct vnode *vp, void *arg)
 /*
  * Q_QUOTAOFF - turn off disk quotas for a filesystem.
  */
+#if defined(FFS) || defined(MFS)
+static int quotaoff_work(struct proc *, struct mount *, int);
+
 int
 quotaoff(struct proc *p, struct mount *mp, int type)
+{
+	int error;
+
+	/* Nested quotaon replacement retains the outer closure. */
+	ffs_cgcache_block(mp);
+	error = quotaoff_work(p, mp, type);
+	ffs_cgcache_unblock(mp);
+	return error;
+}
+
+static int
+quotaoff_work(struct proc *p, struct mount *mp, int type)
+#else
+int
+quotaoff(struct proc *p, struct mount *mp, int type)
+#endif
 {
 	struct vnode *qvp;
 	struct ufsmount *ump = VFSTOUFS(mp);
@@ -591,6 +863,7 @@ quotaoff(struct proc *p, struct mount *mp, int type)
 #endif
 	if ((qvp = ump->um_quotas[type]) == NULL)
 		return (0);
+	dq_policy_advance(ump, type);
 	ump->um_qflags[type] |= QTF_CLOSING;
 	/*
 	 * Search vnodes associated with this mount point,
@@ -600,8 +873,25 @@ quotaoff(struct proc *p, struct mount *mp, int type)
 	qa.type = type;
 	vfs_mount_foreach_vnode(mp, quotaoff_vnode, &qa);
 
-	error = vn_close(qvp, FREAD|FWRITE, p->p_ucred, p);
+	/* Final drain includes dirty records whose last inode has gone away. */
+	vn_lock(qvp, LK_EXCLUSIVE | LK_RETRY);
+	error = dqfile_sync(qvp);
 	ump->um_quotas[type] = NULL;
+	KASSERT(qvp->v_quota_refs > 0);
+	if (--qvp->v_quota_refs == 0) {
+		int retire_error = dqfile_retire(qvp);
+		if (error == 0)
+			error = retire_error;
+	}
+	VOP_UNLOCK(qvp);
+#ifdef UPC
+	vn_backing_release(qvp);
+#endif
+	{
+		int close_error = vn_close(qvp, FREAD|FWRITE, p->p_ucred, p);
+		if (error == 0)
+			error = close_error;
+	}
 	crfree(ump->um_cred[type]);
 	ump->um_cred[type] = NOCRED;
 	ump->um_qflags[type] &= ~QTF_CLOSING;
@@ -609,7 +899,7 @@ quotaoff(struct proc *p, struct mount *mp, int type)
 		if (ump->um_quotas[type] != NULL)
 			break;
 	if (type == MAXQUOTAS)
-		mp->mnt_flag &= ~MNT_QUOTA;
+		atomic_clearbits_int(&mp->mnt_flag, MNT_QUOTA);
 	return (error);
 }
 
@@ -620,16 +910,20 @@ int
 getquota(struct mount *mp, u_long id, int type, caddr_t addr)
 {
 	struct dquot *dq;
+	struct dqblk image;
 	int error;
 
 	if ((error = dqget(NULL, id, VFSTOUFS(mp), type, &dq)) != 0)
 		return (error);
-	error = copyout((caddr_t)&dq->dq_dqb, addr, sizeof (struct dqblk));
+	mtx_enter(&dq->dq_mtx);
+	image = dq->dq_dqb;
+	mtx_leave(&dq->dq_mtx);
+	error = copyout((caddr_t)&image, addr, sizeof(image));
 #ifdef KTRACE
 	if (error == 0) {
 		struct proc *p = curproc;
 		if (KTRPOINT(p, KTR_STRUCT))
-			ktrquota(p, &dq->dq_dqb);
+			ktrquota(p, &image);
 	}
 #endif
 
@@ -663,10 +957,7 @@ setquota(struct mount *mp, u_long id, int type, caddr_t addr)
 	if ((error = dqget(NULL, id, ump, type, &ndq)) != 0)
 		return (error);
 	dq = ndq;
-	while (dq->dq_flags & DQ_LOCK) {
-		dq->dq_flags |= DQ_WANT;
-		tsleep_nsec(dq, PINOD+1, "setquota", INFSLP);
-	}
+	mtx_enter(&dq->dq_mtx);
 	/*
 	 * Copy all but the current values.
 	 * Reset time limit if previously had no soft limit or were
@@ -697,6 +988,7 @@ setquota(struct mount *mp, u_long id, int type, caddr_t addr)
 	else
 		dq->dq_flags &= ~DQ_FAKE;
 	dq->dq_flags |= DQ_MOD;
+	mtx_leave(&dq->dq_mtx);
 	dqrele(NULL, dq);
 	return (0);
 }
@@ -727,10 +1019,7 @@ setuse(struct mount *mp, u_long id, int type, caddr_t addr)
 	if ((error = dqget(NULL, id, ump, type, &ndq)) != 0)
 		return (error);
 	dq = ndq;
-	while (dq->dq_flags & DQ_LOCK) {
-		dq->dq_flags |= DQ_WANT;
-		tsleep_nsec(dq, PINOD+1, "setuse", INFSLP);
-	}
+	mtx_enter(&dq->dq_mtx);
 	/*
 	 * Reset time limit if have a soft limit and were
 	 * previously under it, but are now over it.
@@ -748,30 +1037,12 @@ setuse(struct mount *mp, u_long id, int type, caddr_t addr)
 	if (dq->dq_curinodes < dq->dq_isoftlimit)
 		dq->dq_flags &= ~DQ_INODS;
 	dq->dq_flags |= DQ_MOD;
+	mtx_leave(&dq->dq_mtx);
 	dqrele(NULL, dq);
 	return (0);
 }
 
-int
-qsync_vnode(struct vnode *vp, void *arg)
-{
-	int i;
-	struct dquot *dq;
-	    
-	if (vp->v_type == VNON)
-		return (0);
 
-	if (vget(vp, LK_EXCLUSIVE | LK_NOWAIT))
-		return (0);
-
-	for (i = 0; i < MAXQUOTAS; i++) {
-		dq = VTOI(vp)->i_dquot[i];
-		if (dq != NODQUOT && (dq->dq_flags & DQ_MOD))
-			dqsync(vp, dq);
-	}
-	vput(vp);
-	return (0);
-}
 
 /*
  * Q_SYNC - sync quota files to disk.
@@ -780,23 +1051,35 @@ int
 qsync(struct mount *mp)
 {
 	struct ufsmount *ump = VFSTOUFS(mp);
-	int i;
+	struct vnode *files[MAXQUOTAS], *qvp;
+	int i, j, count = 0, error, allerror = 0;
+
+	KERNEL_ASSERT_LOCKED();
 
 	/*
-	 * Check if the mount point has any quotas.
-	 * If not, simply return.
+	 * Separate references keep the backing vnodes valid while their locks
+	 * are acquired.
 	 */
-	for (i = 0; i < MAXQUOTAS; i++)
-		if (ump->um_quotas[i] != NULL)
-			break;
-	if (i == MAXQUOTAS)
-		return (0);
-	/*
-	 * Search vnodes associated with this mount point,
-	 * synchronizing any modified dquot structures.
-	 */
-	vfs_mount_foreach_vnode(mp, qsync_vnode, NULL);
-	return (0);
+	for (i = 0; i < MAXQUOTAS; i++) {
+		if ((qvp = ump->um_quotas[i]) == NULL)
+			continue;
+		for (j = 0; j < count && files[j] != qvp; j++)
+			;
+		if (j != count)
+			continue;
+		vref(qvp);
+		files[count++] = qvp;
+	}
+	for (i = 0; i < count; i++) {
+		qvp = files[i];
+		vn_lock(qvp, LK_EXCLUSIVE | LK_RETRY);
+		error = dqfile_sync(qvp);
+		VOP_UNLOCK(qvp);
+		vrele(qvp);
+		if (allerror == 0)
+			allerror = error;
+	}
+	return allerror;
 }
 
 /*
@@ -814,6 +1097,126 @@ TAILQ_HEAD(dqfreelist, dquot) dqfreelist = TAILQ_HEAD_INITIALIZER(dqfreelist);
 long numdquot, desireddquot = DQUOTINC;
 
 /*
+ * A dirty record stays in the hash after its last reference. Only clean
+ * records can be reused. A persistent write error therefore uses space in the
+ * bounded cache without losing the record or looping during final release.
+ * This helper does no I/O, even after a sync snapshot.
+ */
+static void
+dqput(struct dquot *dq)
+{
+	mtx_enter(&dqcache_mtx);
+	KASSERT(dq->dq_cnt > 0);
+	if (--dq->dq_cnt == 0 && !dq_dirty(dq))
+		TAILQ_INSERT_TAIL(&dqfreelist, dq, dq_freelist);
+	mtx_leave(&dqcache_mtx);
+}
+
+/*
+ * The exclusive quota vnode joins loaders and other snapshot writers.
+ * Collect a finite set of retained dirty records before doing any I/O,
+ * including records with no inode attachment. Release dqcache_mtx before
+ * I/O.
+ */
+static int
+dqfile_sync(struct vnode *qvp)
+{
+	struct dquot **records, *dq;
+	size_t capacity, count = 0, i;
+	u_long bucket;
+	int error, allerror = 0;
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(VOP_ISLOCKED(qvp) == LK_EXCLUSIVE);
+
+	mtx_enter(&dqcache_mtx);
+	capacity = numdquot;
+	mtx_leave(&dqcache_mtx);
+	if (capacity == 0)
+		return 0;
+
+	/*
+	 * The vnode reference and exclusive lock keep the quota file valid.
+	 * New matching records require its lock before insertion, so the
+	 * sampled capacity bounds this census even if other caches grow. The
+	 * cache and record mutexes protect selection and retained
+	 * references.
+	 */
+	records = mallocarray(capacity, sizeof(*records), M_DQUOT, M_WAITOK);
+	mtx_enter(&dqcache_mtx);
+	for (bucket = 0; bucket <= dqhash; bucket++) {
+		LIST_FOREACH(dq, &dqhashtbl[bucket], dq_hash) {
+			if (dq->dq_vp != qvp ||
+			    dq->dq_vpid != qvp->v_id)
+				continue;
+			mtx_enter(&dq->dq_mtx);
+			if ((dq->dq_flags & (DQ_INVALID | DQ_LOCK)) == 0 &&
+			    (dq->dq_flags & DQ_MOD) != 0) {
+				/*
+				 * Lock the quota vnode before inserting a new
+				 * record.
+				 */
+				KASSERT(count < capacity);
+				dq->dq_cnt++;
+				records[count++] = dq;
+			}
+			mtx_leave(&dq->dq_mtx);
+		}
+	}
+	mtx_leave(&dqcache_mtx);
+	for (i = 0; i < count; i++) {
+		error = dqsync(qvp, records[i]);
+		if (allerror == 0)
+			allerror = error;
+		dqput(records[i]);
+	}
+	free(records, M_DQUOT, capacity * sizeof(*records));
+	return allerror;
+}
+
+/*
+ * Q_QUOTAOFF is terminal for the requested configuration. Once the last
+ * configuration has detached its inode references, discard any failed final
+ * image explicitly and report EIO. A surviving configuration of the same
+ * file instead keeps its dirty records live for a later retry. The exclusive
+ * quota vnode lock excludes outstanding loads and writes before removal.
+ */
+static int
+dqfile_retire(struct vnode *qvp)
+{
+	struct dquot *dq;
+	u_long bucket;
+	int error = 0;
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(VOP_ISLOCKED(qvp) == LK_EXCLUSIVE);
+	KASSERT(qvp->v_quota_refs == 0);
+
+	mtx_enter(&dqcache_mtx);
+	for (bucket = 0; bucket <= dqhash; bucket++) {
+		LIST_FOREACH(dq, &dqhashtbl[bucket], dq_hash) {
+			if (dq->dq_vp != qvp ||
+			    dq->dq_vpid != qvp->v_id)
+				continue;
+			mtx_enter(&dq->dq_mtx);
+			KASSERT((dq->dq_flags & (DQ_LOCK | DQ_SYNC)) == 0);
+			if (dq->dq_flags & DQ_MOD) {
+				error = EIO;
+				if (dq->dq_cnt == 0)
+					TAILQ_INSERT_TAIL(&dqfreelist, dq, dq_freelist);
+			}
+			dq->dq_flags &= ~DQ_MOD;
+			dq->dq_flags |= DQ_INVALID;
+			dq->dq_error = EINVAL;
+			mtx_leave(&dq->dq_mtx);
+		}
+	}
+	mtx_leave(&dqcache_mtx);
+	return error;
+}
+
+
+/*
  * Initialize the quota system.
  */
 void
@@ -827,122 +1230,318 @@ ufs_quota_init(void)
  * Obtain a dquot structure for the specified identifier and quota file
  * reading the information from the file if necessary.
  */
+/*
+ * The kernel lock protects the initial mount and caller checks. Vnode and
+ * credential references remain valid during the cache lookup. Rechecking
+ * policy requires the kernel lock. Drop the cache mutex before any vnode
+ * callback or I/O.
+ */
+struct dq_lookup {
+	struct ufsmount *ump;
+	struct vnode *vp;
+	struct ucred *cred;
+	u_int64_t generation;
+	u_long vpid;
+	u_int32_t id;
+	int type;
+	time_t btime;
+	time_t itime;
+};
+
+
+
+static void
+dq_policy_advance(struct ufsmount *ump, int type)
+{
+	KERNEL_ASSERT_LOCKED();
+	ump->um_qgeneration[type]++;
+	KASSERT(ump->um_qgeneration[type] != 0);
+}
+
+static int
+dq_policy_current(const struct dq_lookup *key)
+{
+	struct ufsmount *ump = key->ump;
+	int type = key->type;
+
+	KERNEL_ASSERT_LOCKED();
+
+	return ump->um_qgeneration[type] == key->generation &&
+	    ump->um_quotas[type] == key->vp && key->vp->v_id == key->vpid &&
+	    (ump->um_qflags[type] & QTF_CLOSING) == 0;
+}
+
+static struct dquot *
+dqcache_find(struct dqhash *head, const struct dq_lookup *key)
+{
+	struct dquot *dq;
+	int invalid;
+
+	MUTEX_ASSERT_LOCKED(&dqcache_mtx);
+
+	LIST_FOREACH(dq, head, dq_hash) {
+		if (dq->dq_id != key->id || dq->dq_vp != key->vp ||
+		    dq->dq_vpid != key->vpid)
+			continue;
+		/* Take dqcache_mtx before dq_mtx when both are needed. */
+		mtx_enter(&dq->dq_mtx);
+		invalid = (dq->dq_flags & DQ_INVALID) != 0;
+		mtx_leave(&dq->dq_mtx);
+		if (invalid)
+			continue;
+		if (dq->dq_cnt == 0 && !dq_dirty(dq))
+			TAILQ_REMOVE(&dqfreelist, dq, dq_freelist);
+		dq->dq_cnt++;
+		return dq;
+	}
+	return NODQUOT;
+}
+
+/*
+ * The reservation was never attached. Its cleanup runs after dqcache_mtx is
+ * released.
+ */
+static void
+dqcache_discard(struct dquot *dq)
+{
+	if (dq == NULL)
+		return;
+
+	mtx_enter(&dqcache_mtx);
+	KASSERT(dq->dq_cnt == 0 && numdquot > 0);
+	numdquot--;
+	mtx_leave(&dqcache_mtx);
+
+	KERNEL_LOCK();
+	if (dq->dq_cred != NOCRED)
+		crfree(dq->dq_cred);
+	KERNEL_UNLOCK();
+	free(dq, M_DQUOT, sizeof(*dq));
+}
+
+/*
+ * The cache mutex and dq_mtx suffice for lookup, waiting for a record and
+ * updating its references. A miss takes the kernel lock for the filesystem
+ * callback. The loader takes the quota vnode before setting DQ_LOCK. Otherwise
+ * a thread holding that vnode could wait on the loader while the loader waits
+ * for the vnode.
+ */
+static int
+dqcache_get(struct vnode *vp, const struct dq_lookup *key, struct dquot **dqp,
+    int *retry)
+{
+	SIPHASH_CTX ctx;
+	struct dquot *dq, *spare = NULL;
+	struct dqhash *head;
+	struct dqblk image;
+	struct iovec aiov;
+	struct uio auio;
+	int allocate, error, revalidate;
+
+	SipHash24_Init(&ctx, &dqhashkey);
+	SipHash24_Update(&ctx, &key->vp, sizeof(key->vp));
+	SipHash24_Update(&ctx, &key->vpid, sizeof(key->vpid));
+	SipHash24_Update(&ctx, &key->id, sizeof(key->id));
+	head = &dqhashtbl[SipHash24_End(&ctx) & dqhash];
+	for (;;) {
+		mtx_enter(&dqcache_mtx);
+		dq = dqcache_find(head, key);
+		if (dq != NODQUOT) {
+			mtx_leave(&dqcache_mtx);
+			dqcache_discard(spare);
+			error = dq_ready(dq, retry);
+			if (error != 0 || *retry)
+				dqrele(vp, dq);
+			else
+				*dqp = dq;
+			return error;
+		}
+		if (spare == NULL) {
+			allocate = 0;
+			if (TAILQ_EMPTY(&dqfreelist) &&
+			    numdquot >= desireddquot &&
+			    numdquot < MAXQUOTAS * initialvnodes)
+				desireddquot += DQUOTINC;
+			if (numdquot < desireddquot) {
+				/*
+				 * The allocation may sleep, so its capacity is
+				 * reserved in advance.
+				 */
+				numdquot++;
+				allocate = 1;
+			} else if ((spare = TAILQ_FIRST(&dqfreelist)) != NULL) {
+				KASSERT(spare->dq_cnt == 0 && !dq_dirty(spare));
+				TAILQ_REMOVE(&dqfreelist, spare, dq_freelist);
+				LIST_REMOVE(spare, dq_hash);
+			}
+			mtx_leave(&dqcache_mtx);
+			if (allocate) {
+				spare = malloc(sizeof(*spare), M_DQUOT,
+				    M_WAITOK | M_ZERO);
+				spare->dq_cred = NOCRED;
+				mtx_init_flags(&spare->dq_mtx, IPL_NONE, "dquot",
+				    MTX_DUPOK);
+			} else if (spare == NULL) {
+				KERNEL_LOCK();
+				tablefull("dquot");
+				KERNEL_UNLOCK();
+				return EUSERS;
+			}
+			/*
+			 * After allocating or claiming an idle record, lookup
+			 * must check the key again.
+			 */
+			continue;
+		}
+		mtx_leave(&dqcache_mtx);
+
+		KERNEL_LOCK();
+		if (vp != key->vp) {
+			error = vn_lock(key->vp, LK_EXCLUSIVE | LK_RETRY);
+			if (error != 0) {
+				KERNEL_UNLOCK();
+				dqcache_discard(spare);
+				return error;
+			}
+		}
+		if (!dq_policy_current(key)) {
+			if (vp != key->vp)
+				VOP_UNLOCK(key->vp);
+			KERNEL_UNLOCK();
+			dqcache_discard(spare);
+			*retry = 1;
+			return 0;
+		}
+		/*
+		 * The spare is private, so credential
+		 * disposal needs no cache lock.
+		 */
+		if (spare->dq_cred != NOCRED)
+			crfree(spare->dq_cred);
+		crhold(key->cred);
+		spare->dq_cred = key->cred;
+		mtx_enter(&dqcache_mtx);
+		dq = dqcache_find(head, key);
+		if (dq != NODQUOT) {
+			mtx_leave(&dqcache_mtx);
+			if (vp != key->vp)
+				VOP_UNLOCK(key->vp);
+			KERNEL_UNLOCK();
+			dqcache_discard(spare);
+			error = dq_ready(dq, retry);
+			if (error != 0 || *retry)
+				dqrele(vp, dq);
+			else
+				*dqp = dq;
+			return error;
+		}
+		dq = spare;
+		dq->dq_id = key->id;
+		dq->dq_vp = key->vp;
+		dq->dq_vpid = key->vpid;
+		dq->dq_type = key->type;
+		dq->dq_error = 0;
+		dq->dq_flags = DQ_LOCK;
+		dq->dq_cnt = 1;
+		memset(&dq->dq_dqb, 0, sizeof(dq->dq_dqb));
+		LIST_INSERT_HEAD(head, dq, dq_hash);
+		mtx_leave(&dqcache_mtx);
+
+		memset(&image, 0, sizeof(image));
+		auio.uio_iov = &aiov;
+		auio.uio_iovcnt = 1;
+		aiov.iov_base = (caddr_t)&image;
+		aiov.iov_len = sizeof(image);
+		auio.uio_resid = sizeof(image);
+		auio.uio_offset = (off_t)key->id * sizeof(image);
+		auio.uio_segflg = UIO_SYSSPACE;
+		auio.uio_rw = UIO_READ;
+		auio.uio_procp = NULL;
+		error = VOP_READ(key->vp, &auio, 0, key->cred);
+		/*
+		 * A newer-policy waiter must not consume
+		 * this old pending image.
+		 */
+		revalidate = !dq_policy_current(key);
+		if (error == 0 && auio.uio_resid != 0 &&
+		    auio.uio_resid != sizeof(image))
+			error = EIO;
+		mtx_enter(&dq->dq_mtx);
+		dq->dq_error = error;
+		dq->dq_flags = (error || revalidate) ? DQ_INVALID : 0;
+		if (revalidate)
+			dq->dq_flags |= DQ_REVALIDATE;
+		if (error == 0 && !revalidate) {
+			dq->dq_dqb = image;
+			if (dq->dq_isoftlimit == 0 && dq->dq_bsoftlimit == 0 &&
+			    dq->dq_ihardlimit == 0 && dq->dq_bhardlimit == 0)
+				dq->dq_flags |= DQ_FAKE;
+			if (key->id != 0) {
+				if (dq->dq_btime == 0)
+					dq->dq_btime = gettime() + key->btime;
+				if (dq->dq_itime == 0)
+					dq->dq_itime = gettime() + key->itime;
+			}
+		}
+		wakeup(dq);
+		mtx_leave(&dq->dq_mtx);
+		if (vp != key->vp)
+			VOP_UNLOCK(key->vp);
+		KERNEL_UNLOCK();
+		*retry = revalidate;
+		if (error != 0 || revalidate)
+			dqrele(vp, dq);
+		else
+			*dqp = dq;
+		return error;
+	}
+}
+
 int
 dqget(struct vnode *vp, u_long id, struct ufsmount *ump, int type,
     struct dquot **dqp)
 {
-	SIPHASH_CTX ctx;
+	struct dq_lookup key;
 	struct dquot *dq;
-	struct dqhash *dqh;
-	struct vnode *dqvp;
-	struct iovec aiov;
-	struct uio auio;
-	int error;
+	int error, current, retry;
 
-	dqvp = ump->um_quotas[type];
-	if (dqvp == NULL || (ump->um_qflags[type] & QTF_CLOSING)) {
-		*dqp = NODQUOT;
-		return (EINVAL);
-	}
-	/*
-	 * Check the cache first.
-	 */
-	SipHash24_Init(&ctx, &dqhashkey);
-	SipHash24_Update(&ctx, &dqvp, sizeof(dqvp));
-	SipHash24_Update(&ctx, &id, sizeof(id));
-	dqh = &dqhashtbl[SipHash24_End(&ctx) & dqhash];
+	KERNEL_ASSERT_LOCKED();
 
-	LIST_FOREACH(dq, dqh, dq_hash) {
-		if (dq->dq_id != id ||
-		    dq->dq_vp != dqvp)
-			continue;
+	*dqp = NODQUOT;
+	if ((u_int)type >= MAXQUOTAS || id != (u_int32_t)id)
+		return EINVAL;
+	for (;;) {
+		key.vp = ump->um_quotas[type];
+		if (key.vp == NULL || (ump->um_qflags[type] & QTF_CLOSING))
+			return EINVAL;
+		key.vpid = key.vp->v_id;
+		key.ump = ump;
+		key.generation = ump->um_qgeneration[type];
+		key.id = id;
+		key.type = type;
+		key.cred = ump->um_cred[type];
+		key.btime = ump->um_btime[type];
+		key.itime = ump->um_itime[type];
+		vref(key.vp);
+		crhold(key.cred);
+		dq = NODQUOT;
+		retry = 0;
+		error = dqcache_get(vp, &key, &dq, &retry);
 		/*
-		 * Cache hit with no references.  Take
-		 * the structure off the free list.
+		 * The kernel lock protects mount quota policy and inode
+		 * quota attachments.
 		 */
-		if (dq->dq_cnt == 0)
-			TAILQ_REMOVE(&dqfreelist, dq, dq_freelist);
-		dqref(dq);
-		*dqp = dq;
-		return (0);
+		current = dq_policy_current(&key);
+		if (!current && dq != NODQUOT)
+			dqrele(vp, dq);
+		crfree(key.cred);
+		vrele(key.vp);
+		if (!current || retry)
+			continue;
+		if (error == 0)
+			*dqp = dq;
+		return error;
 	}
-	/*
-	 * Not in cache, allocate a new one.
-	 */
-	if (TAILQ_FIRST(&dqfreelist) == NODQUOT &&
-	    numdquot < MAXQUOTAS * initialvnodes)
-		desireddquot += DQUOTINC;
-	if (numdquot < desireddquot) {
-		dq = malloc(sizeof *dq, M_DQUOT, M_WAITOK | M_ZERO);
-		numdquot++;
-	} else {
-		if ((dq = TAILQ_FIRST(&dqfreelist)) == NULL) {
-			tablefull("dquot");
-			*dqp = NODQUOT;
-			return (EUSERS);
-		}
-		if (dq->dq_cnt || (dq->dq_flags & DQ_MOD))
-			panic("free dquot isn't");
-		TAILQ_REMOVE(&dqfreelist, dq, dq_freelist);
-		LIST_REMOVE(dq, dq_hash);
-		crfree(dq->dq_cred);
-		dq->dq_cred = NOCRED;
-	}
-	/*
-	 * Initialize the contents of the dquot structure.
-	 */
-	if (vp != dqvp)
-		vn_lock(dqvp, LK_EXCLUSIVE | LK_RETRY);
-	LIST_INSERT_HEAD(dqh, dq, dq_hash);
-	dqref(dq);
-	dq->dq_flags = DQ_LOCK;
-	dq->dq_id = id;
-	dq->dq_vp = dqvp;
-	dq->dq_type = type;
-	crhold(ump->um_cred[type]);
-	dq->dq_cred = ump->um_cred[type];
-	auio.uio_iov = &aiov;
-	auio.uio_iovcnt = 1;
-	aiov.iov_base = (caddr_t)&dq->dq_dqb;
-	aiov.iov_len = sizeof (struct dqblk);
-	auio.uio_resid = sizeof (struct dqblk);
-	auio.uio_offset = (off_t)(id * sizeof (struct dqblk));
-	auio.uio_segflg = UIO_SYSSPACE;
-	auio.uio_rw = UIO_READ;
-	auio.uio_procp = NULL;
-	error = VOP_READ(dqvp, &auio, 0, dq->dq_cred);
-	if (auio.uio_resid == sizeof(struct dqblk) && error == 0)
-		memset(&dq->dq_dqb, 0, sizeof(struct dqblk));
-	if (vp != dqvp)
-		VOP_UNLOCK(dqvp);
-	if (dq->dq_flags & DQ_WANT)
-		wakeup(dq);
-	dq->dq_flags = 0;
-	/*
-	 * I/O error in reading quota file, release
-	 * quota structure and reflect problem to caller.
-	 */
-	if (error) {
-		LIST_REMOVE(dq, dq_hash);
-		dqrele(vp, dq);
-		*dqp = NODQUOT;
-		return (error);
-	}
-	/*
-	 * Check for no limit to enforce.
-	 * Initialize time values if necessary.
-	 */
-	if (dq->dq_isoftlimit == 0 && dq->dq_bsoftlimit == 0 &&
-	    dq->dq_ihardlimit == 0 && dq->dq_bhardlimit == 0)
-		dq->dq_flags |= DQ_FAKE;
-	if (dq->dq_id != 0) {
-		if (dq->dq_btime == 0)
-			dq->dq_btime = gettime() + ump->um_btime[type];
-		if (dq->dq_itime == 0)
-			dq->dq_itime = gettime() + ump->um_itime[type];
-	}
-	*dqp = dq;
-	return (0);
 }
 
 /*
@@ -951,18 +1550,21 @@ dqget(struct vnode *vp, u_long id, struct ufsmount *ump, int type,
 void
 dqrele(struct vnode *vp, struct dquot *dq)
 {
+	int sync;
 
 	if (dq == NODQUOT)
 		return;
-	if (dq->dq_cnt > 1) {
-		dq->dq_cnt--;
-		return;
+	mtx_enter(&dqcache_mtx);
+	KASSERT(dq->dq_cnt > 0);
+	sync = dq->dq_cnt == 1 && dq_dirty(dq);
+	mtx_leave(&dqcache_mtx);
+	/* At most one attempt: errors and concurrent redirty stay cached. */
+	if (sync) {
+		KERNEL_LOCK();
+		(void)dqsync(vp, dq);
+		KERNEL_UNLOCK();
 	}
-	if (dq->dq_flags & DQ_MOD)
-		(void) dqsync(vp, dq);
-	if (--dq->dq_cnt > 0)
-		return;
-	TAILQ_INSERT_TAIL(&dqfreelist, dq, dq_freelist);
+	dqput(dq);
 }
 
 /*
@@ -972,47 +1574,62 @@ int
 dqsync(struct vnode *vp, struct dquot *dq)
 {
 	struct vnode *dqvp;
+	struct dqblk dqb;
 	struct iovec aiov;
 	struct uio auio;
 	int error;
 
+	KERNEL_ASSERT_LOCKED();
+
 	if (dq == NODQUOT)
 		panic("dqsync: dquot");
-	if ((dq->dq_flags & DQ_MOD) == 0)
-		return (0);
+	if (!dq_dirty(dq))
+		return 0;
 	if ((dqvp = dq->dq_vp) == NULL)
 		panic("dqsync: file");
-
 	if (vp != dqvp)
 		vn_lock(dqvp, LK_EXCLUSIVE | LK_RETRY);
-	while (dq->dq_flags & DQ_LOCK) {
-		dq->dq_flags |= DQ_WANT;
-		tsleep_nsec(dq, PINOD+2, "dqsync", INFSLP);
-		if ((dq->dq_flags & DQ_MOD) == 0) {
-			if (vp != dqvp)
-				VOP_UNLOCK(dqvp);
-			return (0);
-		}
+	mtx_enter(&dq->dq_mtx);
+	/* A recursive release from this write must not resnapshot it. */
+	if ((dq->dq_flags & DQ_MOD) == 0 ||
+	    (dq->dq_flags & DQ_SYNC) != 0) {
+		mtx_leave(&dq->dq_mtx);
+		if (vp != dqvp)
+			VOP_UNLOCK(dqvp);
+		return 0;
 	}
-	dq->dq_flags |= DQ_LOCK;
+	KASSERT((dq->dq_flags & (DQ_LOCK | DQ_INVALID)) == 0);
+	/*
+	 * Quota-file I/O can allocate and charge this very record. Snapshot
+	 * under dq_mtx, then release the mutex before the callback.
+	 * Completion clears only DQ_SYNC: a newer DQ_MOD belongs to a
+	 * subsequent snapshot. Failed or short output restores the attempted
+	 * dirty generation.
+	 */
+	dqb = dq->dq_dqb;
+	dq->dq_flags &= ~DQ_MOD;
+	dq->dq_flags |= DQ_SYNC;
+	mtx_leave(&dq->dq_mtx);
 	auio.uio_iov = &aiov;
 	auio.uio_iovcnt = 1;
-	aiov.iov_base = (caddr_t)&dq->dq_dqb;
-	aiov.iov_len = sizeof (struct dqblk);
-	auio.uio_resid = sizeof (struct dqblk);
-	auio.uio_offset = (off_t)(dq->dq_id * sizeof (struct dqblk));
+	aiov.iov_base = (caddr_t)&dqb;
+	aiov.iov_len = sizeof(dqb);
+	auio.uio_resid = sizeof(dqb);
+	auio.uio_offset = (off_t)dq->dq_id * sizeof(dqb);
 	auio.uio_segflg = UIO_SYSSPACE;
 	auio.uio_rw = UIO_WRITE;
 	auio.uio_procp = NULL;
-	error = VOP_WRITE(dqvp, &auio, 0, dq->dq_cred);
+	error = VOP_WRITE(dqvp, &auio, IO_BACKING_FILE, dq->dq_cred);
 	if (auio.uio_resid && error == 0)
 		error = EIO;
-	if (dq->dq_flags & DQ_WANT)
-		wakeup(dq);
-	dq->dq_flags &= ~(DQ_MOD|DQ_LOCK|DQ_WANT);
+	mtx_enter(&dq->dq_mtx);
+	if (error != 0)
+		dq->dq_flags |= DQ_MOD;
+	dq->dq_flags &= ~DQ_SYNC;
+	mtx_leave(&dq->dq_mtx);
 	if (vp != dqvp)
 		VOP_UNLOCK(dqvp);
-	return (error);
+	return error;
 }
 
 int
@@ -1037,6 +1654,9 @@ int
 ufs_quotactl(struct mount *mp, int cmds, uid_t uid, caddr_t arg,
     struct proc *p)
 {
+	struct nameidata nd;
+	struct mount *previous;
+	struct vnode *qvp = NULL;
 	int cmd, type, error;
 
 	if (uid == -1)
@@ -1059,14 +1679,39 @@ ufs_quotactl(struct mount *mp, int cmds, uid_t uid, caddr_t arg,
 	if ((u_int)type >= MAXQUOTAS)
 		return (EINVAL);
 
-	if (vfs_busy(mp, VB_READ|VB_NOWAIT))
-		return (0);
+	/* The quota file lookup can cross a different mount. */
+	if (cmd == Q_QUOTAON) {
+		NDINIT(&nd, 0, CN_MOUNTWAIT, UIO_USERSPACE, arg, p);
+		error = vn_open(&nd, FREAD | FWRITE, 0);
+		if (error != 0)
+			return error;
+		qvp = nd.ni_vp;
+		VOP_UNLOCK(qvp);
+	}
+	/*
+	 * The syscall holds the mount reference throughout the unlocked
+	 * lookup.
+	 */
+	if (vfs_mount_read_wait(mp, NULL) != 0) {
+		if (qvp != NULL)
+			(void)vn_close(qvp, FREAD | FWRITE, p->p_ucred, p);
+		return ENOENT;
+	}
+	previous = p->p_vfs_admitted;
+	p->p_vfs_admitted = mp;
+	/*
+	 * um_quotactllock serializes administration across copyin, copyout and
+	 * I/O. Inode accounting only tries a read lock when checking disabled
+	 * policy. Waiting for it could deadlock with quotaoff waiting on those
+	 * inodes. Unmount calls quotaoff with the mount locked exclusively.
+	 */
+	rw_enter_write(&VFSTOUFS(mp)->um_quotactllock);
  
 
 	switch (cmd) {
 
 	case Q_QUOTAON:
-		error = quotaon(p, mp, type, arg);
+		error = quotaon(p, mp, type, qvp);
 		break;
 
 	case Q_QUOTAOFF:
@@ -1094,6 +1739,8 @@ ufs_quotactl(struct mount *mp, int cmds, uid_t uid, caddr_t arg,
 		break;
 	}
 
-	vfs_unbusy(mp);
+	rw_exit_write(&VFSTOUFS(mp)->um_quotactllock);
+	p->p_vfs_admitted = previous;
+	vfs_mount_read_leave(mp);
 	return (error);
 }

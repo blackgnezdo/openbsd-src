@@ -106,6 +106,11 @@ mainbus_attach(struct device *parent, struct device *self, void *aux)
 	if (OF_getpropbool(sc->sc_node, "dma-noncoherent"))
 		sc->sc_dmat->_flags &= ~BUS_DMA_COHERENT;
 
+#ifdef MPSTORAGE_IO
+	sc->sc_dmat = riscv_dma_restrict_tag(sc->sc_dmat, sc->sc_node,
+	    sc->sc_acells, sc->sc_scells);
+#endif
+
 	len = OF_getprop(sc->sc_node, "model", prop, sizeof(prop));
 	if (len > 0) {
 		printf(": %s\n", prop);
@@ -257,6 +262,10 @@ mainbus_attach_node(struct device *self, int node, cfmatch_t submatch)
 		memcpy(fa.fa_dmat, sc->sc_dmat, sizeof(*sc->sc_dmat));
 		fa.fa_dmat->_flags |= BUS_DMA_COHERENT;
 	}
+#ifdef MPSTORAGE_IO
+	fa.fa_dmat = riscv_dma_restrict_tag(fa.fa_dmat, node,
+	    sc->sc_acells, sc->sc_scells);
+#endif
 
 	if (submatch == NULL && sc->sc_early == 0)
 		print = mainbus_print;

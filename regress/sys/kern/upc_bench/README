@@ -1,0 +1,101 @@
+Namespace and mapped-file benchmarks
+===================================
+
+nsstorm and mmapmix are the supplied workloads, with ISC license notices.
+Their operations, byte predicates, result counters and failure exit codes
+are unchanged. The runners select the coherence checks appropriate to
+the mounted filesystem; no kernel debug hook is added.
+
+Build:
+    make nsstorm mmapmix bench-scope
+
+Run the short regression on the filesystem containing /tmp:
+    make regress
+
+Choose another writable filesystem for the temporary test directory:
+    make regress REGRESS_TMPDIR=/mount/test
+
+The namespace pass always runs all five operations in private and shared
+modes, using two workers, 32 files and one second per case. Any nonzero
+exit fails the regression. The mmapmix pass uses 64 blocks, two readers
+and one second in each direction. It runs only in a required coherence
+mode, and any nonzero exit fails the regression. This is correctness
+smoke coverage, not performance comparison.
+
+Coherence selection
+-------------------
+COHERENCE=auto is the default. bench-scope uses statfs on the actual test
+directory and reads existing kernel interfaces. It never runs mmapmix to
+decide whether a failure should be excused.
+
+FFS and MFS: an UPC kernel selects the UPC FFS vnode vector. The existing
+FFS_FSYNC_FLUSH sysctl leaf is present only when UPC is compiled. Its
+presence, not its tuning value, selects the strict mmapmix pass. Without
+that leaf the runner skips mmapmix with the stock-cache reason. Explicit
+COHERENCE=upc-ffs requires FFS/MFS and the UPC capability; a mismatch is a
+configuration error.
+
+NFS: the global vfs.nfs.upcenable value selects future mounts and cannot
+identify an existing mount's client. Supply the choice used at mount:
+
+    make regress REGRESS_TMPDIR=/mount/logical COHERENCE=nfs-logical
+    make regress REGRESS_TMPDIR=/mount/buffer COHERENCE=nfs-buffer
+
+nfs-logical is the operator's assertion about this mount's creation. The
+scope reader verifies an NFS target and kernel UPC support, then both
+coherence directions are required. It cannot independently inspect the
+mount's private kernel mode. nfs-buffer selects a documented stock-cache
+skip. With auto, a non-UPC NFS kernel is a stock-cache skip; an UPC kernel
+with an unspecified existing NFS mount mode is an explicit unverified-mode
+skip. Never infer that mode from a later read of the global sysctl.
+
+Other filesystems: namespace tests run, and mmapmix is skipped because the
+series does not promise its stronger mixed-interface coherence contract.
+Read-only filesystems or paths lacking the permissions needed to create
+the test files cannot host these workloads.
+
+The default therefore runs strict coherence on recognized UPC FFS/MFS,
+while stock and unrelated clients remain usable regression targets. NFS
+testing must explicitly select its known mount-time client. Every
+skip is printed and is distinct from a coherence pass. See
+KNOWN-STOCK-FAILURES.txt for the inherited limitation and raw-test policy.
+
+The scope reader uses FFS_FSYNC_FLUSH and NFS_UPCENABLE from this source
+tree's headers. The Makefile adds the tree's sys directory to the include
+path, so the reader does not depend on installed copies of these headers
+having the new leaves. It discovers filesystem type numbers through
+VFS_CONF. If the VFS interface itself is absent, as on a
+SMALL_KERNEL build, auto prints a capability-unavailable skip: it cannot
+classify the client. Explicit UPC modes require observable capability.
+Unexpected sysctl errors or ABI size/value mismatches are errors, never
+stock-failure exemptions.
+
+Full benchmark matrix
+---------------------
+    make bench BENCH_DIR=/mount/benchmark-run BENCH_SECONDS=10
+    make bench BENCH_DIR=/mount/logical/run BENCH_SECONDS=10 \
+        COHERENCE=nfs-logical
+
+BENCH_DIR is disposable: the runner removes and recreates it, and removes
+it again at the end. The namespace matrix uses 1, 2, 4, 8 and 16 workers.
+Where required, mmapmix uses 1, 4 and 15 readers in both directions. The
+full runner uses the same scope policy as the short regression. It keeps
+collecting after an executed case fails, prints the error and finally
+returns nonzero. Skipped coherence cases have an explicit reason.
+
+Use the same arguments, filesystem, mount options and machine within a
+comparison. Preserve errors, stale, misplaced and rest_mismatch counts,
+kernel identity, mount-time client choice and useful operation counts.
+The directory stays outside default regress/sys/kern traversal; the full
+timing matrix remains opt-in.
+
+Cold-read and pressure qualification
+-----------------------------------
+coldread and run-cold.sh provide an additional opt-in native protocol.
+Prepare dense data before a successful dedicated-FFS unmount/mount, then
+measure a one-pass scan without a file pre-read or hash. Raw disk read
+counters distinguish corroborated, inconclusive and failed observations.
+Independent opens, dup/fork sharing, small-request progression, application
+scans and staged pressure/refault cases have separate output scopes.
+See COLD-READ-README.txt for requirements, limits and complete commands.
+These recipes do not assert that native qualification has been run.

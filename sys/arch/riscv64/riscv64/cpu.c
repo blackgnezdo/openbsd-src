@@ -351,6 +351,16 @@ cpu_attach(struct device *parent, struct device *dev, void *aux)
 	} else {
 		struct cpu_info *ci_last;
 
+		if (boot_hart >= sizeof(unsigned long) * NBBY ||
+		    faa->fa_reg[0].addr >= sizeof(unsigned long) * NBBY) {
+			printf(": not started (hart ID exceeds SBI mask)\n");
+			return;
+		}
+		if (dev->dv_unit >= MAXCPUS) {
+			printf(": not started (CPU index exceeds limit)\n");
+			return;
+		}
+
 		ci = malloc(sizeof(*ci), M_DEVBUF, M_WAITOK | M_ZERO);
 		cpu_info[dev->dv_unit] = ci;
 		ci_last = cpu_info_list;
@@ -653,6 +663,7 @@ cpu_start_secondary(void)
 	struct cpu_info *ci = curcpu();
 	int s;
 
+	csr_write(sie, 0);
 	ci->ci_flags |= CPUF_PRESENT;
 	membar_producer();
 

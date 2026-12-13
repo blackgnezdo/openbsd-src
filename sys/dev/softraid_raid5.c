@@ -20,6 +20,7 @@
 #include "bio.h"
 
 #include <sys/param.h>
+#include <sys/atomic.h>
 #include <sys/systm.h>
 #include <sys/buf.h>
 #include <sys/device.h>
@@ -154,6 +155,9 @@ sr_raid5_set_chunk_state(struct sr_discipline *sd, int c, int new_state)
 
 	/* ok to go to splbio since this only happens in error path */
 	s = splbio();
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
 	old_state = sd->sd_vol.sv_chunks[c]->src_meta.scm_status;
 
 	/* multiple IOs to the same chunk that fail will come through here */
@@ -200,6 +204,9 @@ sr_raid5_set_chunk_state(struct sr_discipline *sd, int c, int new_state)
 
 	default:
 die:
+#ifdef MPSTORAGE
+		mtx_leave(&sd->sd_io_mtx);
+#endif
 		splx(s); /* XXX */
 		panic("%s: %s: %s: invalid chunk state transition %d -> %d",
 		    DEVNAME(sd->sd_sc),
@@ -213,8 +220,16 @@ die:
 	sd->sd_set_vol_state(sd);
 
 	sd->sd_must_flush = 1;
+#ifdef MPSTORAGE
+	sd->sd_meta_changes++;
+	task_add(sd->sd_control_taskq, &sd->sd_meta_save_task);
+#else
 	task_add(systq, &sd->sd_meta_save_task);
+#endif
 done:
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 	splx(s);
 }
 
@@ -346,7 +361,7 @@ die:
 static inline int
 sr_raid5_chunk_online(struct sr_discipline *sd, int chunk)
 {
-	switch (sd->sd_vol.sv_chunks[chunk]->src_meta.scm_status) {
+	switch (sr_chunk_state(sd, chunk)) {
 	case BIOC_SDONLINE:
 	case BIOC_SDSCRUB:
 		return 1;
@@ -358,7 +373,7 @@ sr_raid5_chunk_online(struct sr_discipline *sd, int chunk)
 static inline int
 sr_raid5_chunk_rebuild(struct sr_discipline *sd, int chunk)
 {
-	switch (sd->sd_vol.sv_chunks[chunk]->src_meta.scm_status) {
+	switch (sr_chunk_state(sd, chunk)) {
 	case BIOC_SDREBUILD:
 		return 1;
 	default:
@@ -372,7 +387,6 @@ sr_raid5_rw(struct sr_workunit *wu)
 	struct sr_workunit	*wu_r = NULL;
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct scsi_xfer	*xs = wu->swu_xs;
-	struct sr_chunk		*scp;
 	daddr_t			blkno, lba;
 	int64_t			chunk_offs, lbaoffs, offset, strip_offs;
 	int64_t			strip_bits, strip_no, strip_size;
@@ -437,9 +451,8 @@ sr_raid5_rw(struct sr_workunit *wu)
 		wu->swu_blk_end = (strip_no / no_chunk) * row_size +
 		    (row_size - 1);
 
-		scp = sd->sd_vol.sv_chunks[chunk];
 		if (xs->flags & SCSI_DATA_IN) {
-			switch (scp->src_meta.scm_status) {
+			switch (sr_chunk_state(sd, chunk)) {
 			case BIOC_SDONLINE:
 			case BIOC_SDSCRUB:
 				/*
@@ -481,9 +494,7 @@ sr_raid5_rw(struct sr_workunit *wu)
 			wu_r->swu_blk_start = wu->swu_blk_start;
 			wu_r->swu_blk_end = wu->swu_blk_end;
 
-			wu->swu_state = SR_WU_DEFERRED;
-			wu_r->swu_collider = wu;
-			TAILQ_INSERT_TAIL(&sd->sd_wu_defq, wu, swu_link);
+			sr_wu_defer(wu_r, wu);
 
 			wu = wu_r;
 		} else {
@@ -543,11 +554,11 @@ sr_raid5_write(struct sr_workunit *wu, struct sr_workunit *wu_r, int chunk,
 {
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct scsi_xfer	*xs = wu->swu_xs;
-	void			*xorbuf;
+	void			*xorbuf = NULL;
 	int			chunk_online, chunk_rebuild;
 	int			parity_online, parity_rebuild;
 	int			other_offline = 0, other_rebuild = 0;
-	int			i;
+	int			i, error;
 
 	/*
 	 * Perform a write to a RAID 5 volume. This write routine does not
@@ -639,8 +650,10 @@ sr_raid5_write(struct sr_workunit *wu, struct sr_workunit *wu_r, int chunk,
 	}
 
 	/* Write new parity. */
-	if (sr_raid5_addio(wu, parity, blkno, len, xorbuf, xs->flags,
-	    SR_CCBF_FREEBUF, NULL))
+	error = sr_raid5_addio(wu, parity, blkno, len, xorbuf, xs->flags,
+	    SR_CCBF_FREEBUF, NULL);
+	xorbuf = NULL;
+	if (error)
 		goto bad;
 
 data_write:
@@ -653,6 +666,8 @@ data_write:
 	return (0);
 
 bad:
+	if (xorbuf != NULL)
+		sr_block_put(sd, xorbuf, len);
 	return (1);
 }
 
@@ -670,7 +685,7 @@ sr_raid5_intr(struct buf *bp)
 	s = splbio();
 	sr_ccb_done(ccb);
 
-	/* XXX - Should this be done via the taskq? */
+	/* MPSTORAGE calls this function from the volume data worker. */
 
 	/* XOR data to result. */
 	if (ccb->ccb_state == SR_CCB_OK && ccb->ccb_opaque)
@@ -769,9 +784,9 @@ sr_raid5_rebuild(struct sr_discipline *sd)
 	int64_t strip_no, strip_size, strip_bits, i, restart;
 	int64_t chunk_count, chunk_strips, chunk_lba, chunk_size, row_size;
 	struct sr_workunit *wu_r = NULL, *wu_w = NULL;
-	int s, slept, percent = 0, old_percent = -1;
+	int error, slept, percent = 0, old_percent = -1;
 	int rebuild_chunk = -1;
-	void *xorbuf;
+	void *xorbuf = NULL;
 
 	/* Find the rebuild chunk. */
 	for (i = 0; i < sd->sd_meta->ssdi.ssd_chunk_no; i++) {
@@ -824,16 +839,16 @@ sr_raid5_rebuild(struct sr_discipline *sd)
 		if (sr_raid5_regenerate(wu_r, rebuild_chunk, chunk_lba,
 		    strip_size, xorbuf))
 			goto bad;
-		if (sr_raid5_addio(wu_w, rebuild_chunk, chunk_lba, strip_size,
-		    xorbuf, SCSI_DATA_OUT, SR_CCBF_FREEBUF, NULL))
+		error = sr_raid5_addio(wu_w, rebuild_chunk, chunk_lba, strip_size,
+		    xorbuf, SCSI_DATA_OUT, SR_CCBF_FREEBUF, NULL);
+		xorbuf = NULL;
+		if (error)
 			goto bad;
 
 		/* Collide write work unit with read work unit. */
 		wu_r->swu_state = SR_WU_INPROGRESS;
 		wu_r->swu_flags |= SR_WUF_REBUILD;
-		wu_w->swu_state = SR_WU_DEFERRED;
 		wu_w->swu_flags |= SR_WUF_REBUILD | SR_WUF_WAKEUP;
-		wu_r->swu_collider = wu_w;
 
 		/* Block I/O to this strip while we rebuild it. */
 		wu_r->swu_blk_start = (strip_no / chunk_count) * row_size;
@@ -846,21 +861,39 @@ sr_raid5_rebuild(struct sr_discipline *sd)
 		    sd->sd_meta->ssd_devname,
 		    wu_r->swu_blk_start, wu_r->swu_blk_end);
 
-		s = splbio();
-		TAILQ_INSERT_TAIL(&sd->sd_wu_defq, wu_w, swu_link);
-		splx(s);
+		sr_wu_defer(wu_r, wu_w);
 
 		sr_schedule_wu(wu_r);
 
 		slept = 0;
+#ifdef MPSTORAGE
+		mtx_enter(&sd->sd_io_mtx);
+		while ((wu_w->swu_flags & SR_WUF_REBUILDIOCOMP) == 0) {
+			msleep_nsec(wu_w, &sd->sd_io_mtx, PRIBIO,
+			    "sr_rebuild", INFSLP);
+			slept = 1;
+		}
+		mtx_leave(&sd->sd_io_mtx);
+#else
 		while ((wu_w->swu_flags & SR_WUF_REBUILDIOCOMP) == 0) {
 			tsleep_nsec(wu_w, PRIBIO, "sr_rebuild", INFSLP);
 			slept = 1;
 		}
+#endif
 		if (!slept) {
 			tsleep_nsec(sd->sd_sc, PWAIT, "sr_yield",
 			    MSEC_TO_NSEC(1));
 		}
+
+#ifdef MPSTORAGE
+		if (wu_r->swu_ios_failed || wu_w->swu_ios_failed) {
+			WRITE_ONCE(sd->sd_reb_abort, 1);
+			sr_scsi_wu_put(sd, wu_r);
+			sr_scsi_wu_put(sd, wu_w);
+			wu_r = wu_w = NULL;
+			goto abort;
+		}
+#endif
 
 		sr_scsi_wu_put(sd, wu_r);
 		sr_scsi_wu_put(sd, wu_w);
@@ -877,7 +910,7 @@ sr_raid5_rebuild(struct sr_discipline *sd)
 			old_percent = percent;
 		}
 
-		if (sd->sd_reb_abort)
+		if (READ_ONCE(sd->sd_reb_abort))
 			goto abort;
 	}
 
@@ -901,6 +934,8 @@ abort:
 		printf("%s: could not save metadata to %s\n",
 		    DEVNAME(sd->sd_sc), sd->sd_meta->ssd_devname);
 bad:
+	if (xorbuf != NULL)
+		sr_block_put(sd, xorbuf, strip_size);
 	if (wu_r)
 		sr_scsi_wu_put(sd, wu_r);
 	if (wu_w)

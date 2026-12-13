@@ -1904,6 +1904,9 @@ coredump(struct proc *p)
 	struct vmspace *vm = p->p_vmspace;
 	struct nameidata nd;
 	struct vattr vattr;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	struct coredump_iostate	io;
 	int error, len, incrash = 0;
 	char *name;
@@ -1963,10 +1966,14 @@ coredump(struct proc *p)
 		cred->cr_uid = cred->cr_ruid;
 		cred->cr_gid = cred->cr_rgid;
 	} else {
-		if (p->p_fd->fd_rdir) {
-			vrele(p->p_fd->fd_rdir);
-			p->p_fd->fd_rdir = NULL;
-		}
+		struct vnode *root;
+
+		mtx_enter(&p->p_fd->fd_dirmtx);
+		root = p->p_fd->fd_rdir;
+		p->p_fd->fd_rdir = NULL;
+		mtx_leave(&p->p_fd->fd_dirmtx);
+		if (root != NULL)
+			vrele(root);
 		p->p_ucred = crdup(p->p_ucred);
 		crfree(cred);
 		cred = p->p_ucred;
@@ -1989,7 +1996,17 @@ coredump(struct proc *p)
 	 * owned by someone else.
 	 */
 	vp = nd.ni_vp;
+#ifdef UPC
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0) {
+		VOP_UNLOCK(vp);
+		vn_close(vp, FWRITE, cred, p);
+		goto out;
+	}
+#endif
 	if ((error = VOP_GETATTR(vp, &vattr, cred, p)) != 0) {
+#ifdef UPC
+		vn_io_leave(&ioguard);
+#endif
 		VOP_UNLOCK(vp);
 		vn_close(vp, FWRITE, cred, p);
 		goto out;
@@ -1998,6 +2015,9 @@ coredump(struct proc *p)
 	    vattr.va_mode & ((VREAD | VWRITE) >> 3 | (VREAD | VWRITE) >> 6) ||
 	    vattr.va_uid != cred->cr_uid) {
 		error = EACCES;
+#ifdef UPC
+		vn_io_leave(&ioguard);
+#endif
 		VOP_UNLOCK(vp);
 		vn_close(vp, FWRITE, cred, p);
 		goto out;
@@ -2005,6 +2025,10 @@ coredump(struct proc *p)
 	vattr_null(&vattr);
 	vattr.va_size = 0;
 	VOP_SETATTR(vp, &vattr, cred, p);
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
+
 	pr->ps_acflag |= ACORE;
 
 	io.io_proc = p;

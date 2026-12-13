@@ -233,6 +233,7 @@ cpu_hw_init(void)
 	ptlball();
 	ficacheall();
 	fdcacheall();
+	(*cpu_desidhash)();
 
 	/* Enable address translations. */
 	ci->ci_psw = PSL_I | PSL_Q | PSL_P | PSL_C | PSL_D;

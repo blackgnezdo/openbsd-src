@@ -65,6 +65,8 @@ typedef int vm_fault_t;
 typedef int vm_inherit_t;	/* XXX: inheritance codes */
 typedef off_t voff_t;		/* XXX: offset within a uvm_object */
 
+struct vnode;
+struct ucred;
 struct vm_map_entry;
 typedef struct vm_map_entry *vm_map_entry_t;
 
@@ -372,6 +374,9 @@ void			km_free(void *, size_t, const struct kmem_va_mode *,
 			    const struct kmem_pa_mode *);
 int			uvm_map(vm_map_t, vaddr_t *, vsize_t,
 			    struct uvm_object *, voff_t, vsize_t, unsigned int);
+int			uvm_map_cred(vm_map_t, vaddr_t *, vsize_t,
+			    struct uvm_object *, voff_t, vsize_t, unsigned int,
+			    struct ucred *);
 int			uvm_mapanon(vm_map_t, vaddr_t *, vsize_t, vsize_t, unsigned int);
 int			uvm_map_pageable(vm_map_t, vaddr_t, 
 			    vaddr_t, boolean_t, int);
@@ -403,11 +408,26 @@ void			uvm_page_physload(paddr_t, paddr_t, paddr_t,
 			    paddr_t, int);
 void			uvm_setpagesize(void);
 void			uvm_shutdown(void);
+#ifdef UPC
+int			uvm_pc_enabled(struct vnode *);
+#else
+#define uvm_pc_enabled(vp)	0
+#endif
 void			uvm_aio_biodone(struct buf *);
 void			uvm_aio_aiodone(struct buf *);
 void			uvm_pageout(void *);
 void			uvm_aiodone_daemon(void *);
 void			uvm_wait(const char *);
+#ifdef UPC
+/* [p] Private state retained by one allocating thread across waits. */
+struct uvm_reclaim_state {
+	u_int active, inactive;		/* [p] completed scan rounds */
+	u_int freed, completion;	/* [p] pageout progress */
+	int free;			/* [p] last free-page count */
+	u_int phase, rounds;		/* [p] unsuccessful scan pairs */
+};
+int			uvm_reclaim_wait(struct uvm_reclaim_state *, const char *);
+#endif
 int			uvm_pglistalloc(psize_t, paddr_t, paddr_t,
 			    paddr_t, paddr_t, struct pglist *, int, int);
 void			uvm_pglistfree(struct pglist *);

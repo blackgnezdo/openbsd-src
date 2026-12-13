@@ -15,6 +15,8 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include <sys/mpstorage.h>
+
 struct mfi_softc;
 #define DEVNAME(_s)	((_s)->sc_dev.dv_xname)
 
@@ -54,6 +56,7 @@ struct mfi_prod_cons {
 	uint32_t		mpc_reply_q[1]; /* compensate for 1 extra reply per spec */
 };
 
+/* x: private to the command */
 struct mfi_ccb {
 	union mfi_frame		*ccb_frame;
 	paddr_t			ccb_pframe;
@@ -71,6 +74,7 @@ struct mfi_ccb {
 	/* data for sgl */
 	void			*ccb_data;
 	uint32_t		ccb_len;
+	void			*ccb_pollbuf;	/* [x] private polled data */
 
 	uint32_t		ccb_direction;
 #define MFI_DATA_NONE	0
@@ -88,6 +92,7 @@ struct mfi_ccb {
 	}			ccb_state;
 	uint32_t		ccb_flags;
 #define MFI_CCB_F_ERR			(1<<0)
+#define MFI_CCB_F_TIMEOUT		(1<<1)
 	SLIST_ENTRY(mfi_ccb)	ccb_link;
 };
 
@@ -167,6 +172,15 @@ struct mfi_softc {
 
 	/* producer/consumer pointers and reply queue */
 	struct mfi_mem		*sc_pcq;
+
+#ifdef MPSTORAGE
+	/* I marks fields immutable after attach. a marks atomic access. */
+	int			sc_intr_mpsafe;	/* [I] */
+	struct scsi_xfer	*sc_xs;		/* [I] indexed by CCB */
+	struct mfi_mem		*sc_dump;	/* [I] dump frame and data */
+	struct mfi_ccb		*sc_dump_ccb;	/* [I] */
+	unsigned int		sc_dump_busy;	/* [a] */
+#endif
 
 	/* frame memory */
 	struct mfi_mem		*sc_frames;

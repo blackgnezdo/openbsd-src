@@ -289,6 +289,27 @@ struct pmap_head pmaps;
 struct mutex pmaps_lock = MUTEX_INITIALIZER(IPL_VM);
 
 /*
+ * Concurrent changes to disjoint kernel mappings update shared pmap counters
+ * atomically. User pmap statistics still require the pmap lock or exclusive
+ * access.
+ */
+static inline void
+pmap_stats_add(struct pmap *pmap, long resident, long wired)
+{
+	if (pmap == pmap_kernel()) {
+		if (resident != 0)
+			atomic_add_long((volatile unsigned long *)
+			    &pmap->pm_stats.resident_count, resident);
+		if (wired != 0)
+			atomic_add_long((volatile unsigned long *)
+			    &pmap->pm_stats.wired_count, wired);
+	} else {
+		pmap->pm_stats.resident_count += resident;
+		pmap->pm_stats.wired_count += wired;
+	}
+}
+
+/*
  * pool that pmap structures are allocated from
  */
 
@@ -1028,7 +1049,7 @@ pmap_randomize_level(pd_entry_t *pde, int level)
 	pg = PHYS_TO_VM_PAGE(old_pd_pa);
 	if (pg != NULL) {
 		pg->wire_count--;
-		pmap_kernel()->pm_stats.resident_count--;
+		pmap_stats_add(pmap_kernel(), -1, 0);
 		if (pg->wire_count <= 1)
 			uvm_pagefree(pg);
 	}
@@ -1160,7 +1181,7 @@ pmap_freepage(struct pmap *pmap, struct vm_page *ptp, int level,
 	lidx = level - 1;
 
 	obj = &pmap->pm_obj[lidx];
-	pmap->pm_stats.resident_count--;
+	pmap_stats_add(pmap, -1, 0);
 	if (pmap->pm_ptphint[lidx] == ptp)
 		pmap->pm_ptphint[lidx] = RBT_ROOT(uvm_objtree, &obj->memt);
 	ptp->wire_count = 0;
@@ -1267,7 +1288,7 @@ pmap_get_ptp(struct pmap *pmap, vaddr_t va)
 			    (uint64_t)&pva[index], (uint64_t)&pva_intel[index]);
 		}
 
-		pmap->pm_stats.resident_count++;
+		pmap_stats_add(pmap, 1, 0);
 		/*
 		 * If we're not in the top level, increase the
 		 * wire count of the parent page.
@@ -1400,7 +1421,7 @@ pmap_create(void)
 	if (cpu_meltdown) {
 		pmap->pm_pdir_intel = pool_get(&pmap_pdp_pool, PR_WAITOK);
 		pmap_pdp_ctor_intel(pmap->pm_pdir_intel);
-		pmap->pm_stats.resident_count++;
+		pmap_stats_add(pmap, 1, 0);
 		if (!pmap_extract(pmap_kernel(), (vaddr_t)pmap->pm_pdir_intel,
 		    &pmap->pm_pdirpa_intel))
 			panic("%s: unknown PA mapping for meltdown PML4",
@@ -1454,7 +1475,7 @@ pmap_destroy(struct pmap *pmap)
 			KASSERT((pg->pg_flags & PG_BUSY) == 0);
 
 			pg->wire_count = 0;
-			pmap->pm_stats.resident_count--;
+			pmap_stats_add(pmap, -1, 0);
 
 			uvm_pagefree(pg);
 		}
@@ -1463,7 +1484,7 @@ pmap_destroy(struct pmap *pmap)
 	pool_put(&pmap_pdp_pool, pmap->pm_pdir);
 
 	if (pmap->pm_pdir_intel != NULL) {
-		pmap->pm_stats.resident_count--;
+		pmap_stats_add(pmap, -1, 0);
 		pool_put(&pmap_pdp_pool, pmap->pm_pdir_intel);
 	}
 
@@ -1644,6 +1665,119 @@ pmap_copy_page(struct vm_page *srcpg, struct vm_page *dstpg)
 	memcpy((void *)dstva, (void *)srcva, PAGE_SIZE);
 }
 
+/* Private copy.S entry (the public, all-port interface remains below). */
+int pmap_copy_user_pages(const vaddr_t *, vaddr_t, vsize_t, vsize_t, int,
+    size_t *);
+
+/* Keep the address vector and its setup off the single-file-page path. */
+static int __attribute__((noinline))
+pmap_copy_pages_vector(struct vm_page **pages, u_int npages, vsize_t off,
+    vaddr_t addr, vsize_t len, int flags, size_t *done)
+{
+	vaddr_t vector[PMAP_COPY_MAXPAGES];
+	struct cpu_info *ci;
+	vsize_t valid = MIN(len, VM_MAXUSER_ADDRESS - addr);
+	u_int i;
+	int error, s;
+
+	s = splvm();
+	ci = curcpu();
+	for (i = 0; i < npages; i++)
+		vector[i] = pmap_map_direct(pages[i]);
+
+	ci->ci_inatomic++;
+	error = pmap_copy_user_pages(vector, addr, off, valid,
+	    (flags & PMAP_COPY_TO_PAGE) != 0, done);
+	ci->ci_inatomic--;
+	splx(s);
+	return error != 0 ? error : valid != len ? EFAULT : 0;
+}
+
+/* Credit only completed pieces bounded by file and user page boundaries. */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	vaddr_t addr = (vaddr_t)buffer, va;
+	vsize_t copied = 0, pos, n;
+	u_int i;
+	int error = 0, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if ((flags & PMAP_COPY_USER) == 0 && buffer != NULL &&
+	    len > (vaddr_t)-1 - addr)
+		return EINVAL;
+	if ((flags & PMAP_COPY_USER) &&
+	    (curproc == NULL || addr >= VM_MAXUSER_ADDRESS))
+		return EFAULT;
+
+	npages = atop(round_page(off + len));
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	/* copyin() also enforces software execute-only ranges when required. */
+	if ((flags & PMAP_COPY_USER) && npages > 1 &&
+	    ((flags & PMAP_COPY_TO_PAGE) == 0 || !PMAP_CHECK_COPYIN))
+		return pmap_copy_pages_vector(pages, npages, off, addr, len,
+		    flags, done);
+
+	s = splvm();
+	ci = curcpu();
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic++;
+
+	while (copied < len) {
+		pos = off + copied;
+		n = MIN(len - copied, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr + copied >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			n = MIN(n, PAGE_SIZE - ((addr + copied) & PAGE_MASK));
+			n = MIN(n, VM_MAXUSER_ADDRESS - (addr + copied));
+		}
+
+		va = pmap_map_direct(pages[atop(pos)]) + (pos & PAGE_MASK);
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((void *)(addr + copied),
+				    (void *)va, n);
+			else
+				error = copyout((void *)va,
+				    (void *)(addr + copied), n);
+			if (error != 0)
+				break;
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, n);
+			else
+				memcpy((void *)va, (void *)(addr + copied), n);
+		} else
+			memcpy((void *)(addr + copied), (void *)va, n);
+
+		copied += n;
+		*done = copied;
+	}
+
+	if (flags & PMAP_COPY_USER)
+		ci->ci_inatomic--;
+	splx(s);
+	return error;
+}
+
 /*
  * p m a p   r e m o v e   f u n c t i o n s
  *
@@ -1687,8 +1821,8 @@ pmap_remove_ptes(struct pmap *pmap, struct vm_page *ptp, vaddr_t ptpva,
 		opte = pmap_pte_set(pte, 0);
 
 		if (opte & PG_W)
-			pmap->pm_stats.wired_count--;
-		pmap->pm_stats.resident_count--;
+			pmap_stats_add(pmap, 0, -1);
+		pmap_stats_add(pmap, -1, 0);
 
 		if (ptp != NULL)
 			ptp->wire_count--;		/* dropping a PTE */
@@ -1754,8 +1888,8 @@ pmap_remove_pte(struct pmap *pmap, struct vm_page *ptp, pt_entry_t *pte,
 	opte = pmap_pte_set(pte, 0);
 
 	if (opte & PG_W)
-		pmap->pm_stats.wired_count--;
-	pmap->pm_stats.resident_count--;
+		pmap_stats_add(pmap, 0, -1);
+	pmap_stats_add(pmap, -1, 0);
 
 	if (ptp != NULL)
 		ptp->wire_count--;		/* dropping a PTE */
@@ -2024,8 +2158,8 @@ pmap_page_remove(struct vm_page *pg)
 		opte = pmap_pte_set(&PTE_BASE[pl1_i(pve->pv_va)], 0);
 
 		if (opte & PG_W)
-			pve->pv_pmap->pm_stats.wired_count--;
-		pve->pv_pmap->pm_stats.resident_count--;
+			pmap_stats_add(pve->pv_pmap, 0, -1);
+		pmap_stats_add(pve->pv_pmap, -1, 0);
 
 		pmap_tlb_shootpage(pve->pv_pmap, pve->pv_va, shootself);
 
@@ -2257,7 +2391,7 @@ pmap_unwire(struct pmap *pmap, vaddr_t va)
 #endif
 		if (__predict_true((ptes[offs] & PG_W) != 0)) {
 			pmap_pte_clearbits(&ptes[offs], PG_W);
-			pmap->pm_stats.wired_count--;
+			pmap_stats_add(pmap, 0, -1);
 		}
 #ifdef DIAGNOSTIC
 		else {
@@ -2509,7 +2643,7 @@ pmap_do_remove_ept(struct pmap *pmap, paddr_t gpa)
 
 	pd1[l1idx] = 0;
 	pg1->wire_count--;
-	pmap->pm_stats.resident_count--;
+	pmap_stats_add(pmap, -1, 0);
 
 	if (pg1->wire_count > 1)
 		return;
@@ -2518,7 +2652,7 @@ pmap_do_remove_ept(struct pmap *pmap, paddr_t gpa)
 	pptes = (pd_entry_t *)PMAP_DIRECT_MAP(npa2);
 	pptes[l2idx] = 0;
 	uvm_pagefree(pg1);
-	pmap->pm_stats.resident_count--;
+	pmap_stats_add(pmap, -1, 0);
 
 	pg2->wire_count--;
 	if (pg2->wire_count > 1)
@@ -2528,7 +2662,7 @@ pmap_do_remove_ept(struct pmap *pmap, paddr_t gpa)
 	pptes = (pd_entry_t *)PMAP_DIRECT_MAP(npa3);
 	pptes[l3idx] = 0;
 	uvm_pagefree(pg2);
-	pmap->pm_stats.resident_count--;
+	pmap_stats_add(pmap, -1, 0);
 
 	pg3->wire_count--;
 	if (pg3->wire_count > 1)
@@ -2538,7 +2672,7 @@ pmap_do_remove_ept(struct pmap *pmap, paddr_t gpa)
 	pptes = pd4;
 	pptes[l4idx] = 0;
 	uvm_pagefree(pg3);
-	pmap->pm_stats.resident_count--;
+	pmap_stats_add(pmap, -1, 0);
 }
 
 int
@@ -2600,7 +2734,7 @@ pmap_enter_ept(struct pmap *pmap, paddr_t gpa, paddr_t hpa, vm_prot_t prot)
 		 */
 		pd[l4idx] = (npa | EPT_R | EPT_W | EPT_X);
 
-		pmap->pm_stats.resident_count++;
+		pmap_stats_add(pmap, 1, 0);
 
 		pptp = ptp;
 	} else {
@@ -2644,7 +2778,7 @@ pmap_enter_ept(struct pmap *pmap, paddr_t gpa, paddr_t hpa, vm_prot_t prot)
 		 */
 		pd[l3idx] = (npa | EPT_R | EPT_W | EPT_X);
 
-		pmap->pm_stats.resident_count++;
+		pmap_stats_add(pmap, 1, 0);
 
 		pptp = ptp;
 	} else {
@@ -2684,7 +2818,7 @@ pmap_enter_ept(struct pmap *pmap, paddr_t gpa, paddr_t hpa, vm_prot_t prot)
 		 */
 		pd[l2idx] = (npa | EPT_R | EPT_W | EPT_X);
 
-		pmap->pm_stats.resident_count++;
+		pmap_stats_add(pmap, 1, 0);
 
 	} else {
 		/* Find final ptp */
@@ -2708,7 +2842,7 @@ pmap_enter_ept(struct pmap *pmap, paddr_t gpa, paddr_t hpa, vm_prot_t prot)
 
 	if (pd[l1idx] == 0) {
 		ptp->wire_count++;
-		pmap->pm_stats.resident_count++;
+		pmap_stats_add(pmap, 1, 0);
 	} else {
 		/* XXX flush ept */
 	}
@@ -2894,8 +3028,7 @@ enter_now:
 	 * at this point pg is !NULL if we want the PG_PVLIST bit set
 	 */
 
-	pmap->pm_stats.resident_count += resdelta;
-	pmap->pm_stats.wired_count += wireddelta;
+	pmap_stats_add(pmap, resdelta, wireddelta);
 	if (ptp != NULL)
 		ptp->wire_count += ptpdelta;
 
@@ -2999,7 +3132,7 @@ pmap_get_physpage(vaddr_t va, int level, paddr_t *paddrp)
 		ptp->wire_count = 1;
 		*paddrp = VM_PAGE_TO_PHYS(ptp);
 	}
-	kpm->pm_stats.resident_count++;
+	pmap_stats_add(kpm, 1, 0);
 	return 1;
 }
 

@@ -2,15 +2,19 @@
 
 /* public domain */
 
-/* Make sure this is larger than DRAM_BLOCKS on all arm-based platforms */
-#define	NPHYS_RAM_SEGS	8
+#define RISCV64_KCORE_MAGIC	0x52564344
+#define RISCV64_KCORE_VERSION	1
 
+/* nmemsegs physical RAM descriptors follow this header. */
 typedef struct cpu_kcore_hdr {
-	u_int64_t	kernelbase;		/* value of KERNEL_BASE */
-	u_int64_t	kerneloffs;		/* offset of kernel in RAM */
-	u_int64_t	staticsize;		/* size of contiguous mapping */
-	u_int64_t	pmap_kernel_l1;		/* pmap_kernel()->pm_l1 */
-	u_int64_t	pmap_kernel_l2;		/* pmap_kernel()->pm_l2 */
-	u_int64_t	reserved[11];
-	phys_ram_seg_t	ram_segs[NPHYS_RAM_SEGS];
+	u_int32_t	magic;
+	u_int32_t	version;
+	u_int64_t	satp;
+	u_int64_t	cached_start;
+	u_int64_t	uncached_start;
+	u_int64_t	uncached_end;
+	u_int64_t	nmemsegs;
+	u_int64_t	pc;
+	u_int64_t	sp;
+	u_int64_t	fp;
 } cpu_kcore_hdr_t;

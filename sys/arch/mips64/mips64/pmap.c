@@ -70,7 +70,7 @@ uint	 pmap_alloc_tlbpid(struct proc *);
 void	 pmap_do_page_cache(vm_page_t, u_int);
 void	 pmap_do_remove(pmap_t, vaddr_t, vaddr_t);
 int	 pmap_enter_pv(pmap_t, vaddr_t, vm_page_t, pt_entry_t *);
-void	 pmap_remove_pv(pmap_t, vaddr_t, paddr_t);
+void	 pmap_remove_pv(pmap_t, vaddr_t, vm_page_t);
 void	 pmap_page_remove(struct vm_page *);
 void	 pmap_page_wrprotect(struct vm_page *, vm_prot_t);
 void	*pmap_pg_alloc(struct pool *, int, int *);
@@ -91,8 +91,11 @@ void	pmap_invalidate_icache_action(void *);
 void	pmap_shootdown_range(pmap_t, vaddr_t, vaddr_t, int);
 void	pmap_shootdown_range_action(void *);
 #else
-#define	pmap_shootdown_range(pmap, sva, eva, needisync) \
-	do { /* nothing */ } while (0)
+static inline void
+pmap_shootdown_range(pmap_t pmap, vaddr_t sva, vaddr_t eva, int needisync)
+{
+	/* Local invalidation is done by the caller. */
+}
 #endif
 
 #ifdef PMAPDEBUG
@@ -193,24 +196,18 @@ pmap_update_user_page(pmap_t pmap, vaddr_t va, pt_entry_t entry)
 
 #ifdef MULTIPROCESSOR
 
-#define PMAP_ASSERT_LOCKED(pm)						\
-do {									\
-	if ((pm) != pmap_kernel())					\
-		MUTEX_ASSERT_LOCKED(&(pm)->pm_mtx);			\
-} while (0)
+#define PMAP_ASSERT_LOCKED(pm)	MUTEX_ASSERT_LOCKED(&(pm)->pm_mtx)
 
 static inline void
 pmap_lock(pmap_t pmap)
 {
-	if (pmap != pmap_kernel())
-		mtx_enter(&pmap->pm_mtx);
+	mtx_enter(&pmap->pm_mtx);
 }
 
 static inline void
 pmap_unlock(pmap_t pmap)
 {
-	if (pmap != pmap_kernel())
-		mtx_leave(&pmap->pm_mtx);
+	mtx_leave(&pmap->pm_mtx);
 }
 
 static inline void
@@ -225,16 +222,6 @@ pmap_swunlock(pmap_t pmap)
 {
 	if (pmap != pmap_kernel())
 		mtx_leave(&pmap->pm_swmtx);
-}
-
-static inline pt_entry_t
-pmap_pte_cas(pt_entry_t *pte, pt_entry_t o, pt_entry_t n)
-{
-#ifdef MIPS_PTE64
-	return atomic_cas_ulong((unsigned long *)pte, o, n);
-#else
-	return atomic_cas_uint((unsigned int *)pte, o, n);
-#endif
 }
 
 struct pmap_invalidate_icache_arg {
@@ -360,6 +347,40 @@ pmap_invalidate_icache(pmap_t pmap, vaddr_t va, pt_entry_t entry)
 
 #endif /* MULTIPROCESSOR */
 
+static inline pt_entry_t
+pmap_pte_cas(pt_entry_t *pte, pt_entry_t o, pt_entry_t n)
+{
+#ifdef MIPS_PTE64
+	return atomic_cas_ulong((unsigned long *)pte, o, n);
+#else
+	return atomic_cas_uint((unsigned int *)pte, o, n);
+#endif
+}
+
+/* Preserve concurrent dirty-bit and wiring changes. Return the old PTE. */
+static inline pt_entry_t
+pmap_pte_update(pt_entry_t *pte, pt_entry_t clear, pt_entry_t set)
+{
+	pt_entry_t entry, old;
+
+	entry = READ_ONCE(*pte);
+	for (;;) {
+		old = pmap_pte_cas(pte, entry, (entry & ~clear) | set);
+		if (old == entry)
+			return entry;
+		entry = old;
+	}
+}
+
+/*
+ * An invalid PTE retains its frame and PV entry until the range shootdown
+ * completes. PG_WIRED has no hardware meaning and marks this pending state
+ * only while PG_V is clear. Reverse walks must invalidate pending entries
+ * too, before allowing the page to be reused or copied.
+ */
+#define PG_PENDING	PG_WIRED
+#define PG_PRESENT	(PG_V | PG_PENDING)
+
 /*
  *	Bootstrap the system enough to run with virtual memory.
  */
@@ -394,6 +415,7 @@ pmap_bootstrap(void)
 	    "pmappgpl", &pmap_pg_allocator);
 
 	pmap_kernel()->pm_count = 1;
+	mtx_init(&pmap_kernel()->pm_mtx, IPL_VM);
 
 	/*
 	 * The 64 bit Mips architecture stores the AND result
@@ -625,6 +647,70 @@ pmap_deactivate(struct proc *p)
 }
 
 /*
+ * Clear a PTE in the first pass and remove its PV entry in the second.
+ * pm_mtx keeps the frame assignment stable across both passes. The PV
+ * lock serializes reverse walkers, including those which meet a pending
+ * invalidation before the range shootdown has completed.
+ */
+static int
+pmap_remove_pte(pmap_t pmap, vaddr_t va, pt_entry_t *pte, int retire)
+{
+	struct cpu_info *ci = curcpu();
+	struct vm_page *pg;
+	pt_entry_t entry;
+	paddr_t pa;
+	int needisync = 0;
+
+	PMAP_ASSERT_LOCKED(pmap);
+
+	entry = READ_ONCE(*pte);
+	if (retire) {
+		if ((entry & PG_PRESENT) != PG_PENDING)
+			return 0;
+	} else if ((entry & PG_V) == 0)
+		return 0;
+
+	pa = pfn_to_pad(entry);
+	pg = PHYS_TO_VM_PAGE(pa);
+	if (pg != NULL)
+		mtx_enter(&pg->mdpage.pv_mtx);
+	entry = READ_ONCE(*pte);
+	KASSERT(pfn_to_pad(entry) == pa);
+
+	if (retire) {
+		KASSERT((entry & PG_PRESENT) == PG_PENDING);
+		*pte = pmap == pmap_kernel() ? PG_NV | PG_G : PG_NV;
+		if (pg != NULL)
+			pmap_remove_pv(pmap, va, pg);
+	} else {
+		KASSERT(entry & PG_V);
+		if ((entry & PG_CACHEMODE) == PG_CACHED) {
+			if (pmap == pmap_kernel())
+				Mips_HitSyncDCachePage(ci, va, pa);
+			else
+				Mips_SyncDCachePage(ci, va, pa);
+		}
+		entry = pmap_pte_update(pte, PG_V, PG_PENDING);
+		if (entry & PG_WIRED)
+			atomic_dec_long(&pmap->pm_stats.wired_count);
+		atomic_dec_long(&pmap->pm_stats.resident_count);
+		if (pmap == pmap_kernel())
+			pmap_invalidate_kernel_page(va);
+		else {
+			pmap_invalidate_user_page(pmap, va);
+			if (pg_xi != 0 && (entry & pg_xi) == 0) {
+				needisync = 1;
+				Mips_InvalidateICache(ci, va, PAGE_SIZE);
+			}
+		}
+		stat_count(remove_stats.flushes);
+	}
+	if (pg != NULL)
+		mtx_leave(&pg->mdpage.pv_mtx);
+	return needisync;
+}
+
+/*
  *	Remove the given range of addresses from the specified map.
  *
  *	It is assumed that the start and end are properly
@@ -634,95 +720,56 @@ void
 pmap_do_remove(pmap_t pmap, vaddr_t sva, vaddr_t eva)
 {
 	vaddr_t ndsva, nssva, va;
-	pt_entry_t ***seg, **pde, *pte, entry;
-	paddr_t pa;
-	struct cpu_info *ci = curcpu();
-	int needisync = 0;
+	pt_entry_t ***seg, **pde, *pte;
+	int needisync = 0, retire;
 
 	PMAP_ASSERT_LOCKED(pmap);
 
 	DPRINTF(PDB_FOLLOW|PDB_REMOVE|PDB_PROTECT,
 		("pmap_remove(%p, %p, %p)\n", pmap, (void *)sva, (void *)eva));
-
 	stat_count(remove_stats.calls);
 
-	if (pmap == pmap_kernel()) {
-		/* remove entries from kernel pmap */
 #ifdef DIAGNOSTIC
+	if (pmap == pmap_kernel()) {
 		if (sva < VM_MIN_KERNEL_ADDRESS ||
 		    eva >= VM_MAX_KERNEL_ADDRESS || eva < sva)
 			panic("pmap_remove(%p, %p): not in range",
 			    (void *)sva, (void *)eva);
-#endif
-		pte = kvtopte(sva);
-		for (va = sva; va < eva; va += PAGE_SIZE, pte++) {
-			entry = *pte;
-			if (!(entry & PG_V))
-				continue;
-			if (entry & PG_WIRED)
-				atomic_dec_long(&pmap->pm_stats.wired_count);
-			atomic_dec_long(&pmap->pm_stats.resident_count);
-			pa = pfn_to_pad(entry);
-			if ((entry & PG_CACHEMODE) == PG_CACHED)
-				Mips_HitSyncDCachePage(ci, va, pa);
-			pmap_remove_pv(pmap, va, pa);
-			*pte = PG_NV | PG_G;
-			/*
-			 * Flush the TLB for the given address.
-			 */
-			pmap_invalidate_kernel_page(va);
-			stat_count(remove_stats.flushes);
-		}
-		pmap_shootdown_range(pmap_kernel(), sva, eva, 0);
-		return;
-	}
-
-#ifdef DIAGNOSTIC
-	if (eva > VM_MAXUSER_ADDRESS)
+	} else if (eva > VM_MAXUSER_ADDRESS)
 		panic("pmap_remove: uva not in range");
 #endif
+
 	/*
-	 * Invalidate every valid mapping within the range.
+	 * Keep every PV visible until the single range invalidation finishes.
 	 */
-	seg = &pmap_segmap(pmap, sva);
-	for (va = sva ; va < eva; va = nssva, seg++) {
-		nssva = mips_trunc_seg(va) + NBSEG;
-		if (*seg == NULL)
-			continue;
-		pde = *seg + uvtopde(va);
-		for ( ; va < eva && va < nssva; va = ndsva, pde++) {
-			ndsva = mips_trunc_dir(va) + NBDIR;
-			if (*pde == NULL)
-				continue;
-			pte = *pde + uvtopte(va);
-			for ( ; va < eva && va < ndsva;
-			    va += PAGE_SIZE, pte++) {
-				entry = *pte;
-				if (!(entry & PG_V))
+	for (retire = 0; retire < 2; retire++) {
+		if (pmap == pmap_kernel()) {
+			pte = kvtopte(sva);
+			for (va = sva; va < eva; va += PAGE_SIZE, pte++)
+				pmap_remove_pte(pmap, va, pte, retire);
+		} else {
+			seg = &pmap_segmap(pmap, sva);
+			for (va = sva; va < eva; va = nssva, seg++) {
+				nssva = mips_trunc_seg(va) + NBSEG;
+				if (*seg == NULL)
 					continue;
-				if (entry & PG_WIRED)
-					atomic_dec_long(
-					    &pmap->pm_stats.wired_count);
-				atomic_dec_long(&pmap->pm_stats.resident_count);
-				pa = pfn_to_pad(entry);
-				if ((entry & PG_CACHEMODE) == PG_CACHED)
-					Mips_SyncDCachePage(ci, va, pa);
-				if (pg_xi != 0 && (entry & pg_xi) == 0)
-					needisync = 1;
-				pmap_remove_pv(pmap, va, pa);
-				*pte = PG_NV;
-				/*
-				 * Flush the TLB for the given address.
-				 */
-				pmap_invalidate_user_page(pmap, va);
-				if (needisync)
-					Mips_InvalidateICache(ci, va,
-					    PAGE_SIZE);
-				stat_count(remove_stats.flushes);
+				pde = *seg + uvtopde(va);
+				for (; va < eva && va < nssva;
+				    va = ndsva, pde++) {
+					ndsva = mips_trunc_dir(va) + NBDIR;
+					if (*pde == NULL)
+						continue;
+					pte = *pde + uvtopte(va);
+					for (; va < eva && va < ndsva;
+					    va += PAGE_SIZE, pte++)
+						needisync |= pmap_remove_pte(
+						    pmap, va, pte, retire);
+				}
 			}
 		}
+		if (!retire)
+			pmap_shootdown_range(pmap, sva, eva, needisync);
 	}
-	pmap_shootdown_range(pmap, sva, eva, needisync);
 }
 
 void
@@ -755,15 +802,15 @@ pmap_page_wrprotect(struct vm_page *pg, vm_prot_t prot)
 				panic("%s(%p)", __func__, (void *)pv->pv_va);
 #endif
 			pte = kvtopte(pv->pv_va);
-			entry = *pte;
-			if (!(entry & PG_V))
+			entry = READ_ONCE(*pte);
+			if (!(entry & PG_PRESENT))
 				continue;
 			if ((entry & PG_M) != 0 &&
 			    (entry & PG_CACHEMODE) == PG_CACHED)
 				Mips_HitSyncDCachePage(ci, pv->pv_va,
 				    pfn_to_pad(entry));
+			entry = pmap_pte_update(pte, PG_PROTMASK, p);
 			entry = (entry & ~PG_PROTMASK) | p;
-			*pte = entry;
 			pmap_update_kernel_page(pv->pv_va, entry);
 			pmap_shootdown_range(pmap_kernel(), pv->pv_va,
 			    pv->pv_va + PAGE_SIZE, 0);
@@ -771,8 +818,8 @@ pmap_page_wrprotect(struct vm_page *pg, vm_prot_t prot)
 			pte = pmap_pte_lookup(pv->pv_pmap, pv->pv_va);
 			if (pte == NULL)
 				continue;
-			entry = *pte;
-			if (!(entry & PG_V))
+			entry = READ_ONCE(*pte);
+			if (!(entry & PG_PRESENT))
 				continue;
 			if ((entry & PG_M) != 0 &&
 			    (entry & PG_CACHEMODE) == PG_CACHED)
@@ -780,8 +827,8 @@ pmap_page_wrprotect(struct vm_page *pg, vm_prot_t prot)
 				    pfn_to_pad(entry));
 			if (pg_xi != 0 && (entry & pg_xi) == 0)
 				needisync = 1;
+			entry = pmap_pte_update(pte, PG_PROTMASK, p);
 			entry = (entry & ~PG_PROTMASK) | p;
-			*pte = entry;
 			pmap_update_user_page(pv->pv_pmap, pv->pv_va, entry);
 			if (needisync)
 				Mips_InvalidateICache(ci, pv->pv_va, PAGE_SIZE);
@@ -872,6 +919,51 @@ pmap_page_protect(struct vm_page *pg, vm_prot_t prot)
 	}
 }
 
+/* Serialize managed protection changes with reverse PV walks. */
+static int
+pmap_protect_pte(pmap_t pmap, vaddr_t va, pt_entry_t *pte,
+    pt_entry_t protbits, vm_prot_t prot)
+{
+	struct cpu_info *ci = curcpu();
+	struct vm_page *pg;
+	pt_entry_t entry;
+	int needisync = 0;
+
+	PMAP_ASSERT_LOCKED(pmap);
+
+	entry = READ_ONCE(*pte);
+	if ((entry & PG_V) == 0)
+		return 0;
+	pg = PHYS_TO_VM_PAGE(pfn_to_pad(entry));
+	if (pg != NULL)
+		mtx_enter(&pg->mdpage.pv_mtx);
+	entry = READ_ONCE(*pte);
+	KASSERT(entry & PG_V);
+
+	if ((entry & PG_M) != 0 && (entry & PG_CACHEMODE) == PG_CACHED) {
+		if (pmap == pmap_kernel())
+			Mips_HitSyncDCachePage(ci, va, pfn_to_pad(entry));
+		else if (prot & PROT_EXEC)
+			pmap_invalidate_icache(pmap, va, entry);
+		else
+			Mips_SyncDCachePage(ci, va, pfn_to_pad(entry));
+	}
+	entry = pmap_pte_update(pte, PG_PROTMASK, protbits);
+	if (pmap != pmap_kernel() && pg_xi != 0 && (entry & pg_xi) == 0)
+		needisync = 1;
+	entry = (entry & ~PG_PROTMASK) | protbits;
+	if (pmap == pmap_kernel())
+		pmap_update_kernel_page(va, entry);
+	else {
+		pmap_update_user_page(pmap, va, entry);
+		if (needisync)
+			Mips_InvalidateICache(ci, va, PAGE_SIZE);
+	}
+	if (pg != NULL)
+		mtx_leave(&pg->mdpage.pv_mtx);
+	return needisync;
+}
+
 /*
  *	Set the physical protection on the
  *	specified range of this map as requested.
@@ -880,8 +972,7 @@ void
 pmap_protect(pmap_t pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 {
 	vaddr_t ndsva, nssva, va;
-	pt_entry_t ***seg, **pde, *pte, entry, p;
-	struct cpu_info *ci = curcpu();
+	pt_entry_t ***seg, **pde, *pte, p;
 	int needisync = 0;
 
 	DPRINTF(PDB_FOLLOW|PDB_PROTECT,
@@ -892,95 +983,47 @@ pmap_protect(pmap_t pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 		pmap_remove(pmap, sva, eva);
 		return;
 	}
-
 	p = protection_codes[prot];
 	if (prot & PROT_WRITE)
 		p |= PG_M;
 
 	pmap_lock(pmap);
-
-	if (pmap == pmap_kernel()) {
-		/*
-		 * Change entries in kernel pmap.
-		 * This will trap if the page is writeable (in order to set
-		 * the dirty bit) even if the dirty bit is already set. The
-		 * optimization isn't worth the effort since this code isn't
-		 * executed much. The common case is to make a user page
-		 * read-only.
-		 */
 #ifdef DIAGNOSTIC
+	if (pmap == pmap_kernel()) {
 		if (sva < VM_MIN_KERNEL_ADDRESS ||
 		    eva >= VM_MAX_KERNEL_ADDRESS || eva < sva)
 			panic("pmap_protect(%p, %p): not in range",
 			    (void *)sva, (void *)eva);
-#endif
-		pte = kvtopte(sva);
-		for (va = sva; va < eva; va += PAGE_SIZE, pte++) {
-			entry = *pte;
-			if (!(entry & PG_V))
-				continue;
-			if ((entry & PG_M) != 0 /* && p != PG_M */)
-				if ((entry & PG_CACHEMODE) == PG_CACHED)
-					Mips_HitSyncDCachePage(ci, va,
-					    pfn_to_pad(entry));
-			entry = (entry & ~PG_PROTMASK) | p;
-			*pte = entry;
-			/*
-			 * Update the TLB if the given address is in the cache.
-			 */
-			pmap_update_kernel_page(va, entry);
-		}
-		pmap_shootdown_range(pmap_kernel(), sva, eva, 0);
-		pmap_unlock(pmap);
-		return;
-	}
-
-#ifdef DIAGNOSTIC
-	if (eva > VM_MAXUSER_ADDRESS)
+	} else if (eva > VM_MAXUSER_ADDRESS)
 		panic("pmap_protect: uva not in range");
 #endif
-	/*
-	 * Change protection on every valid mapping within the range.
-	 */
-	seg = &pmap_segmap(pmap, sva);
-	for (va = sva ; va < eva; va = nssva, seg++) {
-		nssva = mips_trunc_seg(va) + NBSEG;
-		if (*seg == NULL)
-			continue;
-		pde = *seg + uvtopde(va);
-		for ( ; va < eva && va < nssva; va = ndsva, pde++) {
-			ndsva = mips_trunc_dir(va) + NBDIR;
-			if (*pde == NULL)
+
+	atomic_store_int(&pmap->pm_tlbpend, 1);
+	if (pmap == pmap_kernel()) {
+		pte = kvtopte(sva);
+		for (va = sva; va < eva; va += PAGE_SIZE, pte++)
+			pmap_protect_pte(pmap, va, pte, p, prot);
+	} else {
+		seg = &pmap_segmap(pmap, sva);
+		for (va = sva; va < eva; va = nssva, seg++) {
+			nssva = mips_trunc_seg(va) + NBSEG;
+			if (*seg == NULL)
 				continue;
-			pte = *pde + uvtopte(va);
-			for ( ; va < eva && va < ndsva;
-			    va += PAGE_SIZE, pte++) {
-				entry = *pte;
-				if (!(entry & PG_V))
+			pde = *seg + uvtopde(va);
+			for (; va < eva && va < nssva; va = ndsva, pde++) {
+				ndsva = mips_trunc_dir(va) + NBDIR;
+				if (*pde == NULL)
 					continue;
-				if ((entry & PG_M) != 0 /* && p != PG_M */ &&
-				    (entry & PG_CACHEMODE) == PG_CACHED) {
-					if (prot & PROT_EXEC) {
-						/* This will also sync D$. */
-						pmap_invalidate_icache(pmap,
-						    va, entry);
-					} else
-						Mips_SyncDCachePage(ci, va,
-						    pfn_to_pad(entry));
-				}
-				if (pg_xi != 0 && (entry & pg_xi) == 0)
-					needisync = 1;
-				entry = (entry & ~PG_PROTMASK) | p;
-				*pte = entry;
-				pmap_update_user_page(pmap, va, entry);
-				if (needisync)
-					Mips_InvalidateICache(ci, va,
-					    PAGE_SIZE);
+				pte = *pde + uvtopte(va);
+				for (; va < eva && va < ndsva;
+				    va += PAGE_SIZE, pte++)
+					needisync |= pmap_protect_pte(pmap,
+					    va, pte, p, prot);
 			}
 		}
 	}
 	pmap_shootdown_range(pmap, sva, eva, needisync);
-
+	atomic_store_int(&pmap->pm_tlbpend, 0);
 	pmap_unlock(pmap);
 }
 
@@ -1222,6 +1265,7 @@ pmap_kenter_pa(vaddr_t va, paddr_t pa, vm_prot_t prot)
 	if (prot & PROT_WRITE)
 		npte |= PG_M;
 	pte = kvtopte(va);
+	KASSERT((*pte & PG_PRESENT) != PG_PENDING);
 	if ((*pte & PG_V) == 0) {
 		atomic_inc_long(&pmap_kernel()->pm_stats.resident_count);
 		atomic_inc_long(&pmap_kernel()->pm_stats.wired_count);
@@ -1260,6 +1304,7 @@ pmap_kremove(vaddr_t va, vsize_t len)
 	pte = kvtopte(va);
 	for (; va < eva; va += PAGE_SIZE, pte++) {
 		entry = *pte;
+		KASSERT((entry & PG_PRESENT) != PG_PENDING);
 		if (!(entry & PG_V))
 			continue;
 		if ((entry & PG_CACHEMODE) == PG_CACHED)
@@ -1289,7 +1334,7 @@ pmap_unwire(pmap_t pmap, vaddr_t va)
 
 	if (*pte & PG_V) {
 		if (*pte & PG_WIRED) {
-			*pte &= ~PG_WIRED;
+			pmap_pte_update(pte, PG_WIRED, 0);
 			atomic_dec_long(&pmap->pm_stats.wired_count);
 		}
 	}
@@ -1437,6 +1482,137 @@ pmap_copy_page(struct vm_page *srcpg, struct vm_page *dstpg)
 }
 
 /*
+ * Frame-claim capable machines use coherent XKPHYS mappings without
+ * consulting mutable PV or cache state. Other machines retain the
+ * pmap_copy_page() alias protocol and the kernel lock. User copies only
+ * try their PV lock. The pinned copy returns user faults through
+ * pcb_onfault without entering UVM.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	struct pcb *pcb = NULL;
+	struct vm_page *pg;
+	pv_entry_t pv;
+	paddr_t pa;
+	vaddr_t addr = (vaddr_t)buffer, va, baseva;
+	vsize_t copied = 0, pos, n;
+	u_int i;
+	int error = 0, onfault = 0, flush, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if ((flags & PMAP_COPY_USER) == 0 && buffer != NULL &&
+	    len > (vaddr_t)-1 - addr)
+		return EINVAL;
+	if ((flags & PMAP_COPY_USER) &&
+	    (curproc == NULL || addr >= VM_MAXUSER_ADDRESS))
+		return EFAULT;
+
+	npages = atop(round_page(off + len));
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	if ((flags & PMAP_COPY_TO_PAGE) ? !pmap_mpsafe_io_copy() :
+	    !pmap_mpsafe_frame_claim())
+		KERNEL_ASSERT_LOCKED();
+	if (pmap_mpsafe_frame_claim())
+		KASSERT(cache_valias_mask == 0);
+
+	s = splvm();
+	ci = curcpu();
+	if (flags & PMAP_COPY_USER) {
+		pcb = &curproc->p_addr->u_pcb;
+		onfault = pcb->pcb_onfault;
+		ci->ci_inatomic++;
+	}
+
+	while (copied < len) {
+		pos = off + copied;
+		n = MIN(len - copied, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr + copied >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			n = MIN(n, PAGE_SIZE - ((addr + copied) & PAGE_MASK));
+			n = MIN(n, VM_MAXUSER_ADDRESS - (addr + copied));
+		}
+
+		pg = pages[atop(pos)];
+		pa = VM_PAGE_TO_PHYS(pg);
+		baseva = PHYS_TO_XKPHYS(pa, CCA_CACHED);
+		flush = 0;
+		if (!pmap_mpsafe_frame_claim()) {
+			if (flags & PMAP_COPY_USER) {
+				if (!mtx_enter_try(&pg->mdpage.pv_mtx)) {
+					error = EBUSY;
+					break;
+				}
+			} else
+				mtx_enter(&pg->mdpage.pv_mtx);
+
+			if (pg->pg_flags & PGF_UNCACHED)
+				flush = 1;
+			else if (pg->pg_flags & PGF_CACHED) {
+				pv = pg_to_pvh(pg);
+				flush = ((pv->pv_va ^ baseva) &
+				    cache_valias_mask) != 0;
+				if (flush)
+					Mips_SyncDCachePage(ci, pv->pv_va, pa);
+			}
+			mtx_leave(&pg->mdpage.pv_mtx);
+		}
+
+		va = baseva + (pos & PAGE_MASK);
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((void *)(addr + copied),
+				    (void *)va, n);
+			else
+				error = copyout((void *)va,
+				    (void *)(addr + copied), n);
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, n);
+			else
+				memcpy((void *)va, (void *)(addr + copied), n);
+		} else
+			memcpy((void *)(addr + copied), (void *)va, n);
+
+		if (flags & PMAP_COPY_TO_PAGE) {
+			if (flush || cache_valias_mask != 0)
+				Mips_HitSyncDCachePage(ci, baseva, pa);
+		} else if (flush)
+			Mips_HitInvalidateDCache(ci, baseva, PAGE_SIZE);
+
+		if (error != 0)
+			break;
+		copied += n;
+		*done = copied;
+	}
+
+	if (flags & PMAP_COPY_USER) {
+		pcb->pcb_onfault = onfault;
+		ci->ci_inatomic--;
+	}
+	splx(s);
+	return error;
+}
+
+/*
  *  Clear the modify bits on the specified physical page.
  *  Also sync the cache so it reflects the new clean state of the page.
  */
@@ -1445,22 +1621,22 @@ pmap_clear_modify(struct vm_page *pg)
 {
 	pv_entry_t pv;
 	pt_entry_t *pte, entry;
-	paddr_t pa;
+	paddr_t pa = VM_PAGE_TO_PHYS(pg);
 	struct cpu_info *ci = curcpu();
 	int modified = 0;
 
 	DPRINTF(PDB_FOLLOW,
-		("pmap_clear_modify(%p)\n", (void *)VM_PAGE_TO_PHYS(pg)));
+		("pmap_clear_modify(%p)\n", (void *)pa));
 
 	mtx_enter(&pg->mdpage.pv_mtx);
-
 	if (pg->pg_flags & PGF_ATTR_MOD) {
 		atomic_clearbits_int(&pg->pg_flags, PGF_ATTR_MOD);
 		modified = 1;
 	}
 
-	pa = VM_PAGE_TO_PHYS(pg);
 	for (pv = pg_to_pvh(pg); pv != NULL; pv = pv->pv_next) {
+		if (pv->pv_pmap == NULL)
+			continue;
 		if (pv->pv_pmap == pmap_kernel()) {
 #ifdef DIAGNOSTIC
 			if (pv->pv_va < VM_MIN_KERNEL_ADDRESS ||
@@ -1469,39 +1645,43 @@ pmap_clear_modify(struct vm_page *pg)
 				    (void *)pv->pv_va);
 #endif
 			pte = kvtopte(pv->pv_va);
-			entry = *pte;
-			if ((entry & PG_V) != 0 && (entry & PG_M) != 0) {
-				if (pg->pg_flags & PGF_CACHED)
-					Mips_HitSyncDCachePage(ci, pv->pv_va,
-					    pfn_to_pad(entry));
-				modified = 1;
-				entry &= ~PG_M;
-				*pte = entry;
-				pmap_update_kernel_page(pv->pv_va, entry);
-				pmap_shootdown_range(pmap_kernel(), pv->pv_va,
-				    pv->pv_va + PAGE_SIZE, 0);
-			}
-		} else if (pv->pv_pmap != NULL) {
+		} else {
 			pte = pmap_pte_lookup(pv->pv_pmap, pv->pv_va);
 			if (pte == NULL)
 				continue;
-			entry = *pte;
-			if ((entry & PG_V) != 0 && (entry & PG_M) != 0) {
-				if (pg->pg_flags & PGF_CACHED)
+		}
+		entry = READ_ONCE(*pte);
+		if ((entry & PG_PRESENT) == 0)
+			continue;
+		KASSERT(pfn_to_pad(entry) == pa);
+		/*
+		 * A range protection or removal may have cleared PG_M or
+		 * PG_V before its shootdown. The PV lock orders this test
+		 * with the protection store and its preceding pending flag.
+		 */
+		if ((entry & PG_M) == 0 && (entry & PG_V) != 0 &&
+		    atomic_load_int(&pv->pv_pmap->pm_tlbpend) == 0)
+			continue;
+		entry = pmap_pte_update(pte, PG_M, 0);
+		if (entry & PG_M) {
+			modified = 1;
+			if (pg->pg_flags & PGF_CACHED) {
+				if (pv->pv_pmap == pmap_kernel())
+					Mips_HitSyncDCachePage(ci, pv->pv_va,
+					    pa);
+				else
 					Mips_SyncDCachePage(ci, pv->pv_va, pa);
-				modified = 1;
-				entry &= ~PG_M;
-				*pte = entry;
-				pmap_update_user_page(pv->pv_pmap, pv->pv_va,
-				    entry);
-				pmap_shootdown_range(pv->pv_pmap, pv->pv_va,
-				    pv->pv_va + PAGE_SIZE, 0);
 			}
 		}
+		entry &= ~PG_M;
+		if (pv->pv_pmap == pmap_kernel())
+			pmap_update_kernel_page(pv->pv_va, entry);
+		else
+			pmap_update_user_page(pv->pv_pmap, pv->pv_va, entry);
+		pmap_shootdown_range(pv->pv_pmap, pv->pv_va,
+		    pv->pv_va + PAGE_SIZE, 0);
 	}
-
 	mtx_leave(&pg->mdpage.pv_mtx);
-
 	return modified;
 }
 
@@ -1648,10 +1828,11 @@ pmap_do_page_cache(vm_page_t pg, u_int mode)
 				panic("pmap_page_cache(%p)", (void *)pv->pv_va);
 #endif
 			pte = kvtopte(pv->pv_va);
-			entry = *pte;
-			if (entry & PG_V) {
+			entry = READ_ONCE(*pte);
+			if (entry & PG_PRESENT) {
+				entry = pmap_pte_update(pte, PG_CACHEMODE,
+				    newmode);
 				entry = (entry & ~PG_CACHEMODE) | newmode;
-				*pte = entry;
 				pmap_update_kernel_page(pv->pv_va, entry);
 				pmap_shootdown_range(pmap_kernel(), pv->pv_va,
 				    pv->pv_va + PAGE_SIZE, 0);
@@ -1660,10 +1841,11 @@ pmap_do_page_cache(vm_page_t pg, u_int mode)
 			pte = pmap_pte_lookup(pv->pv_pmap, pv->pv_va);
 			if (pte == NULL)
 				continue;
-			entry = *pte;
-			if (entry & PG_V) {
+			entry = READ_ONCE(*pte);
+			if (entry & PG_PRESENT) {
+				entry = pmap_pte_update(pte, PG_CACHEMODE,
+				    newmode);
 				entry = (entry & ~PG_CACHEMODE) | newmode;
-				*pte = entry;
 				pmap_update_user_page(pv->pv_pmap, pv->pv_va,
 				    entry);
 				pmap_shootdown_range(pv->pv_pmap, pv->pv_va,
@@ -1756,9 +1938,9 @@ pmap_enter_pv(pmap_t pmap, vaddr_t va, vm_page_t pg, pt_entry_t *npte)
 		stat_count(enter_stats.firstpv);
 
 		pv->pv_va = va;
-		if (*npte & PG_CACHED)
+		if ((*npte & PG_CACHEMODE) == PG_CACHED)
 			atomic_setbits_int(&pg->pg_flags, PGF_CACHED);
-		if (*npte & PG_UNCACHED)
+		if ((*npte & PG_CACHEMODE) == PG_UNCACHED)
 			atomic_setbits_int(&pg->pg_flags, PGF_UNCACHED);
 		pv->pv_pmap = pmap;
 		pv->pv_next = NULL;
@@ -1795,7 +1977,8 @@ pmap_enter_pv(pmap_t pmap, vaddr_t va, vm_page_t pg, pt_entry_t *npte)
 		if (npv == NULL)
 			return ENOMEM;
 
-		if (cache_valias_mask != 0 && (*npte & PG_CACHED) != 0 &&
+		if (cache_valias_mask != 0 &&
+		    (*npte & PG_CACHEMODE) == PG_CACHED &&
 		    (pg->pg_flags & PGF_CACHED) != 0) {
 			/*
 			 * We have a VAC possibility.  Check if virtual
@@ -1835,22 +2018,15 @@ pmap_enter_pv(pmap_t pmap, vaddr_t va, vm_page_t pg, pt_entry_t *npte)
  * Remove a physical to virtual address translation from the PV table.
  */
 void
-pmap_remove_pv(pmap_t pmap, vaddr_t va, paddr_t pa)
+pmap_remove_pv(pmap_t pmap, vaddr_t va, vm_page_t pg)
 {
 	pv_entry_t pv, npv;
-	vm_page_t pg;
 
 	DPRINTF(PDB_FOLLOW|PDB_PVENTRY,
-		("pmap_remove_pv(%p, %p, %p)\n", pmap, (void *)va, (void *)pa));
+		("pmap_remove_pv(%p, %p, %p)\n", pmap, (void *)va,
+		    (void *)VM_PAGE_TO_PHYS(pg)));
 
-	/*
-	 * Remove page from the PV table
-	 */
-	pg = PHYS_TO_VM_PAGE(pa);
-	if (pg == NULL)
-		return;
-
-	mtx_enter(&pg->mdpage.pv_mtx);
+	MUTEX_ASSERT_LOCKED(&pg->mdpage.pv_mtx);
 
 	/*
 	 * If we are removing the first entry on the list, copy up
@@ -1881,7 +2057,7 @@ pmap_remove_pv(pmap_t pmap, vaddr_t va, paddr_t pa)
 		} else {
 #ifdef DIAGNOSTIC
 			panic("pmap_remove_pv(%p, %p, %p) not found",
-			    pmap, (void *)va, (void *)pa);
+			    pmap, (void *)va, (void *)VM_PAGE_TO_PHYS(pg));
 #endif
 		}
 	}
@@ -1908,8 +2084,6 @@ pmap_remove_pv(pmap_t pmap, vaddr_t va, paddr_t pa)
 			pmap_do_page_cache(pg, PGF_CACHED);
 		}
 	}
-
-	mtx_leave(&pg->mdpage.pv_mtx);
 }
 
 /*

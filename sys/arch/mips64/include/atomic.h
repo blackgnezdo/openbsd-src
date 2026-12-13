@@ -5,6 +5,18 @@
 #ifndef _MIPS64_ATOMIC_H_
 #define _MIPS64_ATOMIC_H_
 
+/*
+ * Loongson 3 can lose cache invalidations from another CPU during LL/SC.
+ * Drain earlier accesses before the loop. A branch out of the loop also
+ * needs a barrier at its target to prevent speculative accesses there
+ * from interfering with SC. Only MP kernels need this workaround.
+ */
+#if defined(CPU_LOONGSON3) && defined(MULTIPROCESSOR)
+#define _MIPS_LLSC_SYNC	"\tsync\n"
+#else
+#define _MIPS_LLSC_SYNC	""
+#endif
+
 #if defined(_KERNEL)
 
 /* wait until the bits to set are clear, and set them */
@@ -14,6 +26,7 @@ atomic_wait_and_setbits_int(volatile unsigned int *uip, unsigned int v)
 	unsigned int tmp0, tmp1;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	ll	%0,	0(%2)\n"
 	"	and	%1,	%0,	%3\n"
 	"	bnez	%1,	1b\n"
@@ -31,6 +44,7 @@ atomic_setbits_int(volatile unsigned int *uip, unsigned int v)
 	unsigned int tmp;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	ll	%0,	0(%1)\n"
 	"	or	%0,	%2,	%0\n"
 	"	sc	%0,	0(%1)\n"
@@ -46,6 +60,7 @@ atomic_clearbits_int(volatile unsigned int *uip, unsigned int v)
 	unsigned int tmp;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	ll	%0,	0(%1)\n"
 	"	and	%0,	%2,	%0\n"
 	"	sc	%0,	0(%1)\n"
@@ -63,12 +78,14 @@ _atomic_cas_uint(volatile unsigned int *p, unsigned int o, unsigned int n)
 	unsigned int rv, wv;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	ll	%0,	%1\n"
 	"	bne	%0,	%4,	2f\n"
 	"	move	%2,	%3\n"
 	"	sc	%2,	%1\n"
 	"	beqz	%2,	1b\n"
-	"2:	nop\n"
+	"2:"	_MIPS_LLSC_SYNC
+	"	nop\n"
 	    : "=&r" (rv), "+m" (*p), "=&r" (wv)
 	    : "r" (n), "Ir" (o));
 
@@ -82,12 +99,14 @@ _atomic_cas_ulong(volatile unsigned long *p, unsigned long o, unsigned long n)
 	unsigned long rv, wv;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	lld	%0,	%1\n"
 	"	bne	%0,	%4,	2f\n"
 	"	move	%2,	%3\n"
 	"	scd	%2,	%1\n"
 	"	beqz	%2,	1b\n"
-	"2:	nop\n"
+	"2:"	_MIPS_LLSC_SYNC
+	"	nop\n"
 	    : "=&r" (rv), "+m" (*p), "=&r" (wv)
 	    : "r" (n), "Ir" (o));
 
@@ -102,12 +121,14 @@ _atomic_cas_ptr(volatile void *pp, void *o, void *n)
 	void *rv, *wv;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	lld	%0,	%1\n"
 	"	bne	%0,	%4,	2f\n"
 	"	move	%2,	%3\n"
 	"	scd	%2,	%1\n"
 	"	beqz	%2,	1b\n"
-	"2:	nop\n"
+	"2:"	_MIPS_LLSC_SYNC
+	"	nop\n"
 	    : "=&r" (rv), "+m" (*p), "=&r" (wv)
 	    : "r" (n), "Ir" (o));
 
@@ -123,6 +144,7 @@ _atomic_swap_uint(volatile unsigned int *uip, unsigned int v)
 	unsigned int o, t;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	ll	%0,	%1\n"
 	"	move	%2,	%3\n"
 	"	sc	%2,	%1\n"
@@ -141,6 +163,7 @@ _atomic_swap_ulong(volatile unsigned long *uip, unsigned long v)
 	unsigned long o, t;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	lld	%0,	%1\n"
 	"	move	%2,	%3\n"
 	"	scd	%2,	%1\n"
@@ -161,6 +184,7 @@ _atomic_swap_ptr(volatile void *uipp, void *n)
 	void *o, *t;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	lld	%0,	%1\n"
 	"	move	%2,	%3\n"
 	"	scd	%2,	%1\n"
@@ -179,6 +203,7 @@ _atomic_add_int_nv(volatile unsigned int *uip, unsigned int v)
 	unsigned int rv, nv;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	ll	%0,	%1\n"
 	"	addu	%2,	%0,	%3\n"
 	"	sc	%2,	%1\n"
@@ -198,6 +223,7 @@ _atomic_add_long_nv(volatile unsigned long *uip, unsigned long v)
 	unsigned long rv, nv;
 
 	__asm__ volatile (
+	_MIPS_LLSC_SYNC
 	"1:	lld	%0,	%1\n"
 	"	daddu	%2,	%0,	%3\n"
 	"	scd	%2,	%1\n"
@@ -210,5 +236,7 @@ _atomic_add_long_nv(volatile unsigned long *uip, unsigned long v)
 }
 #define atomic_add_long_nv(_uip, _v) _atomic_add_long_nv((_uip), (_v))
 #define atomic_sub_long_nv(_uip, _v) _atomic_add_long_nv((_uip), 0UL - (_v))
+
+#undef _MIPS_LLSC_SYNC
 
 #endif /* _MIPS64_ATOMIC_H_ */

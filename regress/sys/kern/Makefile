@@ -9,7 +9,7 @@ SUBDIR+= fchdir fchown fcntl_dup flock fork-exit ftruncate futex
 SUBDIR+= getpeereid getrusage gettimeofday
 SUBDIR+= itimer
 SUBDIR+= kqueue
-SUBDIR+= main-thread-exited mbuf minherit mmap mmap-fail mmap2 mmap3 mount
+SUBDIR+= main-thread-exited mbuf minherit mmap mmap-fail mmap2 mmap3 mount msync_file
 SUBDIR+= nanosleep noexec
 SUBDIR+= open
 SUBDIR+= pipe pledge poll pread preadv ptmget ptrace ptrace2 pty pwrite pwritev
@@ -23,6 +23,7 @@ SUBDIR+= setuid
 SUBDIR+= signal sosplice stackjmp stackpivot syscall_segment
 SUBDIR+= sysvmsg sysvsem sysvshm
 SUBDIR+= unalign unfdpass unixsockets unp-write-closed unveil unveil-unmount
+SUBDIR+= vnode_recycle
 SUBDIR+= wait
 SUBDIR+= xonly
 

@@ -1879,6 +1879,7 @@ agintc_msi_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_ic.ic_node = faa->fa_node;
 	sc->sc_ic.ic_cookie = sc;
 	sc->sc_ic.ic_establish_msi = agintc_intr_establish_msi;
+	sc->sc_ic.ic_msi_affinity = 1;
 	sc->sc_ic.ic_disestablish = agintc_intr_disestablish_msi;
 	sc->sc_ic.ic_barrier = agintc_intr_barrier_msi;
 	sc->sc_ic.ic_gic_its_id = OF_getpropint(faa->fa_node,

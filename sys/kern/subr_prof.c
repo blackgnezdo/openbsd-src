@@ -323,8 +323,7 @@ sys_profil(struct proc *p, void *v, register_t *retval)
 			vref(dirvp);
 			FRELE(fp, p);
 		} else {
-			dirvp = p->p_fd->fd_cdir;
-			vref(dirvp);
+			dirvp = fd_dirref(p->p_fd, 0);
 		}
 		/*
 		 * fd_getfile() and FRELE() can both sleep, so a sibling
@@ -399,6 +398,9 @@ prof_write(struct proc *p)
 	struct nameidata nd;
 	struct gmonhdr hdr;
 	struct vattr vattr;
+#ifdef UPC
+	struct vn_io_guard ioguard = { 0 };
+#endif
 	int error;
 	size_t size;
 	char *name = NULL;
@@ -426,8 +428,10 @@ prof_write(struct proc *p)
 		goto out;
 
 	/* Swap back to the original directory */
+	mtx_enter(&fdp->fd_dirmtx);
 	old_cdir = fdp->fd_cdir;
 	fdp->fd_cdir = cdir;
+	mtx_leave(&fdp->fd_dirmtx);
 	vrele(old_cdir);
 	cdir = NULL;	/* will be released as fdp->fd_cdir */
 
@@ -447,7 +451,17 @@ prof_write(struct proc *p)
 	 * owned by someone else.
 	 */
 	vp = nd.ni_vp;
+#ifdef UPC
+	if ((error = vn_io_enter(vp, 1, &ioguard)) != 0) {
+		VOP_UNLOCK(vp);
+		vn_close(vp, FWRITE, cred, p);
+		goto out;
+	}
+#endif
 	if ((error = VOP_GETATTR(vp, &vattr, cred, p)) != 0) {
+#ifdef UPC
+		vn_io_leave(&ioguard);
+#endif
 		VOP_UNLOCK(vp);
 		vn_close(vp, FWRITE, cred, p);
 		goto out;
@@ -456,6 +470,9 @@ prof_write(struct proc *p)
 	    vattr.va_mode & ((VREAD | VWRITE) >> 3 | (VREAD | VWRITE) >> 6) ||
 	    vattr.va_uid != cred->cr_uid) {
 		error = EACCES;
+#ifdef UPC
+		vn_io_leave(&ioguard);
+#endif
 		VOP_UNLOCK(vp);
 		vn_close(vp, FWRITE, cred, p);
 		goto out;
@@ -463,6 +480,10 @@ prof_write(struct proc *p)
 	vattr_null(&vattr);
 	vattr.va_size = 0;
 	VOP_SETATTR(vp, &vattr, cred, p);
+#ifdef UPC
+	vn_io_leave(&ioguard);
+#endif
+
 
 	VOP_UNLOCK(vp);
 	vref(vp);

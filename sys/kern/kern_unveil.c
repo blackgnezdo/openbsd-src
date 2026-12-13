@@ -19,6 +19,7 @@
 #include <sys/param.h>
 
 #include <sys/acct.h>
+#include <sys/atomic.h>
 #include <sys/mount.h>
 #include <sys/filedesc.h>
 #include <sys/proc.h>
@@ -26,6 +27,7 @@
 #include <sys/vnode.h>
 #include <sys/types.h>
 #include <sys/malloc.h>
+#include <sys/smr.h>
 #include <sys/tree.h>
 #include <sys/lock.h>
 
@@ -44,6 +46,11 @@ struct unvname {
 
 RBT_HEAD(unvname_rbt, unvname);
 
+/*
+ * SINGLE_UNWIND keeps the table and names alive through lookup. ps_uvlock
+ * serializes readers with external vnode removal. Drop it before waiting for
+ * a vnode. A single-threaded writer replaces the policy.
+ */
 struct unveil {
 	struct vnode		*uv_vp;
 	ssize_t			uv_cover;
@@ -61,6 +68,211 @@ struct unveil {
 
 #define UNVEIL_MAX_VNODES	128
 #define UNVEIL_MAX_NAMES	128
+#define UNVEIL_FAST_IMAGES	1024
+
+/*
+ * The count includes current images and images waiting for an SMR grace
+ * period. The kernel lock protects reservations. SMR callbacks return them.
+ */
+static u_int unveil_fast_images;
+
+/* The immutable image contains only intermediate-directory matches. */
+struct unveil_snapshot {
+	struct smr_entry us_smr;
+	u_int us_generation;
+	ssize_t us_count;
+	struct vnode *us_vnodes[UNVEIL_MAX_VNODES];
+};
+
+static void
+unveil_snapshot_free(void *arg)
+{
+	free(arg, M_PROC, sizeof(struct unveil_snapshot));
+	atomic_dec_int(&unveil_fast_images);
+}
+
+/* Block readers before changing the policy. */
+static void
+unveil_fast_update_enter(struct process *pr)
+{
+	struct unveil_snapshot *snapshot;
+	u_int generation;
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(pr->ps_uvfast_depth < UINT_MAX);
+	if (pr->ps_uvfast_depth++ != 0)
+		return;
+	generation = pr->ps_uvfast_seq;
+	if (generation != UINT_MAX) {
+		KASSERT((generation & 1) == 0);
+		WRITE_ONCE(pr->ps_uvfast_seq, generation + 1);
+	}
+	membar_producer();
+	snapshot = SMR_PTR_GET_LOCKED(&pr->ps_uvfast);
+	SMR_PTR_SET_LOCKED(&pr->ps_uvfast, NULL);
+	if (snapshot != NULL)
+		smr_call(&snapshot->us_smr, unveil_snapshot_free, snapshot);
+}
+
+/* Allocation failure leaves the complete locked lookup available. */
+static void
+unveil_fast_update_leave(struct process *pr)
+{
+	struct unveil_snapshot *snapshot = NULL;
+	u_int generation;
+	ssize_t i;
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(pr->ps_uvfast_depth != 0);
+
+	if (--pr->ps_uvfast_depth != 0)
+		return;
+
+	generation = pr->ps_uvfast_seq;
+	KASSERT(generation & 1);
+	if (generation == UINT_MAX)
+		return;
+
+	generation++;
+	KASSERT(pr->ps_uvvcount >= 0 &&
+	    pr->ps_uvvcount <= UNVEIL_MAX_VNODES);
+
+	if (pr->ps_uvpaths != NULL &&
+	    READ_ONCE(unveil_fast_images) < UNVEIL_FAST_IMAGES) {
+		atomic_inc_int(&unveil_fast_images);
+		snapshot = malloc(sizeof(*snapshot), M_PROC,
+		    M_NOWAIT | M_ZERO);
+		if (snapshot != NULL) {
+			smr_init(&snapshot->us_smr);
+			snapshot->us_generation = generation;
+			snapshot->us_count = pr->ps_uvvcount;
+			for (i = 0; i < snapshot->us_count; i++)
+				snapshot->us_vnodes[i] = pr->ps_uvpaths[i].uv_vp;
+		} else
+			atomic_dec_int(&unveil_fast_images);
+	}
+
+	SMR_PTR_SET_LOCKED(&pr->ps_uvfast, snapshot);
+	membar_producer();
+	WRITE_ONCE(pr->ps_uvfast_seq, generation);
+}
+
+/* The prefix carries an index across SMR, never a mutable policy pointer. */
+static int
+unveil_fast_prepare_locked(struct proc *p, struct nameidata *ni,
+    struct unveil_fast *fast)
+{
+	struct process *pr = p->p_p;
+	ssize_t i;
+
+	fast->uf_bypass = ni->ni_pledge == PLEDGE_UNVEIL ||
+	    (ni->ni_cnd.cn_flags & BYPASSUNVEIL) != 0;
+	fast->uf_generation = pr->ps_uvfast_seq;
+	fast->uf_required = pr->ps_uvpaths != NULL;
+	fast->uf_match = -1;
+	if (fast->uf_bypass)
+		return (1);
+	if (fast->uf_generation & 1)
+		return (0);
+	if (ni->ni_unveil_match == NULL)
+		return (1);
+	if (!fast->uf_required)
+		return (0);
+	for (i = 0; i < pr->ps_uvvcount; i++) {
+		if (ni->ni_unveil_match == &pr->ps_uvpaths[i]) {
+			fast->uf_match = i;
+			return (1);
+		}
+	}
+	return (0);
+}
+
+int
+unveil_fast_prepare(struct proc *p, struct nameidata *ni,
+    struct unveil_fast *fast)
+{
+	int result;
+
+	rw_enter_read(&p->p_p->ps_uvlock);
+	result = unveil_fast_prepare_locked(p, ni, fast);
+	rw_exit_read(&p->p_p->ps_uvlock);
+	return result;
+}
+
+int
+unveil_fast_validate(struct proc *p, const struct unveil_fast *fast)
+{
+	SMR_ASSERT_CRITICAL();
+
+	if (fast->uf_bypass)
+		return (1);
+
+	membar_consumer();
+	return ((fast->uf_generation & 1) == 0 &&
+	    READ_ONCE(p->p_p->ps_uvfast_seq) == fast->uf_generation);
+}
+
+/* A pointer comparison does not acquire or dereference a snapshot vnode. */
+int
+unveil_fast_component(struct proc *p, struct unveil_fast *fast,
+    struct vnode *vp)
+{
+	struct unveil_snapshot *snapshot;
+	ssize_t i;
+
+	SMR_ASSERT_CRITICAL();
+	if (fast->uf_bypass)
+		return (1);
+	if (!unveil_fast_validate(p, fast))
+		return (0);
+	if (!fast->uf_required)
+		return (1);
+	snapshot = SMR_PTR_GET(&p->p_p->ps_uvfast);
+	if (snapshot == NULL)
+		return (0);
+	membar_consumer();
+	if (snapshot->us_generation != fast->uf_generation)
+		return (0);
+	for (i = 0; i < snapshot->us_count; i++) {
+		if (snapshot->us_vnodes[i] == vp) {
+			fast->uf_match = i;
+			break;
+		}
+	}
+	return (unveil_fast_validate(p, fast));
+}
+
+/* Commit under ps_uvlock only if the generation still matches. */
+static int
+unveil_fast_commit_locked(struct proc *p, struct nameidata *ni,
+    const struct unveil_fast *fast)
+{
+	struct process *pr = p->p_p;
+
+	if (fast->uf_bypass)
+		return (1);
+	if ((fast->uf_generation & 1) != 0 ||
+	    pr->ps_uvfast_seq != fast->uf_generation ||
+	    (pr->ps_uvpaths != NULL) != fast->uf_required)
+		return (0);
+	if (fast->uf_match < -1 || fast->uf_match >= pr->ps_uvvcount)
+		return (0);
+	ni->ni_unveil_match = fast->uf_match < 0 ? NULL :
+	    &pr->ps_uvpaths[fast->uf_match];
+	return (1);
+}
+
+int
+unveil_fast_commit(struct proc *p, struct nameidata *ni,
+    const struct unveil_fast *fast)
+{
+	int result;
+
+	rw_enter_read(&p->p_p->ps_uvlock);
+	result = unveil_fast_commit_locked(p, ni, fast);
+	rw_exit_read(&p->p_p->ps_uvlock);
+	return result;
+}
 
 static inline int
 unvname_compare(const struct unvname *n1, const struct unvname *n2)
@@ -167,6 +379,8 @@ unveil_destroy(struct process *ps)
 {
 	size_t i;
 
+	unveil_fast_update_enter(ps);
+
 	for (i = 0; ps->ps_uvpaths != NULL && i < ps->ps_uvvcount; i++) {
 		struct unveil *uv = ps->ps_uvpaths + i;
 
@@ -190,6 +404,7 @@ unveil_destroy(struct process *ps)
 	    sizeof(struct unveil));
 	ps->ps_uvvcount = 0;
 	ps->ps_uvpaths = NULL;
+	unveil_fast_update_leave(ps);
 }
 
 void
@@ -201,6 +416,7 @@ unveil_copy(struct process *parent, struct process *child)
 	if (parent->ps_uvvcount == 0)
 		return;
 
+	unveil_fast_update_enter(child);
 	child->ps_uvpaths = mallocarray(UNVEIL_MAX_VNODES,
 	    sizeof(struct unveil), M_PROC, M_WAITOK|M_ZERO);
 
@@ -229,89 +445,106 @@ unveil_copy(struct process *parent, struct process *child)
 		to->uv_cover = from->uv_cover;
 	}
 	child->ps_uvvcount = parent->ps_uvvcount;
+	unveil_fast_update_leave(child);
 }
 
 /*
  * Walk up from vnode dp, until we find a matching unveil, or the root vnode
  * returns -1 if no unveil to be found above dp or if dp is the root vnode.
  */
-ssize_t
-unveil_find_cover(struct vnode *dp, struct proc *p)
+static ssize_t
+unveil_find_cover_root(struct vnode *dp, struct proc *p, struct vnode *root)
 {
-	struct vnode *vp = NULL, *parent = NULL, *root;
+	struct vnode *vp, *parent, *covered;
+	struct mount *mp;
 	ssize_t ret = -1;
-	int error;
+	int error, held;
 
-	/* use the correct root to stop at, chrooted or not.. */
-	root = p->p_fd->fd_rdir ? p->p_fd->fd_rdir : rootvnode;
+	/* Stop at the process root even if it is below the system root. */
 	vp = dp;
 	vref(vp);
-
-	while (vp != root && vp != rootvnode) {
+	while (vp != root && vp != READ_ONCE(rootvnode)) {
 		struct componentname cn = {
 			.cn_nameiop = LOOKUP,
 			.cn_flags = ISLASTCN | ISDOTDOT | RDONLY,
 			.cn_proc = p,
 			.cn_cred = p->p_ucred,
-			.cn_pnbuf = NULL,
 			.cn_nameptr = "..",
-			.cn_namelen = 2,
-			.cn_consume = 0
+			.cn_namelen = 2
 		};
 
-		/*
-		 * If we are at the root of a filesystem, and we are
-		 * still mounted somewhere, take the .. in the above
-		 * filesystem.
-		 */
-		while (vp != root && (vp->v_flag & VROOT)) {
-			if (vp->v_mount == NULL)
-				goto done;
-			parent = vp->v_mount->mnt_vnodecovered;
-			if (parent == NULL)
-				goto done;
-			vref(parent);
-			vrele(vp);
-			vp = parent;
-			parent = NULL;
-		}
-
-		if (vget(vp, LK_EXCLUSIVE|LK_RETRY) != 0)
-			goto done;
-		vrele(vp);
-		/* Get parent vnode of vp using lookup of '..' */
-		/* This returns with vp unlocked but ref'ed*/
-		error = VOP_LOOKUP(vp, &parent, &cn);
-		if (error) {
-			if (!(cn.cn_flags & PDIRUNLOCK))
-				vput(vp);
-			else {
-				/*
-				 * This corner case should not happen because
-				 * we have not set LOCKPARENT in the flags
-				 */
-				DPRINTF("vnode %p PDIRUNLOCK on error\n", vp);
-				vrele(vp);
+		if (vn_lock(vp, LK_EXCLUSIVE | LK_RETRY) != 0)
+			break;
+		if (vp->v_flag & VROOT) {
+			/*
+			 * At the root of a mounted filesystem, look up ".."
+			 * from the covered vnode in the filesystem above.
+			 */
+			mp = vfs_vnode_mount_ref(vp);
+			if (mp == NULL) {
+				VOP_UNLOCK(vp);
+				break;
 			}
-			return ret;
+			/*
+			 * If the mount is busy, use the locked namespace
+			 * lookup.
+			 */
+			VOP_UNLOCK(vp);
+			error = vfs_busy(mp, VB_READ | VB_NOWAIT | VB_DUPOK);
+			/*
+			 * Waiting could deadlock against our
+			 * caller's busy reader.
+			 */
+			held = error != 0 ? vfs_kernel_enter() : 0;
+			covered = ISSET(mp->mnt_flag, MNT_UNMOUNT) ? NULL :
+			    mp->mnt_vnodecovered;
+			if (covered != NULL)
+				vref(covered);
+			if (error == 0)
+				vfs_unbusy(mp);
+			else if (held)
+				KERNEL_UNLOCK();
+			vfs_mount_rele(mp);
+			if (covered == NULL)
+				break;
+			vrele(vp);
+			vp = covered;
+			continue;
 		}
-
-		(void) unveil_lookup(parent, p->p_p, &ret);
+		parent = NULL;
+		error = VOP_LOOKUP(vp, &parent, &cn);
+		if (error != 0) {
+			if (!(cn.cn_flags & PDIRUNLOCK))
+				VOP_UNLOCK(vp);
+			break;
+		}
+		rw_enter_read(&p->p_p->ps_uvlock);
+		(void)unveil_lookup(parent, p->p_p, &ret);
+		rw_exit_read(&p->p_p->ps_uvlock);
+		VOP_UNLOCK(parent);
 		if (ret >= 0 || vp == parent) {
 			if (vp == parent)
 				ret = -1;
-			vrele(vp);
-			vput(parent);
-			return ret;
+			vrele(parent);
+			break;
 		}
 		vrele(vp);
-		VOP_UNLOCK(parent);
 		vp = parent;
-		parent = NULL;
 	}
- done:
 	vrele(vp);
 	return ret;
+}
+
+ssize_t
+unveil_find_cover(struct vnode *dp, struct proc *p)
+{
+	struct vnode *root;
+	ssize_t result;
+
+	root = fd_rootref(p->p_fd);
+	result = unveil_find_cover_root(dp, p, root);
+	vrele(root);
+	return result;
 }
 
 
@@ -323,14 +556,11 @@ unveil_lookup(struct vnode *vp, struct process *pr, ssize_t *position)
 
 	if (position != NULL)
 		*position = -1;
-
-	if (vp->v_uvcount == 0)
+	if (vp == NULL)
 		return NULL;
 
 	for (i = 0; i < pr->ps_uvvcount; i++) {
 		if (vp == uv[i].uv_vp) {
-			KASSERT(uv[i].uv_vp->v_uvcount > 0);
-			KASSERT(uv[i].uv_vp->v_usecount > 0);
 			if (position != NULL)
 				*position = i;
 			return &uv[i];
@@ -410,6 +640,8 @@ unveil_add(struct proc *p, struct nameidata *ndp, const char *permissions)
 	u_char flags;
 
 	KASSERT(ISSET(ndp->ni_cnd.cn_flags, HASBUF)); /* must have SAVENAME */
+
+	unveil_fast_update_enter(pr);
 
 	if (unveil_parsepermissions(permissions, &flags) == -1)
 		goto done;
@@ -511,6 +743,7 @@ unveil_add(struct proc *p, struct nameidata *ndp, const char *permissions)
 	    vp, vp->v_uvcount);
 
  done:
+	unveil_fast_update_leave(pr);
 	return ret;
 }
 
@@ -557,11 +790,12 @@ unveil_flagmatch(struct nameidata *ni, u_char flags)
  * the parent directory.
  */
 struct unveil *
-unveil_covered(struct unveil *uv, struct vnode *dvp, struct proc *p)
+unveil_covered(struct unveil *uv, struct vnode *dvp, struct proc *p,
+    struct vnode *root)
 {
 	if (uv && uv->uv_vp == dvp) {
 		/* if at the root, chrooted or not, return the current uv */
-		if (dvp == (p->p_fd->fd_rdir ? p->p_fd->fd_rdir : rootvnode))
+		if (dvp == root)
 			return uv;
 		if (uv->uv_cover >=0) {
 			KASSERT(uv->uv_cover < p->p_p->ps_uvvcount);
@@ -587,16 +821,21 @@ unveil_start_relative(struct proc *p, struct nameidata *ni, struct vnode *dp)
 	struct unveil *uv = NULL;
 	ssize_t uvi;
 
-	if (pr->ps_uvpaths == NULL)
+	rw_enter_read(&pr->ps_uvlock);
+	if (pr->ps_uvpaths == NULL) {
+		rw_exit_read(&pr->ps_uvlock);
 		return;
-
+	}
 	uv = unveil_lookup(dp, pr, NULL);
+	rw_exit_read(&pr->ps_uvlock);
 	if (uv == NULL) {
-		uvi = unveil_find_cover(dp, p);
+		uvi = unveil_find_cover_root(dp, p, ni->ni_rootdir);
+		rw_enter_read(&pr->ps_uvlock);
 		if (uvi >= 0) {
 			KASSERT(uvi < pr->ps_uvvcount);
 			uv = &pr->ps_uvpaths[uvi];
 		}
+		rw_exit_read(&pr->ps_uvlock);
 	}
 
 	/*
@@ -613,8 +852,8 @@ unveil_start_relative(struct proc *p, struct nameidata *ni, struct vnode *dp)
 /*
  * unveil checking - for component directories in a namei lookup.
  */
-void
-unveil_check_component(struct proc *p, struct nameidata *ni, struct vnode *dp)
+static void
+unveil_check_component_locked(struct proc *p, struct nameidata *ni, struct vnode *dp)
 {
 	struct process *pr = p->p_p;
 	struct unveil *uv = NULL;
@@ -628,7 +867,7 @@ unveil_check_component(struct proc *p, struct nameidata *ni, struct vnode *dp)
 		/*
 		 * adjust unveil match as necessary
 		 */
-		uv = unveil_covered(ni->ni_unveil_match, dp, p);
+		uv = unveil_covered(ni->ni_unveil_match, dp, p, ni->ni_rootdir);
 
 		/* clear the match when we DOTDOT above it */
 		if (ni->ni_unveil_match && ni->ni_unveil_match->uv_vp == dp)
@@ -645,12 +884,20 @@ unveil_check_component(struct proc *p, struct nameidata *ni, struct vnode *dp)
 	}
 }
 
+void
+unveil_check_component(struct proc *p, struct nameidata *ni, struct vnode *dp)
+{
+	rw_enter_read(&p->p_p->ps_uvlock);
+	unveil_check_component_locked(p, ni, dp);
+	rw_exit_read(&p->p_p->ps_uvlock);
+}
+
 /*
  * unveil checking - only done after namei lookup has succeeded on
  * the last component of a namei lookup.
  */
-int
-unveil_check_final(struct proc *p, struct nameidata *ni)
+static int
+unveil_check_final_locked(struct proc *p, struct nameidata *ni)
 {
 	struct process *pr = p->p_p;
 	struct unveil *uv = NULL, *nuv;
@@ -683,7 +930,7 @@ unveil_check_final(struct proc *p, struct nameidata *ni)
 			    " vnode %p\n",
 			    pr->ps_comm, pr->ps_pid, ni->ni_vp);
 
-			pr->ps_acflag |= AUNVEIL;
+			atomic_setbits_int(&pr->ps_acflag, AUNVEIL);
 			if (uv->uv_flags & UNVEIL_MASK)
 				return EACCES;
 			else
@@ -726,7 +973,7 @@ unveil_check_final(struct proc *p, struct nameidata *ni)
 			 * match that we found above this dir.
 			 */
 			if (uv->uv_flags & UNVEIL_USERSET) {
-				pr->ps_acflag |= AUNVEIL;
+				atomic_setbits_int(&pr->ps_acflag, AUNVEIL);
 				if (uv->uv_flags & UNVEIL_MASK)
 					return EACCES;
 				else
@@ -748,7 +995,7 @@ unveil_check_final(struct proc *p, struct nameidata *ni)
 		DPRINTF("unveil: %s(%d) flag mismatch for terminal '%s'\n",
 		    pr->ps_comm, pr->ps_pid, tname->un_name);
 
-		pr->ps_acflag |= AUNVEIL;
+		atomic_setbits_int(&pr->ps_acflag, AUNVEIL);
 		return EACCES;
 	}
 	/* name and flags match. success */
@@ -777,7 +1024,7 @@ done:
 			DPRINTF("unveil: %s(%d) flag mismatch for vnode %p\n",
 			    pr->ps_comm, pr->ps_pid, uv->uv_vp);
 
-			pr->ps_acflag |= AUNVEIL;
+			atomic_setbits_int(&pr->ps_acflag, AUNVEIL);
 			if (uv->uv_flags & UNVEIL_MASK)
 				return EACCES;
 			else
@@ -787,12 +1034,23 @@ done:
 		DPRINTF("unveil: %s(%d) check cover for vnode %p, uv_cover %zd\n",
 		    pr->ps_comm, pr->ps_pid, uv->uv_vp, uv->uv_cover);
 
-		nuv = unveil_covered(uv, uv->uv_vp, p);
+		nuv = unveil_covered(uv, uv->uv_vp, p, ni->ni_rootdir);
 		if (nuv == uv)
 			break;
 	}
-	pr->ps_acflag |= AUNVEIL;
+	atomic_setbits_int(&pr->ps_acflag, AUNVEIL);
 	return ENOENT;
+}
+
+int
+unveil_check_final(struct proc *p, struct nameidata *ni)
+{
+	int result;
+
+	rw_enter_read(&p->p_p->ps_uvlock);
+	result = unveil_check_final_locked(p, ni);
+	rw_exit_read(&p->p_p->ps_uvlock);
+	return result;
 }
 
 /*
@@ -815,11 +1073,23 @@ unveil_removevnode(struct vnode *vp)
 
 	vref(vp); /* make sure it is held till we are done */
 
+restart:
 	LIST_FOREACH(pr, &allprocess, ps_list) {
-		struct unveil * uv;
+		struct unveil *uv;
+		int release = 0, waited = 0;
 
+		if (rw_enter(&pr->ps_uvlock, RW_WRITE | RW_NOSLEEP) != 0) {
+			/*
+			 * A sleeping policy wait cannot retain
+			 * the process-list cursor.
+			 */
+			refcnt_take(&pr->ps_refcnt);
+			rw_enter_write(&pr->ps_uvlock);
+			waited = 1;
+		}
 		if ((uv = unveil_lookup(vp, pr, NULL)) != NULL &&
 		    uv->uv_vp != NULL) {
+			unveil_fast_update_enter(pr);
 			uv->uv_vp = NULL;
 			uv->uv_flags = 0;
 
@@ -827,11 +1097,19 @@ unveil_removevnode(struct vnode *vp)
 			    __func__, vp, vp->v_uvcount);
 
 			if (vp->v_uvcount > 0) {
-				vrele(vp);
+				release = 1;
 				vp->v_uvcount--;
 			} else
 				panic("vp %p, v_uvcount of %d should be 0",
 				    vp, vp->v_uvcount);
+			unveil_fast_update_leave(pr);
+		}
+		rw_exit_write(&pr->ps_uvlock);
+		if (release)
+			vrele(vp);
+		if (waited) {
+			refcnt_rele_wake(&pr->ps_refcnt);
+			goto restart;
 		}
 	}
 	KASSERT(vp->v_uvcount == 0);

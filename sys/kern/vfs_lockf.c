@@ -44,6 +44,7 @@
 #include <sys/rwlock.h>
 #include <sys/unistd.h>
 #include <sys/specdev.h>
+#include <sys/vnode.h>
 
 /*
  * The lockf structure is a kernel structure which contains the information
@@ -105,6 +106,7 @@ void	lf_printlist(const char *, struct lockf *);
 
 static int lf_doadvlock(struct lockf_state **, off_t, caddr_t, int,
     struct flock *, int);
+static void lf_purge_locked(struct lockf_state **);
 struct lockf *lf_alloc(uid_t, int);
 void lf_free(struct lockf *);
 int lf_clearlock(struct lockf *);
@@ -221,6 +223,25 @@ lf_advlock(struct lockf_state **state, off_t size, caddr_t id, int op,
 	int error;
 
 	rw_enter_write(&lockf_lock);
+	error = lf_doadvlock(state, size, id, op, fl, flags);
+	rw_exit_write(&lockf_lock);
+	return (error);
+}
+
+/*
+ * The vnode pin lasts until lockf_lock protects the saved slot and size. All
+ * inode access ends before the pin is released. Reclaim cannot purge the slot
+ * between pinning and lf_doadvlock. A blocked request retains a reference to
+ * its lock state.
+ */
+int
+lf_advlock_admitted(struct vnode *vp, struct lockf_state **state, off_t size,
+    caddr_t id, int op, struct flock *fl, int flags)
+{
+	int error;
+
+	rw_enter_write(&lockf_lock);
+	vn_lock_unpin(vp);
 	error = lf_doadvlock(state, size, id, op, fl, flags);
 	rw_exit_write(&lockf_lock);
 	return (error);
@@ -750,23 +771,20 @@ lf_findoverlap(struct lockf *lf, struct lockf *lock, int type,
 }
 
 /*
- * Detach the device before sleeping, so no new request can join the drain.
- * Return its storage only after the last lock-state reference is gone.
+ * The caller blocks new requests and keeps the slot valid until its last
+ * reference is dropped.
  */
-struct specinfo *
-lf_purgespec(struct specinfo **sip)
+static void
+lf_purge_locked(struct lockf_state **state)
 {
-	struct specinfo *si;
 	struct lockf_state *ls;
 	struct lockf *lock;
 
-	rw_enter_write(&lockf_lock);
-
-	si = *sip;
-	*sip = NULL;
-	ls = si->si_lockf;
+	rw_assert_wrlock(&lockf_lock);
+	ls = *state;
 	if (ls == NULL)
-		goto out;
+		return;
+	KASSERT(ls->ls_owner == state);
 
 	ls_ref(ls);
 
@@ -775,7 +793,7 @@ lf_purgespec(struct specinfo **sip)
 		lock->lf_flags |= F_INTR;
 	/* Interrupt blocked locks and wait for all of them to finish. */
 	TAILQ_FOREACH(lock, &ls->ls_locks, lf_entry) {
-		LFPRINT(("lf_purgespec: wakeup", lock), DEBUG_SETLOCK);
+		LFPRINT(("lf_purge: wakeup", lock), DEBUG_SETLOCK);
 		lf_wakelock(lock, F_INTR);
 	}
 	while (!TAILQ_EMPTY(&ls->ls_pending))
@@ -793,8 +811,35 @@ lf_purgespec(struct specinfo **sip)
 	/* This is the last expected thread to hold a lock state reference. */
 	KASSERT(ls->ls_refs == 1);
 	ls_rele(ls);
+	KASSERT(*state == NULL);
+}
 
-out:
+/*
+ * After blocking new vnode operations and draining their pins, release the
+ * inode's advisory locks. Keep the inode containing the slot until pending
+ * requests finish and ls_rele clears the slot.
+ */
+void
+lf_purge(struct lockf_state **state)
+{
+	rw_enter_write(&lockf_lock);
+	lf_purge_locked(state);
+	rw_exit_write(&lockf_lock);
+}
+
+/*
+ * Detach the device before sleeping, so no new request can join the drain.
+ * Return its storage only after the last lock-state reference is gone.
+ */
+struct specinfo *
+lf_purgespec(struct specinfo **sip)
+{
+	struct specinfo *si;
+
+	rw_enter_write(&lockf_lock);
+	si = *sip;
+	*sip = NULL;
+	lf_purge_locked(&si->si_lockf);
 	rw_exit_write(&lockf_lock);
 	return (si);
 }

@@ -63,6 +63,12 @@ struct sillyrename {
  * each current directory, each mounted-on file, text file, and the root.
  * An nfsnode is 'named' by its file handle. (nget/nfs_node.c)
  */
+/*
+ * Locks used to protect struct members in struct nfsnode:
+ *	K	kernel lock
+ *	r	nr_lock
+ *	a	atomic or single-copy access
+ */
 struct nfsnode {
 	RBT_ENTRY(nfsnode)	n_entry;	/* filehandle/node tree. */
 	u_quad_t		n_size;		/* Current size of file */
@@ -100,6 +106,40 @@ struct nfsnode {
 	off_t			n_pushhi;	/* Last block in range */
 	struct rwlock		n_commitlock;	/* Serialize commits */
 	int			n_commitflags;
+#ifdef UPC
+	/*
+	 * The vnode lock protects updates to the cached server attributes.
+	 * RPCs sample them with the kernel lock held.
+	 */
+	/* [K] change check for cached data */
+	struct timespec n_data_mtime;
+	/* [K] change check for cached data */
+	struct timespec n_data_ctime;
+	/* [K] size of the cached server image */
+	u_quad_t n_data_size;
+	u_int n_data_attrvalid;			/* [K] server tuple is valid */
+	/* [K] GETATTR defers decoder attribute updates */
+	u_int n_attrfetches;
+	/*
+	 * A WRITE reply records separate weak cache consistency attributes.
+	 * It cannot change cached EOF.
+	 */
+	/* [K] mtime from WRITE attributes */
+	struct timespec n_wcc_mtime;
+	/* [K] ctime from WRITE attributes */
+	struct timespec n_wcc_ctime;
+	/* [K] size from WRITE attributes */
+	u_quad_t n_wcc_size;
+	u_int n_wcc_valid;			/* [K] WCC tuple is usable */
+	/* [r] pages retained for COMMIT */
+	u_int n_unstable_pages;
+	u_int n_writerpcs;			/* [r] active WRITE RPCs */
+	/* [r] thread excluding writes to this vnode */
+	struct proc *n_commitproc;
+	u_int n_fhstale;			/* [a] server returned ESTALE */
+	/* [a] live preparation cookies */
+	volatile u_int n_write_cookies;
+#endif
 };
 
 /*
@@ -120,11 +160,19 @@ struct nfsnode {
 #define	NFLUSHINPROG	0x0002	/* Avoid multiple calls to vinvalbuf() */
 #define	NMODIFIED	0x0004	/* Might have a modified buffer in bio */
 #define	NWRITEERR	0x0008	/* Flag write errors so close will know */
+#ifdef UPC
+#define	NWRITEFILESYNC	0x0010	/* IO_SYNC prefix is being drained */
+#endif
 #define	NACC		0x0100	/* Special file accessed */
 #define	NUPD		0x0200	/* Special file updated */
 #define	NCHG		0x0400	/* Special file times changed */
 
-#define NFS_INVALIDATE_ATTRCACHE(np)	((np)->n_attrstamp = 0)
+#ifdef UPC
+void nfs_attrcache_invalidate(struct nfsnode *);
+#define NFS_INVALIDATE_ATTRCACHE(np) nfs_attrcache_invalidate(np)
+#else
+#define NFS_INVALIDATE_ATTRCACHE(np) ((np)->n_attrstamp = 0)
+#endif
 
 /*
  * Convert between nfsnode pointers and vnode pointers

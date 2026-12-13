@@ -20,6 +20,9 @@
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <uvm/uvm.h>
+#ifdef UPC
+#include <uvm/uvm_pc_io.h>
+#endif
 #include <sys/malloc.h>
 #include <sys/kernel.h>
 #include <sys/proc.h>
@@ -88,6 +91,10 @@ in_pagedaemon(int allowsyncer)
 		return 0;
 	if (curproc == uvm.pagedaemon_proc)
 		return 1;
+#ifdef UPC
+	if (uvm_pc_reclaim_worker_p(curproc))
+		return 1;
+#endif
 	/* XXX why is the syncer allowed to use the pagedaemon's reserve? */
 	if (allowsyncer && (curproc == syncerproc))
 		return 1;

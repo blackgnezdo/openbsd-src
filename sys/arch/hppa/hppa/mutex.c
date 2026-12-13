@@ -135,7 +135,7 @@ mtx_leave(struct mutex *mtx)
 #ifdef MULTIPROCESSOR
 	volatile int *lock = __mtx_lock(mtx);
 #endif
-	int s;
+	int s, wantipl;
 
 	MUTEX_ASSERT_LOCKED(mtx);
 
@@ -143,12 +143,13 @@ mtx_leave(struct mutex *mtx)
 	curcpu()->ci_mutex_level--;
 #endif
 	s = mtx->mtx_oldipl;
+	wantipl = mtx->mtx_wantipl;
 	mtx->mtx_owner = NULL;
 #ifdef MULTIPROCESSOR
 	membar_exit();
 	*lock = 1;
 #endif
 
-	if (mtx->mtx_wantipl != IPL_NONE)
+	if (wantipl != IPL_NONE)
 		splx(s);
 }

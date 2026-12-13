@@ -46,6 +46,10 @@
 #include <sys/kernel.h>
 #include <sys/mount.h>
 #include <sys/vnode.h>
+#ifdef UPC
+#include <uvm/uvm.h>
+#include <uvm/uvm_pc.h>
+#endif
 #include <sys/namei.h>
 #include <sys/mbuf.h>
 #include <sys/socket.h>
@@ -67,7 +71,6 @@
 
 #include <crypto/idgen.h>
 
-int	nfs_attrtimeo(struct nfsnode *np);
 u_int32_t nfs_get_xid(void);
 
 /*
@@ -89,7 +92,7 @@ const enum vtype nv2tov_type[8] =
 const enum vtype nv3tov_type[8]=
     { VNON, VREG, VDIR, VBLK, VCHR, VLNK, VSOCK, VFIFO };
 int nfs_ticks;
-struct nfsstats nfsstats;
+struct cpumem *nfs_counters;
 
 /*
  * Mapping of old NFS Version 2 RPC numbers to generic numbers.
@@ -748,7 +751,7 @@ void
 nfsm_buftombuf(struct mbuf **mp, void *buf, size_t len)
 {
 	struct iovec iov;
-	struct uio io;
+	struct uio io = { 0 };
 
 	iov.iov_base = buf;
 	iov.iov_len = len;
@@ -769,7 +772,7 @@ void
 nfsm_strtombuf(struct mbuf **mp, void *str, size_t len)
 {
 	struct iovec iov[2];
-	struct uio io;
+	struct uio io = { 0 };
 	uint32_t strlen;
 
 	strlen = txdr_unsigned(len);
@@ -877,6 +880,7 @@ nfs_adv(struct mbuf **mdp, caddr_t *dposp, int offs, int left)
 void
 nfs_init(void)
 {
+	nfs_counters = counters_alloc(NFS_NCOUNTERS);
 	rpc_vers = txdr_unsigned(RPC_VER2);
 	rpc_call = txdr_unsigned(RPC_CALL);
 	rpc_reply = txdr_unsigned(RPC_REPLY);
@@ -931,15 +935,29 @@ int
 nfs_loadattrcache(struct vnode **vpp, struct mbuf **mdp, caddr_t *dposp,
     struct vattr *vaper)
 {
+	struct nfs_fattr *fp;
+	struct mbuf *md = *mdp;
+	int32_t avail;
+	int error;
+
+	avail = (mtod(md, caddr_t) + md->m_len) - *dposp;
+	error = nfsm_disct(mdp, dposp, NFSX_FATTR(NFS_ISV3(*vpp)), avail,
+	    (caddr_t *)&fp);
+	if (error)
+		return (error);
+	return (nfs_cacheattr(vpp, fp, vaper));
+}
+
+/* UPC records server attributes here without changing its cached EOF. */
+int
+nfs_cacheattr(struct vnode **vpp, const struct nfs_fattr *fp,
+    struct vattr *vaper)
+{
 	struct vnode *vp = *vpp;
 	struct vattr *vap;
-	struct nfs_fattr *fp;
 	extern const struct vops nfs_specvops;
 	struct nfsnode *np;
-	int32_t avail;
-	int error = 0;
 	int32_t rdev;
-	struct mbuf *md;
 	enum vtype vtyp;
 	mode_t vmode;
 	struct timespec mtime;
@@ -947,11 +965,6 @@ nfs_loadattrcache(struct vnode **vpp, struct mbuf **mdp, caddr_t *dposp,
 	uid_t uid;
 	gid_t gid;
 
-	md = *mdp;
-	avail = (mtod(md, caddr_t) + md->m_len) - *dposp;
-	error = nfsm_disct(mdp, dposp, NFSX_FATTR(v3), avail, (caddr_t *)&fp);
-	if (error)
-		return (error);
 	if (v3) {
 		vtyp = nfsv3tov_type(fp->fa_type);
 		vmode = fxdr_unsigned(mode_t, fp->fa_mode);
@@ -981,6 +994,11 @@ nfs_loadattrcache(struct vnode **vpp, struct mbuf **mdp, caddr_t *dposp,
 	 * information.
 	 */
 	np = VTONFS(vp);
+#ifdef UPC
+	/* Readers must reject cached freshness before attributes are replaced. */
+	if (uvm_pc_enabled(vp))
+		vn_attr_invalidate(vp);
+#endif
 	if (vp->v_type == VNON) {
 		cache_purge(vp);
 		vp->v_type = vtyp;
@@ -1050,6 +1068,17 @@ nfs_loadattrcache(struct vnode **vpp, struct mbuf **mdp, caddr_t *dposp,
 	vap->va_flags = 0;
 	vap->va_filerev = 0;
 
+#ifdef UPC
+	if (uvm_pc_enabled(vp)) {
+		if (!np->n_data_attrvalid) {
+			np->n_size = vap->va_size;
+			np->n_data_size = vap->va_size;
+			np->n_data_mtime = vap->va_mtime;
+			np->n_data_ctime = vap->va_ctime;
+			np->n_data_attrvalid = 1;
+		}
+	} else
+#endif
 	if (vap->va_size != np->n_size) {
 		if (vap->va_type == VREG) {
 			if (np->n_flag & NMODIFIED) {
@@ -1064,6 +1093,9 @@ nfs_loadattrcache(struct vnode **vpp, struct mbuf **mdp, caddr_t *dposp,
 			np->n_size = vap->va_size;
 	}
 	np->n_attrstamp = gettime();
+#ifdef UPC
+	nfs_attrcache_setexpiry(vp);
+#endif
 	if (vaper != NULL) {
 		bcopy(vap, vaper, sizeof(*vap));
 		if (np->n_flag & NCHG) {
@@ -1076,13 +1108,13 @@ nfs_loadattrcache(struct vnode **vpp, struct mbuf **mdp, caddr_t *dposp,
 	return (0);
 }
 
-int
-nfs_attrtimeo(struct nfsnode *np)
+static int
+nfs_attrtimeo_at(struct nfsnode *np, time_t now)
 {
 	struct vnode *vp = np->n_vnode;
 	struct nfsmount *nmp = VFSTONFS(vp->v_mount);
-	int tenthage = (gettime() - np->n_mtime.tv_sec) / 10;
-	int minto, maxto;
+	time_t mtime = np->n_mtime.tv_sec;
+	int tenthage, minto, maxto;
 
 	if (vp->v_type == VDIR) {
 		maxto = nmp->nm_acdirmax;
@@ -1091,14 +1123,62 @@ nfs_attrtimeo(struct nfsnode *np)
 		maxto = nmp->nm_acregmax;
 		minto = nmp->nm_acregmin;
 	}
-
-	if (np->n_flag & NMODIFIED || tenthage < minto)
+	if ((np->n_flag & NMODIFIED) || now <= mtime)
 		return minto;
-	else if (tenthage < maxto)
-		return tenthage;
-	else
+	/* Bound the subtraction before converting the age to an int. */
+	if (mtime <= LLONG_MAX - (time_t)maxto * 10 &&
+	    now >= mtime + (time_t)maxto * 10)
 		return maxto;
+	tenthage = (now - mtime) / 10;
+	return MAX(minto, tenthage);
 }
+
+int
+nfs_attrtimeo(struct nfsnode *np)
+{
+	return nfs_attrtimeo_at(np, gettime());
+}
+
+#ifdef UPC
+void
+nfs_attrcache_invalidate(struct nfsnode *np)
+{
+	struct vnode *vp = NFSTOV(np);
+
+	KERNEL_ASSERT_LOCKED();
+	if (uvm_pc_enabled(vp))
+		vn_attr_invalidate(vp);
+	np->n_attrstamp = 0;
+}
+
+/*
+ * The timeout grows with server mtime age. Find its first expired second,
+ * rather than using an earlier deadline from a single timeout sample.
+ * The mount bounds the interval to 65535 seconds, so this takes 16 probes.
+ */
+time_t
+nfs_attrcache_expire(struct nfsnode *np)
+{
+	struct nfsmount *nmp = VFSTONFS(NFSTOV(np)->v_mount);
+
+	time_t stamp = np->n_attrstamp;
+	int low = 0, high, middle;
+
+	KERNEL_ASSERT_LOCKED();
+	high = NFSTOV(np)->v_type == VDIR ?
+	    nmp->nm_acdirmax : nmp->nm_acregmax;
+	if (stamp == 0 || stamp > LLONG_MAX - high)
+		return 0;
+	while (low < high) {
+		middle = low + (high - low) / 2;
+		if (middle < nfs_attrtimeo_at(np, stamp + middle))
+			low = middle + 1;
+		else
+			high = middle;
+	}
+	return stamp + low;
+}
+#endif
 
 /*
  * Check the time stamp
@@ -1113,11 +1193,14 @@ nfs_getattrcache(struct vnode *vp, struct vattr *vaper)
 
 	if (np->n_attrstamp == 0 ||
 	    (gettime() - np->n_attrstamp) >= nfs_attrtimeo(np)) {
-		nfsstats.attrcache_misses++;
+		NFSSTAT_INC(attrcache_misses);
 		return (ENOENT);
 	}
-	nfsstats.attrcache_hits++;
+	NFSSTAT_INC(attrcache_hits);
 	vap = &np->n_vattr;
+#ifdef UPC
+	if (!uvm_pc_enabled(vp))
+#endif
 	if (vap->va_size != np->n_size) {
 		if (vap->va_type == VREG) {
 			if (np->n_flag & NMODIFIED) {
@@ -1153,6 +1236,7 @@ nfs_clearcommit(struct mount *mp)
 {
 	struct vnode *vp;
 	struct buf *bp;
+	struct buf_walk walk;
 	int s;
 
 	s = splbio();
@@ -1160,11 +1244,20 @@ loop:
 	TAILQ_FOREACH(vp, &mp->mnt_vnodelist, v_mntvnodes) {
 		if (vp->v_mount != mp)	/* Paranoia */
 			goto loop;
-		LIST_FOREACH(bp, &vp->v_dirtyblkhd, b_vnbufs) {
-			if ((bp->b_flags & (B_BUSY | B_DELWRI | B_NEEDCOMMIT))
+		/*
+		 * The caller walks the mount's vnodes with the kernel lock
+		 * held. Sleeping or yielding here would drop that lock.
+		 */
+		buf_walk_init(&walk, vp, BUF_VLIST_DIRTY);
+		while (buf_walk_next(&walk, &bp)) {
+			if (bp == NULL)
+				continue;
+			if ((bp->b_flags & (B_DELWRI | B_NEEDCOMMIT))
 			    == (B_DELWRI | B_NEEDCOMMIT))
 				bp->b_flags &= ~B_NEEDCOMMIT;
+			buf_unclaim(bp);
 		}
+		buf_walk_done(&walk);
 	}
 	splx(s);
 }
@@ -1333,6 +1426,18 @@ nfsrv_errmap(struct nfsrv_descript *nd, int err)
 
 	if (nd->nd_flag & ND_NFSV3) {
 	    if (nd->nd_procnum <= NFSPROC_COMMIT) {
+		/*
+		 * Represent an unsupported mode or size as invalid SETATTR.
+		 * These directory procedures can report a permission
+		 * denial only as NFS3ERR_ACCES.
+		 */
+		if (nd->nd_procnum == NFSPROC_SETATTR &&
+		    (err == EFTYPE || err == EFBIG))
+			err = NFSERR_INVAL;
+		if (err == EPERM && (nd->nd_procnum == NFSPROC_REMOVE ||
+		    nd->nd_procnum == NFSPROC_RMDIR ||
+		    nd->nd_procnum == NFSPROC_RENAME))
+			err = NFSERR_ACCES;
 		errp = defaulterrp = nfsrv_v3errmap[nd->nd_procnum];
 		while (*++errp) {
 			if (*errp == err)

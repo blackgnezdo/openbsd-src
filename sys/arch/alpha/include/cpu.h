@@ -187,6 +187,8 @@ struct cpu_info {
 	cpuid_t ci_cpuid;		/* our CPU ID */
 	struct cpu_info *ci_next;
 	u_int32_t ci_randseed;
+	/* [o] current CPU, nonfaulting user copy */
+	int ci_inatomic;
 
 #if defined(MULTIPROCESSOR)
 #define	__HAVE_UVM_PERCPU

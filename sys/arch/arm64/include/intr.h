@@ -166,6 +166,7 @@ struct interrupt_controller {
 	uint32_t ic_phandle;
 	uint32_t ic_cells;
 	uint32_t ic_gic_its_id;
+	int	ic_msi_affinity;
 };
 
 void	 arm_intr_init_fdt(void);
@@ -186,6 +187,7 @@ void	*arm_intr_establish_fdt_msi(int, uint64_t *, uint64_t *, int,
 	    int (*)(void *), void *, char *);
 void	*arm_intr_establish_fdt_msi_cpu(int, uint64_t *, uint64_t *, int,
 	    struct cpu_info *, int (*)(void *), void *, char *);
+int	 arm_intr_msi_affinity(int, uint64_t);
 void	 arm_intr_disestablish_fdt(void *);
 void	 arm_intr_enable(void *);
 void	 arm_intr_disable(void *);

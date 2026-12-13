@@ -120,6 +120,7 @@ int	acpipci_probe_device_hook(void *, struct pci_attach_args *);
 
 int	acpipci_intr_map(struct pci_attach_args *, pci_intr_handle_t *);
 const char *acpipci_intr_string(void *, pci_intr_handle_t);
+int	acpipci_msi_affinity(void *, pci_intr_handle_t);
 void	*acpipci_intr_establish(void *, pci_intr_handle_t, int,
 	    struct cpu_info *, int (*)(void *), void *, char *);
 void	acpipci_intr_disestablish(void *, void *);
@@ -205,6 +206,7 @@ acpipci_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_pc->pc_probe_device_hook = acpipci_probe_device_hook;
 
 	sc->sc_pc->pc_intr_v = sc;
+	sc->sc_pc->pc_msi_affinity = acpipci_msi_affinity;
 	sc->sc_pc->pc_intr_map = acpipci_intr_map;
 	sc->sc_pc->pc_intr_map_msi = _pci_intr_map_msi;
 	sc->sc_pc->pc_intr_map_msivec = _pci_intr_map_msivec;
@@ -617,6 +619,17 @@ acpipci_intr_string(void *v, pci_intr_handle_t ih)
 
 	snprintf(irqstr, sizeof(irqstr), "irq %d", ih.ih_intrpin);
 	return irqstr;
+}
+
+int
+acpipci_msi_affinity(void *v, pci_intr_handle_t ih)
+{
+	struct acpipci_softc *sc = v;
+	struct interrupt_controller *ic = sc->sc_msi_ic;
+
+	acpipci_iort_map_msi(ih.ih_pc, ih.ih_tag, &ic);
+	return ic != NULL && ic->ic_establish_msi != NULL &&
+	    ic->ic_msi_affinity;
 }
 
 void *

@@ -127,6 +127,7 @@ struct taskq *const systqmp = &taskq_sys_mp;
 
 void	taskq_init(void); /* called in init_main.c */
 void	taskq_create_thread(void *);
+static int taskq_start_threads(struct taskq *, int);
 void	taskq_barrier_task(void *);
 int	taskq_next_work(struct taskq *, struct task *);
 void	taskq_thread(void *);
@@ -145,8 +146,12 @@ taskq_create(const char *name, unsigned int nthreads, int ipl,
     unsigned int flags)
 {
 	struct taskq *tq;
+	int mflags = M_WAITOK;
 
-	tq = malloc(sizeof(*tq), M_DEVBUF, M_WAITOK);
+	/* Boot and root mount queues are created before the pagedaemon. */
+	if (ISSET(flags, TASKQ_REQUIRED) && curproc == &proc0)
+		mflags = M_NOWAIT;
+	tq = malloc(sizeof(*tq), M_DEVBUF, mflags);
 	if (tq == NULL)
 		return (NULL);
 
@@ -171,8 +176,13 @@ taskq_create(const char *name, unsigned int nthreads, int ipl,
 	witness_init(&tq->tq_lock_object, &taskq_lock_type);
 #endif
 
-	/* try to create a thread to guarantee that tasks will be serviced */
-	kthread_create_deferred(taskq_create_thread, tq);
+	if (ISSET(flags, TASKQ_REQUIRED) && kthread_create_now) {
+		if (taskq_start_threads(tq, 0) != 0) {
+			taskq_destroy(tq);
+			return (NULL);
+		}
+	} else
+		kthread_create_deferred(taskq_create_thread, tq);
 
 	return (tq);
 }
@@ -210,6 +220,15 @@ void
 taskq_create_thread(void *arg)
 {
 	struct taskq *tq = arg;
+
+	/* A deferred failure cannot be returned to the caller. */
+	(void)taskq_start_threads(tq, ISSET(tq->tq_flags, TASKQ_REQUIRED));
+}
+
+static int
+taskq_start_threads(struct taskq *tq, int required)
+{
+	unsigned int i = 0;
 	int rv;
 
 	mtx_enter(&tq->tq_mtx);
@@ -218,7 +237,7 @@ taskq_create_thread(void *arg)
 	case TQ_S_DESTROYED:
 		mtx_leave(&tq->tq_mtx);
 		free(tq, M_DEVBUF, sizeof(*tq));
-		return;
+		return (0);
 
 	case TQ_S_CREATED:
 		tq->tq_state = TQ_S_RUNNING;
@@ -228,6 +247,12 @@ taskq_create_thread(void *arg)
 		panic("unexpected %s tq state %d", tq->tq_name, tq->tq_state);
 	}
 
+	/*
+	 * taskq_destroy() can run while kthread_create() sleeps.
+	 * Keep the queue until the last fork returns, even if all the
+	 * threads we managed to start have already exited.
+	 */
+	tq->tq_running++;
 	do {
 		tq->tq_running++;
 		mtx_leave(&tq->tq_mtx);
@@ -236,19 +261,18 @@ taskq_create_thread(void *arg)
 
 		mtx_enter(&tq->tq_mtx);
 		if (rv != 0) {
+			if (required && tq->tq_state == TQ_S_RUNNING)
+				panic("cannot start %s taskq: %d", tq->tq_name, rv);
 			printf("unable to create thread for \"%s\" taskq\n",
 			    tq->tq_name);
-
 			tq->tq_running--;
-			/* could have been destroyed during kthread_create */
-			if (tq->tq_state == TQ_S_DESTROYED &&
-			    tq->tq_running == 0)
-				wakeup_one(&tq->tq_running);
 			break;
 		}
-	} while (tq->tq_running < tq->tq_nthreads);
-
+	} while (++i < tq->tq_nthreads && tq->tq_state == TQ_S_RUNNING);
+	if (--tq->tq_running == 0 && tq->tq_state == TQ_S_DESTROYED)
+		wakeup_one(&tq->tq_running);
 	mtx_leave(&tq->tq_mtx);
+	return (rv);
 }
 
 void
@@ -425,9 +449,9 @@ taskq_thread(void *xtq)
 	struct taskq_thread self = { .tt_thread = curproc };
 	struct taskq *tq = xtq;
 	struct task work;
-	int last;
+	int mpsafe = ISSET(tq->tq_flags, TASKQ_MPSAFE);
 
-	if (ISSET(tq->tq_flags, TASKQ_MPSAFE))
+	if (mpsafe)
 		KERNEL_UNLOCK();
 
 	mtx_enter(&tq->tq_mtx);
@@ -451,14 +475,12 @@ taskq_thread(void *xtq)
 
 	mtx_enter(&tq->tq_mtx);
 	SLIST_REMOVE(&tq->tq_threads, &self, taskq_thread, tt_entry);
-	last = (--tq->tq_running == 0);
+	if (--tq->tq_running == 0)
+		wakeup_one(&tq->tq_running);
 	mtx_leave(&tq->tq_mtx);
 
-	if (ISSET(tq->tq_flags, TASKQ_MPSAFE))
+	if (mpsafe)
 		KERNEL_LOCK();
-
-	if (last)
-		wakeup_one(&tq->tq_running);
 
 	kthread_exit(0);
 }

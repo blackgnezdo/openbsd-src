@@ -221,7 +221,7 @@ udata_abort(struct trapframe *frame)
 	if (pmap_fault_fixup(map->pmap, va, access_type))
 		return;
 
-	error = uvm_fault(map, va, 0, access_type);
+	error = uvm_fault(map, va, VM_FAULT_USER, access_type);
 
 	if (error == 0) {
 		uvm_grow(p, va);
@@ -229,6 +229,9 @@ udata_abort(struct trapframe *frame)
 	}
 
 	if (error == ENOMEM) {
+		printf("UVM: pid %d (%s), uid %d killed:"
+		    " out of memory\n", p->p_p->ps_pid, p->p_p->ps_comm,
+		    p->p_ucred ? (int)p->p_ucred->cr_uid : -1);
 		sig = SIGKILL;
 		code = 0;
 	} else if (error == EIO) {
@@ -265,6 +268,14 @@ kdata_abort(struct trapframe *frame)
 		map = kernel_map;
 	else {
 		map = &p->p_vmspace->vm_map;
+	}
+
+	/* Do not enter pmap fixup or VM while the copy CPU is pinned. */
+	if (map != kernel_map && curcpu()->ci_inatomic != 0 &&
+	    pcb->pcb_onfault != 0) {
+		frame->tf_a[0] = EFAULT;
+		frame->tf_sepc = (register_t)pcb->pcb_onfault;
+		return;
 	}
 
 	/* Handle referenced/modified emulation */

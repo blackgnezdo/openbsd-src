@@ -35,6 +35,10 @@
 #ifndef	_MACHINE_PARAM_H_
 #define	_MACHINE_PARAM_H_
 
+#define __HAVE_CPU_DISKDUMP
+
+#define __HAVE_CPU_DUMP_IPI
+
 #ifdef _KERNEL
 #ifndef _LOCORE
 #include <machine/cpu.h>

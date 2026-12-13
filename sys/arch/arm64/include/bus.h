@@ -419,6 +419,7 @@ struct bus_dma_tag {
 	 * internal memory address translation information.
 	 */
 	bus_addr_t _dma_mask;
+	int	(*_dma_direct)(bus_dma_tag_t);	/* Check identity load wrappers. */
 };
 
 #define	bus_dmamap_create(t, s, n, m, b, f, p)			\
@@ -455,6 +456,15 @@ struct bus_dma_tag {
 
 void	bus_dma_init(void);
 
+#define __HAVE_BUS_DMATAG_MPSAFE
+#define __HAVE_BUS_DMAMAP_LOAD_PAGES
+int	bus_dmatag_mpsafe(bus_dma_tag_t, int);
+int	bus_dmamap_mpsafe(bus_dma_tag_t, bus_dmamap_t);
+int	bus_dmatag_nobounce(bus_dma_tag_t, int);
+int	bus_dmamap_nobounce(bus_dma_tag_t, bus_dmamap_t);
+int	bus_dmamap_mpsafe_direct(bus_dma_tag_t, bus_dmamap_t);
+
+int	arm64_dma_direct(bus_dma_tag_t);
 int	_dmamap_create(bus_dma_tag_t, bus_size_t, int,
 	    bus_size_t, bus_size_t, int, bus_dmamap_t *);
 void	_dmamap_destroy(bus_dma_tag_t, bus_dmamap_t);

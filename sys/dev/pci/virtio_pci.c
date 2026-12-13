@@ -107,6 +107,8 @@ enum irq_type {
 struct virtio_pci_intr {
 	char	 name[16];
 	void	*ih;
+	pci_intr_handle_t route;
+	int	 mapped;
 };
 
 struct virtio_pci_softc {
@@ -316,33 +318,14 @@ void
 virtio_pci_set_status(struct virtio_softc *vsc, int status)
 {
 	struct virtio_pci_softc *sc = (struct virtio_pci_softc *)vsc;
-	int old = 0;
 
-	if (sc->sc_sc.sc_version_1) {
-		if (status == 0) {
-			CWRITE(sc, device_status, 0);
-			while (CREAD(sc, device_status) != 0) {
-				CPU_BUSY_CYCLE();
-			}
-		} else {
-			old = CREAD(sc, device_status);
-			CWRITE(sc, device_status, status|old);
-		}
-	} else {
-		if (status == 0) {
-			bus_space_write_1(sc->sc_iot, sc->sc_ioh,
-			    VIRTIO_CONFIG_DEVICE_STATUS, status|old);
-			while (bus_space_read_1(sc->sc_iot, sc->sc_ioh,
-			    VIRTIO_CONFIG_DEVICE_STATUS) != 0) {
-				CPU_BUSY_CYCLE();
-			}
-		} else {
-			old = bus_space_read_1(sc->sc_iot, sc->sc_ioh,
-			    VIRTIO_CONFIG_DEVICE_STATUS);
-			bus_space_write_1(sc->sc_iot, sc->sc_ioh,
-			    VIRTIO_CONFIG_DEVICE_STATUS, status|old);
-		}
-	}
+	if (status != 0)
+		status |= virtio_pci_get_status(vsc);
+	if (vsc->sc_version_1)
+		CWRITE(sc, device_status, status);
+	else
+		bus_space_write_1(sc->sc_iot, sc->sc_ioh,
+		    VIRTIO_CONFIG_DEVICE_STATUS, status);
 }
 
 int
@@ -704,34 +687,51 @@ virtio_pci_attach_finish(struct virtio_softc *vsc,
 	pci_intr_handle_t ih;
 	pci_chipset_tag_t pc = vpa->vpa_pa->pa_pc;
 	char const *intrstr;
+	int level, mpsafe = vsc->sc_intr_mpsafe;
 
 	if (sc->sc_irq_type == IRQ_MSIX_CHILD) {
+		vsc->sc_intr_mpsafe = 0;
 		intrstr = "msix";
 	} else if (virtio_pci_setup_msix(sc, vpa, 0) == 0) {
 		sc->sc_irq_type = IRQ_MSIX_PER_VQ;
 		intrstr = "msix per-VQ";
-	} else if (virtio_pci_setup_msix(sc, vpa, 1) == 0) {
-		sc->sc_irq_type = IRQ_MSIX_SHARED;
-		intrstr = "msix shared";
 	} else {
 		int (*ih_func)(void *) = virtio_pci_legacy_intr;
+
+		vsc->sc_intr_mpsafe = mpsafe;
+		if (virtio_pci_setup_msix(sc, vpa, 1) == 0) {
+			sc->sc_irq_type = IRQ_MSIX_SHARED;
+			intrstr = "msix shared";
+			goto done;
+		}
 		if (pci_intr_map_msi(vpa->vpa_pa, &ih) != 0 &&
 		    pci_intr_map(vpa->vpa_pa, &ih) != 0) {
 			printf("%s: couldn't map interrupt\n",
 			    vsc->sc_dev.dv_xname);
 			return -EIO;
 		}
+		vsc->sc_intr_mpsafe = mpsafe && pci_intr_mpsafe(pc, ih);
+		level = vsc->sc_ipl;
+		if (vsc->sc_intr_mpsafe)
+			level |= IPL_MPSAFE | IPL_STORAGE;
 		intrstr = pci_intr_string(pc, ih);
 		/*
 		 * We always set the IPL_MPSAFE flag in order to do the relatively
 		 * expensive ISR read without lock, and then grab the kernel lock in
 		 * the interrupt handler.
 		 */
-		if (vsc->sc_ipl & IPL_MPSAFE)
+		if (level & IPL_MPSAFE)
 			ih_func = virtio_pci_legacy_intr_mpsafe;
 		sc->sc_intr[0].ih = pci_intr_establish(pc, ih,
-		    vsc->sc_ipl | IPL_MPSAFE, ih_func, sc,
+		    level | IPL_MPSAFE, ih_func, sc,
 		    vsc->sc_child->dv_xname);
+		if (sc->sc_intr[0].ih == NULL && vsc->sc_intr_mpsafe &&
+		    !pci_intr_mpsafe(pc, ih)) {
+			vsc->sc_intr_mpsafe = 0;
+			sc->sc_intr[0].ih = pci_intr_establish(pc, ih,
+			    vsc->sc_ipl | IPL_MPSAFE, virtio_pci_legacy_intr,
+			    sc, vsc->sc_child->dv_xname);
+		}
 		if (sc->sc_intr[0].ih == NULL) {
 			printf("%s: couldn't establish interrupt",
 			    vsc->sc_dev.dv_xname);
@@ -740,8 +740,13 @@ virtio_pci_attach_finish(struct virtio_softc *vsc,
 			printf("\n");
 			return -EIO;
 		}
+		sc->sc_intr[0].route = ih;
+		sc->sc_intr[0].mapped = 1;
 	}
 
+done:
+	if (vsc->sc_intr_mpsafe)
+		vsc->sc_ipl |= IPL_MPSAFE;
 	printf("%s: %s\n", vsc->sc_dev.dv_xname, intrstr);
 	return 0;
 }
@@ -982,26 +987,40 @@ virtio_pci_msix_establish(struct virtio_pci_softc *sc,
 {
 	struct virtio_softc *vsc = &sc->sc_sc;
 	pci_intr_handle_t ih;
-	int r;
+	int level = vsc->sc_ipl, r;
 
 	KASSERT(idx < sc->sc_nintr);
 
 	if (!vpa->vpa_msix)
 		return ENXIO;
 
-	r = pci_intr_map_msix(vpa->vpa_pa, idx, &ih);
-	if (r != 0) {
+	if (!sc->sc_intr[idx].mapped) {
+		r = pci_intr_map_msix(vpa->vpa_pa, idx,
+		    &sc->sc_intr[idx].route);
+		if (r != 0) {
 #if VIRTIO_DEBUG
-		printf("%s[%d]: pci_intr_map_msix failed\n",
-		    vsc->sc_dev.dv_xname, idx);
+			printf("%s[%d]: pci_intr_map_msix failed\n",
+			    vsc->sc_dev.dv_xname, idx);
 #endif
-		return r;
+			return r;
+		}
+		sc->sc_intr[idx].mapped = 1;
+	}
+	ih = sc->sc_intr[idx].route;
+	if (vsc->sc_intr_mpsafe) {
+		if (!pci_intr_mpsafe(sc->sc_pc, ih) ||
+		    (ci != NULL && !CPU_IS_PRIMARY(ci) &&
+		    !pci_intr_mpsafe_affinity(sc->sc_pc, ih)))
+			return EOPNOTSUPP;
+		level |= IPL_MPSAFE | IPL_STORAGE;
 	}
 	snprintf(sc->sc_intr[idx].name, sizeof(sc->sc_intr[idx].name), "%s:%d",
 	    vsc->sc_child->dv_xname, idx);
-	sc->sc_intr[idx].ih = pci_intr_establish_cpu(sc->sc_pc, ih, vsc->sc_ipl,
+	sc->sc_intr[idx].ih = pci_intr_establish_cpu(sc->sc_pc, ih, level,
 	    ci, handler, ih_arg, sc->sc_intr[idx].name);
 	if (sc->sc_intr[idx].ih == NULL) {
+		if (vsc->sc_intr_mpsafe && !pci_intr_mpsafe(sc->sc_pc, ih))
+			return EOPNOTSUPP;
 		printf("%s[%d]: couldn't establish msix interrupt\n",
 		    vsc->sc_child->dv_xname, idx);
 		return ENOMEM;
@@ -1054,7 +1073,9 @@ virtio_pci_free_irqs(struct virtio_pci_softc *sc)
 			pci_intr_disestablish(sc->sc_pc, sc->sc_intr[i].ih);
 			sc->sc_intr[i].ih = NULL;
 		}
+		sc->sc_intr[i].mapped = 0;
 	}
+	vsc->sc_intr_ready = 0;
 
 	/* XXX msix_delroute does not unset PCI_MSIX_MC_MSIXE -> leave alone? */
 	virtio_pci_adjust_config_region(sc, VIRTIO_CONFIG_DEVICE_CONFIG_NOMSI);
@@ -1065,7 +1086,7 @@ virtio_pci_setup_msix(struct virtio_pci_softc *sc,
     struct virtio_pci_attach_args *vpa, int shared)
 {
 	struct virtio_softc *vsc = &sc->sc_sc;
-	int i, r = 0;
+	int i, n, r = 0;
 
 	/* Shared needs config + queue */
 	if (shared && vpa->vpa_va.va_nintr < 1 + 1)
@@ -1074,9 +1095,23 @@ virtio_pci_setup_msix(struct virtio_pci_softc *sc,
 	if (!shared && vpa->vpa_va.va_nintr < 1 + vsc->sc_nvqs)
 		return ERANGE;
 
+	/* Check all selected routes before establishing unlocked handlers. */
+	if (vsc->sc_intr_mpsafe) {
+		n = shared ? 2 : 1 + vsc->sc_nvqs;
+		for (i = 0; i < n; i++) {
+			r = pci_intr_map_msix(vpa->vpa_pa, i,
+			    &sc->sc_intr[i].route);
+			if (r != 0)
+				goto fail;
+			sc->sc_intr[i].mapped = 1;
+			if (!pci_intr_mpsafe(sc->sc_pc, sc->sc_intr[i].route))
+				vsc->sc_intr_mpsafe = 0;
+		}
+	}
+
 	r = virtio_pci_msix_establish(sc, vpa, 0, NULL, virtio_pci_config_intr, vsc);
 	if (r != 0)
-		return r;
+		goto fail;
 
 	if (shared) {
 		r = virtio_pci_msix_establish(sc, vpa, 1, NULL,
@@ -1099,6 +1134,10 @@ virtio_pci_setup_msix(struct virtio_pci_softc *sc,
 	return 0;
 fail:
 	virtio_pci_free_irqs(sc);
+	if (r == EOPNOTSUPP && vsc->sc_intr_mpsafe) {
+		vsc->sc_intr_mpsafe = 0;
+		return virtio_pci_setup_msix(sc, vpa, shared);
+	}
 	return r;
 }
 

@@ -799,6 +799,8 @@ _rb_empty(struct rb_tree *rbt)
 }
 
 void	*_rb_insert(const struct rb_type *, struct rb_tree *, void *);
+void	 _rb_insert_after(const struct rb_type *, struct rb_tree *, void *,
+	    void *);
 void	*_rb_remove(const struct rb_type *, struct rb_tree *, void *);
 void	*_rb_find(const struct rb_type *, struct rb_tree *, const void *);
 void	*_rb_nfind(const struct rb_type *, struct rb_tree *, const void *);
@@ -831,6 +833,13 @@ __unused static inline struct _type *					\
 _name##_RBT_INSERT(struct _name *head, struct _type *elm)		\
 {									\
 	return _rb_insert(_name##_RBT_TYPE, &head->rbh_root, elm);	\
+}									\
+									\
+__unused static inline void						\
+_name##_RBT_INSERT_AFTER(struct _name *head, struct _type *prev,	\
+    struct _type *elm)							\
+{									\
+	_rb_insert_after(_name##_RBT_TYPE, &head->rbh_root, prev, elm);\
 }									\
 									\
 __unused static inline struct _type *					\
@@ -963,6 +972,8 @@ RBT_GENERATE_INTERNAL(_name, _type, _field, _cmp, _name##_RBT_AUGMENT)
 
 #define RBT_INIT(_name, _head)		_name##_RBT_INIT(_head)
 #define RBT_INSERT(_name, _head, _elm)	_name##_RBT_INSERT(_head, _elm)
+#define RBT_INSERT_AFTER(_name, _head, _prev, _elm)			\
+	_name##_RBT_INSERT_AFTER(_head, _prev, _elm)
 #define RBT_REMOVE(_name, _head, _elm)	_name##_RBT_REMOVE(_head, _elm)
 #define RBT_FIND(_name, _head, _key)	_name##_RBT_FIND(_head, _key)
 #define RBT_NFIND(_name, _head, _key)	_name##_RBT_NFIND(_head, _key)

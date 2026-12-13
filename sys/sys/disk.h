@@ -48,6 +48,7 @@
  * Disk device structures.
  */
 
+#include <sys/mpstorage.h>
 #include <sys/device.h>
 #include <sys/time.h>
 #include <sys/queue.h>
@@ -71,6 +72,43 @@ struct diskstats {
 	struct timeval	ds_time;	/* total time spent busy */
 };
 
+/*
+ * The counters are the first member of each kernel CPU cell.
+ *	c	enclosing disk_stats_cpu.dc_mtx (snapshots are caller-private)
+ */
+struct disk_stats_counts {
+	/* [c] */
+	uint64_t dc_rxfer, dc_wxfer, dc_seek, dc_rbytes, dc_wbytes;
+	struct timeval dc_closed, dc_timestamp;	/* [c] */
+};
+
+/*
+ * Locks used to protect struct members in struct disk_stats_mp:
+ *	I	immutable after initialization
+ *	a	atomic operations
+ *	t	DISK_STATS_TRANSITION or all cell mutexes
+ */
+struct disk_stats_mp {
+	struct disk_stats_cpu *dm_cells;	/* [I] */
+	u_int dm_ncells;			/* [I] */
+	u_int dm_stride;			/* [I] bytes per CPU cell */
+	u_int dm_busy;				/* [a] */
+	struct timeval dm_start;		/* [t] */
+};
+
+#define DISK_STATS_TRANSITION	(1U << 31)
+
+/*
+ * WITNESS changes the size of the locks preceding these disk members.
+ *	I	immutable layout exported to libkvm readers
+ */
+struct disk_kvm_layout {
+	u_int dl_name;		/* [I] */
+	u_int dl_flags;		/* [I] */
+	u_int dl_counters;	/* [I] */
+	u_int dl_mpstats;	/* [I] */
+};
+
 struct disk {
 	TAILQ_ENTRY(disk) dk_link;	/* link in global disklist */
 	struct rwlock	dk_lock;	/* disk lock */
@@ -82,6 +120,7 @@ struct disk {
 #define DKF_CONSTRUCTED	0x0001
 #define DKF_OPENED	0x0002
 #define DKF_NOLABELREAD	0x0004
+#define DKF_MPSTATS	0x0008
 
 	/*
 	 * Metrics data; note that some metrics may have no meaning
@@ -110,6 +149,13 @@ struct disk {
 	 * structure becomes machine-dependent.
 	 */
 	struct disklabel *dk_label;
+#if defined(SD_MP_ENABLED)
+	/*
+	 * The driver sets this before disk_attach and drains I/O before
+	 * disk_detach.
+	 */
+	struct disk_stats_mp *dk_mpstats;
+#endif
 };
 
 /* states */
@@ -142,6 +188,11 @@ void	disk_closepart(struct disk *, int, int);
 void	disk_gone(int (*)(dev_t, int, int, struct proc *), int);
 void	disk_busy(struct disk *);
 void	disk_unbusy(struct disk *, long, daddr_t, int);
+int	disk_iopending(dev_t);
+#if defined(SD_MP_ENABLED)
+int	disk_stats_mpsafe(struct disk *);
+void	disk_stats_snapshot(struct disk *, struct diskstats *);
+#endif
 
 int	disk_lock(struct disk *);
 void	disk_lock_nointr(struct disk *);

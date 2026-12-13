@@ -18,8 +18,14 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include <sys/mpstorage.h>
 #include <sys/mutex.h>
 #include <sys/timeout.h>
+#ifdef MPSTORAGE
+#include <sys/buf.h>
+#include <sys/task.h>
+#include <sys/time.h>
+#endif
 #include <dev/ata/atascsi.h>
 #include <dev/ata/pmreg.h>
 
@@ -39,6 +45,11 @@ struct ahci_dmamem {
 struct ahci_softc;
 struct ahci_port;
 
+/*
+ * Locks used to protect struct members in struct ahci_ccb:
+ *	p	ap_mtx
+ *	x	exclusive access to this transfer
+ */
 struct ahci_ccb {
 	/* ATA xfer associated with this CCB.  Must be 1st struct member. */
 	struct ata_xfer		ccb_xa;
@@ -53,8 +64,32 @@ struct ahci_ccb {
 	void			(*ccb_done)(struct ahci_ccb *);
 
 	TAILQ_ENTRY(ahci_ccb)	ccb_entry;
+#ifdef MPSTORAGE
+	/*
+	 * ap_mtx protects command state and the hardware and timer references.
+	 * Both references must be dropped before reuse.
+	 */
+	u_int			ccb_mp_refs, ccb_mp_deadline;	/* [p] */
+#define AHCI_MP_CHIP	1
+#define AHCI_MP_TIMER	2
+	int			ccb_mp_mapped;	/* [x] */
+	/* [p] */
+	int			ccb_mp_done, ccb_mp_timedout, ccb_mp_retries;
+	TAILQ_ENTRY(ahci_ccb)	ccb_done_entry;	/* [p] */
+#endif
 };
 
+/*
+ * Locks used to protect struct members in struct ahci_port:
+ *	C	set during configuration and stable while in use
+ *	K	kernel lock (stable while commands are enabled)
+ *	a	atomic access
+ *	e	exclusive access after emergency stop
+ *	p	ap_mtx
+ *	t	task queue interlock
+ *
+ * The emergency path has exclusive access to the port after stopping it.
+ */
 struct ahci_port {
 	struct ahci_softc	*ap_sc;
 	bus_space_handle_t	ap_ioh;
@@ -79,6 +114,30 @@ struct ahci_port {
 	TAILQ_HEAD(, ahci_ccb)	ap_ccb_pending;
 	struct mutex		ap_ccb_mtx;
 	struct ahci_ccb		*ap_ccb_err;
+#ifdef MPSTORAGE
+	/* command state and completion list */
+	struct mutex		ap_mtx;
+	/* [a] */
+	volatile u_int		ap_submit_gate, ap_control_gate;
+	struct task		ap_task, ap_io_task;	/* [t] */
+	TAILQ_HEAD(, ahci_ccb)	ap_done;	/* [p] */
+	/* atomic empty hint (list uses ap_mtx) */
+	volatile u_int		ap_done_count;	/* [a] */
+	/* [p] */
+	u_int			ap_preparing, ap_completing, ap_task_refs;
+	u_int32_t		ap_events;	/* [p] */
+	/* ap_mpsafe uses [K]. The remaining fields use [p]. */
+	int			ap_mpsafe, ap_admit, ap_stopping, ap_recovering;
+	/* ap_type uses [K]. The remaining fields use [p]. */
+	int			ap_task_enabled, ap_present, ap_worker, ap_type;
+	int			ap_err_dma_loaded;	/* [K] */
+	struct timeval		ap_recovery_last;	/* [K] ratecheck() */
+	struct ata_identify	ap_identity;	/* [K] */
+	/* Independent images: never borrow a stopped CPU's CCB or DMA map. */
+	struct ahci_dmamem	*ap_emerg;	/* [C] */
+	/* [e] */
+	int			ap_emerg_active, ap_emerg_poisoned;
+#endif
 
 	u_int32_t		ap_state;
 #define AP_S_NORMAL			0
@@ -110,6 +169,14 @@ struct ahci_port {
 #endif
 };
 
+/*
+ * Locks used to protect struct members in struct ahci_softc:
+ *	C	set during configuration and stable while in use
+ *	K	kernel lock
+ *	a	atomic access
+ *	m	sc_intr_mtx
+ *	r	bufqs_mtx (drain-hook list)
+ */
 struct ahci_softc {
 	struct device		sc_dev;
 
@@ -133,6 +200,13 @@ struct ahci_softc {
 	struct atascsi		*sc_atascsi;
 
 	u_int32_t		sc_cap;
+#ifdef MPSTORAGE
+	/* [C] address width at attach */
+	int			sc_dma_flags;
+#define AHCI_DMA_FLAGS(sc)	((sc)->sc_dma_flags)
+#else
+#define AHCI_DMA_FLAGS(sc)	0
+#endif
 
 #ifdef AHCI_COALESCE
 	u_int32_t		sc_ccc_mask;
@@ -141,6 +215,24 @@ struct ahci_softc {
 #endif
 
 	int			(*sc_port_start)(struct ahci_port *, int);
+#ifdef MPSTORAGE
+	struct taskq		*sc_ioq, *sc_controlq;	/* [C] */
+	/* lifecycle serialization only */
+	struct mutex		sc_intr_mtx;
+	/* sc_mpsafe uses [C]. sc_stopping and sc_frozen use [K]. */
+	int			sc_mpsafe, sc_stopping, sc_frozen;
+	/* sc_dma_unsafe uses [K]. sc_attached uses [C]. */
+	int			sc_dma_unsafe, sc_attached;
+	/* [a] */
+	volatile u_int		sc_intr_gate, sc_lifecycle_gate;
+	/*
+	 * sc_lifecycle_busy uses [m]. sc_detaching uses [K].
+	 * sc_emergency uses [a].
+	 * The emergency path samples the first two atomically.
+	 */
+	u_int			sc_lifecycle_busy, sc_detaching, sc_emergency;
+	struct bufq_drainhook	sc_drainhook;	/* [r] */
+#endif
 };
 
 #define DEVNAME(_s)		((_s)->sc_dev.dv_xname)
@@ -151,3 +243,9 @@ int			ahci_detach(struct ahci_softc *, int);
 int			ahci_activate(struct device *, int);
 
 int			ahci_intr(void *);
+#ifdef MPSTORAGE
+#define AHCI_NOMPSAFE	0x2
+int			ahci_mpsafe_init(struct ahci_softc *);
+void			ahci_mpsafe_fini(struct ahci_softc *);
+void			ahci_mpsafe_intr_stop(struct ahci_softc *);
+#endif

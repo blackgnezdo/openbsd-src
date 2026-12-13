@@ -116,6 +116,12 @@ void		pci_set_powerstate_md(pci_chipset_tag_t, pcitag_t, int, int);
 void		pci_mcfg_init(bus_space_tag_t, bus_addr_t, int, int, int);
 pci_chipset_tag_t pci_lookup_segment(int, int);
 
+#if defined(MPSTORAGE_IO) && defined(MULTIPROCESSOR)
+#define __HAVE_PCI_INTR_MPSAFE
+int		pci_intr_mpsafe(pci_chipset_tag_t, pci_intr_handle_t);
+#define pci_intr_mpsafe_affinity(pc, ih)	0
+#endif
+
 static inline int
 pci_intr_map_msix(struct pci_attach_args *pa, int vec, pci_intr_handle_t *ihp)
 {

@@ -289,7 +289,11 @@ ioapic_attach(struct device *parent, struct device *self, void *aux)
 
 	sc->sc_pic.pic_type = PIC_IOAPIC;
 #ifdef MULTIPROCESSOR
-	mtx_init(&sc->sc_pic.pic_mutex, IPL_NONE);
+	/*
+	 * A deferred level interrupt can mask its pin while WITNESS holds
+	 * its graph mutex on this CPU.
+	 */
+	mtx_init_flags(&sc->sc_pic.pic_mutex, IPL_NONE, NULL, MTX_NOWITNESS);
 #endif
 	sc->sc_pic.pic_hwmask = ioapic_hwmask;
 	sc->sc_pic.pic_hwunmask = ioapic_hwunmask;

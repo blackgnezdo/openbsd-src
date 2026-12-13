@@ -1,0 +1,16 @@
+/* Deferred scalar observations (timestamps and stacks belong to systq). */
+tracepoint:upc:write_submit { @submitted[arg0] = sum(arg3); }
+tracepoint:upc:write_complete {
+	@completed[arg0, arg4] = sum(arg3);
+}
+tracepoint:upc:sync_flush { @sync[arg0, arg4] = count(); }
+tracepoint:upc:budget_wait {
+	@waits[arg0, arg1] = max(arg4);
+}
+tracepoint:upc:reclaim { @reclaimed[arg0] = sum(arg3); }
+tracepoint:upc:device {
+	@dirty_peak[arg0, arg1] = max(arg2);
+	@writeback_peak[arg0, arg1] = max(arg3);
+	@waits[arg0, arg1] = max(arg4);
+}
+tracepoint:upc:dropped { @queue_drops[0] = max(arg0); }

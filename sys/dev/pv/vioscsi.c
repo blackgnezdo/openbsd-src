@@ -28,6 +28,9 @@
 
 #include <scsi/scsi_all.h>
 #include <scsi/scsiconf.h>
+#ifdef MPSTORAGE
+#include <dev/pv/vioxfer.h>
+#endif
 
 enum { vioscsi_debug = 0 };
 #define DPRINTF(f...) do { if (vioscsi_debug) printf(f); } while (0)
@@ -56,6 +59,9 @@ struct vioscsi_softc {
 	struct vioscsi_req	*sc_reqs;
 	bus_dma_segment_t        sc_reqs_segs[1];
 	SLIST_HEAD(, vioscsi_req) sc_freelist;
+#ifdef MPSTORAGE
+	struct vioxfer		 sc_mp;		/* see struct vioxfer */
+#endif
 };
 
 int		 vioscsi_match(struct device *, void *, void *);
@@ -69,6 +75,15 @@ void		 vioscsi_req_done(struct vioscsi_softc *, struct virtio_softc *,
 		    struct vioscsi_req *);
 void		*vioscsi_req_get(void *);
 void		 vioscsi_req_put(void *, void *);
+
+#ifdef MPSTORAGE
+static int	vioscsi_mp_intr(struct virtqueue *);
+static void	vioscsi_result(struct scsi_xfer *, int);
+static int	vioscsi_cmd(struct scsi_xfer *, uint64_t);
+static int	vioscsi_dump(struct scsi_link *, uint64_t, caddr_t, size_t,
+		    uint32_t);
+static struct scsi_xfer *vioscsi_xfer(void *, void *);
+#endif
 
 const struct cfattach vioscsi_ca = {
 	sizeof(struct vioscsi_softc),
@@ -153,6 +168,9 @@ vioscsi_attach(struct device *parent, struct device *self, void *aux)
 	SLIST_INIT(&sc->sc_freelist);
 	mtx_init(&sc->sc_vr_mtx, IPL_BIO);
 	scsi_iopool_init(&sc->sc_iopool, sc, vioscsi_req_get, vioscsi_req_put);
+#ifdef UPC
+	SET(sc->sc_iopool.flags, SCSI_IOPOOL_WB_OPENINGS);
+#endif
 
 	int nreqs = vioscsi_alloc_reqs(sc, vsc, qsize);
 	if (nreqs == 0) {
@@ -160,12 +178,53 @@ vioscsi_attach(struct device *parent, struct device *self, void *aux)
 		goto err;
 	}
 
+#ifdef MPSTORAGE
+	if (vioxfer_alloc(&sc->sc_mp, &sc->sc_vqs[2], nreqs)) {
+		for (int i = 0; i < nreqs; i++) {
+			struct vioscsi_req *vr = &sc->sc_reqs[i];
+			struct vioxfer_req *sr = &sc->sc_mp.vs_reqs[i];
+
+			sr->sr_io = vr;
+			sr->sr_slot = vr->vr_qe_index;
+			sr->sr_control = vr->vr_control;
+			sr->sr_data = vr->vr_data;
+		}
+	}
+	sc->sc_mp.vs_dumpmax = MAXPHYS;
+	vioxfer_init(&sc->sc_mp, &sc->sc_vqs[2]);
+	if (virtio_attach_prepare(vsc, va, sc->sc_mp.vs_vq != NULL) != 0)
+		goto err;
+	if (!virtio_intr_mpsafe(vsc))
+		vioxfer_destroy(&sc->sc_mp);
+	if (sc->sc_mp.vs_vq != NULL) {
+		KASSERT(SLIST_FIRST(&sc->sc_freelist) == &sc->sc_reqs[nreqs - 1]);
+		SLIST_REMOVE_HEAD(&sc->sc_freelist, vr_list);
+		sc->sc_mp.vs_cmdlen = sizeof(sc->sc_reqs[0].vr_req);
+		sc->sc_mp.vs_resoff = offsetof(struct vioscsi_req, vr_res);
+		sc->sc_mp.vs_reslen = sizeof(sc->sc_reqs[0].vr_res);
+		sc->sc_mp.vs_result = vioscsi_result;
+		sc->sc_mp.vs_cmd = vioscsi_cmd;
+		for (i = 0; i < nitems(sc->sc_vqs); i++)
+			sc->sc_vqs[i].vq_intr = vioscsi_mp_intr;
+		vsc->sc_ipl |= IPL_MPSAFE;
+		sc->sc_iopool.flags |= SCSI_IOPOOL_MPSAFE |
+		    SCSI_IOPOOL_MPSAFE_SUBMIT | SCSI_IOPOOL_MAPPED_BIO |
+		    SCSI_IOPOOL_LEAF;
+		sc->sc_iopool.io_xs = vioscsi_xfer;
+		sc->sc_iopool.io_dump = vioscsi_dump;
+	}
+#endif
+
 	saa.saa_adapter = &vioscsi_switch;
 	saa.saa_adapter_softc = sc;
 	saa.saa_adapter_target = SDEV_NO_ADAPTER_TARGET;
 	saa.saa_adapter_buswidth = max_target;
 	saa.saa_luns = MIN(UINT8_MAX, max_lun + 1);
 	saa.saa_openings = (nreqs > cmd_per_lun) ? cmd_per_lun : nreqs;
+#ifdef MPSTORAGE
+	if (sc->sc_mp.vs_vq != NULL)
+		saa.saa_openings = MIN(saa.saa_openings, nreqs - 1);
+#endif
 	saa.saa_pool = &sc->sc_iopool;
 	saa.saa_quirks = saa.saa_flags = 0;
 	saa.saa_wwpn = saa.saa_wwnn = 0;
@@ -176,8 +235,41 @@ vioscsi_attach(struct device *parent, struct device *self, void *aux)
 	return;
 
 err:
+#ifdef MPSTORAGE
+	vioxfer_destroy(&sc->sc_mp);
+#endif
 	vsc->sc_child = VIRTIO_CHILD_ERROR;
 	return;
+}
+
+static int
+vioscsi_cdb(struct scsi_xfer *xs)
+{
+	struct vioscsi_req *vr = xs->io;
+	struct virtio_scsi_req_hdr *req = &vr->vr_req;
+
+	if ((xs->flags & (SCSI_DATA_IN | SCSI_DATA_OUT)) ==
+	    (SCSI_DATA_IN | SCSI_DATA_OUT))
+		return EINVAL;
+
+	/*
+	 * "The only supported format for the LUN field is: first byte set to
+	 * 1, second byte set to target, third and fourth byte representing a
+	 * single level LUN structure, followed by four zero bytes."
+	 */
+	if (xs->sc_link->target >= 256 || xs->sc_link->lun >= 16384)
+		return EINVAL;
+	req->lun[0] = 1;
+	req->lun[1] = xs->sc_link->target;
+	req->lun[2] = 0x40 | (xs->sc_link->lun >> 8);
+	req->lun[3] = xs->sc_link->lun;
+	memset(req->lun + 4, 0, 4);
+
+	if ((size_t)xs->cmdlen > sizeof(req->cdb))
+		return EINVAL;
+	memset(req->cdb, 0, sizeof(req->cdb));
+	memcpy(req->cdb, &xs->cmd, xs->cmdlen);
+	return 0;
 }
 
 void
@@ -186,38 +278,24 @@ vioscsi_scsi_cmd(struct scsi_xfer *xs)
 	struct vioscsi_softc *sc = xs->sc_link->bus->sb_adapter_softc;
 	struct virtio_softc *vsc = (struct virtio_softc *)sc->sc_dev.dv_parent;
 	struct vioscsi_req *vr = xs->io;
-	struct virtio_scsi_req_hdr *req = &vr->vr_req;
 	struct virtqueue *vq = &sc->sc_vqs[2];
 	int slot = vr->vr_qe_index;
 
 	DPRINTF("vioscsi_scsi_cmd: enter\n");
 
-	// TODO(matthew): Support bidirectional SCSI commands?
-	if ((xs->flags & (SCSI_DATA_IN | SCSI_DATA_OUT))
-	    == (SCSI_DATA_IN | SCSI_DATA_OUT)) {
-		goto stuffup;
+#ifdef MPSTORAGE
+	if (sc->sc_mp.vs_vq != NULL) {
+		int len = (xs->flags & (SCSI_DATA_IN | SCSI_DATA_OUT)) ?
+		    xs->datalen : 0;
+
+		vioxfer_start(&sc->sc_mp, &sc->sc_mp.vs_reqs[vr - sc->sc_reqs],
+		    xs, 0, len);
+		return;
 	}
-
+#endif
+	if (vioscsi_cdb(xs) != 0)
+		goto stuffup;
 	vr->vr_xs = xs;
-
-	/*
-	 * "The only supported format for the LUN field is: first byte set to
-	 * 1, second byte set to target, third and fourth byte representing a
-	 * single level LUN structure, followed by four zero bytes."
-	 */
-	if (xs->sc_link->target >= 256 || xs->sc_link->lun >= 16384)
-		goto stuffup;
-	req->lun[0] = 1;
-	req->lun[1] = xs->sc_link->target;
-	req->lun[2] = 0x40 | (xs->sc_link->lun >> 8);
-	req->lun[3] = xs->sc_link->lun;
-	memset(req->lun + 4, 0, 4);
-
-	if ((size_t)xs->cmdlen > sizeof(req->cdb))
-		goto stuffup;
-	memset(req->cdb, 0, sizeof(req->cdb));
-	memcpy(req->cdb, &xs->cmd, xs->cmdlen);
-
 	int isread = !!(xs->flags & SCSI_DATA_IN);
 
 	int nsegs = 2;
@@ -514,3 +592,91 @@ vioscsi_alloc_reqs(struct vioscsi_softc *sc, struct virtio_softc *vsc,
 
 	return nreqs;
 }
+
+#ifdef MPSTORAGE
+static int
+vioscsi_mp_intr(struct virtqueue *vq)
+{
+	struct vioscsi_softc *sc = (struct vioscsi_softc *)vq->vq_owner->sc_child;
+
+	/* Hotplug and control events are disabled. */
+	if (vq != sc->sc_mp.vs_vq)
+		return 0;
+	return vioxfer_intr(&sc->sc_mp);
+}
+
+static struct scsi_xfer *
+vioscsi_xfer(void *cookie, void *io)
+{
+	struct vioscsi_softc *sc = cookie;
+	struct vioscsi_req *vr = io;
+
+	return &sc->sc_mp.vs_reqs[vr - sc->sc_reqs].sr_xfer;
+}
+
+static void
+vioscsi_result(struct scsi_xfer *xs, int len)
+{
+	struct vioscsi_req *vr = xs->io;
+
+	xs->resid = xs->datalen;
+	xs->error = XS_DRIVER_STUFFUP;
+	switch (vr->vr_res.response) {
+	case VIRTIO_SCSI_S_OK:
+		break;
+	case VIRTIO_SCSI_S_RESET:
+		xs->error = XS_RESET;
+		return;
+	case VIRTIO_SCSI_S_BUSY:
+		xs->error = XS_BUSY;
+		return;
+	case VIRTIO_SCSI_S_BAD_TARGET:
+		xs->error = XS_SELTIMEOUT;
+		return;
+	default:
+		return;
+	}
+	if (vr->vr_res.residual > len ||
+	    vr->vr_res.sense_len > sizeof(vr->vr_res.sense))
+		return;
+	xs->status = vr->vr_res.status;
+	switch (xs->status) {
+	case SCSI_OK:
+		xs->resid = xs->datalen - len + vr->vr_res.residual;
+		xs->error = XS_NOERROR;
+		break;
+	case SCSI_CHECK:
+		if (vr->vr_res.sense_len != 0) {
+			memcpy(&xs->sense, vr->vr_res.sense,
+			    MIN(vr->vr_res.sense_len,
+			    MIN(sizeof(xs->sense), sizeof(vr->vr_res.sense))));
+			xs->resid = xs->datalen - len + vr->vr_res.residual;
+			xs->error = XS_SENSE;
+		}
+		break;
+	case SCSI_BUSY:
+	case SCSI_QUEUE_FULL:
+		xs->error = XS_BUSY;
+		break;
+	}
+}
+
+static int
+vioscsi_cmd(struct scsi_xfer *xs, uint64_t lba)
+{
+	struct vioscsi_req *vr = xs->io;
+
+	memset(&vr->vr_res, 0, sizeof(vr->vr_res));
+	vr->vr_res.response = 0xff;
+	return vioscsi_cdb(xs);
+}
+
+static int
+vioscsi_dump(struct scsi_link *link, uint64_t lba, caddr_t data, size_t size,
+    uint32_t secsize)
+{
+	struct vioscsi_softc *sc = link->bus->sb_adapter_softc;
+
+	return vioxfer_dump(&sc->sc_mp, link, lba, data, size, secsize);
+}
+#endif

@@ -78,6 +78,8 @@ struct cpu_info {
 	volatile int	ci_dec_deferred;
 	uint32_t	ci_ipending;
 	uint32_t	ci_idepth;
+	/* [o] current CPU, nonfaulting user copy */
+	u_int			ci_inatomic;
 #ifdef DIAGNOSTIC
 	int		ci_mutex_level;
 #endif
@@ -90,9 +92,11 @@ struct cpu_info {
 	void		*ci_ipi;
 	int		ci_ipi_reason;
 	volatile int	ci_flags;
+	u_int		ci_idle_gen;	/* [a] odd in halted idle */
 #endif
 
-#ifdef DDB
+#if defined(DDB) || defined(MPSTORAGE) || \
+    (defined(MULTIPROCESSOR) && (defined(UPC) || defined(NVME_MPSAFE)))
 	volatile int    ci_ddb_paused;
 #define	CI_DDB_RUNNING	0
 #define	CI_DDB_SHOULDSTOP	1
@@ -122,6 +126,9 @@ curcpu(void)
 	return ci;
 }
 
+#define __HAVE_MPSTORAGE_CPU_TOPOLOGY
+#define MPSTORAGE_CPU_INFO(i)	((i) < ncpus ? &cpu_info[(i)] : NULL)
+#define MPSTORAGE_PRIMARY_CPU	cpu_info_primary
 #define CPU_INFO_ITERATOR	int
 
 #ifndef MULTIPROCESSOR

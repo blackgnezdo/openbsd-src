@@ -40,6 +40,7 @@
 #include <sys/vnode.h>
 #include <sys/socket.h>
 #include <sys/mount.h>
+#include <sys/rwlock.h>
 #include <sys/buf.h>
 #include <sys/mbuf.h>
 #include <sys/fcntl.h>
@@ -51,6 +52,10 @@
 #include <sys/dkio.h>
 #include <sys/disk.h>
 #include <sys/specdev.h>
+#ifdef UPC
+#include <sys/atomic.h>
+#include <sys/disklabel.h>
+#endif
 
 #include <ufs/ufs/quota.h>
 #include <ufs/ufs/ufsmount.h>
@@ -61,18 +66,34 @@
 
 #include <ufs/ffs/fs.h>
 #include <ufs/ffs/ffs_extern.h>
+#include <ufs/ffs/ffs_cgcache.h>
 
 #include <uvm/uvm_extern.h>
+#ifdef UPC
+#include <uvm/uvm_pc.h>
+#include <uvm/uvm_pc_io.h>
+#endif
 
 int ffs_sbupdate(struct ufsmount *, int);
+static int ffs_sbwrite(struct ufsmount *, int, int);
 int ffs_reload_vnode(struct vnode *, void *);
+static int ffs_sync_select(struct vnode *, void *);
 int ffs_sync_vnode(struct vnode *, void *);
 int ffs_validate(struct fs *);
+#ifdef UPC
+static int ffs_sync_metadata(struct mount *, int);
+#endif
 
 void ffs1_compat_read(struct fs *, struct ufsmount *, daddr_t);
 void ffs1_compat_write(struct fs *, struct ufsmount *);
 
+#ifdef UPC
+static int ffs_fsync_flush;
+#endif
+
 const struct vfsops ffs_vfsops = {
+	.vfs_flags	= VFS_ROOT_MPSAFE | VFS_STATFS_MPSAFE |
+			    VFS_SYNC_MPSAFE | VFS_FH_MPSAFE,
 	.vfs_mount	= ffs_mount,
 	.vfs_start	= ufs_start,
 	.vfs_unmount	= ffs_unmount,
@@ -80,7 +101,9 @@ const struct vfsops ffs_vfsops = {
 	.vfs_quotactl	= ufs_quotactl,
 	.vfs_statfs	= ffs_statfs,
 	.vfs_sync	= ffs_sync,
+	.vfs_iopending	= ufs_iopending,
 	.vfs_vget	= ffs_vget,
+	.vfs_fhget	= ffs_fhget,
 	.vfs_fhtovp	= ffs_fhtovp,
 	.vfs_vptofh	= ffs_vptofh,
 	.vfs_init	= ffs_init,
@@ -88,7 +111,19 @@ const struct vfsops ffs_vfsops = {
 	.vfs_sysctl	= ffs_sysctl,
 #endif /* SMALL_KERNEL */
 	.vfs_checkexp	= ufs_check_export,
+#ifdef UPC
+	.vfs_sync_metadata = ffs_sync_metadata,
+#endif
 };
+
+#ifdef UPC
+static int
+ffs_sync_metadata(struct mount *mp, int waitfor)
+{
+	KASSERT(vfs_isbusy(mp));
+	return ffs_cgcache_sync(VFSTOUFS(mp), waitfor);
+}
+#endif
 
 struct inode_vtbl ffs_vtbl = {
 	.iv_truncate	= ffs_truncate,
@@ -102,42 +137,25 @@ struct inode_vtbl ffs_vtbl = {
 int
 ffs_checkrange(struct mount *mp, uint32_t ino)
 {
-	struct buf *bp;
-	struct cg *cgp;
-	struct fs *fs;
-	struct ufsmount *ump;
-	int cg, error;
+	struct fs *fs = VFSTOUFS(mp)->um_fs;
+	u_int32_t inited;
+	u_int cg;
+	int error;
 
-	fs = VFSTOUFS(mp)->um_fs;
 	if (ino < ROOTINO || ino >= fs->fs_ncg * fs->fs_ipg)
 		return ESTALE;
-
 	/*
-	 * Need to check if inode is initialized because ffsv2 does
-	 * lazy initialization and we can get here from nfs_fhtovp
+	 * FFS2 initializes inode blocks lazily. An NFS file handle can
+	 * name an inode in a block that has never been initialized.
 	 */
 	if (fs->fs_magic != FS_UFS2_MAGIC)
 		return 0;
-
 	cg = ino_to_cg(fs, ino);
-	ump = VFSTOUFS(mp);
-
-	error = bread(ump->um_devvp, fsbtodb(fs, cgtod(fs, cg)),
-	    (int)fs->fs_cgsize, &bp);
-	if (error)
+	error = ffs_cg_inited(VFSTOUFS(mp), cg, &inited);
+	if (error != 0)
 		return error;
-
-	cgp = (struct cg *)bp->b_data;
-	if (!cg_chkmagic(cgp)) {
-		brelse(bp);
+	if (cg * fs->fs_ipg + inited < ino)
 		return ESTALE;
-	}
-
-	brelse(bp);
-
-	if (cg * fs->fs_ipg + cgp->cg_initediblk < ino)
-		return ESTALE;
-
 	return 0;
 }
 
@@ -186,15 +204,52 @@ ffs_mountroot(void)
 		return (error);
 	}
 
-	TAILQ_INSERT_TAIL(&mountlist, mp, mnt_list);
+	vfs_mount_insert(mp);
 	ump = VFSTOUFS(mp);
 	fs = ump->um_fs;
 	strlcpy(fs->fs_fsmnt, mp->mnt_stat.f_mntonname, sizeof(fs->fs_fsmnt));
-	(void)ffs_statfs(mp, &mp->mnt_stat, p);
+	(void)vfs_statfs_refresh(mp, p);
+	vfs_mount_read_publish(mp);
 	vfs_unbusy(mp);
 	inittodr(fs->fs_time);
 
 	return (0);
+}
+
+/* The caller is updating the mount and has entered vfs_sync_enter(). */
+int
+ffs_set_rw(struct mount *mp)
+{
+	struct ufsmount *ump = VFSTOUFS(mp);
+	struct fs *fs = ump->um_fs;
+	u_int8_t *dirs;
+	int error;
+
+	KASSERT(fs->fs_ronly && fs->fs_contigdirs == NULL);
+
+	dirs = malloc(fs->fs_ncg, M_UFSMNT, M_WAITOK | M_ZERO);
+	ffs_cgcache_block(mp);
+	error = ffs_sbwrite(ump, MNT_WAIT, 1);
+	if (error)
+		free(dirs, M_UFSMNT, fs->fs_ncg);
+	else {
+		fs->fs_contigdirs = dirs;
+		fs->fs_clean = 0;
+		fs->fs_ronly = 0;
+	}
+	ffs_cgcache_unblock(mp);
+	return (error);
+}
+
+/* The mount or unmount caller has drained writers and blocked the CG cache. */
+static void
+ffs_set_ronly(struct fs *fs)
+{
+	fs->fs_ronly = 1;
+	fs->fs_fmod = 0;
+	fs->fs_clean = (fs->fs_flags & FS_UNCLEAN) == 0;
+	free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+	fs->fs_contigdirs = NULL;
 }
 
 /*
@@ -202,8 +257,8 @@ ffs_mountroot(void)
  *
  * mount system call
  */
-int
-ffs_mount(struct mount *mp, const char *path, void *data,
+static int
+ffs_mount_work(struct mount *mp, const char *path, void *data,
     struct nameidata *ndp, struct proc *p)
 {
 	struct vnode *devvp;
@@ -228,7 +283,9 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 
 		if (ronly == 0 && (mp->mnt_flag & MNT_RDONLY)) {
 			/* Flush any dirty data */
-			VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
+			error = VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
+			if (error)
+				goto error_1;
 
 			/*
 			 * Get rid of files open for writing.
@@ -239,7 +296,7 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 			if (mp->mnt_flag & MNT_FORCE)
 				flags |= FORCECLOSE;
 			error = ffs_flushfiles(mp, flags, p);
-			mp->mnt_flag |= MNT_RDONLY;
+			atomic_setbits_int(&mp->mnt_flag, MNT_RDONLY);
 			ronly = 1;
 		}
 
@@ -262,9 +319,6 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 					goto error_1;
 				}
 			}
-
-			fs->fs_contigdirs = malloc((u_long)fs->fs_ncg,
-			     M_UFSMNT, M_WAITOK|M_ZERO);
 
 			ronly = 0;
 		}
@@ -332,10 +386,12 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 			/*
 			 * Save "mounted from" info for mount point (NULL pad)
 			 */
+			mtx_enter(&mp->mnt_mtx);
 			memset(mp->mnt_stat.f_mntfromname, 0, MNAMELEN);
 			strlcpy(mp->mnt_stat.f_mntfromname, fname, MNAMELEN);
 			memset(mp->mnt_stat.f_mntfromspec, 0, MNAMELEN);
 			strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
+			mtx_leave(&mp->mnt_mtx);
 		}
 	} else {
 		/*
@@ -363,34 +419,30 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 	 *
 	 * This code is common to root and non-root mounts
 	 */
-	if (args)
+	if (args) {
+		mtx_enter(&mp->mnt_mtx);
 		memcpy(&mp->mnt_stat.mount_info.ufs_args, args, sizeof(*args));
-	VFS_STATFS(mp, &mp->mnt_stat, p);
+		mtx_leave(&mp->mnt_mtx);
+	}
+	vfs_statfs_refresh(mp, p);
 
 success:
 	if (path && (mp->mnt_flag & MNT_UPDATE)) {
 		/* Update clean flag after changing read-onlyness. */
 		fs = ump->um_fs;
-		if (ronly != fs->fs_ronly) {
-			fs->fs_ronly = ronly;
-			fs->fs_clean = ronly &&
-			    (fs->fs_flags & FS_UNCLEAN) == 0 ? 1 : 0;
+		if (fs->fs_ronly) {
 			if (ronly)
-				free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+				return (0);
+			return (ffs_set_rw(mp));
 		}
-		ffs_sbupdate(ump, MNT_WAIT);
-#if 0
-		if (ronly) {
-			int force = 0;
-
-			/*
-			 * Updating mount to readonly. Try a cache flush.
-			 * Ignore error because the ioctl may not be supported.
-			 */
-			VOP_IOCTL(ump->um_devvp, DIOCCACHESYNC, &force,
-			    FWRITE, FSCRED, p);
-               }
-#endif
+		if (ronly)
+			ffs_set_ronly(fs);
+		error = ffs_sbupdate(ump, MNT_WAIT);
+		if (error && ronly) {
+			/* A failed write may have reached the disk as clean. */
+			atomic_setbits_int(&mp->mnt_flag, MNT_KEEPRDONLY);
+		}
+		return (error);
 	}
 	return (0);
 
@@ -399,6 +451,24 @@ error_2:	/* error with devvp held */
 
 error_1:	/* no state to back out */
 	return (error);
+}
+
+int
+ffs_mount(struct mount *mp, const char *path, void *data,
+    struct nameidata *ndp, struct proc *p)
+{
+	int error;
+	int update = (mp->mnt_flag & MNT_UPDATE) != 0;
+
+	/* Mount markers must complete even when async I/O is requested. */
+	vfs_sync_enter(mp);
+	if (update)
+		ffs_cgcache_block(mp);
+	error = ffs_mount_work(mp, path, data, ndp, p);
+	if (update)
+		ffs_cgcache_unblock(mp);
+	vfs_sync_leave(mp);
+	return error;
 }
 
 struct ffs_reload_args {
@@ -414,6 +484,10 @@ ffs_reload_vnode(struct vnode *vp, void *args)
 	struct ffs_reload_args *fra = args;
 	struct inode *ip;
 	struct buf *bp;
+#ifdef UPC
+	struct vn_io_guard guard;
+	int resizing = 0;
+#endif
 	int error;
 
 	/*
@@ -429,22 +503,41 @@ ffs_reload_vnode(struct vnode *vp, void *args)
 	 */
 	if (vget(vp, LK_EXCLUSIVE))
 		return (0);
+#ifdef UPC
+	/* A read keeps its inode and map stable until the whole copy ends. */
+	if ((error = vn_io_enter(vp, 1, &guard)) != 0) {
+		vput(vp);
+		return error;
+	}
+#endif
 
+	cache_fpl_write_begin(vp);
+	ip = VTOI(vp);
+	ufs_bmap_update_begin(ip);
+#ifdef UPC
+	if (uvm_pc_enabled(vp) && vnode_uvm(vp) != NULL) {
+		/* Keep existing mappings attached while replacing their pages. */
+		error = uvm_pc_resize_begin(vp, 0, 0);
+		if (error != 0)
+			goto out;
+		resizing = 1;
+		error = uvm_pc_flush(vp, 0, 0, UVM_PC_DISCARD);
+		if (error != 0)
+			goto out;
+	}
+#endif
 	if (vinvalbuf(vp, 0, fra->cred, fra->p, 0, INFSLP))
 		panic("ffs_reload: dirty2");
 
 	/*
 	 * Step 6: re-read inode data for all active vnodes.
 	 */
-	ip = VTOI(vp);
-
 	error = bread(fra->devvp, 
 	    fsbtodb(fra->fs, ino_to_fsba(fra->fs, ip->i_number)),
 	    (int)fra->fs->fs_bsize, &bp);
 	if (error) {
 		brelse(bp);
-		vput(vp);
-		return (error);
+		goto out;
 	}
 
 	if (fra->fs->fs_magic == FS_UFS1_MAGIC)
@@ -456,9 +549,33 @@ ffs_reload_vnode(struct vnode *vp, void *args)
 		    ino_to_fsbo(fra->fs, ip->i_number));
 #endif /* FFS2 */
 	ip->i_effnlink = DIP(ip, nlink);
+#ifdef UPC
+	/* Reload replaces the whole dinode, including a watched file's size. */
+	if (uvm_pc_enabled(vp))
+		ufs_reload_setsize(ip, DIP(ip, size));
+	if (resizing) {
+		uvm_pc_resize_commit(vp, DIP(ip, size));
+		resizing = 0;
+	}
+#endif
 	brelse(bp);
+out:
+#ifdef UPC
+	if (resizing)
+		uvm_pc_resize_abort(vp);
+#endif
+	ufs_bmap_update_end(ip);
+	/*
+	 * Reload also invalidates names derived from the old directory image.
+	 */
+	if (error == 0)
+		cache_purge(vp);
+	cache_fpl_write_end(vp);
+#ifdef UPC
+	vn_io_leave(&guard);
+#endif
 	vput(vp);
-	return (0);
+	return (error);
 }
 
 /*
@@ -509,9 +626,20 @@ ffs_reload(struct mount *mountp, struct ucred *cred, struct proc *p)
 	}
 
 	newfs = (struct fs *)bp->b_data;
-	if (ffs_validate(newfs) == 0) {
+	if (ffs_validate(newfs) == 0 || newfs->fs_ncg != fs->fs_ncg ||
+	    newfs->fs_cgsize != fs->fs_cgsize ||
+	    newfs->fs_cssize != fs->fs_cssize ||
+	    newfs->fs_sbsize != fs->fs_sbsize ||
+	    newfs->fs_contigsumsize != fs->fs_contigsumsize ||
+	    newfs->fs_bsize != fs->fs_bsize || newfs->fs_fsize != fs->fs_fsize ||
+	    newfs->fs_frag != fs->fs_frag) {
 		brelse(bp);
 		return (EINVAL);
+	}
+	error = ffs_cgcache_reset(VFSTOUFS(mountp));
+	if (error != 0) {
+		brelse(bp);
+		return error;
 	}
 
 	/*
@@ -519,17 +647,26 @@ ffs_reload(struct mount *mountp, struct ucred *cred, struct proc *p)
 	 * new superblock. These should really be in the ufsmount.	XXX
 	 * Note that important parameters (eg fs_ncg) are unchanged.
 	 */
+	/*
+	 * Wait for readers that entered while reset waited for another
+	 * group.
+	 */
+	ffs_cgcache_block(mountp);
 	newfs->fs_csp = fs->fs_csp;
 	newfs->fs_maxcluster = fs->fs_maxcluster;
 	newfs->fs_ronly = fs->fs_ronly;
+	newfs->fs_contigdirs = fs->fs_contigdirs;
+	newfs->fs_fmod = fs->fs_fmod;
 	memcpy(fs, newfs, fs->fs_sbsize);
+	/* Install the new geometry without sleeping after the final drain. */
+	ffs_cgcache_unblock(mountp);
 	if (fs->fs_sbsize < SBSIZE)
 		bp->b_flags |= B_INVAL;
 	brelse(bp);
 	VFSTOUFS(mountp)->um_maxsymlinklen = fs->fs_maxsymlinklen;
 	ffs1_compat_read(fs, VFSTOUFS(mountp), fs->fs_sblockloc);
 	ffs_oldfscompat(fs);
-	(void)ffs_statfs(mountp, &mountp->mnt_stat, p);
+	(void)vfs_statfs_refresh(mountp, p);
 	/*
 	 * Step 3: re-read summary information from disk.
 	 */
@@ -605,6 +742,52 @@ ffs_validate(struct fs *fsp)
  * Possible locations for the super-block.
  */
 const int sbtry[] = SBLOCKSEARCH;
+
+#ifdef UPC
+/*
+ * UPC submits one VM page at a time. Reject providers that cannot transfer
+ * an independent unit within one page. Otherwise later page fills and
+ * writeback would fail. Query block providers with DIOCGPART. MFS addresses
+ * memory and has no disklabel ioctl. Larger sectors need clustered page I/O.
+ */
+static int
+ffs_pageio_checkdev(struct vnode *devvp, struct fs *fs, struct ucred *cred,
+    struct proc *p)
+{
+	struct partinfo pi;
+	u_int secsize;
+	int error;
+
+	/*
+	 * The format needs more than 1 KiB for its superblock. Valid block
+	 * sizes are powers of two. Each page-map segment covers one such
+	 * block, even when its EOF tail consists of 512-byte fragments.
+	 */
+	CTASSERT(sizeof(struct fs) > UVM_PC_MIN_RUN / 2);
+	CTASSERT(MINBSIZE >= UVM_PC_MIN_RUN);
+	if (fs->fs_bsize < UVM_PC_MIN_RUN ||
+	    (fs->fs_bsize & (fs->fs_bsize - 1)) != 0)
+		return (EOPNOTSUPP);
+
+	if (devvp->v_tag == VT_MFS && devvp->v_type == VBLK)
+		secsize = DEV_BSIZE;
+	else {
+		memset(&pi, 0, sizeof(pi));
+		error = vn_lock(devvp, LK_EXCLUSIVE | LK_RETRY);
+		if (error != 0)
+			return (EOPNOTSUPP);
+		error = VOP_IOCTL(devvp, DIOCGPART, &pi, FREAD, cred, p);
+		secsize = error == 0 && pi.disklab != NULL ?
+		    pi.disklab->d_secsize : 0;
+		VOP_UNLOCK(devvp);
+	}
+	if (secsize < DEV_BSIZE || secsize > PAGE_SIZE ||
+	    (secsize & (secsize - 1)) != 0 ||
+	    PAGE_SIZE % secsize != 0 || fs->fs_fsize % secsize != 0)
+		return (EOPNOTSUPP);
+	return (0);
+}
+#endif
 
 /*
  * Common code for mount and mountroot
@@ -682,6 +865,13 @@ ffs_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p)
 		error = EINVAL;
 		goto out;
 	}
+
+#ifdef UPC
+	/* Both writable and read-only UPC mounts need page-sized transfers. */
+	error = ffs_pageio_checkdev(devvp, fs, cred, p);
+	if (error != 0)
+		goto out;
+#endif
 
 	fs->fs_fmod = 0;
 	fs->fs_flags &= ~FS_UNCLEAN;
@@ -764,10 +954,17 @@ ffs_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p)
 	else
 		mp->mnt_stat.f_fsid.val[1] = mp->mnt_vfc->vfc_typenum;
 	mp->mnt_stat.f_namemax = MAXNAMLEN;
-	mp->mnt_flag |= MNT_LOCAL;
+	atomic_setbits_int(&mp->mnt_flag, MNT_LOCAL);
 	ump->um_mountp = mp;
+	rw_init(&ump->um_rename, "ufsrename");
+	for (int n = 0; n < UFS_RENAME_NAMES; n++)
+		rw_init(&ump->um_names[n], "ufsname");
+#ifdef QUOTA
+	rw_init(&ump->um_quotactllock, "quotactl");
+#endif
 	ump->um_dev = dev;
 	ump->um_devvp = devvp;
+	(void)bio_provider_bind(mp, devvp);
 	ump->um_nindir = fs->fs_nindir;
 	ump->um_bptrtodb = fs->fs_fsbtodb;
 	ump->um_seqinc = fs->fs_frag;
@@ -813,15 +1010,42 @@ ffs_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p)
 	maxfilesize = FS_KERNMAXFILESIZE(PAGE_SIZE, fs);
 	if (fs->fs_maxfilesize > maxfilesize)			/* XXX */
 		fs->fs_maxfilesize = maxfilesize;		/* XXX */
+	/* The superblock write requires initialized cylinder-group locks. */
+	error = ffs_cgcache_init(ump);
+#ifdef UPC
+	if (error == 0) {
+		error = uvm_pc_worker_prepare(devvp, fs->fs_bsize);
+		if (error != 0)
+			ffs_cgcache_destroy(ump, 0);
+	}
+#endif
+	if (error != 0) {
+		if (fs->fs_contigdirs != NULL)
+			free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+		free(fs->fs_csp, M_UFSMNT, 0);
+		goto out;
+	}
 	if (ronly == 0) {
 		fs->fs_fmod = 1;
 		fs->fs_clean = 0;
 		error = ffs_sbupdate(ump, MNT_WAIT);
-		if (error == EROFS)
+		if (error != 0) {
+			ffs_cgcache_destroy(ump, 0);
+			free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+			free(fs->fs_csp, M_UFSMNT, 0);
 			goto out;
+		}
 	}
+#ifdef UPC
+	uvm_pc_writebehind_device(devvp, bio_writebehind_openings(devvp));
+	if (uvm_pc_provider_class(devvp) == UVM_PC_IO_PHYSICAL) {
+		uvm_pc_dirty_device_register(devvp);
+		mp->mnt_wb_devvp = devvp;
+	}
+#endif
 	return (0);
 out:
+	bio_provider_unbind(mp);
 	if (devvp->v_specinfo)
 		devvp->v_specmountpoint = NULL;
 	if (bp)
@@ -914,8 +1138,8 @@ ffs1_compat_write(struct fs *fs, struct ufsmount *ump)
 /*
  * unmount system call
  */
-int
-ffs_unmount(struct mount *mp, int mntflags, struct proc *p)
+static int
+ffs_unmount_work(struct mount *mp, int mntflags, struct proc *p)
 {
 	struct ufsmount *ump;
 	struct fs *fs;
@@ -928,20 +1152,37 @@ ffs_unmount(struct mount *mp, int mntflags, struct proc *p)
 	ump = VFSTOUFS(mp);
 	fs = ump->um_fs;
 	error = ffs_flushfiles(mp, flags, p);
-	if (error != 0)
-		return (error);
+	if (error != 0) {
+		if ((mntflags & MNT_DOOMED) == 0 ||
+		    !TAILQ_EMPTY(&mp->mnt_vnodelist))
+			return (error);
+		printf("%s: revoked device: metadata sync error %d, "
+		    "continuing terminal teardown\n", fs->fs_fsmnt, error);
+	}
 
-	if (fs->fs_ronly == 0) {
-		fs->fs_clean = (fs->fs_flags & FS_UNCLEAN) ? 0 : 1;
+	if (fs->fs_ronly == 0 && (mntflags & MNT_DOOMED) == 0) {
+		fs->fs_clean = (fs->fs_flags & FS_UNCLEAN) == 0;
 		error = ffs_sbupdate(ump, MNT_WAIT);
-		/* ignore write errors if mounted RW on read-only device */
+		/* Ignore write errors if mounted RW on a read-only device. */
 		if (error && error != EROFS) {
-			fs->fs_clean = 0;
+			/* The clean marker may have reached the device. */
+			ffs_set_ronly(fs);
+			atomic_setbits_int(&mp->mnt_flag, MNT_RDONLY);
 			return (error);
 		}
-		free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
 	}
+	if (!fs->fs_ronly)
+		free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+	ffs_cgcache_destroy(ump, (mntflags & MNT_DOOMED) != 0);
 	ump->um_devvp->v_specmountpoint = NULL;
+	/* ffs_flushfiles has drained vnode, VM page and device I/O. */
+#ifdef UPC
+	uvm_pc_writebehind_device(ump->um_devvp, 0);
+	if (mp->mnt_wb_devvp != NULL)
+		uvm_pc_dirty_device_unregister(mp->mnt_wb_devvp);
+	mp->mnt_wb_devvp = NULL;
+#endif
+	bio_provider_unbind(mp);
 
 	vn_lock(ump->um_devvp, LK_EXCLUSIVE | LK_RETRY);
 	vinvalbuf(ump->um_devvp, V_SAVE, NOCRED, p, 0, INFSLP);
@@ -952,8 +1193,26 @@ ffs_unmount(struct mount *mp, int mntflags, struct proc *p)
 	free(fs, M_UFSMNT, fs->fs_sbsize);
 	free(ump, M_UFSMNT, sizeof(*ump));
 	mp->mnt_data = NULL;
-	mp->mnt_flag &= ~MNT_LOCAL;
+	atomic_clearbits_int(&mp->mnt_flag, MNT_LOCAL);
 	return (0);
+}
+
+int
+ffs_unmount(struct mount *mp, int mntflags, struct proc *p)
+{
+	int error;
+
+	ffs_cgcache_block(mp);
+
+	/*
+	 * Terminal revoke cannot leave callbacks after generic mount teardown.
+	 */
+	if (mntflags & MNT_DOOMED)
+		ffs_cgcache_stop(VFSTOUFS(mp));
+	error = ffs_unmount_work(mp, mntflags, p);
+	if (error != 0 && !(mntflags & MNT_DOOMED))
+		ffs_cgcache_unblock(mp);
+	return error;
 }
 
 /*
@@ -963,17 +1222,27 @@ int
 ffs_flushfiles(struct mount *mp, int flags, struct proc *p)
 {
 	struct ufsmount *ump;
-	int error;
+	int error, allerror = 0;
 
 	ump = VFSTOUFS(mp);
 	if (mp->mnt_flag & MNT_QUOTA) {
 		int i;
 		if ((error = vflush(mp, NULL, SKIPSYSTEM|flags)) != 0)
-			return (error);
+			return (allerror != 0 ? allerror : error);
+		/*
+		 * Quotas remain active if unmount fails to drain the quota
+		 * files.
+		 */
+		error = qsync(mp);
+		if (error != 0 && !(flags & FORCECLOSE))
+			return allerror != 0 ? allerror : error;
+		allerror = error;
 		for (i = 0; i < MAXQUOTAS; i++) {
 			if (ump->um_quotas[i] == NULL)
 				continue;
-			quotaoff(p, mp, i);
+			error = quotaoff(p, mp, i);
+			if (allerror == 0)
+				allerror = error;
 		}
 		/*
 		 * Here we fall through to vflush again to ensure
@@ -985,14 +1254,16 @@ ffs_flushfiles(struct mount *mp, int flags, struct proc *p)
 	 * Flush all the files.
 	 */
 	if ((error = vflush(mp, NULL, flags)) != 0)
-		return (error);
+		return (allerror != 0 ? allerror : error);
+	if ((error = ffs_cgcache_sync(ump, MNT_WAIT)) != 0)
+		return allerror != 0 ? allerror : error;
 	/*
 	 * Flush filesystem metadata.
 	 */
 	vn_lock(ump->um_devvp, LK_EXCLUSIVE | LK_RETRY);
 	error = VOP_FSYNC(ump->um_devvp, p->p_ucred, MNT_WAIT, p);
 	VOP_UNLOCK(ump->um_devvp);
-	return (error);
+	return (allerror != 0 ? allerror : error);
 }
 
 /*
@@ -1018,6 +1289,7 @@ ffs_statfs(struct mount *mp, struct statfs *sbp, struct proc *p)
 	sbp->f_bsize = fs->fs_fsize;
 	sbp->f_iosize = fs->fs_bsize;
 	sbp->f_blocks = fs->fs_dsize;
+	FFS_SUM_ENTER(ump);
 	sbp->f_bfree = fs->fs_cstotal.cs_nbfree * fs->fs_frag +
 	    fs->fs_cstotal.cs_nffree;
 	sbp->f_bavail = sbp->f_bfree -
@@ -1025,6 +1297,7 @@ ffs_statfs(struct mount *mp, struct statfs *sbp, struct proc *p)
 	sbp->f_files = fs->fs_ncg * fs->fs_ipg - ROOTINO;
 	sbp->f_ffree = fs->fs_cstotal.cs_nifree;
 	sbp->f_favail = sbp->f_ffree;
+	FFS_SUM_LEAVE(ump);
 	copy_statfs_info(sbp, mp);
 
 	return (0);
@@ -1039,51 +1312,103 @@ struct ffs_sync_args {
 	struct ucred *cred;
 };
 
+#ifdef UPC
+/*
+ * The mounted provider remains allocated until this call returns. DIRECT
+ * or ACYCLIC providers with PAGEIO retain a reference and supply a flush
+ * callback. Other providers keep their existing filesystem behavior.
+ * A generic cache ioctl does not establish bounded I/O dependencies or
+ * hardware support.
+ */
+int
+ffs_sync_dev_cache(struct mount *mp)
+{
+	int error, held;
+
+	/*
+	 * Sample vfs.ffs.fsync_flush after data and metadata I/O completes.
+	 * Changing it cannot cancel a cache flush already in progress.
+	 */
+	if (!READ_ONCE(ffs_fsync_flush))
+		return 0;
+	if (mp == NULL || mp->mnt_io_provider == NULL ||
+	    ((mp->mnt_io_provider->bp_caps & BIO_CAP_NOVFS) == 0 ||
+	    (mp->mnt_io_provider->bp_caps & BIO_CAP_PAGEIO) == 0))
+		return 0;
+
+	/* Even a provider that has started closing can return a sync error. */
+	held = vfs_kernel_enter();
+	error = bio_provider_sync(mp->mnt_io_provider);
+	if (held)
+		KERNEL_UNLOCK();
+	return error;
+}
+#endif
+
+/* A clean sample skips reference acquisition, including on the free list. */
+static int
+ffs_sync_select(struct vnode *vp, void *arg)
+{
+	struct ffs_sync_args *fsa = arg;
+	struct inode *ip;
+	u_int flags;
+
+	MUTEX_ASSERT_LOCKED(&vp->v_buf_mtx);
+	MUTEX_ASSERT_LOCKED(&vp->v_interlock);
+
+	/* The mount's syncer vnode has no inode or pending filesystem work. */
+	if (vp->v_type == VNON && vp->v_tag == VT_VFS)
+		return 0;
+	if (vp->v_type == VNON || vp->v_data == NULL)
+		return -1;
+	ip = VTOI(vp);
+	flags = UFS_INODE_FLAGS(ip);
+	if ((flags & (IN_ACCESS | IN_CHANGE | IN_MODIFIED | IN_UPDATE)) ||
+	    (fsa->waitfor == MNT_WAIT && (flags & IN_LAZYMOD)) ||
+	    vp->v_numdirty != 0)
+		return 1;
+
+	/*
+	 * Dirty candidates are counted after their reference and lock complete.
+	 */
+	if (READ_ONCE(ip->i_effnlink) == 0)
+		fsa->nlink0 = MIN(fsa->nlink0 + 1, 65536);
+	return 0;
+}
+
 int
 ffs_sync_vnode(struct vnode *vp, void *arg)
 {
 	struct ffs_sync_args *fsa = arg;
 	struct inode *ip;
 	int error, nlink0 = 0;
-	int s, skip = 0;
 
-	if (vp->v_type == VNON)
+	/*
+	 * The marker iterator acquired the reference and exclusive vnode lock.
+	 */
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE || vp->v_type == VNON);
+	if (vp->v_type == VNON || vp->v_data == NULL)
 		return (0);
 
 	ip = VTOI(vp);
 
-	/*
-	 * If unmounting or converting rw to ro, then stop deferring
-	 * timestamp writes.
-	 */
-	if (fsa->waitfor == MNT_WAIT && (ip->i_flag & IN_LAZYMOD)) {
-		ip->i_flag |= IN_MODIFIED;
-		UFS_UPDATE(ip, 1);
-	}
-
-	if (ip->i_effnlink == 0)
+	if (READ_ONCE(ip->i_effnlink) == 0)
 		nlink0 = 1;
 
-	s = splbio();
-	if ((ip->i_flag &
+	if ((UFS_INODE_FLAGS(ip) &
 	    (IN_ACCESS | IN_CHANGE | IN_MODIFIED | IN_UPDATE)) == 0 &&
-	    LIST_EMPTY(&vp->v_dirtyblkhd)) {
-		skip = 1;
-	}
-	splx(s);
-
-	if (skip)
+	    !(fsa->waitfor == MNT_WAIT &&
+	    (UFS_INODE_FLAGS(ip) & IN_LAZYMOD)) &&
+	    buf_vlist_empty(vp, BUF_VLIST_DIRTY))
 		goto end;
 
-	if (vget(vp, LK_EXCLUSIVE | LK_NOWAIT)) {
-		fsa->inflight = MIN(fsa->inflight+1, 65536);
-		goto end;
-	}
-
+	/*
+	 * The exclusive fsync lock below protects deferred timestamp updates.
+	 */
+	if (fsa->waitfor == MNT_WAIT && (UFS_INODE_FLAGS(ip) & IN_LAZYMOD))
+		UFS_INODE_SET(ip, IN_MODIFIED);
 	if ((error = VOP_FSYNC(vp, fsa->cred, fsa->waitfor, fsa->p)))
 		fsa->allerror = error;
-	VOP_UNLOCK(vp);
-	vrele(vp);
 
 end:
 	fsa->nlink0 = MIN(fsa->nlink0 + nlink0, 65536);
@@ -1104,17 +1429,37 @@ ffs_sync(struct mount *mp, int waitfor, int stall, struct ucred *cred, struct pr
 	struct fs *fs;
 	int error, allerror = 0, clean, fmod;
 	struct ffs_sync_args fsa;
+	uint64_t cg_generation;
+
+#ifdef UPC
+	if (waitfor == MNT_LAZY &&
+	    ISSET(READ_ONCE(ump->um_devvp->v_wbopenings), BIO_WB_SHARED)) {
+		struct vnode *devvp = ump->um_devvp;
+		u_int queue;
+
+		/* A mount sync holds the device across the capacity update. */
+		KERNEL_LOCK();
+		queue = bio_writebehind_openings(devvp);
+		KERNEL_UNLOCK();
+		if (queue != READ_ONCE(devvp->v_wbopenings))
+			uvm_pc_writebehind_device(devvp, queue);
+	}
+#endif
 
 	fs = ump->um_fs;
+	if (stall)
+		ffs_cgcache_block(mp);
 	/*
 	 * Write back modified superblock.
 	 * Consistency check that the superblock
 	 * is still in the buffer cache.
 	 */
+	FFS_STATE_ENTER(ump);
 	if (fs->fs_fmod != 0 && fs->fs_ronly != 0) {
 		printf("fs = %s\n", fs->fs_fsmnt);
 		panic("update: rofs mod");
 	}
+	FFS_STATE_LEAVE(ump);
 
 	/*
 	 * Write back each (modified) inode.
@@ -1130,7 +1475,8 @@ ffs_sync(struct mount *mp, int waitfor, int stall, struct ucred *cred, struct pr
 	 * Don't traverse the vnode list if we want to skip all of them.
 	 */
 	if (waitfor != MNT_LAZY) {
-		vfs_mount_foreach_vnode(mp, ffs_sync_vnode, &fsa);
+		vfs_mount_foreach_vnode_locked(mp, ffs_sync_select,
+		    ffs_sync_vnode, &fsa, &fsa.inflight);
 		allerror = fsa.allerror;
 	}
 
@@ -1143,10 +1489,25 @@ ffs_sync(struct mount *mp, int waitfor, int stall, struct ucred *cred, struct pr
 			allerror = error;
 		VOP_UNLOCK(ump->um_devvp);
 	}
-	qsync(mp);
+#ifdef QUOTA
+	if (READ_ONCE(mp->mnt_flag) & MNT_QUOTA) {
+		int held;
+
+		held = vfs_kernel_enter();
+		if ((error = qsync(mp)) != 0 && allerror == 0)
+			allerror = error;
+		if (held)
+			KERNEL_UNLOCK();
+	}
+#endif
+	/* Include metadata created by quota sync before any clean marker. */
+	if ((error = ffs_cgcache_sync(ump, waitfor)) != 0)
+		allerror = error;
 	/*
 	 * Write back modified superblock.
 	 */
+	FFS_STATE_ENTER(ump);
+	cg_generation = ffs_cg_generation(ump);
 	clean = fs->fs_clean;
 	fmod = fs->fs_fmod;
 	if (stall && fs->fs_ronly == 0) {
@@ -1165,11 +1526,23 @@ ffs_sync(struct mount *mp, int waitfor, int stall, struct ucred *cred, struct pr
 #endif
 		}
 	}
-	if (fs->fs_fmod != 0 && (error = ffs_sbupdate(ump, waitfor)) != 0)
+	error = fs->fs_fmod != 0;
+	FFS_STATE_LEAVE(ump);
+	if (error && (error = ffs_sbupdate(ump, waitfor)) != 0)
 		allerror = error;
+	FFS_STATE_ENTER(ump);
 	fs->fs_clean = clean;
-	fs->fs_fmod = fmod;
+	fs->fs_fmod = !fs->fs_ronly && (fmod || allerror != 0 ||
+	    ffs_cg_generation(ump) != cg_generation);
+	FFS_STATE_LEAVE(ump);
 
+#ifdef UPC
+	/* NOWAIT may still have queued metadata: a Flush cannot certify it. */
+	if (allerror == 0 && waitfor == MNT_WAIT)
+		allerror = ffs_sync_dev_cache(mp);
+#endif
+	if (stall)
+		ffs_cgcache_unblock(mp);
 	return (allerror);
 }
 
@@ -1179,20 +1552,126 @@ ffs_sync(struct mount *mp, int waitfor, int stall, struct ucred *cred, struct pr
  * return the inode locked.  Detection and handling of mount points must be
  * done by the calling routine.
  */
-int
-ffs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
-{
-	struct fs *fs;
-	struct inode *ip;
-	struct ufs1_dinode *dp1;
+/*
+ * A cold read holds the new inode exclusively. Copying the dinode onto the
+ * stack lets the caller release the buffer before allocating from a dinode
+ * pool, calling vput or initializing an alias.
+ */
+union ffs_vget_dinode {
+	struct ufs1_dinode d1;
 #ifdef FFS2
-	struct ufs2_dinode *dp2;
+	struct ufs2_dinode d2;
 #endif
-	struct ufsmount *ump;
+};
+
+/*
+ * ffs_vget already has a mount reference. It takes the mount update read
+ * reference after inserting and locking the new inode and holds it across no
+ * other inode acquisition. Root lookup, an update or unmount writer, a closing
+ * mount and devices lacking DIRECT or ACYCLIC continue with the kernel lock
+ * held. DIRECT and ACYCLIC both exclude nested filesystem and user-memory I/O
+ * even if strategy takes its fallback. A device may start closing after the
+ * readiness check, and its errors must reach the caller.
+ *
+ * The device vnode and mounted provider remain referenced. bread claims the
+ * buffer and takes references for the requests it issues. Failure to start the
+ * unlocked read, memory pressure, tracing and I/O errors can still require the
+ * kernel lock. The update read reference and vnode pin are released before
+ * vput or ffs_vinit.
+ */
+static int
+ffs_vget_read_inode(struct inode *ip, union ffs_vget_dinode *dinode,
+    int *fstype, int *oldids)
+{
+	struct vnode *vp = ITOV(ip);
+	struct mount *mp = vp->v_mount;
+	struct ufsmount *ump = ip->i_ump;
+	struct vnode *devvp;
+	struct fs *fs;
 	struct buf *bp;
+	daddr_t block;
+	size_t dinodesize;
+	int error, size, offset, admitted = 0;
+#ifdef BIO_PROVIDER_ENABLED
+	struct bio_provider *provider;
+#endif
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+	KASSERT(VTOI(vp) == ip && ip->i_din1 == NULL);
+#ifdef BIO_PROVIDER_ENABLED
+	if (!cold && panicstr == NULL && ip->i_number != ROOTINO &&
+	    mp != NULL && !rw_write_held(&mp->mnt_lock) &&
+	    vfs_mount_read_enter(mp, NULL)) {
+		provider = mp->mnt_io_provider;
+		if (provider != NULL &&
+		    (provider->bp_caps & BIO_CAP_NOVFS) != 0 &&
+		    provider->bp_devvp == ump->um_devvp &&
+		    provider->bp_dev == ump->um_dev &&
+		    vn_lock_pin(vp) == 0)
+			admitted = 1;
+		else
+			vfs_mount_read_leave(mp);
+	}
+#endif
+
+	/*
+	 * Mount flags and geometry may change during the hash and inode waits.
+	 */
+	fs = ump->um_fs;
+	devvp = ump->um_devvp;
+	*fstype = ump->um_fstype;
+	*oldids = fs->fs_magic == FS_UFS1_MAGIC &&
+	    fs->fs_inodefmt < FS_44INODEFMT;
+	dinodesize = sizeof(struct ufs1_dinode);
+#ifdef FFS2
+	if (*fstype == UM_UFS2)
+		dinodesize = sizeof(struct ufs2_dinode);
+#endif
+	block = fsbtodb(fs, ino_to_fsba(fs, ip->i_number));
+	size = fs->fs_bsize;
+	offset = ino_to_fsbo(fs, ip->i_number);
+	error = bread(devvp, block, size, &bp);
+	if (error == 0 && (bp->b_resid != 0 || bp->b_bcount != size ||
+	    bp->b_bufsize < size || offset < 0 ||
+	    (size_t)offset >= (size_t)size / dinodesize)) {
+		/*
+		 * A partial disk inode cannot be installed or marked valid in
+		 * the cache.
+		 */
+		SET(bp->b_flags, B_INVAL);
+		error = EIO;
+	}
+	if (error == 0) {
+#ifdef FFS2
+		if (*fstype == UM_UFS2)
+			dinode->d2 = ((struct ufs2_dinode *)bp->b_data)[offset];
+		else
+#endif
+			dinode->d1 = ((struct ufs1_dinode *)bp->b_data)[offset];
+	}
+	brelse(bp);
+	if (admitted) {
+		vn_lock_unpin(vp);
+		vfs_mount_read_leave(mp);
+	}
+	return (error);
+}
+
+static int
+ffs_vget_held(struct mount *mp, ino_t ino, struct vnode **vpp, int fh)
+{
+#ifdef UPC
+	const struct vops *vops = &ffs_page_vops;
+#else
+	const struct vops *vops = &ffs_vops;
+#endif
+	struct inode *ip;
+	union ffs_vget_dinode dinode;
+	struct ufsmount *ump;
 	struct vnode *vp;
 	dev_t dev;
-	int error;
+	int error, fstype, oldids;
 
 	if (ino > (ufsino_t)-1)
 		panic("ffs_vget: alien ino_t %llu", (unsigned long long)ino);
@@ -1200,11 +1679,19 @@ ffs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
 	ump = VFSTOUFS(mp);
 	dev = ump->um_dev;
 retry:
-	if ((*vpp = ufs_ihashget(dev, ino)) != NULL)
+	if ((*vpp = ufs_ihashget(mp, dev, ino, fh)) != NULL)
 		return (0);
 
 	/* Allocate a new vnode/inode. */
-	if ((error = getnewvnode(VT_UFS, mp, &ffs_vops, &vp)) != 0) {
+#ifdef MULTIPROCESSOR
+	if (!cold && panicstr == NULL && _kernel_lock_held() &&
+	    vfs_mount_read_enter(mp, NULL)) {
+		error = getnewvnode(VT_UFS, mp, vops, &vp);
+		vfs_mount_read_leave(mp);
+	} else
+#endif
+		error = getnewvnode(VT_UFS, mp, vops, &vp);
+	if (error != 0) {
 		*vpp = NULL;
 		return (error);
 	}
@@ -1214,11 +1701,12 @@ retry:
 #endif
 	ip = pool_get(&ffs_ino_pool, PR_WAITOK|PR_ZERO);
 	rrw_init_flags(&ip->i_lock, "inode", RWL_DUPOK | RWL_IS_VNODE);
+	mtx_init(&ip->i_mtx, IPL_NONE);
 	ip->i_ump = ump;
 	vref(ip->i_devvp);
-	vp->v_data = ip;
+	SMR_PTR_SET_LOCKED(&vp->v_data, ip);
 	ip->i_vnode = vp;
-	ip->i_fs = fs = ump->um_fs;
+	ip->i_fs = ump->um_fs;
 	ip->i_dev = dev;
 	ip->i_number = ino;
 	ip->i_vtbl = &ffs_vtbl;
@@ -1245,36 +1733,35 @@ retry:
 	}
 
 
-	/* Read in the disk contents for the inode, copy into the inode. */
-	error = bread(ump->um_devvp, fsbtodb(fs, ino_to_fsba(fs, ino)),
-	    (int)fs->fs_bsize, &bp);
+	/*
+	 * The inode buffer is read after the hash lookup and exclusive inode
+	 * lock.
+	 */
+	error = ffs_vget_read_inode(ip, &dinode, &fstype, &oldids);
 	if (error) {
 		/*
-		 * The inode does not contain anything useful, so it would
-		 * be misleading to leave it on its hash chain. With mode
-		 * still zero, it will be unlinked and returned to the free
-		 * list by vput().
+		 * The disk inode was never installed. Inactive will release
+		 * it.
 		 */
 		vput(vp);
-		brelse(bp);
 		*vpp = NULL;
 		return (error);
 	}
 
+	/*
+	 * Release both locks before pool allocation or vnode initialization
+	 * can sleep.
+	 */
 #ifdef FFS2
-	if (ip->i_ump->um_fstype == UM_UFS2) {
+	if (fstype == UM_UFS2) {
 		ip->i_din2 = pool_get(&ffs_dinode2_pool, PR_WAITOK);
-		dp2 = (struct ufs2_dinode *) bp->b_data + ino_to_fsbo(fs, ino);
-		*ip->i_din2 = *dp2;
+		*ip->i_din2 = dinode.d2;
 	} else
 #endif
 	{
 		ip->i_din1 = pool_get(&ffs_dinode1_pool, PR_WAITOK);
-		dp1 = (struct ufs1_dinode *) bp->b_data + ino_to_fsbo(fs, ino);
-		*ip->i_din1 = *dp1;
+		*ip->i_din1 = dinode.d1;
 	}
-
-	brelse(bp);
 
 	ip->i_effnlink = DIP(ip, nlink);
 
@@ -1287,6 +1774,10 @@ retry:
 		*vpp = NULL;
 		return (error);
 	}
+#ifdef UPC
+	/* A newly allocated inode receives its type in ufs_makeinode(). */
+	atomic_setbits_int(&vp->v_attrflags, VATTR_READ);
+#endif
 
 	/*
 	 * Set up a generation number for this inode if it does not
@@ -1296,14 +1787,18 @@ retry:
 		while (DIP(ip, gen) == 0)
 			DIP_ASSIGN(ip, gen, arc4random());
 		if ((vp->v_mount->mnt_flag & MNT_RDONLY) == 0)
-			ip->i_flag |= IN_MODIFIED;
+			UFS_INODE_SET(ip, IN_MODIFIED);
 	}
 
 	/*
 	 * Ensure that uid and gid are correct. This is a temporary
 	 * fix until fsck has been changed to do the update.
 	 */
-	if (fs->fs_magic == FS_UFS1_MAGIC && fs->fs_inodefmt < FS_44INODEFMT) {
+	/*
+	 * The saved format selects the dinode decoder even if pool allocation
+	 * sleeps.
+	 */
+	if (oldids) {
 		ip->i_ffs1_uid = ip->i_din1->di_ouid;
 		ip->i_ffs1_gid = ip->i_din1->di_ogid;
 	}
@@ -1311,6 +1806,77 @@ retry:
 	*vpp = vp;
 
 	return (0);
+}
+
+/*
+ * Hold the mount busy before reading ump, fs or dev. Keep it busy across the
+ * hash lookup, allocation and disk read. A thread that already holds the
+ * mount write lock must not acquire it recursively. Bootstrap and panic
+ * paths use the kernel lock.
+ */
+static int
+ffs_vget_impl(struct mount *mp, ino_t ino, struct vnode **vpp, int fh)
+{
+	int busy = 0, error, held;
+
+	*vpp = NULL;
+
+	/*
+	 * The callback already holds a reference that keeps the mount
+	 * geometry valid.
+	 */
+	if (!cold && panicstr == NULL && curproc->p_vfs_admitted != mp &&
+	    !rw_write_held(&mp->mnt_lock)) {
+		error = vfs_busy(mp, VB_READ|VB_NOWAIT|VB_DUPOK);
+		if (error != 0)
+			return (EBUSY);
+		busy = 1;
+	}
+
+	/* A hash hit can select and lock the inode without the kernel lock. */
+#ifdef MULTIPROCESSOR
+	if (!_kernel_lock_held()) {
+		*vpp = ufs_ihashget(mp, VFSTOUFS(mp)->um_dev, ino, fh);
+		if (*vpp != NULL) {
+			error = 0;
+			goto out;
+		}
+	}
+#endif
+	/*
+	 * Cold inode allocation and removal of special-device aliases still
+	 * take the kernel lock.
+	 */
+	held = vfs_kernel_enter();
+	error = ffs_vget_held(mp, ino, vpp, fh);
+	if (held)
+		KERNEL_UNLOCK();
+#ifdef MULTIPROCESSOR
+out:
+#endif
+	if (busy)
+		vfs_unbusy(mp);
+	return (error);
+}
+
+int
+ffs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
+{
+	return ffs_vget_impl(mp, ino, vpp, 0);
+}
+
+int
+ffs_fhget(struct mount *mp, ino_t ino, struct vnode **vpp)
+{
+	int error;
+
+	error = ffs_vget_impl(mp, ino, vpp, 1);
+	if (error == 0 && DIP(VTOI(*vpp), nlink) <= 0) {
+		vput(*vpp);
+		*vpp = NULL;
+		return ESTALE;
+	}
+	return error;
 }
 
 /*
@@ -1322,16 +1888,27 @@ int
 ffs_fhtovp(struct mount *mp, struct fid *fhp, struct vnode **vpp)
 {
 	struct ufid *ufhp;
-	int error;
+	int busy, error;
 
 	ufhp = (struct ufid *)fhp;
 	if (ufhp->ufid_len != sizeof(*ufhp))
 		return EINVAL;
 
-	if ((error = ffs_checkrange(mp, ufhp->ufid_ino)) != 0)
-		return error;
-
-	return (ufs_fhtovp(mp, ufhp, vpp));
+	/*
+	 * A file handle holds no vnode reference before VGET. Reading the
+	 * cylinder group frontier can release the kernel lock. A mount
+	 * reference covers validation and VGET, and an unmount writer prevents
+	 * access to the cylinder group table.
+	 */
+	busy = curproc->p_vfs_admitted != mp;
+	if (busy && vfs_busy(mp, VB_READ | VB_NOWAIT | VB_DUPOK) != 0)
+		return ESTALE;
+	error = ffs_checkrange(mp, ufhp->ufid_ino);
+	if (error == 0)
+		error = ufs_fhtovp(mp, ufhp, vpp);
+	if (busy)
+		vfs_unbusy(mp);
+	return error;
 }
 
 /*
@@ -1358,6 +1935,12 @@ ffs_vptofh(struct vnode *vp, struct fid *fhp)
 int
 ffs_sbupdate(struct ufsmount *mp, int waitfor)
 {
+	return ffs_sbwrite(mp, waitfor, 0);
+}
+
+static int
+ffs_sbwrite(struct ufsmount *mp, int waitfor, int promote)
+{
 	struct fs *dfs, *fs = mp->um_fs;
 	struct buf *bp;
 	int blks;
@@ -1375,7 +1958,9 @@ ffs_sbupdate(struct ufsmount *mp, int waitfor)
 			size = (blks - i) * fs->fs_fsize;
 		bp = getblk(mp->um_devvp, fsbtodb(fs, fs->fs_csaddr + i),
 		    size, 0, INFSLP);
+		FFS_SUM_ENTER(mp);
 		memcpy(bp->b_data, space, size);
+		FFS_SUM_LEAVE(mp);
 		space += size;
 		if (waitfor != MNT_WAIT)
 			bawrite(bp);
@@ -1389,19 +1974,31 @@ ffs_sbupdate(struct ufsmount *mp, int waitfor)
 	 * being written out as clean.
 	 */
 	if (allerror) {
+		FFS_STATE_ENTER(mp);
+		fs->fs_fmod = !fs->fs_ronly;
+		FFS_STATE_LEAVE(mp);
 		return (allerror);
 	}
 
 	bp = getblk(mp->um_devvp,
 	    fs->fs_sblockloc >> (fs->fs_fshift - fs->fs_fsbtodb),
 	    (int)fs->fs_sbsize, 0, INFSLP);
+	FFS_STATE_ENTER(mp);
 	fs->fs_fmod = 0;
 #ifndef BOOT_KERNEL
 	fs->fs_time = gettime();
 #endif
+	/* cc_summary protects the copy of cstotal. */
+	FFS_SUM_ENTER(mp);
 	memcpy(bp->b_data, fs, fs->fs_sbsize);
+	FFS_SUM_LEAVE(mp);
+	FFS_STATE_LEAVE(mp);
 	/* Restore compatibility to old file systems.		   XXX */
 	dfs = (struct fs *)bp->b_data;				/* XXX */
+	if (promote) {
+		dfs->fs_ronly = 0;
+		dfs->fs_clean = 0;
+	}
 	if (fs->fs_postblformat == FS_42POSTBLFMT)		/* XXX */
 		dfs->fs_nrpos = -1;				/* XXX */
 	if (fs->fs_inodefmt < FS_44INODEFMT) {			/* XXX */
@@ -1422,6 +2019,11 @@ ffs_sbupdate(struct ufsmount *mp, int waitfor)
 	else if ((error = bwrite(bp)))
 		allerror = error;
 
+	if (allerror != 0) {
+		FFS_STATE_ENTER(mp);
+		fs->fs_fmod = !fs->fs_ronly;
+		FFS_STATE_LEAVE(mp);
+	}
 	return (allerror);
 }
 
@@ -1435,6 +2037,7 @@ ffs_init(struct vfsconf *vfsp)
 
 	done = 1;
 
+	ufs_bmap_init();
 	pool_init(&ffs_ino_pool, sizeof(struct inode), 0, IPL_NONE,
 	    PR_WAITOK, "ffsino", NULL);
 	pool_init(&ffs_dinode1_pool, sizeof(struct ufs1_dinode), 0, IPL_NONE,
@@ -1453,6 +2056,9 @@ const struct sysctl_bounded_args ffs_vars[] = {
 	{ FFS_DIRHASH_DIRSIZE, &ufs_mindirhashsize, 0, INT_MAX },
 	{ FFS_DIRHASH_MAXMEM, &ufs_dirhashmaxmem, 0, INT_MAX },
 	{ FFS_DIRHASH_MEM, &ufs_dirhashmem, SYSCTL_INT_READONLY },
+#endif
+#ifdef UPC
+	{ FFS_FSYNC_FLUSH, &ffs_fsync_flush, 0, 1 },
 #endif
 };
 

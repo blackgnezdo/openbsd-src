@@ -142,6 +142,7 @@ struct nfsstats {
 	uint64_t	srvvop_writes;
 };
 
+
 /*
  * Flags for nfssvc() system call.
  */
@@ -153,12 +154,14 @@ struct nfsstats {
  */
 #define	NFS_NFSSTATS	1	/* struct: struct nfsstats */
 #define	NFS_NIOTHREADS	2	/* number of i/o threads */
-#define	NFS_MAXID	3
+#define	NFS_UPCENABLE	3	/* cache choice for future mounts */
+#define	NFS_MAXID	4
 
 #define FS_NFS_NAMES { \
 			{ 0, 0 }, \
 			{ "nfsstats", CTLTYPE_STRUCT }, \
-			{ "iothreads", CTLTYPE_INT } \
+			{ "iothreads", CTLTYPE_INT }, \
+			{ "upcenable", CTLTYPE_INT } \
 }
 
 /*
@@ -171,6 +174,8 @@ struct nfsstats {
  */
 #ifdef _KERNEL
 extern int nfs_niothreads;
+#ifdef UPC
+#endif
 
 struct uio; struct buf; struct vattr; struct nameidata;	/* XXX */
 
@@ -247,51 +252,49 @@ union nethostaddr {
 	struct mbuf *had_nam;
 };
 
-struct nfssvc_sock {
-	TAILQ_ENTRY(nfssvc_sock) ns_chain; /* List of all nfssvc_sock's */
-	struct file	*ns_fp;		/* fp from the... */
-	struct socket	*ns_so;		/* ...socket this struct wraps */
-	struct mbuf	*ns_nam;	/* MT_SONAME of client */
-	struct mbuf	*ns_raw;	/* head of unpeeked mbufs */
-	struct mbuf	*ns_rawend;	/* tail of unpeeked mbufs */
-	struct mbuf	*ns_rec;	/* queued RPC records */
-	struct mbuf	*ns_recend;	/* last queued RPC record */
-	struct mbuf	*ns_frag;	/* end of record fragment */
-	int		ns_flag;	/* socket status flags */
-	int		ns_solock;	/* lock for connected socket */
-	int		ns_cc;		/* actual chars queued */
-	int		ns_reclen;	/* length of first queued record */
-	u_int32_t	ns_sref;	/* # of refs to this struct */
-};
-
-/* Bits for "ns_flag" */
-#define	SLP_VALID	0x01	/* connection is usable */
-#define	SLP_DOREC	0x02	/* receive operation required */
-#define	SLP_NEEDQ	0x04	/* connection has data to queue from socket */
-#define	SLP_DISCONN	0x08	/* connection is closed */
-#define	SLP_GETSTREAM	0x10	/* extracting RPC from TCP connection */
-#define	SLP_LASTFRAG	0x20	/* last fragment received on TCP connection */
-#define	SLP_ALLFLAGS	0xff	/* convenience */
-
 /*
- * One of these structures is allocated for each nfsd.
+ * The server mutex protects list links, flags and references. The file,
+ * socket and peer address stay live through the last request. Only the
+ * receiving thread touches the stream and the queue of complete records.
+ *
+ * For TCP, ns_cc counts the bytes left on ns_raw. The record marker
+ * gives the length of the next fragment in ns_reclen and tells us
+ * whether it is the last one. Accumulate fragments on ns_frag until
+ * the record is complete, then queue it on ns_rec.
+ *
+ * SLP_QUEUED means the socket is on the ready list. While SLP_RECEIVING
+ * is set, an upcall sets SLP_PENDING instead. The receiver checks it
+ * before giving up the socket so a wakeup cannot be lost.
  */
-struct nfsd {
-	TAILQ_ENTRY(nfsd) nfsd_chain;	/* List of all nfsd's */
-	int		nfsd_flag;	/* NFSD_ flags */
-	struct nfssvc_sock *nfsd_slp;	/* Current socket */
-	struct proc	*nfsd_procp;	/* Proc ptr */
-	struct nfsrv_descript *nfsd_nd;	/* Associated nfsrv_descript */
+struct nfssvc_sock {
+	TAILQ_ENTRY(nfssvc_sock) ns_chain;
+	TAILQ_ENTRY(nfssvc_sock) ns_ready;
+	struct file	*ns_fp;
+	struct socket	*ns_so;
+	struct mbuf	*ns_nam;
+	int		ns_flag;
+	u_int		ns_sref;
+
+	struct mbuf	*ns_raw;
+	struct mbuf	*ns_rawend;
+	struct mbuf	*ns_rec;
+	struct mbuf	*ns_recend;
+	struct mbuf	*ns_frag;
+	int		ns_cc;
+	int		ns_reclen;
+	int		ns_lastfrag;
 };
 
-/* Bits for "nfsd_flag" */
-#define	NFSD_WAITING	0x01
-#define	NFSD_REQINPROG	0x02
+#define	SLP_VALID	0x01
+#define	SLP_QUEUED	0x02
+#define	SLP_RECEIVING	0x04
+#define	SLP_PENDING	0x08
 
 /*
  * This structure is used by the server for describing each request.
  */
 struct nfsrv_descript {
+	struct mount		*nd_mount;	/* Dispatch releases it. */
 	struct mbuf		*nd_mrep;	/* Request mbuf list */
 	struct mbuf		*nd_md;		/* Current dissect mbuf */
 	struct mbuf		*nd_nam;	/* and socket addr */
@@ -299,19 +302,18 @@ struct nfsrv_descript {
 	caddr_t			nd_dpos;	/* Current dissect pos */
 	unsigned int		nd_procnum;	/* RPC # */
 	int			nd_flag;	/* nd_flag */
+	int			nd_exerror;	/* Save the export error. */
 	int			nd_repstat;	/* Reply status */
 	u_int32_t		nd_retxid;	/* Reply xid */
-	struct ucred		nd_cr;		/* Credentials */
+	struct ucred		*nd_cr;
 };
 
 /* Bits for "nd_flag" */
 #define ND_NFSV3	0x08
+#define ND_EXRDONLY	0x10
 
 extern struct pool nfsreqpl;
 extern struct pool nfs_node_pool;
-extern TAILQ_HEAD(nfsdhead, nfsd) nfsd_head;
-extern int nfsd_head_flag;
-#define	NFSD_CHECKSLP	0x01
 
 #endif	/* _KERNEL */
 #endif /* _NFS_NFS_H */

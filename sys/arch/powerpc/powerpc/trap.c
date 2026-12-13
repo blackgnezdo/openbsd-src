@@ -273,6 +273,9 @@ trap(struct trapframe *frame)
 			va &= ADDR_PIDX | ADDR_POFF;
 			va |= user_sr << ADDR_SR_SHIFT;
 			map = &p->p_vmspace->vm_map;
+			/* No pmap locks or VM faults in a pinned user copy. */
+			if (ci->ci_inatomic != 0)
+				goto copyfault;
 			if (pte_spill_v(map->pmap, va, frame->dsisr, 0))
 				return;
 		}
@@ -285,6 +288,7 @@ trap(struct trapframe *frame)
 		if (error == 0)
 			return;
 
+copyfault:
 		if ((fb = p->p_addr->u_pcb.pcb_onfault)) {
 			p->p_addr->u_pcb.pcb_onfault = 0;
 			frame->srr0 = fb->pc;		/* PC */
@@ -314,7 +318,7 @@ trap(struct trapframe *frame)
 			access_type = PROT_READ;
 
 		error = uvm_fault(&p->p_vmspace->vm_map,
-		    trunc_page(frame->dar), 0, access_type);
+		    trunc_page(frame->dar), VM_FAULT_USER, access_type);
 		if (error == 0) {
 			uvm_grow(p, frame->dar);
 			break;
@@ -336,7 +340,7 @@ trap(struct trapframe *frame)
 		access_type = PROT_EXEC;
 
 		error = uvm_fault(&p->p_vmspace->vm_map,
-		    trunc_page(frame->srr0), 0, access_type);
+		    trunc_page(frame->srr0), VM_FAULT_USER, access_type);
 
 		if (error == 0) {
 			uvm_grow(p, frame->srr0);

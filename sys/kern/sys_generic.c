@@ -260,6 +260,10 @@ dofilereadv(struct proc *p, int fd, struct uio *uio, int flags,
 	mtx_enter(&fp->f_mtx);
 	fp->f_rxfer++;
 	fp->f_rbytes += cnt;
+#ifdef UPC
+	if (cnt > 0 && fp->f_readahead != NULL)
+		WRITE_ONCE(fp->f_readahead->fra_readnext, uio->uio_offset);
+#endif
 	mtx_leave(&fp->f_mtx);
 #ifdef KTRACE
 	if (ktriov != NULL) {

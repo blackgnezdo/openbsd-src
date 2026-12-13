@@ -67,6 +67,7 @@
 #include <sys/scsiio.h>
 #include <sys/dkio.h>
 #include <sys/vnode.h>
+#include <sys/specdev.h>
 
 #include <scsi/scsi_all.h>
 #include <scsi/cd.h>
@@ -112,6 +113,13 @@ int	cd_cmd_rw6(struct scsi_generic *, int, u_int64_t, u_int32_t);
 int	cd_cmd_rw10(struct scsi_generic *, int, u_int64_t, u_int32_t);
 int	cd_cmd_rw12(struct scsi_generic *, int, u_int64_t, u_int32_t);
 void	cdminphys(struct buf *);
+static int cd_bio_iopending(struct vnode *);
+const struct bio_device_ops cd_bio_ops = {
+	.bdo_iopending = cd_bio_iopending,
+#ifdef UPC
+	.bdo_minphys = cdminphys,
+#endif
+};
 int	cdgetdisklabel(dev_t, struct cd_softc *, struct disklabel *, int);
 int	cd_setchan(struct cd_softc *, int, int, int, int, int);
 int	cd_getvol(struct cd_softc *cd, struct ioc_vol *, int);
@@ -170,6 +178,23 @@ const struct scsi_inquiry_pattern cd_patterns[] = {
 };
 
 #define cdlookup(unit) (struct cd_softc *)disk_lookup(&cd_cd, (unit))
+
+static int
+cd_bio_iopending(struct vnode *vp)
+{
+	struct cd_softc *sc;
+	int pending;
+
+	KERNEL_ASSERT_LOCKED();
+
+	sc = cdlookup(DISKUNIT(vp->v_rdev));
+	if (sc == NULL)
+		return 0;
+	pending = bufq_iopending(&sc->sc_bufq);
+	pending |= scsi_link_iopending(sc->sc_link);
+	device_unref(&sc->sc_dev);
+	return pending;
+}
 
 int
 cdmatch(struct device *parent, void *match, void *aux)

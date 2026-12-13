@@ -19,6 +19,16 @@
 #include "bio.h"
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
+#include <machine/bus.h>
+#ifdef MPSTORAGE
+#include <sys/buf.h>
+#include <sys/kernel.h>
+#include <machine/cpu.h>
+#ifdef __HAVE_MPSTORAGE_CPU_TOPOLOGY
+#include <sys/intrmap.h>
+#endif
+#endif
 #include <sys/systm.h>
 #include <sys/malloc.h>
 #include <sys/device.h>
@@ -33,8 +43,10 @@
 #include <dev/biovar.h>
 #include <dev/pci/pcidevs.h>
 #include <dev/pci/pcivar.h>
+#if defined(MPSTORAGE) || defined(UPC)
+#include <sys/bus_dma.h>
+#endif
 
-#include <machine/bus.h>
 
 #include <scsi/scsi_all.h>
 #include <scsi/scsi_disk.h>
@@ -57,6 +69,28 @@
 #define MFII_REQ_TYPE_MFA	(0x1 << 1)
 #define MFII_REQ_TYPE_NO_LOCK	(0x2 << 1)
 #define MFII_REQ_TYPE_HI_PRI	(0x6 << 1)
+
+#ifdef MPSTORAGE
+/* flags 0x2 keeps the kernel-locked comparison path. */
+#define MFII_NOMPSAFE	0x2
+#define MFII_MP_RESERVED	4 /* abort, lifecycle, emergency, AEN */
+#define MFII_MP_WAIT_MS	30000
+#define MFII_GATE_CLOSED	0x80000000U
+#define MFII_GATE_REFS	0x7fffffffU
+#define MFII_CCB_PREPARING	1
+#define MFII_CCB_POSTED	2
+#define MFII_CCB_TIMEDOUT	3
+#define MFII_MAX_REPLY_QUEUES	32
+#define MFII_FW_MSIX		0x04000000U
+#define MFII_OSP1		0xb0
+#define MFII_REPLY_MAX_MASK	0x003fc000U
+#define MFII_REPLY_MAX_SHIFT	14
+#define MFII_REPLY_INDEX_EXT	0x30c
+#define MFII_INIT_EXT_MSIX	0x02
+
+/* MegaRAID names this MPI reply byte MSIxIndex, not VF_ID. */
+CTASSERT(offsetof(struct mpii_reply_descr, vf_id) == 0x01);
+#endif
 
 #define MFII_REQ_MFA(_a)	htole64((_a) | MFII_REQ_TYPE_MFA)
 
@@ -192,7 +226,37 @@ struct mfii_dmamem {
 #define MFII_DMA_KVA(_mdm)	((void *)(_mdm)->mdm_kva)
 
 struct mfii_softc;
+#ifdef MPSTORAGE
+/*
+ * Each MSI-X vector has its own reply ring and records its in-progress slot
+ * for panic.
+ */
+/*
+ * Locks used to protect struct members in struct mfii_replyq:
+ *	C	set during configuration and stable while in use
+ *	a	atomic access
+ *	r	rq_mtx while interrupts run, exclusive access during reset or
+ *		panic
+ */
+struct mfii_replyq {
+	struct mfii_softc	*rq_sc;		/* [C] */
+	struct mutex		rq_mtx;
+	/* [C] rq_id, [r] rq_index */
+	u_int			rq_id, rq_index;
+	volatile u_int		rq_claim, rq_smid;	/* [a] */
+	bus_size_t		rq_offset, rq_length;	/* [C] */
+	void			*rq_cookie;	/* [C] */
+	pci_intr_handle_t	rq_ih;		/* [C] */
+	char			rq_name[32];	/* [C] */
+};
+#endif
 
+/*
+ * Locks used to protect struct members in struct mfii_ccb:
+ *	a	atomic access
+ *	b	sc_abort_mtx
+ *	x	exclusive access to this transfer
+ */
 struct mfii_ccb {
 	void			*ccb_request;
 	u_int64_t		ccb_request_dva;
@@ -217,6 +281,11 @@ struct mfii_ccb {
 
 	/* data for sgl */
 	void			*ccb_data;
+#ifdef UPC
+	struct vm_page *const *ccb_pages;	/* [x] */
+	size_t			ccb_pageoff;	/* [x] */
+	int			ccb_npages;	/* [x] */
+#endif
 	size_t			ccb_len;
 
 	int			ccb_direction;
@@ -233,18 +302,43 @@ struct mfii_ccb {
 	u_int			ccb_smid;
 	u_int			ccb_refcnt;
 	SIMPLEQ_ENTRY(mfii_ccb)	ccb_link;
+	/*
+	 * Reply collection and timeout processing can hold references to the
+	 * same CCB concurrently.
+	 */
+	SIMPLEQ_ENTRY(mfii_ccb)	ccb_abort_link;	/* [b] */
+#ifdef MPSTORAGE
+	/* PREPARING/POSTED/TIMEDOUT CAS */
+	volatile u_int		ccb_issue;	/* [a] */
+	/* command timeout and abort state */
+	volatile u_int		ccb_chip_done;	/* [a] */
+	uint16_t		ccb_abort_handle;	/* [x] */
+	uint32_t		ccb_abort_flags;	/* [x] */
+#endif
 };
 SIMPLEQ_HEAD(mfii_ccb_list, mfii_ccb);
 
+/*
+ * Locks used to protect struct members in struct mfii_pd_dev_handles:
+ *	I	immutable after initialization
+ */
 struct mfii_pd_dev_handles {
 	struct smr_entry	pd_smr;
 	uint16_t		pd_handles[MFI_MAX_PD];
+	uint8_t			pd_timeout;	/* [I] */
 };
 
+/*
+ * Locks used to protect struct members in struct mfii_pd_softc:
+ *	C	set during configuration and stable while in use
+ */
 struct mfii_pd_softc {
 	struct scsibus_softc	*pd_scsibus;
 	struct mfii_pd_dev_handles *pd_dev_handles;
-	uint8_t			pd_timeout;
+#ifdef MPSTORAGE
+	struct mfi_pd_details	*pd_identity;	/* [C] */
+	u_int8_t		*pd_valid;	/* [C] */
+#endif
 };
 
 struct mfii_iop {
@@ -259,6 +353,15 @@ struct mfii_iop {
 	u_int8_t sge_flag_eol;
 };
 
+/*
+ * Locks used to protect struct members in struct mfii_softc:
+ *	C	set during configuration and stable while in use
+ *	K	kernel lock
+ *	a	atomic access
+ *	b	sc_abort_mtx
+ *	e	sc_gate_mtx for updates, lockless reads and emergency stop
+ *	g	sc_gate_mtx
+ */
 struct mfii_softc {
 	struct device		sc_dev;
 	const struct mfii_iop	*sc_iop;
@@ -272,6 +375,48 @@ struct mfii_softc {
 	bus_dma_tag_t		sc_dmat;
 
 	void			*sc_ih;
+#ifdef MPSTORAGE
+	int			sc_mpsafe;	/* [C] */
+	struct mutex		sc_gate_mtx;
+	/* [a] */
+	volatile u_int		sc_submit_gate, sc_control_gate, sc_intr_gate, sc_work_gate;
+	volatile u_int		sc_lifecycle_gate;	/* [a] */
+	volatile u_int		sc_terminal_join;	/* [a] */
+	/* [e] */
+	volatile u_int		sc_intr_enabled, sc_submit_enabled;
+	volatile u_int		sc_control_enabled;	/* [e] */
+	volatile u_int		sc_io_active, sc_hw_active;	/* [a] */
+	/* [K] */
+	u_int			sc_lifecycle_active, sc_lifecycle_users;
+	u_int			sc_frozen, sc_suspended, sc_dead, sc_detaching;
+	u_int			sc_pool_paused, sc_control_busy, sc_control_done;
+	u_int			sc_deactivated, sc_resume_children;
+	u_int			sc_firmware_active;
+	u_int			sc_openings;	/* [C] */
+	struct scsi_xfer		*sc_xfers;	/* [C] */
+	/* [C] */
+	struct mfii_ccb		*sc_abort_ccb, *sc_control_ccb, *sc_emerg_ccb;
+	u_int			sc_abort_busy;	/* [b] */
+	u_int			sc_abort_tasks, sc_aen_tasks;	/* [a] */
+	/* [g] */
+	u_int			sc_aen_enabled, sc_aen_outstanding, sc_aen_ready;
+	uint32_t		sc_aen_seq;	/* [g] */
+	/* [C] */
+	struct mfii_dmamem	*sc_aen_mem, *sc_emerg_mem, *sc_init_mem;
+	struct bufq_drainhook	sc_drainhook;
+	/* Panic may interrupt any instruction of a normal reply transaction. */
+	struct mfii_replyq	sc_replyq[MFII_MAX_REPLY_QUEUES];
+	/* [C] */
+	u_int			sc_nreply, sc_reply_combined, sc_reply_msix;
+#ifdef __HAVE_MPSTORAGE_CPU_TOPOLOGY
+	struct intrmap		*sc_intrmap;	/* [C] */
+	u_int			sc_cpumap[MAXCPUS];	/* [C] */
+#endif
+	/* hardware command state indexed by SMID */
+	u_int			*sc_hw_pending;	/* [C] */
+	volatile u_int		sc_emergency;	/* [a] */
+	u_int			sc_emerg_busy, sc_emerg_failed, sc_emerg_ready;
+#endif
 
 	struct mutex		sc_ccb_mtx;
 	struct mutex		sc_post_mtx;
@@ -305,6 +450,9 @@ struct mfii_softc {
 	struct scsi_iopool	sc_iopool;
 
 	int			sc_target_lds[MFII_MAX_LD];
+#ifdef MPSTORAGE
+	uint16_t		sc_ld_seq[MFII_MAX_LD];	/* [K] */
+#endif
 
 	/* scsi ioctl from sd device */
 	int			(*sc_ioctl)(struct device *, u_long, caddr_t);
@@ -325,6 +473,9 @@ struct mfii_softc {
 	struct ksensor		*sc_bbu;
 	struct ksensor		*sc_bbu_status;
 	struct ksensor		*sc_sensors;
+#ifdef MPSTORAGE
+	struct sensor_task	*sc_sensor_task;
+#endif
 };
 
 #ifdef MFII_DEBUG
@@ -351,6 +502,56 @@ uint32_t	mfii_debug = 0
 #else
 #define DPRINTF(x...)
 #define DNPRINTF(n,x...)
+#endif
+
+#ifdef MPSTORAGE
+int	mfii_gate_enter(volatile u_int *);
+void	mfii_gate_leave(volatile u_int *);
+void	mfii_gate_close(volatile u_int *);
+void	mfii_abort_enqueue(struct mfii_softc *, struct mfii_ccb *);
+int	mfii_reply_map(struct mfii_softc *, struct pci_attach_args *,
+	    pci_intr_handle_t *);
+int	mfii_reply_establish(struct mfii_softc *, pci_intr_handle_t);
+void	mfii_reply_disestablish(struct mfii_softc *);
+void	mfii_reply_release(struct mfii_softc *);
+int	mfii_reply_intr(void *);
+void	mfii_reply_index(struct mfii_softc *, struct mfii_replyq *);
+void	mfii_reply_fault(struct mfii_softc *);
+int	mfii_reply_repair(struct mfii_softc *, struct mfii_replyq *);
+int	mfii_emergency_collect_queue(struct mfii_softc *, struct mfii_replyq *, u_int);
+int	mfii_terminal_prepare(struct mfii_softc *);
+int	mfii_stop_failed(struct mfii_softc *, int);
+int	mfii_pd_identity_valid(const struct mfi_pd_details *);
+int	mfii_pd_same(const struct mfi_pd_details *, const struct mfi_pd_details *);
+void	mfii_pd_scsi_free(struct scsi_link *);
+int	mfii_submit_enter(struct mfii_softc *, struct scsi_xfer *);
+void	mfii_submit_leave(struct mfii_softc *);
+int	mfii_control_enter(struct mfii_softc *);
+void	mfii_control_leave(struct mfii_softc *);
+int	mfii_intr_enter(struct mfii_softc *);
+void	mfii_intr_leave(struct mfii_softc *);
+int	mfii_intr_stop(struct mfii_softc *);
+void	mfii_scsi_start(struct mfii_softc *, struct mfii_ccb *);
+void	mfii_scsi_release(struct mfii_softc *, struct mfii_ccb *, u_int);
+void	mfii_abort_next(struct mfii_softc *);
+void	mfii_abort_schedule(struct mfii_softc *);
+struct scsi_xfer *mfii_io_xs(void *, void *);
+int	mfii_mp_alloc(struct mfii_softc *);
+void	mfii_mp_free(struct mfii_softc *);
+int	mfii_aen_stop(struct mfii_softc *);
+int	mfii_mp_stop(struct mfii_softc *, int);
+int	mfii_mp_resume(struct mfii_softc *);
+int	mfii_mp_activate(struct mfii_softc *, int);
+void	mfii_bufq_drain(void *);
+void	mfii_bufq_thaw(void *);
+int	mfii_control_cmd(struct mfii_softc *, uint32_t, const union mfi_mbox *);
+int	mfii_control_exec(struct mfii_softc *, struct mfii_ccb *);
+int	mfii_emergency_enter(struct mfii_softc *);
+int	mfii_emergency_poll(struct mfii_softc *, struct mfii_ccb *);
+int	mfii_emergency_drain(struct mfii_softc *);
+int	mfii_emergency_dump(struct scsi_link *, uint64_t, caddr_t, size_t,
+	    u_int32_t);
+void	mfii_emergency_powerdown(struct mfii_softc *);
 #endif
 
 int		mfii_match(struct device *, void *, void *);
@@ -385,7 +586,13 @@ void		mfii_pd_scsi_cmd(struct scsi_xfer *);
 int		mfii_pd_scsi_probe(struct scsi_link *);
 
 const struct scsi_adapter mfii_pd_switch = {
-	mfii_pd_scsi_cmd, NULL, mfii_pd_scsi_probe, NULL, NULL,
+	mfii_pd_scsi_cmd, NULL, mfii_pd_scsi_probe,
+#ifdef MPSTORAGE
+	mfii_pd_scsi_free,
+#else
+	NULL,
+#endif
+	NULL,
 };
 
 #define DEVNAME(_sc)		((_sc)->sc_dev.dv_xname)
@@ -417,7 +624,9 @@ int			mfii_exec(struct mfii_softc *, struct mfii_ccb *);
 void			mfii_exec_done(struct mfii_softc *, struct mfii_ccb *);
 int			mfii_my_intr(struct mfii_softc *);
 int			mfii_intr(void *);
-void			mfii_postq(struct mfii_softc *);
+void		mfii_postq(struct mfii_softc *);
+int		mfii_postq_queue(struct mfii_softc *, u_int);
+int		mfii_reply_alloc(struct mfii_softc *);
 
 int			mfii_load_ccb(struct mfii_softc *, struct mfii_ccb *,
 			    void *, int);
@@ -463,7 +672,7 @@ void			mfii_aen_pd_remove(struct mfii_softc *,
 			    const struct mfi_evtarg_pd_address *);
 void			mfii_aen_pd_state_change(struct mfii_softc *,
 			    const struct mfi_evtarg_pd_state *);
-void			mfii_aen_ld_update(struct mfii_softc *);
+void			mfii_aen_ld_update(struct mfii_softc *, int);
 
 #if NBIO > 0
 int		mfii_ioctl(struct device *, u_long, caddr_t);
@@ -645,13 +854,29 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 
 	/* init sc */
 	sc->sc_iop = mfii_find_iop(aux);
+	sc->sc_pc = pa->pa_pc;
+	sc->sc_tag = pa->pa_tag;
 	sc->sc_dmat = pa->pa_dmat;
 	SIMPLEQ_INIT(&sc->sc_ccb_freeq);
 	mtx_init(&sc->sc_ccb_mtx, IPL_BIO);
 	mtx_init(&sc->sc_post_mtx, IPL_BIO);
 	mtx_init(&sc->sc_reply_postq_mtx, IPL_BIO);
 	scsi_iopool_init(&sc->sc_iopool, sc, mfii_get_ccb, mfii_put_ccb);
+#ifdef MPSTORAGE
+	mtx_init(&sc->sc_gate_mtx, IPL_BIO);
+#if defined(__HAVE_MPSTORAGE_CPU_TOPOLOGY) && defined(__LP64__)
+	/* The queue and dump paths require DMA maps that do not bounce. */
+	if (!ISSET(self->dv_cfdata->cf_flags, MFII_NOMPSAFE) &&
+	    bus_dmatag_mpsafe(sc->sc_dmat, 0) &&
+	    bus_dmatag_nobounce(sc->sc_dmat, 0))
+		sc->sc_mpsafe = 1;
+#endif
+#endif
 
+	/* Hardware/firmware completion never calls a backing filesystem. */
+#ifdef UPC
+	SET(sc->sc_iopool.flags, SCSI_IOPOOL_LEAF);
+#endif
 	rw_init(&sc->sc_lock, "mfii_lock");
 
 	sc->sc_aen_ccb = NULL;
@@ -672,11 +897,16 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 	/* disable interrupts */
 	mfii_write(sc, MFI_OMSK, 0xffffffff);
 
-	if (pci_intr_map_msi(pa, &ih) != 0 && pci_intr_map(pa, &ih) != 0) {
-		printf(": unable to map interrupt\n");
-		goto pci_unmap;
+#ifdef MPSTORAGE
+	if (!sc->sc_mpsafe)
+#endif
+	{
+		if (pci_intr_map_msi(pa, &ih) != 0 && pci_intr_map(pa, &ih) != 0) {
+			printf(": unable to map interrupt\n");
+			goto pci_unmap;
+		}
+		printf(": %s\n", pci_intr_string(pa->pa_pc, ih));
 	}
-	printf(": %s\n", pci_intr_string(pa->pa_pc, ih));
 
 	/* lets get started */
 	if (mfii_transition_firmware(sc))
@@ -685,6 +915,20 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 	/* determine max_cmds (refer to the Linux megaraid_sas driver) */
 	scpad3 = mfii_read(sc, MFII_OSP3);
 	status = mfii_fw_state(sc);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		if (mfii_reply_map(sc, pa, &ih) != 0)
+			goto pci_unmap;
+		if (sc->sc_mpsafe) {
+			sc->sc_submit_enabled = sc->sc_control_enabled = 1;
+			sc->sc_iopool.flags |= SCSI_IOPOOL_MPSAFE |
+			    SCSI_IOPOOL_MPSAFE_SUBMIT;
+			sc->sc_iopool.io_xs = mfii_io_xs;
+			sc->sc_iopool.io_dump = mfii_emergency_dump;
+		}
+		printf(": %s\n", pci_intr_string(pa->pa_pc, ih));
+	}
+#endif
 	sc->sc_max_fw_cmds = scpad3 & MFI_STATE_MAXCMD_MASK;
 	if (sc->sc_max_fw_cmds == 0)
 		sc->sc_max_fw_cmds = status & MFI_STATE_MAXCMD_MASK;
@@ -692,7 +936,19 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 	 * reduce max_cmds by 1 to ensure that the reply queue depth does not
 	 * exceed FW supplied max_fw_cmds.
 	 */
+	if (sc->sc_max_fw_cmds < 2) {
+		printf("%s: invalid firmware command limit\n", DEVNAME(sc));
+		goto pci_unmap;
+	}
 	sc->sc_max_cmds = min(sc->sc_max_fw_cmds, 1024) - 1;
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && sc->sc_max_cmds <= MFII_MP_RESERVED) {
+		printf("%s: insufficient command credits\n", DEVNAME(sc));
+		goto pci_unmap;
+	}
+	sc->sc_openings = sc->sc_max_cmds -
+	    (sc->sc_mpsafe ? MFII_MP_RESERVED : 0);
+#endif
 
 	/* determine max_sgl (refer to the Linux megaraid_sas driver) */
 	scpad2 = mfii_read(sc, MFII_OSP2);
@@ -729,15 +985,10 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 	}
 
 	/* reply post queue */
-	sc->sc_reply_postq_depth = roundup(sc->sc_max_fw_cmds, 16);
+	sc->sc_reply_postq_depth = roundup(sc->sc_max_cmds + 1, 16);
 
-	sc->sc_reply_postq = mfii_dmamem_alloc(sc,
-	    sc->sc_reply_postq_depth * sizeof(struct mpii_reply_descr));
-	if (sc->sc_reply_postq == NULL)
+	if (mfii_reply_alloc(sc) != 0)
 		goto free_sense;
-
-	memset(MFII_DMA_KVA(sc->sc_reply_postq), 0xff,
-	    MFII_DMA_LEN(sc->sc_reply_postq));
 
 	/* MPII request frame array */
 	sc->sc_requests = mfii_dmamem_alloc(sc,
@@ -760,6 +1011,13 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 		printf("%s: could not init ccb list\n", DEVNAME(sc));
 		goto free_sgl;
 	}
+
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && mfii_mp_alloc(sc) != 0) {
+		printf("%s: unable to reserve MP resources\n", DEVNAME(sc));
+		goto free_sgl;
+	}
+#endif
 
 	/* kickstart firmware with all addresses and pointers */
 	if (mfii_initialise_firmware(sc) != 0) {
@@ -789,19 +1047,41 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 	for (i = 0; i < sc->sc_cfg->mfc_no_ld; i++) {
 		int target = sc->sc_ld_cfg[i].mlc_prop.mlp_ld.mld_target;
 		sc->sc_target_lds[target] = i;
+#ifdef MPSTORAGE
+		sc->sc_ld_seq[target] = sc->sc_ld_cfg[i].mlc_prop.mlp_ld.mld_seq;
+#endif
 	}
 
-	sc->sc_ih = pci_intr_establish(sc->sc_pc, ih, IPL_BIO,
-	    mfii_intr, sc, DEVNAME(sc));
-	if (sc->sc_ih == NULL)
-		goto free_sgl;
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		if (mfii_reply_establish(sc, ih) != 0)
+			goto free_sgl;
+	} else
+#endif
+	{
+		sc->sc_ih = pci_intr_establish(sc->sc_pc, ih, IPL_BIO,
+		    mfii_intr, sc, DEVNAME(sc));
+		if (sc->sc_ih == NULL)
+			goto free_sgl;
+	}
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		if (mfii_aen_register(sc) != 0)
+			goto intr_disestablish;
+		sc->sc_intr_enabled = 1;
+	}
+#endif
 	saa.saa_adapter_softc = sc;
 	saa.saa_adapter = &mfii_switch;
 	saa.saa_adapter_target = SDEV_NO_ADAPTER_TARGET;
 	saa.saa_adapter_buswidth = sc->sc_info.mci_max_lds;
 	saa.saa_luns = 8;
 	saa.saa_openings = sc->sc_max_cmds;
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		saa.saa_openings = sc->sc_openings;
+#endif
 	saa.saa_pool = &sc->sc_iopool;
 	saa.saa_quirks = saa.saa_flags = 0;
 	saa.saa_wwpn = saa.saa_wwnn = 0;
@@ -810,12 +1090,35 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 	    scsiprint);
 
 	mfii_syspd(sc);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		mtx_enter(&sc->sc_gate_mtx);
+		sc->sc_aen_ready = 1;
+		/*
+		 * A probe poll may have collected EVENT_WAIT before either bus
+		 * existed.
+		 */
+		if (!sc->sc_aen_outstanding &&
+		    task_add(systq, &sc->sc_aen_task))
+			atomic_inc_int(&sc->sc_aen_tasks);
+		mtx_leave(&sc->sc_gate_mtx);
+	}
+#endif
 
-	if (mfii_aen_register(sc) != 0) {
+	if (
+#ifdef MPSTORAGE
+	    !sc->sc_mpsafe &&
+#endif
+	    mfii_aen_register(sc) != 0) {
 		/* error printed by mfii_aen_register */
 		goto intr_disestablish;
 	}
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		bufq_drainhook_register(&sc->sc_drainhook, mfii_bufq_drain,
+		    mfii_bufq_thaw, sc);
+#endif
 	/* enable interrupts */
 	mfii_write(sc, MFI_OSTS, 0xffffffff);
 	mfii_write(sc, MFI_OMSK, ~MFII_OSTS_INTR_VALID);
@@ -834,8 +1137,47 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 
 	return;
 intr_disestablish:
-	pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
+	/* AEN setup can fail after either SCSI bus has attached. */
+	if (config_detach_children(self, DETACH_FORCE) != 0) {
+		printf("%s: retaining resources for attached children\n",
+		    DEVNAME(sc));
+		return;
+	}
+	scsi_iopool_destroy(&sc->sc_iopool);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && mfii_intr_stop(sc) != 0)
+		/*
+		 * keep the interrupt cookie, softc and DMA until the operation
+		 * finishes
+		 */
+		return;
+#endif
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_reply_disestablish(sc);
+	else
+#endif
+	{
+		intr_barrier(sc->sc_ih);
+		pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
+		sc->sc_ih = NULL;
+	}
 free_sgl:
+#ifdef MPSTORAGE
+	/*
+	 * A failed INIT command can still DMA to all the addresses given to
+	 * firmware.
+	 */
+	if (sc->sc_mpsafe && sc->sc_firmware_active) {
+		printf("%s: retaining DMA after unpublished firmware failure\n",
+		    DEVNAME(sc));
+		return;
+	}
+	if (sc->sc_mpsafe) {
+		mfii_mp_free(sc);
+		mfii_reply_release(sc);
+	}
+#endif
 	mfii_dmamem_free(sc, sc->sc_sgl);
 free_mfi:
 	mfii_dmamem_free(sc, sc->sc_mfi);
@@ -846,19 +1188,33 @@ free_reply_postq:
 free_sense:
 	mfii_dmamem_free(sc, sc->sc_sense);
 pci_unmap:
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_reply_release(sc);
+#endif
 	bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);
 }
 
 static inline uint16_t
-mfii_dev_handle(struct mfii_softc *sc, uint16_t target)
+mfii_dev_handle(struct mfii_softc *sc, uint16_t target, uint8_t *timeout)
 {
 	struct mfii_pd_dev_handles *handles;
 	uint16_t handle;
 
-	smr_read_enter();
+#ifdef MPSTORAGE
+	if (!sc->sc_emergency)
+#endif
+		smr_read_enter();
 	handles = SMR_PTR_GET(&sc->sc_pd->pd_dev_handles);
-	handle = handles->pd_handles[target];
-	smr_read_leave();
+	membar_consumer();
+	handle = (handles != NULL && target < MFI_MAX_PD) ?
+	    handles->pd_handles[target] : htole16(0xffff);
+	if (timeout != NULL)
+		*timeout = handles != NULL ? handles->pd_timeout : 0;
+#ifdef MPSTORAGE
+	if (!sc->sc_emergency)
+#endif
+		smr_read_leave();
 
 	return (handle);
 }
@@ -895,8 +1251,28 @@ mfii_dev_handles_update(struct mfii_softc *sc)
 		handles->pd_handles[i] = lm->mlm_dev_handle[i].mdh_cur_handle;
 
 	/* commit the updated info */
-	sc->sc_pd->pd_timeout = lm->mlm_pd_timeout;
+	handles->pd_timeout = lm->mlm_pd_timeout;
 	old_handles = SMR_PTR_GET_LOCKED(&sc->sc_pd->pd_dev_handles);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && old_handles != NULL &&
+	    sc->sc_pd->pd_scsibus != NULL) {
+		for (i = 0; i < MFI_MAX_PD; i++) {
+			if (!sc->sc_pd->pd_valid[i] ||
+			    old_handles->pd_handles[i] == handles->pd_handles[i])
+				continue;
+			rv = scsi_activate(sc->sc_pd->pd_scsibus, i, -1,
+			    DVACT_DEACTIVATE);
+			if (rv == 0)
+				rv = scsi_detach_target(sc->sc_pd->pd_scsibus, i,
+				    DETACH_FORCE);
+			if (rv != 0) {
+				free(handles, M_DEVBUF, sizeof(*handles));
+				(void)mfii_stop_failed(sc, rv);
+				goto free_lm;
+			}
+		}
+	}
+#endif
 	SMR_PTR_SET_LOCKED(&sc->sc_pd->pd_dev_handles, handles);
 
 	if (old_handles != NULL)
@@ -917,6 +1293,14 @@ mfii_syspd(struct mfii_softc *sc)
 	if (sc->sc_pd == NULL)
 		return (1);
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		sc->sc_pd->pd_identity = mallocarray(MFI_MAX_PD,
+		    sizeof(*sc->sc_pd->pd_identity), M_DEVBUF, M_WAITOK | M_ZERO);
+		sc->sc_pd->pd_valid = mallocarray(MFI_MAX_PD,
+		    sizeof(*sc->sc_pd->pd_valid), M_DEVBUF, M_WAITOK | M_ZERO);
+	}
+#endif
 	if (mfii_dev_handles_update(sc) != 0)
 		goto free_pdsc;
 
@@ -926,6 +1310,10 @@ mfii_syspd(struct mfii_softc *sc)
 	saa.saa_adapter_target = SDEV_NO_ADAPTER_TARGET;
 	saa.saa_luns = 8;
 	saa.saa_openings = sc->sc_max_cmds - 1;
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		saa.saa_openings = sc->sc_openings;
+#endif
 	saa.saa_pool = &sc->sc_iopool;
 	saa.saa_quirks = saa.saa_flags = 0;
 	saa.saa_wwpn = saa.saa_wwnn = 0;
@@ -936,7 +1324,16 @@ mfii_syspd(struct mfii_softc *sc)
 	return (0);
 
 free_pdsc:
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		free(sc->sc_pd->pd_identity, M_DEVBUF,
+		    MFI_MAX_PD * sizeof(*sc->sc_pd->pd_identity));
+		free(sc->sc_pd->pd_valid, M_DEVBUF,
+		    MFI_MAX_PD * sizeof(*sc->sc_pd->pd_valid));
+	}
+#endif
 	free(sc->sc_pd, M_DEVBUF, sizeof(*sc->sc_pd));
+	sc->sc_pd = NULL;
 	return (1);
 }
 
@@ -944,9 +1341,54 @@ int
 mfii_detach(struct device *self, int flags)
 {
 	struct mfii_softc *sc = (struct mfii_softc *)self;
+	int rv;
 
 	if (sc->sc_ih == NULL)
 		return (0);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		struct mfii_pd_dev_handles *handles;
+
+		if ((rv = mfii_mp_activate(sc, DVACT_DEACTIVATE)) != 0)
+			return (rv);
+		while (sc->sc_lifecycle_users != 0 ||
+		    (READ_ONCE(*(const u_int *)&sc->sc_lifecycle_gate) & MFII_GATE_REFS))
+			tsleep_nsec(&sc->sc_lifecycle_users, PRIBIO, "mfiiact", MSEC_TO_NSEC(10));
+		membar_consumer(); /* wait for the last control operation */
+		if ((rv = config_detach_children(&sc->sc_dev, flags)) != 0)
+			return (rv);
+#ifndef SMALL_KERNEL
+		if (sc->sc_sensor_task != NULL) {
+			sensor_task_unregister(sc->sc_sensor_task);
+			sc->sc_sensor_task = NULL;
+		}
+#endif
+		if (sc->sc_pd != NULL) {
+			handles = SMR_PTR_GET_LOCKED(&sc->sc_pd->pd_dev_handles);
+			SMR_PTR_SET_LOCKED(&sc->sc_pd->pd_dev_handles, NULL);
+			/*
+			 * The deferred callback uses only the saved values.
+			 * The softc can be gone.
+			 */
+			if (handles != NULL)
+				smr_call(&handles->pd_smr, mfii_dev_handles_smr, handles);
+			free(sc->sc_pd->pd_identity, M_DEVBUF,
+			    MFI_MAX_PD * sizeof(*sc->sc_pd->pd_identity));
+			free(sc->sc_pd->pd_valid, M_DEVBUF,
+			    MFI_MAX_PD * sizeof(*sc->sc_pd->pd_valid));
+			free(sc->sc_pd, M_DEVBUF, sizeof(*sc->sc_pd));
+			sc->sc_pd = NULL;
+		}
+		scsi_iopool_destroy(&sc->sc_iopool);
+		KASSERT(!sc->sc_firmware_active && !sc->sc_control_busy);
+	} else
+#endif
+	{
+		if ((rv = config_detach_children(self, flags)) != 0)
+			return (rv);
+		if (timeout_initialized(&sc->sc_iopool.retry_tmo))
+			scsi_iopool_destroy(&sc->sc_iopool);
+	}
 
 #ifndef SMALL_KERNEL
 	if (sc->sc_sensors) {
@@ -965,8 +1407,26 @@ mfii_detach(struct device *self, int flags)
 	}
 #endif /* SMALL_KERNEL */
 
-	mfii_aen_unregister(sc);
-	pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
+#ifdef MPSTORAGE
+	if (!sc->sc_mpsafe)
+#endif
+		mfii_aen_unregister(sc);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_reply_disestablish(sc);
+	else
+#endif
+	{
+		intr_barrier(sc->sc_ih);
+		pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
+		sc->sc_ih = NULL;
+	}
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		mfii_mp_free(sc);
+		mfii_reply_release(sc);
+	}
+#endif
 	mfii_dmamem_free(sc, sc->sc_sgl);
 	mfii_dmamem_free(sc, sc->sc_mfi);
 	mfii_dmamem_free(sc, sc->sc_requests);
@@ -1035,6 +1495,10 @@ mfii_activate(struct device *self, int act)
 	struct mfii_softc *sc = (struct mfii_softc *)self;
 	int rv;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		return (mfii_mp_activate(sc, act));
+#endif
 	switch (act) {
 	case DVACT_POWERDOWN:
 		rv = config_activate_children(&sc->sc_dev, act);
@@ -1079,6 +1543,16 @@ mfii_dmamem_alloc(struct mfii_softc *sc, size_t size)
 	if (bus_dmamap_create(sc->sc_dmat, size, 1, size, 0,
 	    BUS_DMA_NOWAIT | BUS_DMA_ALLOCNOW, &m->mdm_map) != 0)
 		goto mdmfree;
+#ifdef MPSTORAGE
+	/*
+	 * The map itself must support this load even when the tag and flags
+	 * permit it.
+	 */
+	if (sc->sc_mpsafe &&
+	    (!bus_dmamap_mpsafe(sc->sc_dmat, m->mdm_map) ||
+	    !bus_dmamap_nobounce(sc->sc_dmat, m->mdm_map)))
+		goto destroy;
+#endif
 
 	if (bus_dmamem_alloc(sc->sc_dmat, size, PAGE_SIZE, 0, &m->mdm_seg, 1,
 	    &nsegs, BUS_DMA_NOWAIT | BUS_DMA_ZERO) != 0)
@@ -1145,7 +1619,12 @@ mfii_aen_register(struct mfii_softc *sc)
 	struct mfii_dmamem *mdm;
 	int rv;
 
-	ccb = scsi_io_get(&sc->sc_iopool, SCSI_NOSLEEP);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		ccb = sc->sc_aen_ccb;
+	else
+#endif
+		ccb = scsi_io_get(&sc->sc_iopool, SCSI_NOSLEEP);
 	if (ccb == NULL) {
 		printf("%s: unable to allocate ccb for aen\n", DEVNAME(sc));
 		return (ENOMEM);
@@ -1157,18 +1636,30 @@ mfii_aen_register(struct mfii_softc *sc)
 	rv = mfii_do_mgmt(sc, ccb, MR_DCMD_CTRL_EVENT_GET_INFO, NULL,
 	    &mel, sizeof(mel), SCSI_DATA_IN|SCSI_NOSLEEP);
 	if (rv != 0) {
-		scsi_io_put(&sc->sc_iopool, ccb);
+#ifdef MPSTORAGE
+		if (!sc->sc_mpsafe)
+#endif
+			scsi_io_put(&sc->sc_iopool, ccb);
 		printf("%s: unable to get event info\n", DEVNAME(sc));
 		return (EIO);
 	}
 
-	mdm = mfii_dmamem_alloc(sc, sizeof(struct mfi_evt_detail));
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mdm = sc->sc_aen_mem;
+	else
+#endif
+		mdm = mfii_dmamem_alloc(sc, sizeof(struct mfi_evt_detail));
 	if (mdm == NULL) {
 		scsi_io_put(&sc->sc_iopool, ccb);
 		printf("%s: unable to allocate event data\n", DEVNAME(sc));
 		return (ENOMEM);
 	}
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		sc->sc_aen_enabled = 1;
+#endif
 	/* replay all the events from boot */
 	mfii_aen_start(sc, ccb, mdm, lemtoh32(&mel.mel_boot_seq_num));
 
@@ -1184,6 +1675,19 @@ mfii_aen_start(struct mfii_softc *sc, struct mfii_ccb *ccb,
 	union mfi_sgl *sgl = &dcmd->mdf_sgl;
 	union mfi_evt_class_locale mec;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		mtx_enter(&sc->sc_gate_mtx);
+		sc->sc_aen_seq = seq;
+		if (!sc->sc_aen_enabled) {
+			mtx_leave(&sc->sc_gate_mtx);
+			return;
+		}
+		KASSERT(!sc->sc_aen_outstanding);
+		sc->sc_aen_outstanding = 1;
+		mtx_leave(&sc->sc_gate_mtx);
+	}
+#endif
 	mfii_scrub_ccb(ccb);
 	mfii_dcmd_scrub(ccb);
 	memset(MFII_DMA_KVA(mdm), 0, MFII_DMA_LEN(mdm));
@@ -1197,6 +1701,7 @@ mfii_aen_start(struct mfii_softc *sc, struct mfii_ccb *ccb,
 	mec.mec_members.locale = htole16(MFI_EVT_LOCALE_ALL);
 
 	hdr->mfh_cmd = MFI_CMD_DCMD;
+	hdr->mfh_context = htole32(ccb->ccb_smid);
 	hdr->mfh_sg_count = 1;
 	hdr->mfh_flags = htole16(MFI_FRAME_DIR_READ | MFI_FRAME_SGL64);
 	htolem32(&hdr->mfh_data_len, MFII_DMA_LEN(mdm));
@@ -1218,6 +1723,19 @@ mfii_aen_done(struct mfii_softc *sc, struct mfii_ccb *ccb)
 {
 	KASSERT(sc->sc_aen_ccb == ccb);
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		mtx_enter(&sc->sc_gate_mtx);
+		KASSERT(sc->sc_aen_outstanding);
+		sc->sc_aen_outstanding = 0;
+		if (sc->sc_aen_enabled && sc->sc_aen_ready &&
+		    task_add(systq, &sc->sc_aen_task))
+			atomic_inc_int(&sc->sc_aen_tasks);
+		wakeup(&sc->sc_aen_outstanding);
+		mtx_leave(&sc->sc_gate_mtx);
+		return;
+	}
+#endif
 	/* defer to a thread with KERNEL_LOCK so we can run autoconf */
 	task_add(systq, &sc->sc_aen_task);
 }
@@ -1231,6 +1749,10 @@ mfii_aen(void *arg)
 	const struct mfi_evt_detail *med = MFII_DMA_KVA(mdm);
 	uint32_t code;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !sc->sc_aen_enabled)
+		goto leave;
+#endif
 	mfii_dcmd_sync(sc, ccb,
 	    BUS_DMASYNC_POSTREAD|BUS_DMASYNC_POSTWRITE);
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(mdm),
@@ -1266,7 +1788,9 @@ mfii_aen(void *arg)
 
 	case MFI_EVT_LD_CREATED:
 	case MFI_EVT_LD_DELETED:
-		mfii_aen_ld_update(sc);
+		mfii_aen_ld_update(sc, code == MFI_EVT_LD_DELETED &&
+		    med->med_arg_type == MFI_EVT_ARGS_LD ?
+		    lemtoh16(&med->args.ld.mel_target_id) : -1);
 		break;
 
 	default:
@@ -1274,12 +1798,24 @@ mfii_aen(void *arg)
 	}
 
 	mfii_aen_start(sc, ccb, mdm, lemtoh32(&med->med_seq_num) + 1);
+#ifdef MPSTORAGE
+leave:
+	if (sc->sc_mpsafe) {
+		mtx_enter(&sc->sc_gate_mtx);
+		KASSERT(sc->sc_aen_tasks != 0);
+		atomic_dec_int(&sc->sc_aen_tasks);
+		wakeup(&sc->sc_aen_tasks);
+		mtx_leave(&sc->sc_gate_mtx);
+	}
+#endif
 }
 
 void
 mfii_aen_pd_insert(struct mfii_softc *sc,
     const struct mfi_evtarg_pd_address *pd)
 {
+	if (sc->sc_pd == NULL || sc->sc_pd->pd_scsibus == NULL)
+		return;
 #if 0
 	printf("%s: pd inserted ext\n", DEVNAME(sc));
 	printf("%s:  device_id %04x encl_id: %04x type %x\n", DEVNAME(sc),
@@ -1290,6 +1826,30 @@ mfii_aen_pd_insert(struct mfii_softc *sc,
 	    lemtoh64(&pd->sas_addr[1]));
 #endif
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		uint16_t target = lemtoh16(&pd->device_id);
+		int rv;
+
+		if (target >= MFI_MAX_PD)
+			return;
+		/*
+		 * INSERT may reuse both the target number and its firmware
+		 * handle.
+		 */
+		if (sc->sc_pd->pd_valid[target]) {
+			rv = scsi_activate(sc->sc_pd->pd_scsibus, target, -1,
+			    DVACT_DEACTIVATE);
+			if (rv == 0)
+				rv = scsi_detach_target(sc->sc_pd->pd_scsibus,
+				    target, DETACH_FORCE);
+			if (rv != 0) {
+				(void)mfii_stop_failed(sc, rv);
+				return;
+			}
+		}
+	}
+#endif
 	if (mfii_dev_handles_update(sc) != 0) /* refresh map */
 		return;
 
@@ -1300,6 +1860,8 @@ void
 mfii_aen_pd_remove(struct mfii_softc *sc,
     const struct mfi_evtarg_pd_address *pd)
 {
+	if (sc->sc_pd == NULL || sc->sc_pd->pd_scsibus == NULL)
+		return;
 #if 0
 	printf("%s: pd removed ext\n", DEVNAME(sc));
 	printf("%s:  device_id %04x encl_id: %04x type %u\n", DEVNAME(sc),
@@ -1322,6 +1884,8 @@ void
 mfii_aen_pd_state_change(struct mfii_softc *sc,
     const struct mfi_evtarg_pd_state *state)
 {
+	if (sc->sc_pd == NULL || sc->sc_pd->pd_scsibus == NULL)
+		return;
 	uint16_t target = lemtoh16(&state->pd.mep_device_id);
 
 	if (state->prev_state == htole32(MFI_PD_SYSTEM) &&
@@ -1337,16 +1901,23 @@ mfii_aen_pd_state_change(struct mfii_softc *sc,
 	} else if (state->prev_state == htole32(MFI_PD_UNCONFIG_GOOD) &&
 	    state->new_state == htole32(MFI_PD_SYSTEM)) {
 		/* the firmware is handing the disk over */
+#ifdef MPSTORAGE
+		if (sc->sc_mpsafe && mfii_dev_handles_update(sc) != 0)
+			return;
+#endif
 
 		scsi_probe_target(sc->sc_pd->pd_scsibus, target);
 	}
 }
 
 void
-mfii_aen_ld_update(struct mfii_softc *sc)
+mfii_aen_ld_update(struct mfii_softc *sc, int changed)
 {
 	int i, state, target, old, nld;
 	int newlds[MFII_MAX_LD];
+
+	if (sc->sc_scsibus == NULL)
+		return;
 
 	if (mfii_get_cfg(sc) != 0) {
 		DNPRINTF(MFII_D_MISC, "%s: could not retrieve controller configuration\n",
@@ -1367,6 +1938,31 @@ mfii_aen_ld_update(struct mfii_softc *sc)
 	for (i = 0; i < MFII_MAX_LD; i++) {
 		old = sc->sc_target_lds[i];
 		nld = newlds[i];
+#ifdef MPSTORAGE
+		if (sc->sc_mpsafe && old != -1 && nld != -1 &&
+		    (changed == i || sc->sc_ld_seq[i] !=
+		    sc->sc_ld_cfg[nld].mlc_prop.mlp_ld.mld_seq)) {
+			int rv;
+			/*
+			 * Delete/recreate may reuse an ID before the event task
+			 * fetches cfg.
+			 */
+			rv = scsi_activate(sc->sc_scsibus, i, -1, DVACT_DEACTIVATE);
+			if (rv == 0)
+				rv = scsi_detach_target(sc->sc_scsibus, i, DETACH_FORCE);
+			if (rv != 0) {
+				(void)mfii_stop_failed(sc, rv);
+				return;
+			}
+#ifndef SMALL_KERNEL
+			if (sc->sc_sensors != NULL)
+				sensor_detach(&sc->sc_sensordev, &sc->sc_sensors[i]);
+#endif
+			old = -1;
+		}
+		if (nld != -1)
+			sc->sc_ld_seq[i] = sc->sc_ld_cfg[nld].mlc_prop.mlp_ld.mld_seq;
+#endif
 
 		if (old == -1 && nld != -1) {
 			DNPRINTF(MFII_D_MISC, "%s: attaching target %d\n",
@@ -1398,7 +1994,13 @@ mfii_aen_ld_update(struct mfii_softc *sc)
 void
 mfii_aen_unregister(struct mfii_softc *sc)
 {
-	/* XXX */
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		(void)mfii_aen_stop(sc);
+		return;
+	}
+#endif
+	/* XXX firmware event handling */
 }
 
 int
@@ -1777,8 +2379,14 @@ mfii_poll(struct mfii_softc *sc, struct mfii_ccb *ccb)
 {
 	void (*done)(struct mfii_softc *, struct mfii_ccb *);
 	void *cookie;
-	int rv = 1;
+	u_int rv = 1;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && sc->sc_emergency) {
+		KASSERT(ccb == sc->sc_emerg_ccb);
+		return (mfii_emergency_poll(sc, ccb));
+	}
+#endif
 	done = ccb->ccb_done;
 	cookie = ccb->ccb_cookie;
 
@@ -1790,7 +2398,8 @@ mfii_poll(struct mfii_softc *sc, struct mfii_ccb *ccb)
 	do {
 		delay(10);
 		mfii_postq(sc);
-	} while (rv == 1);
+	} while (READ_ONCE(rv) == 1);
+	membar_consumer();
 
 	ccb->ccb_cookie = cookie;
 	done(sc, ccb);
@@ -1801,9 +2410,10 @@ mfii_poll(struct mfii_softc *sc, struct mfii_ccb *ccb)
 void
 mfii_poll_done(struct mfii_softc *sc, struct mfii_ccb *ccb)
 {
-	int *rv = ccb->ccb_cookie;
+	u_int *rv = ccb->ccb_cookie;
 
-	*rv = 0;
+	membar_producer();
+	WRITE_ONCE(*(rv), 0);
 }
 
 int
@@ -1847,16 +2457,22 @@ mfii_mgmt(struct mfii_softc *sc, uint32_t opc, const union mfi_mbox *mbox,
     void *buf, size_t len, int flags)
 {
 	struct mfii_ccb *ccb;
-	int rv;
+	int rv = ENOMEM;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !mfii_control_enter(sc))
+		return (ENXIO);
+#endif
 	ccb = scsi_io_get(&sc->sc_iopool, flags);
-	if (ccb == NULL)
-		return (ENOMEM);
-
-	mfii_scrub_ccb(ccb);
-	rv = mfii_do_mgmt(sc, ccb, opc, mbox, buf, len, flags);
-	scsi_io_put(&sc->sc_iopool, ccb);
-
+	if (ccb != NULL) {
+		mfii_scrub_ccb(ccb);
+		rv = mfii_do_mgmt(sc, ccb, opc, mbox, buf, len, flags);
+		scsi_io_put(&sc->sc_iopool, ccb);
+	}
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_control_leave(sc);
+#endif
 	return (rv);
 }
 
@@ -1927,9 +2543,21 @@ mfii_do_mgmt(struct mfii_softc *sc, struct mfii_ccb *ccb, uint32_t opc,
 	ccb->ccb_req.flags = MFII_REQ_TYPE_SCSI;
 	ccb->ccb_req.smid = letoh16(ccb->ccb_smid);
 
-	if (ISSET(flags, SCSI_NOSLEEP)) {
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && ccb == sc->sc_control_ccb) {
+		if (mfii_control_exec(sc, ccb) != 0) {
+			/*
+			 * A timed-out command can still complete and use
+			 * dma_buf.
+			 */
+			return (EIO);
+		}
+	} else
+#endif
+	if (ISSET(flags, SCSI_NOSLEEP | SCSI_POLL)) {
 		ccb->ccb_done = mfii_empty_done;
-		mfii_poll(sc, ccb);
+		if (mfii_poll(sc, ccb) != 0)
+			goto done;
 	} else
 		mfii_exec(sc, ccb);
 
@@ -1990,6 +2618,21 @@ mfii_start(struct mfii_softc *sc, struct mfii_ccb *ccb)
 {
 	u_long *r = (u_long *)&ccb->ccb_req;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !sc->sc_emergency) {
+		atomic_inc_int(&sc->sc_hw_active);
+		KASSERT(!READ_ONCE(sc->sc_hw_pending[ccb->ccb_smid - 1]));
+		WRITE_ONCE(sc->sc_hw_pending[ccb->ccb_smid - 1], 1);
+		membar_producer();
+	}
+#endif
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_sense),
+	    ccb->ccb_sense_offset, MFI_SENSE_SIZE,
+	    BUS_DMASYNC_PREREAD | BUS_DMASYNC_PREWRITE);
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_mfi),
+	    ccb->ccb_mfi_offset, MFI_FRAME_SIZE,
+	    BUS_DMASYNC_PREREAD | BUS_DMASYNC_PREWRITE);
+
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_requests),
 	    ccb->ccb_request_offset, MFII_REQUEST_SIZE,
 	    BUS_DMASYNC_PREREAD | BUS_DMASYNC_PREWRITE);
@@ -2012,6 +2655,12 @@ mfii_start(struct mfii_softc *sc, struct mfii_ccb *ccb)
 void
 mfii_done(struct mfii_softc *sc, struct mfii_ccb *ccb)
 {
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_sense),
+	    ccb->ccb_sense_offset, MFI_SENSE_SIZE,
+	    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_mfi),
+	    ccb->ccb_mfi_offset, MFI_FRAME_SIZE,
+	    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_requests),
 	    ccb->ccb_request_offset, MFII_REQUEST_SIZE,
 	    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
@@ -2032,6 +2681,55 @@ mfii_done(struct mfii_softc *sc, struct mfii_ccb *ccb)
 	}
 
 	ccb->ccb_done(sc, ccb);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !sc->sc_emergency) {
+		KASSERT(READ_ONCE(*(const u_int *)&sc->sc_hw_active) != 0);
+		/* last access from this callback */
+		atomic_dec_int(&sc->sc_hw_active);
+	}
+#endif
+}
+
+/*
+ * All rings share one contiguous DMA allocation, with a fixed per-vector
+ * stride.
+ */
+int
+mfii_reply_alloc(struct mfii_softc *sc)
+{
+	size_t stride = sc->sc_reply_postq_depth * sizeof(struct mpii_reply_descr);
+	u_int count = 1;
+#ifdef MPSTORAGE
+	u_int q;
+	uint64_t base;
+
+	if (sc->sc_mpsafe)
+		count = sc->sc_nreply;
+#endif
+	sc->sc_reply_postq = mfii_dmamem_alloc(sc, stride * count);
+	if (sc->sc_reply_postq == NULL)
+		return (ENOMEM);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		base = MFII_DMA_DVA(sc->sc_reply_postq);
+		/*
+		 * Firmware uses one high address word throughout the contiguous
+		 * array.
+		 */
+		if ((base >> 32) != ((base + stride * count - 1) >> 32)) {
+			mfii_dmamem_free(sc, sc->sc_reply_postq);
+			sc->sc_reply_postq = NULL;
+			return (EFBIG);
+		}
+		for (q = 0; q < count; q++) {
+			sc->sc_replyq[q].rq_length = stride;
+			sc->sc_replyq[q].rq_offset = q * stride;
+		}
+	}
+#endif
+	memset(MFII_DMA_KVA(sc->sc_reply_postq), 0xff,
+	    MFII_DMA_LEN(sc->sc_reply_postq));
+	return (0);
 }
 
 int
@@ -2043,7 +2741,12 @@ mfii_initialise_firmware(struct mfii_softc *sc)
 	struct mfi_init_frame *init;
 	int rv;
 
-	m = mfii_dmamem_alloc(sc, sizeof(*iiq));
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		m = sc->sc_init_mem;
+	else
+#endif
+		m = mfii_dmamem_alloc(sc, sizeof(*iiq));
 	if (m == NULL)
 		return (1);
 
@@ -2063,6 +2766,12 @@ mfii_initialise_firmware(struct mfii_softc *sc)
 	iiq->reply_descriptor_post_queue_depth =
 	    htole16(sc->sc_reply_postq_depth);
 	iiq->reply_free_queue_depth = htole16(0);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && sc->sc_reply_msix) {
+		CTASSERT(offsetof(struct mpii_msg_iocinit_request, reserved6) == 0x14);
+		iiq->reserved6 = htole32(sc->sc_nreply << 24);
+	}
+#endif
 
 	htolem32(&iiq->sense_buffer_address_high,
 	    MFII_DMA_DVA(sc->sc_sense) >> 32);
@@ -2079,7 +2788,12 @@ mfii_initialise_firmware(struct mfii_softc *sc)
 
 	iiq->timestamp = htole64(getuptime());
 
-	ccb = scsi_io_get(&sc->sc_iopool, SCSI_NOSLEEP);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		ccb = sc->sc_control_ccb;
+	else
+#endif
+		ccb = scsi_io_get(&sc->sc_iopool, SCSI_NOSLEEP);
 	if (ccb == NULL) {
 		/* shouldn't ever run out of ccbs during attach */
 		return (1);
@@ -2088,6 +2802,16 @@ mfii_initialise_firmware(struct mfii_softc *sc)
 	init = ccb->ccb_request;
 
 	init->mif_header.mfh_cmd = MFI_CMD_INIT;
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && sc->sc_reply_msix) {
+		/*
+		 * INIT overlays the normal target/lun bytes with driver
+		 * capabilities.
+		 */
+		CTASSERT(offsetof(struct mfi_frame_header, mfh_target_id) == 0x04);
+		init->mif_header.mfh_target_id = MFII_INIT_EXT_MSIX;
+	}
+#endif
 	init->mif_header.mfh_data_len = htole32(sizeof(*iiq));
 	init->mif_qinfo_new_addr = htole64(MFII_DMA_DVA(m));
 
@@ -2096,13 +2820,45 @@ mfii_initialise_firmware(struct mfii_softc *sc)
 	    BUS_DMASYNC_PREREAD);
 
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(m),
-	    0, sizeof(*iiq), BUS_DMASYNC_PREREAD);
+	    0, sizeof(*iiq), BUS_DMASYNC_PREREAD
+#ifdef MPSTORAGE
+	    | (sc->sc_mpsafe ? BUS_DMASYNC_PREWRITE : 0)
+#endif
+	    );
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		sc->sc_firmware_active = 1;
+#endif
 	rv = mfii_mfa_poll(sc, ccb);
 
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(m),
-	    0, sizeof(*iiq), BUS_DMASYNC_POSTREAD);
+	    0, sizeof(*iiq), BUS_DMASYNC_POSTREAD
+#ifdef MPSTORAGE
+	    | (sc->sc_mpsafe ? BUS_DMASYNC_POSTWRITE : 0)
+#endif
+	    );
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		/*
+		 * Firmware can still use both the CCB and the INIT buffer until
+		 * it replies.
+		 */
+		if (rv == 0) {
+			WRITE_ONCE(sc->sc_hw_pending[ccb->ccb_smid - 1], 0);
+			KASSERT(READ_ONCE(*(const u_int *)&sc->sc_hw_active) != 0);
+			atomic_dec_int(&sc->sc_hw_active);
+			if (init->mif_header.mfh_cmd_status != MFI_STAT_OK)
+				/*
+				 * an INIT reply can reject the advertised
+				 * layout
+				 */
+				rv = 1;
+		}
+		return (rv);
+	}
+#endif
 	scsi_io_put(&sc->sc_iopool, ccb);
 	mfii_dmamem_free(sc, m);
 
@@ -2127,32 +2883,74 @@ int
 mfii_intr(void *arg)
 {
 	struct mfii_softc *sc = arg;
+	int rv;
 
-	if (!mfii_my_intr(sc))
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !mfii_intr_enter(sc))
 		return (0);
-
-	mfii_postq(sc);
-
-	return (1);
+#endif
+	rv = mfii_my_intr(sc);
+	if (rv)
+		mfii_postq(sc);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_intr_leave(sc);
+#endif
+	return (rv);
 }
 
+/* Pollers must also drain replies delivered to another CPU's vector. */
 void
 mfii_postq(struct mfii_softc *sc)
 {
+#ifdef MPSTORAGE
+	u_int q;
+
+	if (sc->sc_mpsafe) {
+		for (q = 0; q < sc->sc_nreply; q++)
+			(void)mfii_postq_queue(sc, q);
+		return;
+	}
+#endif
+	(void)mfii_postq_queue(sc, 0);
+}
+
+int
+mfii_postq_queue(struct mfii_softc *sc, u_int qid)
+{
 	struct mfii_ccb_list ccbs = SIMPLEQ_HEAD_INITIALIZER(ccbs);
-	struct mpii_reply_descr *postq = MFII_DMA_KVA(sc->sc_reply_postq);
+	struct mpii_reply_descr *postq;
+	struct mutex *mtx = &sc->sc_reply_postq_mtx;
+	u_int *index = &sc->sc_reply_postq_index;
+	bus_size_t offset = 0, length = MFII_DMA_LEN(sc->sc_reply_postq);
+#ifdef MPSTORAGE
+	struct mfii_replyq *rq = NULL;
+#endif
 	struct mpii_reply_descr *rdp;
 	struct mfii_ccb *ccb;
 	int rpi = 0;
 
-	mtx_enter(&sc->sc_reply_postq_mtx);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		if (READ_ONCE(*(const u_int *)&sc->sc_emergency) || READ_ONCE(sc->sc_dead))
+			return (0);
+		KASSERT(qid < sc->sc_nreply);
+		rq = &sc->sc_replyq[qid];
+		mtx = &rq->rq_mtx;
+		index = &rq->rq_index;
+		offset = rq->rq_offset;
+		length = rq->rq_length;
+	}
+#endif
+	postq = (struct mpii_reply_descr *)((char *)MFII_DMA_KVA(sc->sc_reply_postq) + offset);
+	mtx_enter(mtx);
 
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_reply_postq),
-	    0, MFII_DMA_LEN(sc->sc_reply_postq),
+	    offset, length,
 	    BUS_DMASYNC_POSTREAD);
 
 	for (;;) {
-		rdp = &postq[sc->sc_reply_postq_index];
+		rdp = &postq[*index];
 		if ((rdp->reply_flags & MPII_REPLY_DESCR_TYPE_MASK) ==
 		    MPII_REPLY_DESCR_UNUSED)
 			break;
@@ -2164,83 +2962,182 @@ mfii_postq(struct mfii_softc *sc)
 			break;
 		}
 
+#ifdef MPSTORAGE
+		/*
+		 * Firmware sets the valid field after filling the descriptor.
+		 */
+		if (sc->sc_mpsafe)
+			membar_consumer();
+		if (sc->sc_mpsafe && (letoh16(rdp->smid) == 0 ||
+		    letoh16(rdp->smid) > sc->sc_max_cmds)) {
+			mfii_reply_fault(sc);
+			break; /* an unknown SMID cannot identify a CCB */
+		}
+		if (sc->sc_mpsafe) {
+			if (rdp->vf_id != qid ||
+			    sc->sc_ccb[letoh16(rdp->smid) - 1].ccb_req.msix_index != qid ||
+			    !READ_ONCE(sc->sc_hw_pending[letoh16(rdp->smid) - 1])) {
+				mfii_reply_fault(sc);
+				break;
+			}
+			/* Write the SMID before advancing the index. */
+			WRITE_ONCE(*(u_int *)&rq->rq_smid, letoh16(rdp->smid));
+			membar_producer();
+			WRITE_ONCE(*(u_int *)&rq->rq_claim, *index + 1);
+			membar_producer();
+			/*
+			 * A callback or refill can reuse this descriptor, so it
+			 * must already be clear.
+			 */
+			WRITE_ONCE(sc->sc_hw_pending[letoh16(rdp->smid) - 1], 0);
+		}
+#endif
 		ccb = &sc->sc_ccb[letoh16(rdp->smid) - 1];
 		SIMPLEQ_INSERT_TAIL(&ccbs, ccb, ccb_link);
 		memset(rdp, 0xff, sizeof(*rdp));
 
-		sc->sc_reply_postq_index++;
-		sc->sc_reply_postq_index %= sc->sc_reply_postq_depth;
+		(*index)++;
+		*index %= sc->sc_reply_postq_depth;
+#ifdef MPSTORAGE
+		if (sc->sc_mpsafe) {
+			membar_producer();
+			WRITE_ONCE(*(u_int *)&rq->rq_claim, 0);
+		}
+#endif
 		rpi = 1;
 	}
 
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_reply_postq),
-	    0, MFII_DMA_LEN(sc->sc_reply_postq),
+	    offset, length,
 	    BUS_DMASYNC_PREREAD);
 
-	if (rpi)
-		mfii_write(sc, MFII_RPI, sc->sc_reply_postq_index);
+	if (rpi) {
+#ifdef MPSTORAGE
+		if (rq != NULL)
+			mfii_reply_index(sc, rq);
+		else
+#endif
+			mfii_write(sc, MFII_RPI, *index);
+	}
 
-	mtx_leave(&sc->sc_reply_postq_mtx);
+	mtx_leave(mtx);
 
 	while ((ccb = SIMPLEQ_FIRST(&ccbs)) != NULL) {
 		SIMPLEQ_REMOVE_HEAD(&ccbs, ccb_link);
 		mfii_done(sc, ccb);
 	}
+	return (rpi);
 }
 
-void
-mfii_scsi_cmd(struct scsi_xfer *xs)
+static void
+mfii_scsi_cmd_common(struct scsi_xfer *xs, int pd)
 {
 	struct scsi_link *link = xs->sc_link;
 	struct mfii_softc *sc = link->bus->sb_adapter_softc;
 	struct mfii_ccb *ccb = xs->io;
 
+
+#ifdef UPC
+	if (xs->data_pages != NULL) {
+		switch (xs->cmd.opcode) {
+		case READ_COMMAND: case READ_10: case READ_12: case READ_16:
+		case WRITE_COMMAND: case WRITE_10: case WRITE_12: case WRITE_16:
+			break;
+		default:
+			xs->error = XS_DRIVER_STUFFUP;
+			scsi_done(xs);
+			return;
+		}
+	}
+#endif
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !mfii_submit_enter(sc, xs)) {
+		xs->error = XS_SELTIMEOUT;
+		scsi_done(xs);
+		return;
+	}
+#endif
 	mfii_scrub_ccb(ccb);
 	ccb->ccb_cookie = xs;
 	ccb->ccb_done = mfii_scsi_cmd_done;
 	ccb->ccb_data = xs->data;
 	ccb->ccb_len = xs->datalen;
-
+#ifdef UPC
+	ccb->ccb_pages = xs->data_pages;
+	ccb->ccb_npages = xs->data_npages;
+	ccb->ccb_pageoff = xs->data_offset;
+#endif
 	timeout_set(&xs->stimeout, mfii_scsi_cmd_tmo, xs);
 
-	switch (xs->cmd.opcode) {
-	case READ_COMMAND:
-	case READ_10:
-	case READ_12:
-	case READ_16:
-	case WRITE_COMMAND:
-	case WRITE_10:
-	case WRITE_12:
-	case WRITE_16:
-		if (mfii_scsi_cmd_io(sc, xs) != 0)
-			goto stuffup;
-
-		break;
-
-	default:
-		if (mfii_scsi_cmd_cdb(sc, xs) != 0)
-			goto stuffup;
-		break;
+	if (pd) {
+		xs->error = mfii_pd_scsi_cmd_cdb(sc, xs);
+		if (xs->error != XS_NOERROR)
+			goto done;
+	} else {
+		switch (xs->cmd.opcode) {
+		case READ_COMMAND: case READ_10: case READ_12: case READ_16:
+		case WRITE_COMMAND: case WRITE_10: case WRITE_12: case WRITE_16:
+			if (mfii_scsi_cmd_io(sc, xs) != 0)
+				goto stuffup;
+			break;
+		default:
+			if (mfii_scsi_cmd_cdb(sc, xs) != 0)
+				goto stuffup;
+			break;
+		}
 	}
-
 	xs->error = XS_NOERROR;
 	xs->resid = 0;
-
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		struct mpii_msg_scsi_io *io = ccb->ccb_request;
+		/*
+		 * Abort the original handle, never a replacement inserted
+		 * later.
+		 */
+		ccb->ccb_abort_handle = io->dev_handle;
+		ccb->ccb_abort_flags = htole32(pd ? MFII_TASK_MGMT_FLAGS_PD :
+		    MFII_TASK_MGMT_FLAGS_LD);
+	}
+#endif
 	if (ISSET(xs->flags, SCSI_POLL)) {
 		if (mfii_poll(sc, ccb) != 0)
 			goto stuffup;
-		return;
+	} else {
+#ifdef MPSTORAGE
+		if (sc->sc_mpsafe)
+			mfii_scsi_start(sc, ccb);
+		else
+#endif
+		{
+			ccb->ccb_refcnt = 2;
+			timeout_add_msec(&xs->stimeout, xs->timeout);
+			mfii_start(sc, ccb);
+		}
 	}
-
-	ccb->ccb_refcnt = 2; /* one for the chip, one for the timeout */
-	timeout_add_msec(&xs->stimeout, xs->timeout);
-	mfii_start(sc, ccb);
-
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_submit_leave(sc);
+#endif
 	return;
 
 stuffup:
 	xs->error = XS_DRIVER_STUFFUP;
+done:
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		mfii_scsi_release(sc, ccb, 1);
+		mfii_submit_leave(sc);
+		return;
+	}
+#endif
 	scsi_done(xs);
+}
+
+void
+mfii_scsi_cmd(struct scsi_xfer *xs)
+{
+	mfii_scsi_cmd_common(xs, 0);
 }
 
 void
@@ -2274,6 +3171,13 @@ mfii_scsi_cmd_done(struct mfii_softc *sc, struct mfii_ccb *ccb)
 		break;
 	}
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		WRITE_ONCE(*(u_int *)&ccb->ccb_chip_done, 1);
+		mfii_scsi_release(sc, ccb, refs);
+		return;
+	}
+#endif
 	if (atomic_sub_int_nv(&ccb->ccb_refcnt, refs) == 0)
 		scsi_done(xs);
 }
@@ -2281,23 +3185,28 @@ mfii_scsi_cmd_done(struct mfii_softc *sc, struct mfii_ccb *ccb)
 int
 mfii_scsi_ioctl(struct scsi_link *link, u_long cmd, caddr_t addr, int flag)
 {
-	struct mfii_softc	*sc = link->bus->sb_adapter_softc;
+	struct mfii_softc *sc = link->bus->sb_adapter_softc;
+	int rv = ENOTTY;
 
-	DNPRINTF(MFII_D_IOCTL, "%s: mfii_scsi_ioctl\n", DEVNAME(sc));
-
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !mfii_control_enter(sc))
+		return (ENXIO);
+#endif
 	switch (cmd) {
 	case DIOCGCACHE:
 	case DIOCSCACHE:
-		return (mfii_ioctl_cache(link, cmd, (struct dk_cache *)addr));
+		rv = mfii_ioctl_cache(link, cmd, (struct dk_cache *)addr);
 		break;
-
 	default:
-		if (sc->sc_ioctl)
-			return (sc->sc_ioctl(&sc->sc_dev, cmd, addr));
+		if (sc->sc_ioctl != NULL)
+			rv = sc->sc_ioctl(&sc->sc_dev, cmd, addr);
 		break;
 	}
-
-	return (ENOTTY);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_control_leave(sc);
+#endif
+	return (rv);
 }
 
 int
@@ -2490,40 +3399,7 @@ mfii_scsi_cmd_cdb(struct mfii_softc *sc, struct scsi_xfer *xs)
 void
 mfii_pd_scsi_cmd(struct scsi_xfer *xs)
 {
-	struct scsi_link *link = xs->sc_link;
-	struct mfii_softc *sc = link->bus->sb_adapter_softc;
-	struct mfii_ccb *ccb = xs->io;
-
-	mfii_scrub_ccb(ccb);
-	ccb->ccb_cookie = xs;
-	ccb->ccb_done = mfii_scsi_cmd_done;
-	ccb->ccb_data = xs->data;
-	ccb->ccb_len = xs->datalen;
-
-	timeout_set(&xs->stimeout, mfii_scsi_cmd_tmo, xs);
-
-	xs->error = mfii_pd_scsi_cmd_cdb(sc, xs);
-	if (xs->error != XS_NOERROR)
-		goto done;
-
-	xs->resid = 0;
-
-	if (ISSET(xs->flags, SCSI_POLL)) {
-		if (mfii_poll(sc, ccb) != 0)
-			goto stuffup;
-		return;
-	}
-
-	ccb->ccb_refcnt = 2; /* one for the chip, one for the timeout */
-	timeout_add_msec(&xs->stimeout, xs->timeout);
-	mfii_start(sc, ccb);
-
-	return;
-
-stuffup:
-	xs->error = XS_DRIVER_STUFFUP;
-done:
-	scsi_done(xs);
+	mfii_scsi_cmd_common(xs, 1);
 }
 
 int
@@ -2535,7 +3411,12 @@ mfii_pd_scsi_probe(struct scsi_link *link)
 	int rv;
 
 	if (link->lun > 0)
+#ifdef MPSTORAGE
+		/* The physical drive's device identifier applies to LUN 0. */
+		return (sc->sc_mpsafe ? ENXIO : 0);
+#else
 		return (0);
+#endif
 
 	memset(&mbox, 0, sizeof(mbox));
 	mbox.s[0] = htole16(link->target);
@@ -2547,6 +3428,14 @@ mfii_pd_scsi_probe(struct scsi_link *link)
 
 	if (mpd.mpd_fw_state != htole16(MFI_PD_SYSTEM))
 		return (ENXIO);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		if (link->target >= MFI_MAX_PD || sc->sc_pd == NULL)
+			return (ENXIO);
+		sc->sc_pd->pd_identity[link->target] = mpd;
+		sc->sc_pd->pd_valid[link->target] = 1;
+	}
+#endif
 
 	return (0);
 }
@@ -2559,8 +3448,9 @@ mfii_pd_scsi_cmd_cdb(struct mfii_softc *sc, struct scsi_xfer *xs)
 	struct mpii_msg_scsi_io *io = ccb->ccb_request;
 	struct mfii_raid_context *ctx = (struct mfii_raid_context *)(io + 1);
 	uint16_t dev_handle;
+	uint8_t pd_timeout;
 
-	dev_handle = mfii_dev_handle(sc, link->target);
+	dev_handle = mfii_dev_handle(sc, link->target, &pd_timeout);
 	if (dev_handle == htole16(0xffff))
 		return (XS_SELTIMEOUT);
 
@@ -2591,7 +3481,7 @@ mfii_pd_scsi_cmd_cdb(struct mfii_softc *sc, struct scsi_xfer *xs)
 
 	ctx->virtual_disk_target_id = htole16(link->target);
 	ctx->raid_flags = MFII_RAID_CTX_IO_TYPE_SYSPD;
-	ctx->timeout_value = sc->sc_pd->pd_timeout;
+	ctx->timeout_value = pd_timeout;
 
 	if (mfii_load_ccb(sc, ccb, ctx + 1,
 	    ISSET(xs->flags, SCSI_NOSLEEP)) != 0)
@@ -2622,9 +3512,16 @@ mfii_load_ccb(struct mfii_softc *sc, struct mfii_ccb *ccb, void *sglp,
 	if (ccb->ccb_len == 0)
 		return (0);
 
-	error = bus_dmamap_load(sc->sc_dmat, dmap,
-	    ccb->ccb_data, ccb->ccb_len, NULL,
-	    nosleep ? BUS_DMA_NOWAIT : BUS_DMA_WAITOK);
+#ifdef UPC
+	if (ccb->ccb_pages != NULL)
+		error = bus_dmamap_load_pages(sc->sc_dmat, dmap,
+		    ccb->ccb_pages, ccb->ccb_npages, ccb->ccb_pageoff,
+		    ccb->ccb_len, BUS_DMA_NOWAIT);
+	else
+#endif
+		error = bus_dmamap_load(sc->sc_dmat, dmap,
+		    ccb->ccb_data, ccb->ccb_len, NULL,
+		    nosleep ? BUS_DMA_NOWAIT : BUS_DMA_WAITOK);
 	if (error) {
 		printf("%s: error %d loading dmamap\n", DEVNAME(sc), error);
 		return (1);
@@ -2681,8 +3578,23 @@ mfii_scsi_cmd_tmo(void *xsp)
 	struct mfii_softc *sc = link->bus->sb_adapter_softc;
 	struct mfii_ccb *ccb = xs->io;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		u_int old;
+
+		if (READ_ONCE(*(const u_int *)&sc->sc_terminal_join))
+			/* keep the timeout reference through takeover */
+			return;
+		old = atomic_cas_uint(&ccb->ccb_issue, MFII_CCB_PREPARING,
+		    MFII_CCB_TIMEDOUT);
+		KASSERT(old == MFII_CCB_PREPARING || old == MFII_CCB_POSTED);
+		if (old == MFII_CCB_POSTED)
+			mfii_abort_enqueue(sc, ccb);
+		return;
+	}
+#endif
 	mtx_enter(&sc->sc_abort_mtx);
-	SIMPLEQ_INSERT_TAIL(&sc->sc_abort_list, ccb, ccb_link);
+	SIMPLEQ_INSERT_TAIL(&sc->sc_abort_list, ccb, ccb_abort_link);
 	mtx_leave(&sc->sc_abort_mtx);
 
 	task_add(systqmp, &sc->sc_abort_task);
@@ -2694,6 +3606,17 @@ mfii_abort_task(void *scp)
 	struct mfii_softc *sc = scp;
 	struct mfii_ccb *list;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		mfii_abort_next(sc);
+		mtx_enter(&sc->sc_abort_mtx);
+		KASSERT(sc->sc_abort_tasks != 0);
+		atomic_dec_int(&sc->sc_abort_tasks);
+		wakeup(&sc->sc_abort_tasks);
+		mtx_leave(&sc->sc_abort_mtx);
+		return;
+	}
+#endif
 	mtx_enter(&sc->sc_abort_mtx);
 	list = SIMPLEQ_FIRST(&sc->sc_abort_list);
 	SIMPLEQ_INIT(&sc->sc_abort_list);
@@ -2707,9 +3630,9 @@ mfii_abort_task(void *scp)
 		uint16_t dev_handle;
 		struct mfii_ccb *accb;
 
-		list = SIMPLEQ_NEXT(ccb, ccb_link);
+		list = SIMPLEQ_NEXT(ccb, ccb_abort_link);
 
-		dev_handle = mfii_dev_handle(sc, link->target);
+		dev_handle = mfii_dev_handle(sc, link->target, NULL);
 		if (dev_handle == htole16(0xffff)) {
 			/* device is gone */
 			if (atomic_dec_int_nv(&ccb->ccb_refcnt) == 0)
@@ -2755,6 +3678,23 @@ mfii_scsi_cmd_abort_done(struct mfii_softc *sc, struct mfii_ccb *accb)
 	struct mfii_ccb *ccb = accb->ccb_cookie;
 	struct scsi_xfer *xs = ccb->ccb_cookie;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe) {
+		/*
+		 * A task-management reply can precede completion of the
+		 * original I/O. The original command retains its hardware
+		 * reference and DMA map until its own reply, even if the abort
+		 * fails.
+		 */
+		mtx_enter(&sc->sc_abort_mtx);
+		KASSERT(sc->sc_abort_busy);
+		sc->sc_abort_busy = 0;
+		mtx_leave(&sc->sc_abort_mtx);
+		mfii_abort_schedule(sc);
+		mfii_scsi_release(sc, ccb, 1);
+		return;
+	}
+#endif
 	/* XXX check accb completion? */
 
 	scsi_io_put(&sc->sc_iopool, accb);
@@ -2785,10 +3725,20 @@ mfii_scrub_ccb(struct mfii_ccb *ccb)
 	ccb->ccb_done = NULL;
 	ccb->ccb_flags = 0;
 	ccb->ccb_data = NULL;
+#ifdef UPC
+	ccb->ccb_pages = NULL;
+	ccb->ccb_npages = 0;
+	ccb->ccb_pageoff = 0;
+#endif
 	ccb->ccb_direction = 0;
 	ccb->ccb_len = 0;
 	ccb->ccb_sgl_len = 0;
 	ccb->ccb_refcnt = 1;
+#ifdef MPSTORAGE
+	ccb->ccb_issue = ccb->ccb_chip_done = 0;
+	ccb->ccb_abort_handle = 0;
+	ccb->ccb_abort_flags = 0;
+#endif
 
 	memset(&ccb->ccb_req, 0, sizeof(ccb->ccb_req));
 	memset(ccb->ccb_request, 0, MFII_REQUEST_SIZE);
@@ -2817,6 +3767,9 @@ mfii_init_ccb(struct mfii_softc *sc)
 	u_int i;
 	int error;
 
+#ifdef UPC
+	SET(sc->sc_iopool.flags, SCSI_IOPOOL_UNMAPPED);
+#endif
 	sc->sc_ccb = mallocarray(sc->sc_max_cmds, sizeof(struct mfii_ccb),
 	    M_DEVBUF, M_WAITOK|M_ZERO);
 
@@ -2833,6 +3786,21 @@ mfii_init_ccb(struct mfii_softc *sc)
 			goto destroy;
 		}
 
+#ifdef MPSTORAGE
+		if (sc->sc_mpsafe &&
+		    (!bus_dmamap_mpsafe(sc->sc_dmat, ccb->ccb_dmamap) ||
+		    !bus_dmamap_nobounce(sc->sc_dmat, ccb->ccb_dmamap))) {
+			/* destroy below visits only previously queued CCBs. */
+			bus_dmamap_destroy(sc->sc_dmat, ccb->ccb_dmamap);
+			ccb->ccb_dmamap = NULL;
+			goto destroy;
+		}
+#endif
+		/* The check applies to data and reserved CCBs alike. */
+#ifdef UPC
+		if (!bus_dmamap_pages_supported(sc->sc_dmat, ccb->ccb_dmamap))
+			CLR(sc->sc_iopool.flags, SCSI_IOPOOL_UNMAPPED);
+#endif
 		/* select i + 1'th request. 0 is reserved for events */
 		ccb->ccb_smid = i + 1;
 		ccb->ccb_request_offset = MFII_REQUEST_SIZE * (i + 1);
@@ -2872,6 +3840,7 @@ destroy:
 		bus_dmamap_destroy(sc->sc_dmat, ccb->ccb_dmamap);
 
 	free(sc->sc_ccb, M_DEVBUF, 0);
+	sc->sc_ccb = NULL;
 
 	return (1);
 }
@@ -2883,6 +3852,10 @@ mfii_ioctl(struct device *dev, u_long cmd, caddr_t addr)
 	struct mfii_softc	*sc = (struct mfii_softc *)dev;
 	int error = 0;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !mfii_control_enter(sc))
+		return (ENXIO);
+#endif
 	DNPRINTF(MFII_D_IOCTL, "%s: mfii_ioctl ", DEVNAME(sc));
 
 	rw_enter_write(&sc->sc_lock);
@@ -2929,7 +3902,10 @@ mfii_ioctl(struct device *dev, u_long cmd, caddr_t addr)
 	}
 
 	rw_exit_write(&sc->sc_lock);
-
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_control_leave(sc);
+#endif
 	return (error);
 }
 
@@ -3976,8 +4952,14 @@ mfii_create_sensors(struct mfii_softc *sc)
 		sensor_attach(&sc->sc_sensordev, &sc->sc_sensors[target]);
 	}
 
+#ifdef MPSTORAGE
+	sc->sc_sensor_task = sensor_task_register(sc, mfii_refresh_sensors, 10);
+	if (sc->sc_sensor_task == NULL)
+		goto bad;
+#else
 	if (sensor_task_register(sc, mfii_refresh_sensors, 10) == NULL)
 		goto bad;
+#endif
 
 	sensordev_install(&sc->sc_sensordev);
 
@@ -3986,6 +4968,7 @@ mfii_create_sensors(struct mfii_softc *sc)
 bad:
 	free(sc->sc_sensors, M_DEVBUF,
 	    MFII_MAX_LD * sizeof(struct ksensor));
+	sc->sc_sensors = NULL;
 
 	return (1);
 }
@@ -3996,6 +4979,10 @@ mfii_refresh_sensors(void *arg)
 	struct mfii_softc	*sc = arg;
 	int			i;
 
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe && !mfii_control_enter(sc))
+		return;
+#endif
 	rw_enter_write(&sc->sc_lock);
 	if (sc->sc_bbu != NULL)
 		mfii_bbu(sc);
@@ -4005,6 +4992,1605 @@ mfii_refresh_sensors(void *arg)
 
 	for (i = 0; i < sc->sc_cfg->mfc_no_ld; i++)
 		mfii_refresh_ld_sensor(sc, i);
+#ifdef MPSTORAGE
+	if (sc->sc_mpsafe)
+		mfii_control_leave(sc);
+#endif
 }
 #endif /* SMALL_KERNEL */
 #endif /* NBIO > 0 */
+
+#ifdef MPSTORAGE
+/*
+ * Firmware expects one contiguous set of equal-depth reply rings, one per MSI-X
+ * vector. RDPQ array mode is disabled. The firmware's maximum queue count
+ * determines combined-RPI mode even when the driver uses fewer queues.
+ */
+int
+mfii_reply_map(struct mfii_softc *sc, struct pci_attach_args *pa,
+    pci_intr_handle_t *ih)
+{
+	u_int i;
+#ifdef __HAVE_MPSTORAGE_CPU_TOPOLOGY
+	pci_intr_handle_t *qih;
+	u_int maxq, count, cpu;
+
+	if (sc->sc_iop != &mfii_iop_thunderbolt &&
+	    (mfii_fw_state(sc) & MFII_FW_MSIX) && pci_intr_msix_count(pa) > 1) {
+		maxq = ((mfii_read(sc, MFII_OSP1) & MFII_REPLY_MAX_MASK) >>
+		    MFII_REPLY_MAX_SHIFT) + 1;
+		count = MIN(maxq, pci_intr_msix_count(pa));
+		sc->sc_intrmap = intrmap_create(&sc->sc_dev, count,
+		    MFII_MAX_REPLY_QUEUES, 0);
+		if (sc->sc_intrmap != NULL) {
+			count = intrmap_count(sc->sc_intrmap);
+			for (i = 0; i < count; i++) {
+				qih = &sc->sc_replyq[i].rq_ih;
+				if (pci_intr_map_msix(pa, i, qih) != 0 ||
+				    !pci_intr_mpsafe(sc->sc_pc, *qih) ||
+				    !pci_intr_mpsafe_affinity(sc->sc_pc, *qih))
+					break;
+			}
+			if (count > 1 && i == count) {
+				sc->sc_nreply = count;
+				sc->sc_reply_msix = 1;
+				sc->sc_reply_combined = maxq >
+				    (sc->sc_iop == &mfii_iop_25 ? 8 : 16);
+				for (i = 0; i < nitems(sc->sc_cpumap); i++)
+					sc->sc_cpumap[i] = i % count;
+				for (i = 0; i < count; i++) {
+					cpu = intrmap_cpu(sc->sc_intrmap, i)->ci_cpuid;
+					KASSERT(cpu < nitems(sc->sc_cpumap));
+					sc->sc_cpumap[cpu] = i;
+				}
+				*ih = sc->sc_replyq[0].rq_ih;
+				goto ready;
+			}
+			intrmap_destroy(sc->sc_intrmap);
+			sc->sc_intrmap = NULL;
+		}
+	}
+#endif
+	/*
+	 * Firmware has not seen the queue addresses. One interrupt vector is
+	 * sufficient.
+	 */
+	if (pci_intr_map_msi(pa, ih) != 0 && pci_intr_map(pa, ih) != 0) {
+		printf(": unable to map interrupt\n");
+		return (ENXIO);
+	}
+	if (!pci_intr_mpsafe(sc->sc_pc, *ih)) {
+		sc->sc_mpsafe = 0;
+		return (0);
+	}
+	sc->sc_nreply = 1;
+	sc->sc_replyq[0].rq_ih = *ih;
+#ifdef __HAVE_MPSTORAGE_CPU_TOPOLOGY
+ready:
+#endif
+	for (i = 0; i < sc->sc_nreply; i++) {
+		struct mfii_replyq *rq = &sc->sc_replyq[i];
+
+		rq->rq_sc = sc;
+		rq->rq_id = i;
+		mtx_init(&rq->rq_mtx, IPL_BIO);
+		snprintf(rq->rq_name, sizeof(rq->rq_name), "%s:%u", DEVNAME(sc), i);
+	}
+	return (0);
+}
+
+int
+mfii_reply_establish(struct mfii_softc *sc, pci_intr_handle_t ih)
+{
+	struct mfii_replyq *rq;
+	u_int i;
+
+	KASSERT(!READ_ONCE(*(const u_int *)&sc->sc_intr_enabled));
+
+	for (i = 0; i < sc->sc_nreply; i++) {
+		rq = &sc->sc_replyq[i];
+#ifdef __HAVE_MPSTORAGE_CPU_TOPOLOGY
+		if (sc->sc_reply_msix)
+			rq->rq_cookie = pci_intr_establish_cpu(sc->sc_pc, rq->rq_ih,
+			    IPL_BIO | IPL_MPSAFE | IPL_STORAGE,
+			    intrmap_cpu(sc->sc_intrmap, i),
+			    mfii_reply_intr, rq, rq->rq_name);
+		else
+#endif
+			rq->rq_cookie = pci_intr_establish(sc->sc_pc, ih,
+			    IPL_BIO | IPL_MPSAFE | IPL_STORAGE, mfii_intr, sc,
+			    DEVNAME(sc));
+		if (rq->rq_cookie == NULL) {
+			mfii_reply_disestablish(sc);
+			return (ENXIO);
+		}
+	}
+	sc->sc_ih = sc->sc_replyq[0].rq_cookie;
+	printf("%s: %u reply queue%s\n", DEVNAME(sc), sc->sc_nreply,
+	    sc->sc_nreply == 1 ? "" : "s");
+	return (0);
+}
+
+void
+mfii_reply_disestablish(struct mfii_softc *sc)
+{
+	u_int i;
+
+	KASSERT(!READ_ONCE(*(const u_int *)&sc->sc_intr_enabled));
+
+	for (i = 0; i < sc->sc_nreply; i++) {
+		struct mfii_replyq *rq = &sc->sc_replyq[i];
+
+		if (rq->rq_cookie == NULL)
+			continue;
+		intr_barrier(rq->rq_cookie);
+		pci_intr_disestablish(sc->sc_pc, rq->rq_cookie);
+		rq->rq_cookie = NULL;
+	}
+	sc->sc_ih = NULL;
+}
+
+void
+mfii_reply_release(struct mfii_softc *sc)
+{
+#ifdef __HAVE_MPSTORAGE_CPU_TOPOLOGY
+	if (sc->sc_intrmap != NULL) {
+		intrmap_destroy(sc->sc_intrmap);
+		sc->sc_intrmap = NULL;
+	}
+#endif
+}
+
+int
+mfii_reply_intr(void *arg)
+{
+	struct mfii_replyq *rq = arg;
+	struct mfii_softc *sc = rq->rq_sc;
+	int rv;
+
+	if (!mfii_intr_enter(sc))
+		return (0);
+
+	/*
+	 * MSI-X names this ring directly. No shared status-register round trip.
+	 */
+	rv = mfii_postq_queue(sc, rq->rq_id);
+	mfii_intr_leave(sc);
+	return (rv);
+}
+
+void
+mfii_reply_index(struct mfii_softc *sc, struct mfii_replyq *rq)
+{
+	u_int reg = MFII_RPI, vector = rq->rq_id;
+
+	if (sc->sc_reply_combined) {
+		reg = MFII_REPLY_INDEX_EXT + (vector / 8) * 0x10;
+		vector %= 8;
+	}
+	mfii_write(sc, reg, (vector << 24) | rq->rq_index);
+}
+
+void
+mfii_reply_fault(struct mfii_softc *sc)
+{
+	/*
+	 * An invalid descriptor cannot establish that DMA has stopped. New
+	 * requests are blocked and outstanding maps remain loaded.
+	 */
+	mfii_gate_close(&sc->sc_submit_gate);
+	mfii_gate_close(&sc->sc_control_gate);
+	mfii_gate_close(&sc->sc_intr_gate);
+	WRITE_ONCE(*(u_int *)&sc->sc_intr_enabled, 0);
+	mfii_write(sc, MFI_OMSK, 0xffffffff);
+
+	if (atomic_cas_uint(&sc->sc_dead, 0, 1) == 0)
+		printf("%s: invalid reply SMID; controller stopped, DMA retained\n",
+		    DEVNAME(sc));
+}
+
+int
+mfii_reply_repair(struct mfii_softc *sc, struct mfii_replyq *rq)
+{
+	struct mpii_reply_descr *postq = (struct mpii_reply_descr *)
+	    ((char *)MFII_DMA_KVA(sc->sc_reply_postq) + rq->rq_offset);
+	u_int claim, smid;
+
+	claim = READ_ONCE(*(const u_int *)&rq->rq_claim);
+	membar_consumer();
+	if (claim != 0) {
+		smid = READ_ONCE(*(const u_int *)&rq->rq_smid);
+		if (claim > sc->sc_reply_postq_depth || smid == 0 ||
+		    smid > sc->sc_max_cmds)
+			return (EIO);
+		/*
+		 * RPI cannot have passed this interrupted transaction's claimed
+		 * slot.
+		 */
+		WRITE_ONCE(sc->sc_hw_pending[smid - 1], 0);
+		memset(&postq[claim - 1], 0xff, sizeof(*postq));
+		rq->rq_index = claim % sc->sc_reply_postq_depth;
+		membar_producer();
+		WRITE_ONCE(*(u_int *)&rq->rq_claim, 0);
+	}
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_reply_postq),
+	    rq->rq_offset, rq->rq_length, BUS_DMASYNC_PREREAD);
+
+	/*
+	 * An empty batch does not confirm that the interrupted handler
+	 * updated RPI.
+	 */
+	mfii_reply_index(sc, rq);
+	return (0);
+}
+
+/* The closed bit and count share one atomic word, including during panic. */
+int
+mfii_gate_enter(volatile u_int *gate)
+{
+	u_int old;
+
+	for (;;) {
+		old = READ_ONCE(*(const u_int *)gate);
+		if (old & MFII_GATE_CLOSED)
+			return (0);
+		KASSERT((old & MFII_GATE_REFS) != MFII_GATE_REFS);
+		if (atomic_cas_uint(gate, old, old + 1) == old)
+			return (1);
+	}
+}
+
+void
+mfii_gate_leave(volatile u_int *gate)
+{
+	KASSERT((READ_ONCE(*(const u_int *)gate) & MFII_GATE_REFS) != 0);
+	atomic_dec_int(gate); /* last access before dropping the reference */
+}
+
+void
+mfii_gate_close(volatile u_int *gate)
+{
+	atomic_setbits_int(gate, MFII_GATE_CLOSED);
+
+	/*
+	 * The closed bit excludes new references before the counts are sampled.
+	 */
+	membar_sync();
+}
+
+/*
+ * The request count spans setup through the final callback. Hardware commands,
+ * timeouts, submitters and tasks have separate references. An interrupt barrier
+ * waits only for the handler.
+ */
+int
+mfii_submit_enter(struct mfii_softc *sc, struct scsi_xfer *xs)
+{
+
+	if (ISSET(xs->flags, SCSI_MPSAFE_SUBMIT)) {
+		KASSERT(ISSET(xs->flags, SCSI_NOSLEEP));
+		KASSERT(ISSET(xs->flags, SCSI_MPSAFE_DONE));
+		KASSERT(!ISSET(xs->flags, SCSI_POLL));
+		switch (xs->cmd.opcode) {
+		case READ_COMMAND: case READ_10: case READ_12: case READ_16:
+		case WRITE_COMMAND: case WRITE_10: case WRITE_12: case WRITE_16:
+			break;
+		default:
+			return (0);
+		}
+	}
+	if (!mfii_gate_enter(&sc->sc_submit_gate))
+		return (0);
+	if (!READ_ONCE(*(const u_int *)&sc->sc_submit_enabled) ||
+	    READ_ONCE(sc->sc_dead) || READ_ONCE(*(const u_int *)&sc->sc_emergency)) {
+		mfii_gate_leave(&sc->sc_submit_gate);
+		return (0);
+	}
+	atomic_inc_int(&sc->sc_io_active);
+	return (1);
+}
+
+void
+mfii_submit_leave(struct mfii_softc *sc)
+{
+	/*
+	 * Stop polls for the closed count to reach zero. Dropping this
+	 * reference must be the last access.
+	 */
+	mfii_gate_leave(&sc->sc_submit_gate);
+}
+
+int
+mfii_control_enter(struct mfii_softc *sc)
+{
+	if (!mfii_gate_enter(&sc->sc_control_gate))
+		return (0);
+
+	if (!READ_ONCE(*(const u_int *)&sc->sc_control_enabled) ||
+	    READ_ONCE(sc->sc_dead) || READ_ONCE(*(const u_int *)&sc->sc_emergency)) {
+		mfii_gate_leave(&sc->sc_control_gate);
+		return (0);
+	}
+	return (1);
+}
+
+void
+mfii_control_leave(struct mfii_softc *sc)
+{
+	mfii_gate_leave(&sc->sc_control_gate);
+}
+
+int
+mfii_intr_enter(struct mfii_softc *sc)
+{
+	if (!mfii_gate_enter(&sc->sc_intr_gate))
+		return (0);
+
+	if (!READ_ONCE(*(const u_int *)&sc->sc_intr_enabled) ||
+	    READ_ONCE(*(const u_int *)&sc->sc_emergency)) {
+		mfii_gate_leave(&sc->sc_intr_gate);
+		return (0);
+	}
+	return (1);
+}
+
+void
+mfii_intr_leave(struct mfii_softc *sc)
+{
+	mfii_gate_leave(&sc->sc_intr_gate);
+}
+
+int
+mfii_intr_stop(struct mfii_softc *sc)
+{
+	u_int n, q;
+
+	KERNEL_ASSERT_LOCKED();
+
+	mfii_gate_close(&sc->sc_intr_gate);
+	WRITE_ONCE(*(u_int *)&sc->sc_intr_enabled, 0);
+	mfii_write(sc, MFI_OMSK, 0xffffffff);
+	for (n = 0; (READ_ONCE(*(const u_int *)&sc->sc_intr_gate) & MFII_GATE_REFS) != 0 &&
+	    n < MFII_MP_WAIT_MS; n += 10)
+		tsleep_nsec(&sc->sc_intr_gate,
+		    PRIBIO, "mfiiirq", MSEC_TO_NSEC(10));
+	n = READ_ONCE(*(const u_int *)&sc->sc_intr_gate) & MFII_GATE_REFS;
+
+	/* A rejected caller cannot enter a callback or take the kernel lock. */
+	if (n == 0) {
+		membar_consumer();
+		for (q = 0; q < sc->sc_nreply; q++)
+			if (sc->sc_replyq[q].rq_cookie != NULL)
+				intr_barrier(sc->sc_replyq[q].rq_cookie);
+	}
+	return (n != 0 ? EBUSY : 0);
+}
+
+void
+mfii_scsi_release(struct mfii_softc *sc, struct mfii_ccb *ccb, u_int refs)
+{
+	struct scsi_xfer *xs = ccb->ccb_cookie;
+
+	if (atomic_sub_int_nv(&ccb->ccb_refcnt, refs) != 0)
+		return;
+
+	/* No CCB/xs access after the callback: sd may immediately refill it. */
+	scsi_done(xs);
+	KASSERT(READ_ONCE(*(const u_int *)&sc->sc_io_active) != 0);
+	atomic_dec_int(&sc->sc_io_active); /* last access to the transfer */
+}
+
+void
+mfii_scsi_start(struct mfii_softc *sc, struct mfii_ccb *ccb)
+{
+	struct scsi_xfer *xs = ccb->ccb_cookie;
+	u_int old;
+
+#ifdef __HAVE_MPSTORAGE_CPU_TOPOLOGY
+	if (sc->sc_nreply > 1) {
+		u_int cpu = curcpu()->ci_cpuid;
+
+		KASSERT(cpu < nitems(sc->sc_cpumap));
+		ccb->ccb_req.msix_index = sc->sc_cpumap[cpu];
+	}
+#endif
+	/*
+	 * The submit reference survives both an early timeout and inline IRQ.
+	 */
+	ccb->ccb_refcnt = 3;
+	WRITE_ONCE(*(u_int *)&ccb->ccb_issue, MFII_CCB_PREPARING);
+	WRITE_ONCE(*(u_int *)&ccb->ccb_chip_done, 0);
+	timeout_add_msec(&xs->stimeout, xs->timeout);
+	mfii_start(sc, ccb);
+
+	/* Either this CAS or the timeout queues the abort. */
+	old = atomic_cas_uint(&ccb->ccb_issue, MFII_CCB_PREPARING,
+	    MFII_CCB_POSTED);
+	KASSERT(old == MFII_CCB_PREPARING || old == MFII_CCB_TIMEDOUT);
+	if (old == MFII_CCB_TIMEDOUT)
+		mfii_abort_enqueue(sc, ccb);
+	mfii_scsi_release(sc, ccb, 1);
+}
+
+/* The successful CAS gives the timeout queue exactly one reference. */
+void
+mfii_abort_enqueue(struct mfii_softc *sc, struct mfii_ccb *ccb)
+{
+	mtx_enter(&sc->sc_abort_mtx);
+	SIMPLEQ_INSERT_TAIL(&sc->sc_abort_list, ccb, ccb_abort_link);
+	mtx_leave(&sc->sc_abort_mtx);
+
+	mfii_abort_schedule(sc);
+}
+
+/* A separate CCB serializes aborts even if all data commands time out. */
+void
+mfii_abort_next(struct mfii_softc *sc)
+{
+	struct mfii_ccb *ccb, *accb = sc->sc_abort_ccb;
+	int done;
+
+	for (;;) {
+		if (READ_ONCE(*(const u_int *)&sc->sc_terminal_join))
+			return;
+		mtx_enter(&sc->sc_abort_mtx);
+		if (sc->sc_abort_busy ||
+		    (ccb = SIMPLEQ_FIRST(&sc->sc_abort_list)) == NULL) {
+			mtx_leave(&sc->sc_abort_mtx);
+			return;
+		}
+		SIMPLEQ_REMOVE_HEAD(&sc->sc_abort_list, ccb_abort_link);
+		done = READ_ONCE(*(const u_int *)&ccb->ccb_chip_done);
+		if (!done)
+			sc->sc_abort_busy = 1;
+		mtx_leave(&sc->sc_abort_mtx);
+		if (!done)
+			break;
+		/*
+		 * DMA has already completed. No task management needed.
+		 */
+		mfii_scsi_release(sc, ccb, 1);
+	}
+	mfii_scrub_ccb(accb);
+	mfii_abort(sc, accb, ccb->ccb_abort_handle, ccb->ccb_smid,
+	    MPII_SCSI_TASK_ABORT_TASK, ccb->ccb_abort_flags);
+	accb->ccb_cookie = ccb;
+	accb->ccb_done = mfii_scsi_cmd_abort_done;
+
+	/*
+	 * An immediate completion may reuse accb. Nothing touches it
+	 * afterwards.
+	 */
+	mfii_start(sc, accb);
+}
+
+struct scsi_xfer *
+mfii_io_xs(void *cookie, void *io)
+{
+	struct mfii_softc *sc = cookie;
+	struct mfii_ccb *ccb = io;
+
+	KASSERT(ccb->ccb_smid != 0 && ccb->ccb_smid <= sc->sc_max_cmds);
+	return (&sc->sc_xfers[ccb->ccb_smid - 1]);
+}
+
+int
+mfii_mp_alloc(struct mfii_softc *sc)
+{
+	sc->sc_xfers = mallocarray(sc->sc_max_cmds, sizeof(*sc->sc_xfers),
+	    M_DEVBUF, M_NOWAIT | M_ZERO);
+	if (sc->sc_xfers == NULL)
+		return (ENOMEM);
+
+	sc->sc_hw_pending = mallocarray(sc->sc_max_cmds,
+	    sizeof(*sc->sc_hw_pending), M_DEVBUF, M_NOWAIT | M_ZERO);
+	if (sc->sc_hw_pending == NULL)
+		return (ENOMEM);
+
+	sc->sc_emerg_mem = mfii_dmamem_alloc(sc, MAXPHYS);
+	sc->sc_aen_mem = mfii_dmamem_alloc(sc, sizeof(struct mfi_evt_detail));
+	sc->sc_init_mem = mfii_dmamem_alloc(sc,
+	    sizeof(struct mpii_msg_iocinit_request));
+	if (sc->sc_emerg_mem == NULL || sc->sc_aen_mem == NULL ||
+	    sc->sc_init_mem == NULL)
+		return (ENOMEM);
+
+	sc->sc_abort_ccb = mfii_get_ccb(sc);
+	sc->sc_control_ccb = mfii_get_ccb(sc);
+	sc->sc_emerg_ccb = mfii_get_ccb(sc);
+	sc->sc_aen_ccb = mfii_get_ccb(sc);
+	KASSERT(sc->sc_aen_ccb != NULL);
+	return (0);
+}
+
+void
+mfii_mp_free(struct mfii_softc *sc)
+{
+	u_int i;
+
+	KASSERT(!sc->sc_firmware_active && !sc->sc_emergency);
+
+	if (sc->sc_drainhook.bdh_registered)
+		bufq_drainhook_unregister(&sc->sc_drainhook);
+	if (sc->sc_emerg_mem != NULL)
+		mfii_dmamem_free(sc, sc->sc_emerg_mem);
+	if (sc->sc_aen_mem != NULL)
+		mfii_dmamem_free(sc, sc->sc_aen_mem);
+	if (sc->sc_init_mem != NULL)
+		mfii_dmamem_free(sc, sc->sc_init_mem);
+	if (sc->sc_ccb != NULL) {
+		for (i = 0; i < sc->sc_max_cmds; i++)
+			bus_dmamap_destroy(sc->sc_dmat, sc->sc_ccb[i].ccb_dmamap);
+		free(sc->sc_ccb, M_DEVBUF,
+		    sc->sc_max_cmds * sizeof(*sc->sc_ccb));
+		sc->sc_ccb = NULL;
+	}
+	if (sc->sc_hw_pending != NULL)
+		free(sc->sc_hw_pending, M_DEVBUF,
+		    sc->sc_max_cmds * sizeof(*sc->sc_hw_pending));
+	if (sc->sc_xfers != NULL)
+		free(sc->sc_xfers, M_DEVBUF,
+		    sc->sc_max_cmds * sizeof(*sc->sc_xfers));
+}
+
+/*
+ * The count includes the running task, which task_del() cannot wait for.
+ */
+void
+mfii_abort_schedule(struct mfii_softc *sc)
+{
+	if (!mfii_gate_enter(&sc->sc_work_gate))
+		return;
+
+	mtx_enter(&sc->sc_abort_mtx);
+	if (!READ_ONCE(*(const u_int *)&sc->sc_terminal_join) &&
+	    task_add(systqmp, &sc->sc_abort_task))
+		atomic_inc_int(&sc->sc_abort_tasks);
+	mtx_leave(&sc->sc_abort_mtx);
+	mfii_gate_leave(&sc->sc_work_gate);
+}
+
+/*
+ * A firmware handle can be reused. Only a logical-unit identifier distinguishes
+ * the old disk from its replacement.
+ */
+int
+mfii_pd_identity_valid(const struct mfi_pd_details *pd)
+{
+	u_int8_t page[128], *id;
+	u_int off, len, size, type, i, oui;
+	int nonzero, nonff, nonblank;
+
+	memcpy(page, pd->mpd_inq_page83, 64);
+	memcpy(page + 64, pd->mpd_inq_page83_ext, 64);
+	len = _2btol(page + 2);
+	if (page[1] != 0x83 || len < 4 || len > sizeof(page) - 4)
+		return (0);
+	for (off = 4; off + 4 <= len + 4; off += 4 + size) {
+		size = page[off + 3];
+		if (size == 0 || off + 4 + size > len + 4)
+			return (0);
+		type = page[off + 1] & 0xf;
+		id = page + off + 4;
+		/*
+		 * Only complete binary LU EUI or IEEE registered NAA
+		 * identifiers.
+		 */
+		if ((page[off] & 0xf) != 1 || (page[off + 1] & 0x30) != 0)
+			continue;
+		if (type == 2 && (size == 8 || size == 12 || size == 16)) {
+			oui = (id[0] << 16) | (id[1] << 8) | id[2];
+			i = 0;
+		} else if (type == 3 && ((size == 8 && (id[0] >> 4) == 5) ||
+		    (size == 16 && (id[0] >> 4) == 6))) {
+			oui = ((id[0] & 0xf) << 20) | (id[1] << 12) |
+			    (id[2] << 4) | (id[3] >> 4);
+			/*
+			 * the NAA tag alone must not make an empty value valid
+			 */
+			i = 1;
+		} else
+			continue;
+		if (oui == 0 || oui == 0xffffff)
+			continue;
+		nonzero = nonff = nonblank = 0;
+		for (; i < size; i++) {
+			nonzero |= id[i] != 0;
+			nonff |= id[i] != 0xff;
+			nonblank |= id[i] != ' ';
+		}
+		if (nonzero && nonff && nonblank)
+			return (1);
+	}
+	return (0);
+}
+
+int
+mfii_pd_same(const struct mfi_pd_details *a, const struct mfi_pd_details *b)
+{
+	return (mfii_pd_identity_valid(a) && mfii_pd_identity_valid(b) &&
+	    b->mpd_fw_state == htole16(MFI_PD_SYSTEM) &&
+	    memcmp(&a->mpd_pd, &b->mpd_pd, sizeof(a->mpd_pd)) == 0 &&
+	    memcmp(a->mpd_inq_data, b->mpd_inq_data, sizeof(a->mpd_inq_data)) == 0 &&
+	    memcmp(a->mpd_inq_page83, b->mpd_inq_page83, sizeof(a->mpd_inq_page83)) == 0 &&
+	    memcmp(a->mpd_inq_page83_ext, b->mpd_inq_page83_ext,
+	    sizeof(a->mpd_inq_page83_ext)) == 0 &&
+	    a->mpd_scsi_type == b->mpd_scsi_type &&
+	    a->mpd_size == b->mpd_size && a->mpd_no_coerce_size == b->mpd_no_coerce_size &&
+	    a->mpd_coerce_size == b->mpd_coerce_size &&
+	    memcmp(a->mpd_path.mpp_sas_addr, b->mpd_path.mpp_sas_addr,
+	    sizeof(a->mpd_path.mpp_sas_addr)) == 0);
+}
+
+void
+mfii_pd_scsi_free(struct scsi_link *link)
+{
+	struct mfii_softc *sc = link->bus->sb_adapter_softc;
+
+	if (sc->sc_mpsafe && sc->sc_pd != NULL && link->lun == 0 &&
+	    link->target < MFI_MAX_PD)
+		sc->sc_pd->pd_valid[link->target] = 0;
+}
+
+#endif
+
+#ifdef MPSTORAGE
+static int
+mfii_lifecycle_enter(struct mfii_softc *sc, int terminal)
+{
+	KERNEL_ASSERT_LOCKED();
+
+	if (!mfii_gate_enter(&sc->sc_lifecycle_gate))
+		return (0);
+
+	sc->sc_lifecycle_users++;
+	while (sc->sc_lifecycle_active && !cold &&
+	    (!sc->sc_detaching || terminal))
+		tsleep_nsec(&sc->sc_lifecycle_active, PRIBIO, "mfiiact", INFSLP);
+	if (sc->sc_lifecycle_active || (sc->sc_detaching && !terminal)) {
+		if (--sc->sc_lifecycle_users == 0)
+			wakeup(&sc->sc_lifecycle_users);
+		mfii_gate_leave(&sc->sc_lifecycle_gate);
+		return (0);
+	}
+
+	sc->sc_lifecycle_active = 1;
+	return (1);
+}
+
+int
+mfii_stop_failed(struct mfii_softc *sc, int error)
+{
+	/*
+	 * A partially stopped event/management service must not leave data
+	 * live.
+	 */
+	mfii_gate_close(&sc->sc_submit_gate);
+	mfii_gate_close(&sc->sc_control_gate);
+	mtx_enter(&sc->sc_gate_mtx);
+	sc->sc_dead = 1;
+	sc->sc_submit_enabled = sc->sc_control_enabled = 0;
+	mtx_leave(&sc->sc_gate_mtx);
+
+	/* Queued requests fail through the normal completion path. */
+	if (sc->sc_pool_paused) {
+		sc->sc_pool_paused = 0;
+		scsi_iopool_resume(&sc->sc_iopool);
+	}
+	return (error);
+}
+
+static void
+mfii_lifecycle_leave(struct mfii_softc *sc)
+{
+	KASSERT(sc->sc_lifecycle_active && sc->sc_lifecycle_users != 0);
+
+	sc->sc_lifecycle_active = 0;
+	wakeup(&sc->sc_lifecycle_active);
+	if (--sc->sc_lifecycle_users == 0)
+		wakeup(&sc->sc_lifecycle_users);
+	mfii_gate_leave(&sc->sc_lifecycle_gate);
+}
+
+static void
+mfii_control_done(struct mfii_softc *sc, struct mfii_ccb *ccb)
+{
+	/* Persistent storage: a timed-out poll never leaves a stack cookie. */
+	membar_producer();
+	WRITE_ONCE(sc->sc_control_done, 1);
+	wakeup(&sc->sc_control_done);
+}
+
+int
+mfii_control_exec(struct mfii_softc *sc, struct mfii_ccb *ccb)
+{
+	u_int n;
+
+	KASSERT(ccb == sc->sc_control_ccb);
+
+	if (sc->sc_control_busy)
+		return (EBUSY);
+	sc->sc_control_busy = 1;
+	WRITE_ONCE(sc->sc_control_done, 0);
+	ccb->ccb_cookie = NULL;
+	ccb->ccb_done = mfii_control_done;
+	mfii_start(sc, ccb);
+	for (n = 0; n < MFII_MP_WAIT_MS; n++) {
+		mfii_postq(sc);
+		if (READ_ONCE(sc->sc_control_done)) {
+			membar_consumer();
+			sc->sc_control_busy = 0;
+			return (0);
+		}
+		if (cold)
+			delay(1000);
+		else
+			tsleep_nsec(&sc->sc_control_done, PRIBIO, "mfiictl",
+			    MSEC_TO_NSEC(1));
+	}
+
+	/*
+	 * A late firmware reply can still use the command, its DMA map and its
+	 * buffers.
+	 */
+	sc->sc_dead = 1;
+	return (ETIMEDOUT);
+}
+
+static void
+mfii_mfi_request(struct mfii_ccb *ccb)
+{
+	struct mpii_msg_scsi_io *io = ccb->ccb_request;
+	struct mfii_raid_context *ctx = (struct mfii_raid_context *)(io + 1);
+	struct mfii_sge *sge = (struct mfii_sge *)(ctx + 1);
+
+	io->function = MFII_FUNCTION_PASSTHRU_IO;
+	io->sgl_offset0 = ((uint8_t *)sge - (uint8_t *)io) / 4;
+	io->chain_offset = ((uint8_t *)sge - (uint8_t *)io) / 16;
+	htolem64(&sge->sg_addr, ccb->ccb_mfi_dva);
+	htolem32(&sge->sg_len, MFI_FRAME_SIZE);
+	sge->sg_flags = MFII_SGE_CHAIN_ELEMENT | MFII_SGE_ADDR_IOCPLBNTA;
+	ccb->ccb_req.flags = MFII_REQ_TYPE_SCSI;
+	ccb->ccb_req.smid = htole16(ccb->ccb_smid);
+}
+
+int
+mfii_control_cmd(struct mfii_softc *sc, uint32_t opcode,
+    const union mfi_mbox *mbox)
+{
+	struct mfii_ccb *ccb = sc->sc_emergency ?
+	    sc->sc_emerg_ccb : sc->sc_control_ccb;
+	struct mfi_dcmd_frame *dcmd = ccb->ccb_mfi;
+	int rv;
+
+	if ((sc->sc_emergency && (sc->sc_emerg_busy || sc->sc_emerg_failed)) ||
+	    (!sc->sc_emergency && sc->sc_control_busy))
+		return (EBUSY);
+	mfii_scrub_ccb(ccb);
+	dcmd->mdf_header.mfh_cmd = MFI_CMD_DCMD;
+	dcmd->mdf_header.mfh_context = htole32(ccb->ccb_smid);
+	dcmd->mdf_header.mfh_cmd_status = MFI_STAT_INVALID_STATUS;
+	dcmd->mdf_opcode = htole32(opcode);
+	if (mbox != NULL)
+		dcmd->mdf_mbox = *mbox;
+	mfii_mfi_request(ccb);
+	rv = sc->sc_emergency ? mfii_emergency_poll(sc, ccb) :
+	    mfii_control_exec(sc, ccb);
+	if (rv == 0 && dcmd->mdf_header.mfh_cmd_status != MFI_STAT_OK)
+		rv = EIO;
+	return (rv);
+}
+
+/* New tasks are excluded before the drain of queued and running tasks. */
+int
+mfii_aen_stop(struct mfii_softc *sc)
+{
+	struct mfii_ccb *ccb = sc->sc_control_ccb;
+	struct mfi_abort_frame *abort = ccb->ccb_mfi;
+	u_int n, outstanding;
+	int rv;
+
+	KERNEL_ASSERT_LOCKED();
+
+	mtx_enter(&sc->sc_gate_mtx);
+	sc->sc_aen_enabled = 0;
+	if (task_del(systq, &sc->sc_aen_task)) {
+		KASSERT(sc->sc_aen_tasks != 0);
+		atomic_dec_int(&sc->sc_aen_tasks);
+	}
+
+	/* A task can be running even when its newer queued copy was removed. */
+	for (n = 0; sc->sc_aen_tasks != 0 && n < MFII_MP_WAIT_MS; n += 10)
+		msleep_nsec(&sc->sc_aen_tasks, &sc->sc_gate_mtx,
+		    PRIBIO, "mfiiaen", MSEC_TO_NSEC(10));
+	if (sc->sc_aen_tasks != 0) {
+		mtx_leave(&sc->sc_gate_mtx);
+		return (EBUSY);
+	}
+	outstanding = sc->sc_aen_outstanding;
+	mtx_leave(&sc->sc_gate_mtx);
+	if (!outstanding)
+		return (0);
+	if (sc->sc_control_busy)
+		return (EBUSY);
+
+	/*
+	 * MFI ABORT names the original MFI frame, not the MPI task-management
+	 * ID.
+	 */
+	mfii_scrub_ccb(ccb);
+	abort->maf_header.mfh_cmd = MFI_CMD_ABORT;
+	abort->maf_header.mfh_context = htole32(ccb->ccb_smid);
+	abort->maf_header.mfh_cmd_status = MFI_STAT_INVALID_STATUS;
+	abort->maf_abort_context = htole32(sc->sc_aen_ccb->ccb_smid);
+	abort->maf_abort_mfi_addr = htole64(sc->sc_aen_ccb->ccb_sense_dva);
+	mfii_mfi_request(ccb);
+	rv = mfii_control_exec(sc, ccb);
+	if (rv != 0)
+		return (rv);
+
+	/*
+	 * The original AEN stays allocated until its own completion, even after
+	 * the Abort reply.
+	 */
+	mtx_enter(&sc->sc_gate_mtx);
+	for (n = 0; sc->sc_aen_outstanding && n < MFII_MP_WAIT_MS; n += 10)
+		msleep_nsec(&sc->sc_aen_outstanding, &sc->sc_gate_mtx,
+		    PRIBIO, "mfiiaenio", MSEC_TO_NSEC(10));
+	outstanding = sc->sc_aen_outstanding;
+	mtx_leave(&sc->sc_gate_mtx);
+	return (outstanding ? EBUSY : 0);
+}
+
+/*
+ * The caller serializes control operations. Interrupts and aborts remain
+ * enabled during the drain.
+ */
+int
+mfii_mp_stop(struct mfii_softc *sc, int terminal)
+{
+	u_int n, busy;
+	int rv;
+
+	KERNEL_ASSERT_LOCKED();
+
+	if (terminal && !sc->sc_detaching) {
+		sc->sc_detaching = 1;
+		wakeup(&sc->sc_lifecycle_active);
+#if NBIO > 0
+		if (sc->sc_ioctl != NULL) {
+			bio_unregister(&sc->sc_dev);
+			sc->sc_ioctl = NULL;
+		}
+#endif
+#ifndef SMALL_KERNEL
+		if (sc->sc_sensor_task != NULL) {
+			sensor_task_unregister(sc->sc_sensor_task);
+			sc->sc_sensor_task = NULL;
+		}
+#endif
+	}
+	if (sc->sc_frozen) {
+		if (terminal && !sc->sc_deactivated) {
+			rv = config_activate_children(&sc->sc_dev, DVACT_DEACTIVATE);
+			if (rv != 0)
+				return (rv);
+			sc->sc_deactivated = 1;
+		}
+		return (0);
+	}
+	if (cold || sc->sc_emergency || sc->sc_control_busy)
+		return (mfii_stop_failed(sc, EBUSY));
+	mfii_gate_close(&sc->sc_control_gate);
+	mtx_enter(&sc->sc_gate_mtx);
+	sc->sc_control_enabled = 0;
+	mtx_leave(&sc->sc_gate_mtx);
+	if ((rv = mfii_aen_stop(sc)) != 0)
+		return (mfii_stop_failed(sc, rv));
+	for (n = 0; (READ_ONCE(*(const u_int *)&sc->sc_control_gate) & MFII_GATE_REFS) != 0 &&
+	    n < MFII_MP_WAIT_MS; n += 10)
+		tsleep_nsec(&sc->sc_control_gate, PRIBIO, "mfiimgmt", MSEC_TO_NSEC(10));
+	busy = READ_ONCE(*(const u_int *)&sc->sc_control_gate) & MFII_GATE_REFS;
+	if (busy)
+		return (mfii_stop_failed(sc, EBUSY));
+	membar_consumer();
+	mfii_gate_close(&sc->sc_submit_gate);
+	mtx_enter(&sc->sc_gate_mtx);
+	sc->sc_submit_enabled = 0;
+	mtx_leave(&sc->sc_gate_mtx);
+	if (!sc->sc_pool_paused) {
+		sc->sc_pool_paused = 1;
+		scsi_iopool_pause(&sc->sc_iopool);
+	}
+	for (n = 0; ((READ_ONCE(*(const u_int *)&sc->sc_submit_gate) & MFII_GATE_REFS) ||
+	    READ_ONCE(*(const u_int *)&sc->sc_io_active) || READ_ONCE(*(const u_int *)&sc->sc_hw_active)) &&
+	    n < MFII_MP_WAIT_MS; n += 10)
+		tsleep_nsec(&sc->sc_io_active, PRIBIO, "mfiidrain", MSEC_TO_NSEC(10));
+	busy = (READ_ONCE(*(const u_int *)&sc->sc_submit_gate) & MFII_GATE_REFS) ||
+	    READ_ONCE(*(const u_int *)&sc->sc_io_active) || READ_ONCE(*(const u_int *)&sc->sc_hw_active);
+	if (busy)
+		/* no speculative DMA release */
+		return (mfii_stop_failed(sc, EBUSY));
+	membar_consumer(); /* all references must be returned before teardown */
+	if (terminal && !sc->sc_deactivated) {
+		/*
+		 * sd closes the queue and completes pending buffers before
+		 * waiting for references.
+		 */
+		if ((rv = config_activate_children(&sc->sc_dev,
+		    DVACT_DEACTIVATE)) != 0)
+			return (mfii_stop_failed(sc, rv));
+		sc->sc_deactivated = 1;
+	}
+
+	/*
+	 * All original timeout references and chip callbacks have now returned.
+	 */
+	mtx_enter(&sc->sc_abort_mtx);
+	if (task_del(systqmp, &sc->sc_abort_task)) {
+		KASSERT(sc->sc_abort_tasks != 0);
+		atomic_dec_int(&sc->sc_abort_tasks);
+	}
+	for (n = 0; sc->sc_abort_tasks != 0 && n < MFII_MP_WAIT_MS; n += 10)
+		msleep_nsec(&sc->sc_abort_tasks, &sc->sc_abort_mtx,
+		    PRIBIO, "mfiitask", MSEC_TO_NSEC(10));
+	if (sc->sc_abort_tasks != 0) {
+		mtx_leave(&sc->sc_abort_mtx);
+		return (mfii_stop_failed(sc, EBUSY));
+	}
+	KASSERT(!sc->sc_abort_busy && SIMPLEQ_EMPTY(&sc->sc_abort_list));
+	mtx_leave(&sc->sc_abort_mtx);
+	for (n = 0; n < sc->sc_max_cmds; n++)
+		if (sc->sc_xfers[n].stimeout.to_func != NULL)
+			timeout_del_barrier(&sc->sc_xfers[n].stimeout);
+	if ((rv = mfii_intr_stop(sc)) != 0)
+		return (mfii_stop_failed(sc, rv));
+	sc->sc_frozen = 1;
+	return (0);
+}
+
+void
+mfii_bufq_drain(void *arg)
+{
+	struct mfii_softc *sc = arg;
+	int rv;
+
+	if (!mfii_lifecycle_enter(sc, 0))
+		return;
+
+	/* This hook runs after bufq drainage, before CPUs stop for SUSPEND. */
+	rv = mfii_mp_stop(sc, 0);
+	if (rv != 0)
+		panic("%s: cannot join firmware owners for suspend (%d)",
+		    DEVNAME(sc), rv);
+	mfii_lifecycle_leave(sc);
+}
+
+/* Resume checks the target handles before reopening the dispatch pool. */
+static int
+mfii_resume_validate(struct mfii_softc *sc)
+{
+	struct mfii_ld_map *lm;
+	struct mfii_pd_dev_handles *old, *handles;
+	struct mfi_conf *cfg;
+	struct mfi_pd_details pd;
+	union mfi_mbox mbox;
+	size_t size = sc->sc_cfg->mfc_size;
+	int rv;
+	u_int i;
+
+	cfg = malloc(size, M_DEVBUF, M_WAITOK | M_ZERO);
+	mfii_scrub_ccb(sc->sc_control_ccb);
+	rv = mfii_do_mgmt(sc, sc->sc_control_ccb, MR_DCMD_CONF_GET, NULL,
+	    cfg, size, SCSI_DATA_IN | SCSI_NOSLEEP);
+
+	/*
+	 * A change in a volume's geometry or identifier requires a new probe
+	 * before further I/O.
+	 */
+	if (rv == 0 && memcmp(sc->sc_cfg, cfg, size) != 0)
+		rv = ESTALE;
+	free(cfg, M_DEVBUF, size);
+	if (rv != 0 || sc->sc_pd == NULL)
+		return (rv);
+
+	lm = malloc(sizeof(*lm), M_DEVBUF, M_WAITOK | M_ZERO);
+	mfii_scrub_ccb(sc->sc_control_ccb);
+	rv = mfii_do_mgmt(sc, sc->sc_control_ccb, MR_DCMD_LD_MAP_GET_INFO,
+	    NULL, lm, sizeof(*lm), SCSI_DATA_IN | SCSI_NOSLEEP);
+	if (rv != 0)
+		goto out;
+
+	old = SMR_PTR_GET_LOCKED(&sc->sc_pd->pd_dev_handles);
+	for (i = 0; i < MFI_MAX_PD; i++) {
+		if (old->pd_handles[i] != lm->mlm_dev_handle[i].mdh_cur_handle) {
+			rv = ESTALE;
+			goto out;
+		}
+	}
+	for (i = 0; i < MFI_MAX_PD; i++) {
+		if (!sc->sc_pd->pd_valid[i])
+			continue;
+		memset(&mbox, 0, sizeof(mbox));
+		memset(&pd, 0, sizeof(pd));
+		mbox.s[0] = htole16(i);
+		mfii_scrub_ccb(sc->sc_control_ccb);
+		rv = mfii_do_mgmt(sc, sc->sc_control_ccb, MR_DCMD_PD_GET_INFO,
+		    &mbox, &pd, sizeof(pd), SCSI_DATA_IN | SCSI_NOSLEEP);
+		if (rv != 0)
+			goto out;
+		if (!mfii_pd_same(&sc->sc_pd->pd_identity[i], &pd)) {
+			rv = ESTALE;
+			goto out;
+		}
+	}
+
+	handles = malloc(sizeof(*handles), M_DEVBUF, M_WAITOK | M_ZERO);
+	smr_init(&handles->pd_smr);
+	memcpy(handles->pd_handles, old->pd_handles, sizeof(handles->pd_handles));
+	handles->pd_timeout = lm->mlm_pd_timeout;
+	SMR_PTR_SET_LOCKED(&sc->sc_pd->pd_dev_handles, handles);
+	smr_call(&old->pd_smr, mfii_dev_handles_smr, old);
+
+out:
+	free(lm, M_DEVBUF, sizeof(*lm));
+	return (rv);
+}
+
+void
+mfii_bufq_thaw(void *arg)
+{
+	struct mfii_softc *sc = arg;
+	int rv = 0;
+
+	if (!mfii_lifecycle_enter(sc, 0))
+		return;
+
+	if (!sc->sc_dead && sc->sc_suspended)
+		/* resume failed (never reopen a stale firmware instance) */
+		rv = EBUSY;
+	if (!sc->sc_dead && rv == 0)
+		rv = mfii_resume_validate(sc);
+	if (READ_ONCE(*(const u_int *)&sc->sc_terminal_join))
+		rv = EBUSY;
+	if (rv != 0) {
+		sc->sc_dead = 1;
+		printf("%s: resume requires reprobe (%d)\n", DEVNAME(sc), rv);
+	}
+
+	mtx_enter(&sc->sc_gate_mtx);
+	sc->sc_frozen = 0;
+	sc->sc_submit_enabled = sc->sc_control_enabled = !sc->sc_dead;
+	sc->sc_intr_enabled = !sc->sc_dead;
+	sc->sc_aen_enabled = !sc->sc_dead;
+	if (!sc->sc_dead) {
+		KASSERT(!(READ_ONCE(*(const u_int *)&sc->sc_submit_gate) & MFII_GATE_REFS));
+		KASSERT(!(READ_ONCE(*(const u_int *)&sc->sc_control_gate) & MFII_GATE_REFS));
+		KASSERT(!(READ_ONCE(*(const u_int *)&sc->sc_intr_gate) & MFII_GATE_REFS));
+		/*
+		 * Submitters and interrupt handlers read the atomic flags
+		 * without taking sc_gate_mtx. They must see the updated state
+		 * before entering.
+		 */
+		membar_producer();
+		WRITE_ONCE(*(u_int *)&sc->sc_submit_gate, 0);
+		WRITE_ONCE(*(u_int *)&sc->sc_control_gate, 0);
+		WRITE_ONCE(*(u_int *)&sc->sc_intr_gate, 0);
+	}
+	mtx_leave(&sc->sc_gate_mtx);
+	if (!sc->sc_dead) {
+		mfii_write(sc, MFI_OSTS, 0xffffffff);
+		mfii_write(sc, MFI_OMSK, ~MFII_OSTS_INTR_VALID);
+		mfii_aen_start(sc, sc->sc_aen_ccb, sc->sc_aen_mem, sc->sc_aen_seq);
+	}
+
+	if (sc->sc_pool_paused) {
+		sc->sc_pool_paused = 0;
+		scsi_iopool_resume(&sc->sc_iopool);
+	}
+
+	if (!sc->sc_dead && sc->sc_resume_children) {
+		sc->sc_resume_children = 0;
+		(void)config_activate_children(&sc->sc_dev, DVACT_RESUME);
+	}
+	mfii_lifecycle_leave(sc);
+}
+
+int
+mfii_mp_resume(struct mfii_softc *sc)
+{
+	u_int q, maxq;
+
+	if (!sc->sc_suspended)
+		return (0);
+	if (!sc->sc_frozen || sc->sc_dead || sc->sc_control_busy)
+		return (EBUSY);
+	if (mfii_transition_firmware(sc) != 0)
+		return (EIO);
+	memset(MFII_DMA_KVA(sc->sc_reply_postq), 0xff,
+	    MFII_DMA_LEN(sc->sc_reply_postq));
+	if (sc->sc_reply_msix) {
+		maxq = ((mfii_read(sc, MFII_OSP1) & MFII_REPLY_MAX_MASK) >>
+		    MFII_REPLY_MAX_SHIFT) + 1;
+		if (!(mfii_fw_state(sc) & MFII_FW_MSIX) || maxq < sc->sc_nreply ||
+		    sc->sc_reply_combined != (maxq > (sc->sc_iop == &mfii_iop_25 ? 8 : 16)))
+			return (ESTALE);
+	}
+	for (q = 0; q < sc->sc_nreply; q++) {
+		sc->sc_replyq[q].rq_index = 0;
+		sc->sc_replyq[q].rq_claim = sc->sc_replyq[q].rq_smid = 0;
+	}
+	if (mfii_initialise_firmware(sc) != 0) {
+		sc->sc_dead = 1;
+		return (EIO);
+	}
+	sc->sc_suspended = 0;
+	sc->sc_resume_children = 1;
+
+	/*
+	 * I/O resumes only after a process-context check of the current device
+	 * configuration.
+	 */
+	return (0);
+}
+
+int
+mfii_mp_activate(struct mfii_softc *sc, int act)
+{
+	union mfi_mbox mbox = { .b[0] = MR_FLUSH_CTRL_CACHE | MR_FLUSH_DISK_CACHE };
+	int rv = 0;
+
+	if (act == DVACT_POWERDOWN &&
+	    (panicstr != NULL || db_active || (cold && !sc->sc_frozen))) {
+		mfii_emergency_powerdown(sc);
+		return (sc->sc_emerg_failed ? EIO : 0);
+	}
+	if (!mfii_lifecycle_enter(sc, act == DVACT_DEACTIVATE))
+		return (EBUSY);
+	switch (act) {
+	case DVACT_QUIESCE:
+		/*
+		 * VFS still has work: close/reap AEN only, not the disk refill.
+		 */
+		rv = mfii_aen_stop(sc);
+		if (rv == 0)
+			rv = config_activate_children(&sc->sc_dev, act);
+		break;
+	case DVACT_DEACTIVATE:
+		rv = mfii_mp_stop(sc, 1);
+		if (rv != 0)
+			break;
+		/* FALLTHROUGH */
+	case DVACT_SUSPEND:
+	case DVACT_POWERDOWN:
+		if (!sc->sc_frozen) {
+			rv = EBUSY;
+			break;
+		}
+		if (!sc->sc_suspended && sc->sc_firmware_active) {
+			rv = mfii_control_cmd(sc, MR_DCMD_CTRL_CACHE_FLUSH, &mbox);
+			if (rv == 0)
+				rv = mfii_control_cmd(sc, MR_DCMD_CTRL_SHUTDOWN, NULL);
+			if (rv != 0)
+				break;
+			sc->sc_firmware_active = 0;
+			sc->sc_suspended = 1;
+		}
+		if (act != DVACT_DEACTIVATE)
+			rv = config_activate_children(&sc->sc_dev, act);
+		break;
+	case DVACT_RESUME:
+		rv = mfii_mp_resume(sc);
+		break;
+	default:
+		rv = config_activate_children(&sc->sc_dev, act);
+		break;
+	}
+	if (rv != 0)
+		(void)mfii_stop_failed(sc, rv);
+	mfii_lifecycle_leave(sc);
+	return (rv);
+}
+
+#endif
+
+#ifdef MPSTORAGE
+/*
+ * The dump path requires direct DMA and atomic command posting. Either the
+ * other CPUs must be confirmed stopped or running commands and callbacks must
+ * have drained. cold, panicstr and db_active do not establish either condition.
+ * Polling uses only reserved commands. Data CCBs, DMA maps and runtime
+ * callbacks remain intact.
+ */
+static int
+mfii_peers_stopped(void)
+{
+#if defined(__HAVE_MPSTORAGE_CPU_TOPOLOGY) && defined(MULTIPROCESSOR)
+	struct cpu_info *ci;
+	u_int i;
+
+	for (i = 0; i < MAXCPUS; i++) {
+		ci = MPSTORAGE_CPU_INFO(i);
+		if (ci == NULL || ci == curcpu())
+			continue;
+		/*
+		 * SHOULDSTOP requests a stop. Neither it nor the offline flag
+		 * confirms that DMA has stopped.
+		 */
+		if (ci->ci_ddb_paused != CI_DDB_STOPPED)
+			return (0);
+	}
+	membar_consumer();
+#elif defined(MULTIPROCESSOR)
+	/* This backend cannot confirm stopped DMA or a live peer. */
+	return (0);
+#endif
+	return (1);
+}
+
+static int
+mfii_peers_live(void)
+{
+#if defined(__HAVE_MPSTORAGE_CPU_TOPOLOGY) && defined(MULTIPROCESSOR)
+	struct cpu_info *ci;
+	u_int i;
+
+	for (i = 0; i < MAXCPUS; i++) {
+		ci = MPSTORAGE_CPU_INFO(i);
+		if (ci == NULL || ci == curcpu())
+			continue;
+		if (ci->ci_ddb_paused != CI_DDB_RUNNING)
+			return (0);
+	}
+	membar_consumer();
+#elif defined(MULTIPROCESSOR)
+	/* This backend cannot confirm stopped DMA or a live peer. */
+	return (0);
+#endif
+	return (1);
+}
+
+int
+mfii_terminal_prepare(struct mfii_softc *sc)
+{
+	u_int n, busy = 0;
+#ifdef MULTIPROCESSOR
+	int depth = 0;
+#endif
+
+	if (atomic_cas_uint(&sc->sc_terminal_join, 0, 1) != 0)
+		return (EBUSY);
+
+	/*
+	 * A reference prevents teardown during closure and the subsequent
+	 * snapshot. A successful takeover retains the reference.
+	 */
+	if (!mfii_gate_enter(&sc->sc_lifecycle_gate))
+		return (EBUSY);
+	mfii_gate_close(&sc->sc_submit_gate);
+	mfii_gate_close(&sc->sc_control_gate);
+	mfii_gate_close(&sc->sc_work_gate);
+	mfii_gate_close(&sc->sc_lifecycle_gate);
+	WRITE_ONCE(sc->sc_aen_enabled, 0);
+	if (READ_ONCE(sc->sc_detaching)) {
+		busy = 1;
+		goto closed;
+	}
+	if (panicstr != NULL || db_active || mfii_peers_stopped() ||
+	    !mfii_peers_live()) {
+		/*
+		 * DDB's stop IPIs are asynchronous. Every CPU must acknowledge
+		 * before takeover.
+		 */
+		for (n = 0; n < 1000 && !mfii_peers_stopped(); n++)
+			delay(1000);
+		busy = !mfii_peers_stopped();
+	} else {
+		/*
+		 * Other CPUs can still run during reboot. Completion remains
+		 * enabled until submitters, pollers and tasks have drained.
+		 * Panic and DDB use the stopped-CPU path.
+		 */
+#ifdef MULTIPROCESSOR
+		if (__mp_lock_held(&kernel_lock, curcpu()))
+			depth = __mp_release_all(&kernel_lock);
+#endif
+		for (n = 0; n < MFII_MP_WAIT_MS; n++) {
+			if (READ_ONCE(sc->sc_detaching)) {
+				busy = 1;
+				break;
+			}
+			if ((READ_ONCE(*(const u_int *)&sc->sc_lifecycle_gate) & MFII_GATE_REFS) == 1 &&
+			    !READ_ONCE(sc->sc_lifecycle_active))
+				mfii_postq(sc);
+			busy = (READ_ONCE(*(const u_int *)&sc->sc_submit_gate) & MFII_GATE_REFS) ||
+			    (READ_ONCE(*(const u_int *)&sc->sc_control_gate) & MFII_GATE_REFS) ||
+			    (READ_ONCE(*(const u_int *)&sc->sc_work_gate) & MFII_GATE_REFS) ||
+			    (READ_ONCE(*(const u_int *)&sc->sc_lifecycle_gate) & MFII_GATE_REFS) != 1 ||
+			    READ_ONCE(sc->sc_aen_tasks) ||
+			    READ_ONCE(sc->sc_abort_tasks) ||
+			    READ_ONCE(sc->sc_lifecycle_active);
+			if (!busy)
+				break;
+			delay(1000);
+		}
+		mfii_gate_close(&sc->sc_intr_gate);
+		mfii_write(sc, MFI_OMSK, 0xffffffff);
+		for (n = 0; n < MFII_MP_WAIT_MS &&
+		    (READ_ONCE(*(const u_int *)&sc->sc_intr_gate) & MFII_GATE_REFS); n++)
+			delay(1000);
+		busy |= READ_ONCE(*(const u_int *)&sc->sc_intr_gate) & MFII_GATE_REFS;
+#ifdef MULTIPROCESSOR
+		if (depth != 0)
+			__mp_acquire_count(&kernel_lock, depth);
+#endif
+	}
+closed:
+	mfii_gate_close(&sc->sc_intr_gate);
+	WRITE_ONCE(*(u_int *)&sc->sc_intr_enabled, 0);
+	WRITE_ONCE(*(u_int *)&sc->sc_submit_enabled, 0);
+	WRITE_ONCE(*(u_int *)&sc->sc_control_enabled, 0);
+	mfii_write(sc, MFI_OMSK, 0xffffffff);
+	if (busy || READ_ONCE(sc->sc_detaching)) {
+		WRITE_ONCE(sc->sc_dead, 1);
+		mfii_gate_leave(&sc->sc_lifecycle_gate);
+		return (EBUSY); /* keep existing command and DMA storage */
+	}
+
+	/* new calls are blocked and running callers have drained or stopped */
+	membar_consumer();
+	return (0);
+}
+
+int
+mfii_emergency_enter(struct mfii_softc *sc)
+{
+	u_int q;
+	int rv;
+
+	if (!sc->sc_mpsafe || sc->sc_emerg_ccb == NULL ||
+	    sc->sc_emerg_mem == NULL || !sc->sc_firmware_active ||
+	    sc->sc_suspended || sc->sc_emerg_failed)
+		return (ENXIO);
+	if (!cold && panicstr == NULL && !db_active)
+		return (EBUSY);
+	if (READ_ONCE(*(const u_int *)&sc->sc_emergency))
+		return (sc->sc_emerg_busy || !sc->sc_emerg_ready ? EBUSY : 0);
+	if ((rv = mfii_terminal_prepare(sc)) != 0)
+		return (rv);
+	if (!sc->sc_firmware_active || sc->sc_suspended || sc->sc_detaching)
+		return (ENXIO);
+	WRITE_ONCE(*(u_int *)&sc->sc_emergency, 1);
+	membar_sync();
+	mfii_write(sc, MFI_OMSK, 0xffffffff);
+	(void)mfii_read(sc, MFI_OSTS);
+	for (q = 0; q < sc->sc_nreply; q++)
+		if (mfii_reply_repair(sc, &sc->sc_replyq[q]) != 0) {
+			sc->sc_emerg_failed = 1;
+			return (EIO);
+		}
+	return (mfii_emergency_drain(sc));
+}
+
+/*
+ * The dump path uses a separate hardware map and leaves the runtime CCBs and
+ * lists alone.
+ */
+static int
+mfii_emergency_collect(struct mfii_softc *sc, u_int wanted)
+{
+	u_int q;
+	int done = 0;
+
+	for (q = 0; q < sc->sc_nreply; q++)
+		done |= mfii_emergency_collect_queue(sc, &sc->sc_replyq[q], wanted);
+	return (done);
+}
+
+int
+mfii_emergency_collect_queue(struct mfii_softc *sc, struct mfii_replyq *rq, u_int wanted)
+{
+	struct mpii_reply_descr *postq = (struct mpii_reply_descr *)
+	    ((char *)MFII_DMA_KVA(sc->sc_reply_postq) + rq->rq_offset);
+	struct mpii_reply_descr *rdp;
+	u_int smid;
+	int done = 0;
+
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_reply_postq),
+	    rq->rq_offset, rq->rq_length, BUS_DMASYNC_POSTREAD);
+	for (;;) {
+		rdp = &postq[rq->rq_index];
+		if ((rdp->reply_flags & MPII_REPLY_DESCR_TYPE_MASK) ==
+		    MPII_REPLY_DESCR_UNUSED || rdp->data == 0xffffffff)
+			break;
+		/* device validity precedes the descriptor payload */
+		membar_consumer();
+		smid = letoh16(rdp->smid);
+		if (smid == 0 || smid > sc->sc_max_cmds || rdp->vf_id != rq->rq_id) {
+			sc->sc_emerg_failed = 1;
+			break;
+		}
+		if (smid == wanted)
+			done = 1;
+		else
+			WRITE_ONCE(sc->sc_hw_pending[smid - 1], 0);
+		memset(rdp, 0xff, sizeof(*rdp));
+		rq->rq_index =
+		    (rq->rq_index + 1) % sc->sc_reply_postq_depth;
+	}
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_reply_postq),
+	    rq->rq_offset, rq->rq_length, BUS_DMASYNC_PREREAD);
+	mfii_reply_index(sc, rq);
+	return (done);
+}
+
+int
+mfii_emergency_poll(struct mfii_softc *sc, struct mfii_ccb *ccb)
+{
+	u_int elapsed, done = 0;
+
+	KASSERT(sc->sc_emergency && ccb == sc->sc_emerg_ccb);
+
+	if (sc->sc_emerg_failed || sc->sc_emerg_busy)
+		return (EBUSY);
+	sc->sc_emerg_busy = 1;
+	mfii_start(sc, ccb);
+	for (elapsed = 0; elapsed < MFII_MP_WAIT_MS; elapsed++) {
+		done = mfii_emergency_collect(sc, ccb->ccb_smid);
+		if (done || sc->sc_emerg_failed)
+			break;
+		delay(1000);
+	}
+	if (!done) {
+		/*
+		 * The private credit and map remain reserved for possible late
+		 * DMA.
+		 */
+		int rv = sc->sc_emerg_failed ? EIO : ETIMEDOUT;
+
+		sc->sc_emerg_failed = 1;
+		return (rv);
+	}
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_requests),
+	    ccb->ccb_request_offset, MFII_REQUEST_SIZE,
+	    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_mfi),
+	    ccb->ccb_mfi_offset, MFI_FRAME_SIZE,
+	    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
+	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_sense),
+	    ccb->ccb_sense_offset, MFI_SENSE_SIZE,
+	    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
+	if (ccb->ccb_sgl_len != 0)
+		bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(sc->sc_sgl),
+		    ccb->ccb_sgl_offset, ccb->ccb_sgl_len, BUS_DMASYNC_POSTWRITE);
+	if (ccb->ccb_len != 0) {
+		bus_dmamap_sync(sc->sc_dmat, ccb->ccb_dmamap, 0,
+		    ccb->ccb_dmamap->dm_mapsize, ccb->ccb_direction == MFII_DATA_IN ?
+		    BUS_DMASYNC_POSTREAD : BUS_DMASYNC_POSTWRITE);
+		bus_dmamap_unload(sc->sc_dmat, ccb->ccb_dmamap);
+	}
+	sc->sc_emerg_busy = 0;
+	return (sc->sc_emerg_failed ? EIO : 0);
+}
+
+/* Earlier writes to the dump blocks must finish before emergency writes. */
+int
+mfii_emergency_drain(struct mfii_softc *sc)
+{
+	struct mfii_ccb *ccb = sc->sc_emerg_ccb;
+	struct mfi_abort_frame *abort;
+	u_int elapsed, i;
+	int rv;
+
+	(void)mfii_emergency_collect(sc, 0);
+	if (READ_ONCE(sc->sc_hw_pending[sc->sc_aen_ccb->ccb_smid - 1])) {
+		mfii_scrub_ccb(ccb);
+		abort = ccb->ccb_mfi;
+		abort->maf_header.mfh_cmd = MFI_CMD_ABORT;
+		abort->maf_header.mfh_context = htole32(ccb->ccb_smid);
+		abort->maf_header.mfh_cmd_status = MFI_STAT_INVALID_STATUS;
+		abort->maf_abort_context = htole32(sc->sc_aen_ccb->ccb_smid);
+		abort->maf_abort_mfi_addr = htole64(sc->sc_aen_ccb->ccb_sense_dva);
+		mfii_mfi_request(ccb);
+		if ((rv = mfii_emergency_poll(sc, ccb)) != 0)
+			return (rv);
+	}
+	for (elapsed = 0; elapsed < MFII_MP_WAIT_MS; elapsed++) {
+		(void)mfii_emergency_collect(sc, 0);
+		if (sc->sc_emerg_failed)
+			return (EIO);
+		for (i = 0; i < sc->sc_max_cmds; i++)
+			if (READ_ONCE(sc->sc_hw_pending[i]))
+				break;
+		if (i == sc->sc_max_cmds) {
+			sc->sc_emerg_ready = 1;
+			return (0);
+		}
+		delay(1000);
+	}
+
+	/*
+	 * A stopped submitter may have marked a request before its MMIO write.
+	 */
+	sc->sc_emerg_failed = 1;
+	return (ETIMEDOUT);
+}
+
+int
+mfii_emergency_dump(struct scsi_link *link, uint64_t lba, caddr_t va,
+    size_t len, u_int32_t secsize)
+{
+	struct mfii_softc *sc = link->bus->sb_adapter_softc;
+	struct mfii_ccb *ccb = sc->sc_emerg_ccb;
+	struct scsi_xfer xs;
+	struct scsi_rw_16 *rw;
+	struct mpii_msg_scsi_io *io;
+	struct mfii_raid_context *ctx;
+	size_t chunk;
+	u_int32_t blocks;
+	int rv, pd = link->bus->sb_adapter == &mfii_pd_switch;
+
+	if (secsize == 0 || secsize > MAXPHYS || len % secsize != 0 ||
+	    lba > UINT64_MAX - len / secsize)
+		return (EINVAL);
+	if ((rv = mfii_emergency_enter(sc)) != 0)
+		return (rv);
+
+	while (len != 0) {
+		chunk = MIN(len, MAXPHYS);
+		chunk -= chunk % secsize;
+		blocks = chunk / secsize;
+		memcpy(MFII_DMA_KVA(sc->sc_emerg_mem), va, chunk);
+		memset(&xs, 0, sizeof(xs));
+		xs.sc_link = link;
+		xs.io = ccb;
+		xs.data = MFII_DMA_KVA(sc->sc_emerg_mem);
+		xs.datalen = chunk;
+		xs.flags = SCSI_NOSLEEP | SCSI_DATA_OUT;
+		xs.cmdlen = sizeof(*rw);
+		rw = (struct scsi_rw_16 *)&xs.cmd;
+		rw->opcode = WRITE_16;
+		/* FUA: each successful dump chunk is durable. */
+		rw->byte2 = 0x08;
+		_lto8b(lba, rw->addr);
+		_lto4b(blocks, rw->length);
+
+		mfii_scrub_ccb(ccb);
+		ccb->ccb_data = xs.data;
+		ccb->ccb_len = xs.datalen;
+		rv = pd ? mfii_pd_scsi_cmd_cdb(sc, &xs) : mfii_scsi_cmd_io(sc, &xs);
+		if (rv != 0)
+			return (EIO);
+		if ((rv = mfii_emergency_poll(sc, ccb)) != 0)
+			return (rv);
+		io = ccb->ccb_request;
+		ctx = (struct mfii_raid_context *)(io + 1);
+		if (ctx->status != MFI_STAT_OK)
+			return (EIO);
+
+		lba += blocks;
+		va += chunk;
+		len -= chunk;
+	}
+	return (0);
+}
+
+void
+mfii_emergency_powerdown(struct mfii_softc *sc)
+{
+	union mfi_mbox mbox = { .b[0] = MR_FLUSH_CTRL_CACHE | MR_FLUSH_DISK_CACHE };
+	int rv;
+
+	if ((rv = mfii_emergency_enter(sc)) != 0)
+		goto bad;
+	rv = mfii_control_cmd(sc, MR_DCMD_CTRL_CACHE_FLUSH, &mbox);
+	if (rv == 0)
+		rv = mfii_control_cmd(sc, MR_DCMD_CTRL_SHUTDOWN, NULL);
+bad:
+	if (rv != 0) {
+		sc->sc_emerg_failed = 1;
+		printf("%s: emergency flush/shutdown failed (%d)\n", DEVNAME(sc), rv);
+	}
+}
+
+#endif

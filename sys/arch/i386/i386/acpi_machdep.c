@@ -274,6 +274,8 @@ acpi_attach_machdep(struct acpi_softc *sc)
 {
 	extern void (*cpuresetfn)(void);
 
+	acpi_pageq_domains(sc);
+
 	sc->sc_interrupt = isa_intr_establish(NULL, sc->sc_fadt->sci_int,
 	    IST_LEVEL, IPL_BIO, acpi_interrupt, sc, sc->sc_dev.dv_xname);
 	cpuresetfn = acpi_reset;

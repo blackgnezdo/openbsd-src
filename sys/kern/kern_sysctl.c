@@ -132,7 +132,6 @@
  */
 
 extern struct forkstat forkstat;
-extern struct nchstats nchstats;
 extern int fscale;
 extern fixpt_t ccpu;
 extern long numvnodes;
@@ -678,7 +677,7 @@ kern_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 		return (sysctl_securelevel_int(oldp, oldlenp, newp, newlen,
 		    &allowkmem));
 	case KERN_NUMVNODES:  /* XXX numvnodes is a long */
-		return (sysctl_rdint(oldp, oldlenp, newp, numvnodes));
+		return (sysctl_rdint(oldp, oldlenp, newp, READ_ONCE(numvnodes)));
 	case KERN_BOOTTIME: {
 		struct timeval bt;
 		memset(&bt, 0, sizeof bt);
@@ -719,8 +718,7 @@ kern_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 
 			pages = uvm_pagecount(&no_constraint);
 			pgs = (uint64_t)bufcachepercent * pages / 100;
-			bufadjust(pgs); /* adjust bufpages */
-			bufhighpages = bufpages; /* set high water mark */
+			bufadjustlimit(pgs);
 
 			KERNEL_UNLOCK();
 		}
@@ -791,14 +789,11 @@ kern_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 		return (error);
 	}
 	case KERN_NCHSTATS: {
-		struct nchstats buf;
+		struct nchstats snapshot;
 
-		KERNEL_LOCK();
-		memcpy(&buf, &nchstats, sizeof(buf));
-		KERNEL_UNLOCK();
-
-		return (sysctl_rdstruct(oldp, oldlenp, newp,
-		    &buf, sizeof(buf)));
+		cache_nchstats(&snapshot);
+		return (sysctl_rdstruct(oldp, oldlenp, newp, &snapshot,
+		    sizeof(snapshot)));
 	}
 	case KERN_FORKSTAT: {
 		struct forkstat buf;
@@ -1739,6 +1734,7 @@ sysctl_file(int *name, u_int namelen, char *where, size_t *sizep,
 	struct kinfo_file *kf;
 	struct filedesc *fdp;
 	struct file *fp;
+	struct vnode *dir;
 	struct process *pr;
 	size_t buflen, elem_size, elem_count, outsize;
 	char *dp = where;
@@ -1883,10 +1879,16 @@ do {									\
 			fdp = pr->ps_fd;
 			if (pr->ps_textvp)
 				FILLIT(NULL, NULL, KERN_FILE_TEXT, pr->ps_textvp, pr);
-			if (fdp->fd_cdir)
-				FILLIT(NULL, NULL, KERN_FILE_CDIR, fdp->fd_cdir, pr);
-			if (fdp->fd_rdir)
-				FILLIT(NULL, NULL, KERN_FILE_RDIR, fdp->fd_rdir, pr);
+			dir = fd_dirref(fdp, 0);
+			if (dir != NULL) {
+				FILLIT(NULL, NULL, KERN_FILE_CDIR, dir, pr);
+				vrele(dir);
+			}
+			dir = fd_dirref(fdp, 1);
+			if (dir != NULL) {
+				FILLIT(NULL, NULL, KERN_FILE_RDIR, dir, pr);
+				vrele(dir);
+			}
 			if (pr->ps_tracevp)
 				FILLIT(NULL, NULL, KERN_FILE_TRACE, pr->ps_tracevp, pr);
 			for (i = 0; i < fdp->fd_nfiles; i++) {
@@ -1923,10 +1925,16 @@ do {									\
 			refcnt_take(&pr->ps_refcnt);
 
 			fdp = pr->ps_fd;
-			if (fdp->fd_cdir)
-				FILLIT(NULL, NULL, KERN_FILE_CDIR, fdp->fd_cdir, pr);
-			if (fdp->fd_rdir)
-				FILLIT(NULL, NULL, KERN_FILE_RDIR, fdp->fd_rdir, pr);
+			dir = fd_dirref(fdp, 0);
+			if (dir != NULL) {
+				FILLIT(NULL, NULL, KERN_FILE_CDIR, dir, pr);
+				vrele(dir);
+			}
+			dir = fd_dirref(fdp, 1);
+			if (dir != NULL) {
+				FILLIT(NULL, NULL, KERN_FILE_RDIR, dir, pr);
+				vrele(dir);
+			}
 			if (pr->ps_tracevp)
 				FILLIT(NULL, NULL, KERN_FILE_TRACE, pr->ps_tracevp, pr);
 			for (i = 0; i < fdp->fd_nfiles; i++) {
@@ -2468,8 +2476,7 @@ sysctl_proc_cwd(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	*oldlenp = 0;
 
 	/* snag a reference to the vnode before we can sleep */
-	vp = findpr->ps_fd->fd_cdir;
-	vref(vp);
+	vp = fd_dirref(findpr->ps_fd, 0);
 
 	path = malloc(len, M_TEMP, M_WAITOK);
 
@@ -2711,6 +2718,9 @@ sysctl_diskinit(int update, struct proc *p)
 			l += strlen(disknames + l);
 			strlcpy(sdk->ds_name, dk->dk_name,
 			    sizeof(sdk->ds_name));
+#if defined(SD_MP_ENABLED)
+			disk_stats_snapshot(dk, sdk);
+#else
 			mtx_enter(&dk->dk_mtx);
 			sdk->ds_busy = dk->dk_busy;
 			sdk->ds_rxfer = dk->dk_rxfer;
@@ -2722,6 +2732,7 @@ sysctl_diskinit(int update, struct proc *p)
 			sdk->ds_timestamp = dk->dk_timestamp;
 			sdk->ds_time = dk->dk_time;
 			mtx_leave(&dk->dk_mtx);
+#endif
 			sdk++;
 		}
 
@@ -2734,6 +2745,9 @@ sysctl_diskinit(int update, struct proc *p)
 		TAILQ_FOREACH(dk, &disklist, dk_link) {
 			strlcpy(sdk->ds_name, dk->dk_name,
 			    sizeof(sdk->ds_name));
+#if defined(SD_MP_ENABLED)
+			disk_stats_snapshot(dk, sdk);
+#else
 			mtx_enter(&dk->dk_mtx);
 			sdk->ds_busy = dk->dk_busy;
 			sdk->ds_rxfer = dk->dk_rxfer;
@@ -2745,6 +2759,7 @@ sysctl_diskinit(int update, struct proc *p)
 			sdk->ds_timestamp = dk->dk_timestamp;
 			sdk->ds_time = dk->dk_time;
 			mtx_leave(&dk->dk_mtx);
+#endif
 			sdk++;
 		}
 	}

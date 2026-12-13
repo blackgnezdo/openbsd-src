@@ -233,6 +233,7 @@ void
 sdmmc_free_ccbs(struct sdmmc_scsi_softc *scbus)
 {
 	if (scbus->sc_ccbs != NULL) {
+		scsi_iopool_destroy(&scbus->sc_iopool);
 		free(scbus->sc_ccbs, M_DEVBUF,
 		    scbus->sc_nccbs * sizeof(struct sdmmc_ccb));
 		scbus->sc_ccbs = NULL;

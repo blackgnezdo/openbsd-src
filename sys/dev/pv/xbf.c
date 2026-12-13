@@ -321,19 +321,29 @@ xbf_detach(struct device *self, int flags)
 {
 	struct xbf_softc *sc = (struct xbf_softc *)self;
 	int ostate = sc->sc_state;
+	int error;
 
 	sc->sc_state = XBF_CLOSING;
 
-	xen_intr_mask(sc->sc_xih);
-	xen_intr_barrier(sc->sc_xih);
-
 	if (ostate == XBF_CONNECTED) {
+		xen_intr_mask(sc->sc_xih);
+		xen_intr_barrier(sc->sc_xih);
 		xen_intr_disestablish(sc->sc_xih);
 		xbf_stop(sc);
 	}
 
-	if (sc->sc_scsibus)
-		return (config_detach(sc->sc_scsibus, flags | DETACH_FORCE));
+	/*
+	 * Child requests can drain only while CCB completions are still
+	 * enabled.
+	 */
+	if (sc->sc_scsibus != NULL) {
+		error = config_detach(sc->sc_scsibus, flags | DETACH_FORCE);
+		if (error != 0)
+			return (error);
+		sc->sc_scsibus = NULL;
+	}
+	if (sc->sc_xr != NULL)
+		xbf_ring_destroy(sc);
 
 	return (0);
 }
@@ -397,6 +407,10 @@ xbf_scsi_cmd(struct scsi_xfer *xs)
 		}
 		break;
 	case SYNCHRONIZE_CACHE:
+		if (sc->sc_state != XBF_CONNECTED) {
+			xbf_scsi_done(xs, XS_SELTIMEOUT);
+			return;
+		}
 		if (!(sc->sc_caps & (XBF_CAP_BARRIER|XBF_CAP_FLUSH))) {
 			xbf_scsi_done(xs, XS_NOERROR);
 			return;
@@ -694,6 +708,14 @@ xbf_submit_cmd(struct scsi_xfer *xs)
 			error = xbf_bounce_cmd(xs);
 		if (error)
 			return (-1);
+		/* Mapping can sleep while detach stops the backend. */
+		if (sc->sc_state != XBF_CONNECTED) {
+			if (ccb->ccb_bbuf.dma_size != 0)
+				xbf_dma_free(sc, &ccb->ccb_bbuf);
+			else
+				bus_dmamap_unload(sc->sc_dmat, ccb->ccb_dmap);
+			return (-1);
+		}
 	} else {
 		DPRINTF("%s: desc %u %s%s lba %llu\n", sc->sc_dev.dv_xname,
 		    ccb->ccb_first, operation == XBF_OP_FLUSH ? "flush" :
@@ -1240,7 +1262,7 @@ xbf_stop(struct xbf_softc *sc)
 		xbf_scsi_done(ccb->ccb_xfer, XS_SELTIMEOUT);
 	}
 
-	xbf_ring_destroy(sc);
+	/* Detach children and drain pool retries before freeing the ring. */
 }
 
 int
@@ -1295,6 +1317,11 @@ xbf_free_ccbs(struct xbf_softc *sc)
 {
 	struct xbf_ccb *ccb;
 	int i;
+
+	if (sc->sc_ccbs == NULL)
+		return;
+	if (timeout_initialized(&sc->sc_iopool.retry_tmo))
+		scsi_iopool_destroy(&sc->sc_iopool);
 
 	for (i = 0; i < sc->sc_nccb; i++) {
 		ccb = &sc->sc_ccbs[i];

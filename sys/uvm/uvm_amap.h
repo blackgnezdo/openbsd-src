@@ -76,6 +76,12 @@ void		amap_copy(vm_map_t, vm_map_entry_t, int, boolean_t, vaddr_t,
 void		amap_cow_now(vm_map_t, vm_map_entry_t);
 					/* free amap */
 void		amap_free(struct vm_amap *);
+					/*
+					 * temporary amap references independent
+					 * of mappings
+					 */
+void		amap_hold(struct vm_amap *);
+void		amap_drop(struct vm_amap *);
 					/* init amap module (at boot time) */
 void		amap_init(void);
 					/* lookup an anon @ offset in amap */

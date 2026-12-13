@@ -119,6 +119,16 @@ void	pmap_init_percpu(void);
 
 #define __HAVE_PMAP_POPULATE
 
+/*
+ * CPU-private copy slots use the normal RAM cache attributes. Retained
+ * frames can be read without the kernel lock. UPC writes require busy,
+ * unwired pages with mappings removed by pmap_page_protect(PROT_NONE).
+ * The existing shootdown requires successful, synchronous SBI fences.
+ * Kernel mapping changes retain their existing serialization.
+ */
+#define __HAVE_PMAP_MPSAFE_FRAME_CLAIM
+#define __HAVE_PMAP_MPSAFE_IO_COPY
+
 #endif /* _KERNEL && !_LOCORE */
 
 #ifndef _LOCORE

@@ -389,7 +389,7 @@ uipc_bind(struct socket *so, struct mbuf *nam, struct proc *p)
 	}
 	vattr_null(&vattr);
 	vattr.va_type = VSOCK;
-	vattr.va_mode = ACCESSPERMS &~ p->p_fd->fd_cmask;
+	vattr.va_mode = ACCESSPERMS &~ fd_cmask(p->p_fd);
 	error = VOP_CREATE(nd.ni_dvp, &nd.ni_vp, &nd.ni_cnd, &vattr);
 	vput(nd.ni_dvp);
 	if (error) {
@@ -1048,6 +1048,7 @@ unp_externalize(struct mbuf *rights, socklen_t controllen, int flags)
 	int i, *fds = NULL;
 	struct fdpass *rp;
 	struct file *fp;
+	struct vnode *root;
 	int nfds, error = 0;
 
 	/*
@@ -1071,8 +1072,11 @@ unp_externalize(struct mbuf *rights, socklen_t controllen, int flags)
 	/* Make sure the recipient should be able to see the descriptors.. */
 	rp = (struct fdpass *)CMSG_DATA(cm);
 
-	/* fdp->fd_rdir requires KERNEL_LOCK() */
+	/*
+	 * The rest of the descriptor conversion still needs the kernel lock.
+	 */
 	KERNEL_LOCK();
+	root = fd_dirref(fdp, 1);
 
 	for (i = 0; i < nfds; i++) {
 		fp = rp->fp;
@@ -1085,18 +1089,20 @@ unp_externalize(struct mbuf *rights, socklen_t controllen, int flags)
 		 * No to block devices.  If passing a directory,
 		 * make sure that it is underneath the root.
 		 */
-		if (fdp->fd_rdir != NULL && fp->f_type == DTYPE_VNODE) {
+		if (root != NULL && fp->f_type == DTYPE_VNODE) {
 			struct vnode *vp = (struct vnode *)fp->f_data;
 
 			if (vp->v_type == VBLK ||
 			    (vp->v_type == VDIR &&
-			    !vn_isunder(vp, fdp->fd_rdir, p))) {
+			    !vn_isunder(vp, root, p))) {
 				error = EPERM;
 				break;
 			}
 		}
 	}
 
+	if (root != NULL)
+		vrele(root);
 	KERNEL_UNLOCK();
 
 	if (error)

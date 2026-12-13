@@ -38,6 +38,7 @@
 #define VM_FAULT_INVALID ((vm_fault_t) 0x0)	/* invalid mapping */
 #define VM_FAULT_PROTECT ((vm_fault_t) 0x1)	/* protection */
 #define VM_FAULT_WIRE	 ((vm_fault_t) 0x2)	/* wire mapping */
+#define VM_FAULT_USER	 ((vm_fault_t) 0x4)	/* userspace trap provenance */
 
 /*
  * fault data structures
@@ -77,6 +78,9 @@ int		uvmfault_anonget(struct uvm_faultinfo *, struct vm_amap *,
 int		uvm_fault_wire(vm_map_t, vaddr_t, vaddr_t, vm_prot_t);
 void		uvm_fault_unwire(vm_map_t, vaddr_t, vaddr_t);
 void		uvm_fault_unwire_locked(vm_map_t, vaddr_t, vaddr_t);
+#ifdef UPC
+int		uvm_fault_protect_wired_file(vm_map_t, vm_map_entry_t, vm_prot_t);
+#endif
 
 #endif /* _KERNEL */
 

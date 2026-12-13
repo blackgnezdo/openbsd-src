@@ -40,6 +40,15 @@
 #ifndef _SH_PMAP_H_
 #define	_SH_PMAP_H_
 
+/*
+ * UPC may use private pages with managed, wired kernel mappings as
+ * transfer images. pmap_copy_pages() uses the image's kernel VA and
+ * handles cache aliases. This changes neither pmap_copy_page() nor
+ * the kernel-lock requirements.
+ */
+#define __HAVE_PMAP_COPY_MAPPED
+
+
 #include <sh/pte.h>
 
 #ifdef _KERNEL

@@ -52,13 +52,13 @@ bdev_decl(fd);
 
 struct bdevsw	bdevsw[] =
 {
-	bdev_disk_init(NWD,wd),		/* 0: ST506/ESDI/IDE disk */
+	bdev_disk_bio(NWD,wd),		/* 0: ST506/ESDI/IDE disk */
 	bdev_swap_init(1,sw),		/* 1: swap pseudo-device */
 	bdev_disk_init(NFD,fd),		/* 2: floppy diskette */
 	bdev_notdef(),			/* 3 */
-	bdev_disk_init(NSD,sd),		/* 4: SCSI disk */
+	bdev_disk_bio(NSD,sd),		/* 4: SCSI disk */
 	bdev_notdef(),			/* 5: was: SCSI tape */
-	bdev_disk_init(NCD,cd),		/* 6: SCSI CD-ROM */
+	bdev_disk_bio(NCD,cd),		/* 6: SCSI CD-ROM */
 	bdev_notdef(),			/* 7 */
 	bdev_notdef(),			/* 8 */
 	bdev_notdef(),			/* 9 */
@@ -66,7 +66,7 @@ struct bdevsw	bdevsw[] =
 	bdev_notdef(),			/* 11 */
 	bdev_notdef(),			/* 12 */
 	bdev_notdef(),			/* 13 */
-	bdev_disk_init(NVND,vnd),	/* 14: vnode disk driver */
+	bdev_disk_bio(NVND,vnd),	/* 14: vnode disk driver */
 	bdev_notdef(),			/* 15 */
 	bdev_notdef(),			/* 16: was: concatenated disk driver */
 	bdev_disk_init(NRD,rd),		/* 17: ram disk driver */

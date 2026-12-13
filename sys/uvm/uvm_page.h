@@ -77,7 +77,7 @@
  *	Management of resident (logical) pages.
  *
  *	A small structure is kept for each resident
- *	page, indexed by page number.  Each structure
+ *	page, indexed by page number. Each structure
  *	contains a list used for manipulating pages, and
  *	a tree structure for in object/offset lookups
  *
@@ -88,12 +88,14 @@
  * Locks used to protect struct members in this file:
  *	I	immutable after creation
  *	a	atomic operations
- *	Q	uvm.pageqlock
+ *	Q	The physical frame's page-queue node lock.
  *	F	uvm.fpageqlock
- *	o	owner lock (uobject->vmobjlock or uanon->an_lock)
+ *	o	uobject->vmobjlock or uanon->an_lock
  */
 
 TAILQ_HEAD(pglist, vm_page);
+
+struct uvm_pc_map;
 
 struct vm_page {
 	TAILQ_ENTRY(vm_page)	pageq;		/* [Q] LRU or free page queue */
@@ -107,9 +109,25 @@ struct vm_page {
 
 	uint32_t		pg_version;	/* version count */
 	uint32_t		wire_count;	/* [o] wired down map refs */
+#ifdef UPC
+	/* Atomic references keep cache bytes valid until physical reuse. */
+	u_int			pg_cache_refs;
+#endif
 
 	paddr_t			phys_addr;	/* [I] physical address */
+#ifdef UPC
+	/*
+	 * The allocator clears the free-range length before returning a page.
+	 * Cache teardown releases its file map before the frame is freed.
+	 * The free-page lock protects fpgsz. The object lock protects pg_filemap.
+	 */
+	union {
+		psize_t		fpgsz;
+		struct uvm_pc_map *pg_filemap;
+	};
+#else
 	psize_t			fpgsz;		/* [F] free page range size */
+#endif
 
 	struct vm_page_md	mdpage;		/* pmap-specific data */
 
@@ -119,6 +137,11 @@ struct vm_page {
 	char			*owner_tag;	/* why it was set busy */
 #endif
 };
+
+#ifdef UPC
+#define UVMP_REF_COUNT		0x7fffffffU
+#define UVMP_REF_ACCESSED	0x80000000U
+#endif
 
 /*
  * These are the flags defined for vm_page.
@@ -147,7 +170,24 @@ struct vm_page {
 #define PG_RDONLY	0x00000080	/* page must be mapped read-only */
 #define PG_ZERO		0x00000100	/* page is pre-zero'd */
 #define PG_DEV		0x00000200	/* page is in device space, lay off */
-#define PG_MASK		0x0000ffff
+/* writable user PTE was installed */
+#define PG_WAS_WRITEMAPPED	0x00000400
+#define PG_DIRTYCHARGED	0x00000800	/* writable-grant dirty credit held */
+#define PG_WRITEGRANTED	0x00001000	/* writable PTE may exist */
+/* one old write image retains identity */
+#define PG_WRITEIMAGE	0x00002000
+/* included in the resident file-page count */
+#define PG_FILECACHE	0x00004000
+/* one real access since insertion */
+#define PG_CACHEACCESSED	0x00008000
+/* Outside the page-queue and MD pmap flag ranges below. */
+#define PG_INITINMEM	0x40000000	/* only initialized copy is in memory */
+#ifdef UPC
+#define PG_WRITEIMAGEWAIT	0x80000000U	/* waiting for old image */
+#define PG_MASK		0xc000ffffU
+#else
+#define PG_MASK		0x4000ffff
+#endif
 
 #define PQ_FREE		0x00010000	/* page is on free list */
 #define PQ_INACTIVE	0x00020000	/* page is in inactive list */
@@ -200,6 +240,63 @@ struct vm_physseg {
 
 #ifdef _KERNEL
 
+#include <sys/atomic.h>
+#include <sys/mutex.h>
+#include <sys/percpu.h>
+#include <sys/rwlock.h>
+#include <lib/libkern/libkern.h>
+
+#include <uvm/uvm_anon.h>
+#include <uvm/uvm_object.h>
+
+/*
+ * At boot each physical frame is assigned to a page queue node by memory
+ * proximity. The choice is independent of its allocator and CPU. Without
+ * topology information all frames use one node.
+ *
+ * Locks used to protect struct members:
+ * [q] node mutex.
+ * [I] fixed at boot.
+ */
+#define UVM_PAGEQ_MAXNODES 64
+#define UVM_PAGEQ_MAXRANGES 128
+struct uvm_pageq_node {
+#ifdef MULTIPROCESSOR
+	struct mutex lock __aligned(CACHELINESIZE);	/* [] */
+#else
+	struct mutex lock;	/* [] protects page queues and counts */
+#endif
+	struct pglist active;	/* [q] active pages */
+	struct pglist inactive;	/* [q] inactive pages */
+	unsigned int index;	/* [I] queue node index */
+	uint32_t proximity;	/* [I] memory proximity domain */
+	int nactive;		/* [q] active page count */
+	int ninactive;		/* [q] inactive page count */
+	uint64_t boot_pages;	/* [I] physical pages assigned at boot */
+};
+extern struct uvm_pageq_node uvm_pageq_nodes[UVM_PAGEQ_MAXNODES];
+extern unsigned int uvm_pageq_nnodes;
+
+struct uvm_pageq_node *uvm_pageq_lookup(const struct vm_page *);
+
+static inline struct uvm_pageq_node *
+uvm_pageq_nodeof(const struct vm_page *pg)
+{
+	if (__predict_true(READ_ONCE(uvm_pageq_nnodes) == 1))
+		return &uvm_pageq_nodes[0];
+	return uvm_pageq_lookup(pg);
+}
+
+void		uvm_pageq_lock(struct uvm_pageq_node *);
+void		uvm_pageq_unlock(struct uvm_pageq_node *);
+int		uvm_pageq_domain_begin(void);
+void		uvm_pageq_domain_range(uint64_t, uint64_t, uint32_t);
+void		uvm_pageq_domain_reject(void);
+void		uvm_pageq_bootstrap(void);
+void		uvm_pageq_inactive(struct vm_page *);
+unsigned int	uvm_pageq_state(struct vm_page *);
+
+
 /*
  * physical memory config is stored in vm_physmem.
  */
@@ -212,6 +309,20 @@ extern int vm_nphysseg;
  */
 
 void		uvm_page_init(vaddr_t *, vaddr_t *);
+#ifdef UPC
+void		uvm_page_init_percpu(void);
+
+enum {
+	UVM_PAGE_ANON,
+	UVM_PAGE_VNODE,
+	UVM_PAGE_VTEXT,
+	UVM_PAGE_NCLASSES
+};
+
+int		uvm_page_classify(struct vm_page *);
+void		uvm_page_counts_read(uint64_t *);
+void		uvm_page_reclassify(int, int, unsigned int);
+#endif
 #if defined(UVM_PAGE_TRKOWN)
 void		uvm_page_own(struct vm_page *, char *);
 #endif
@@ -220,12 +331,32 @@ boolean_t	uvm_page_physget(paddr_t *);
 #endif
 
 void		uvm_pageactivate(struct vm_page *);
+#ifdef UPC
+void		uvm_pagecache(struct vm_page *, int);
+/*
+ * The caller holds the object or anon locks. A NULL access vector means every
+ * page was accessed.
+ */
+void		uvm_pagecache_batch(struct vm_page **, const u_char *, int);
+/* Borrow anon pages with their anon locks held for reading. */
+/* Queue transitions take place under each resident anon's write lock. */
+#else
+#define uvm_pagecache(pg, accessed)	uvm_pageactivate(pg)
+#endif
 void		uvm_pagedequeue(struct vm_page *);
 vaddr_t		uvm_pageboot_alloc(vsize_t);
 void		uvm_pagecopy(struct vm_page *, struct vm_page *);
 void		uvm_pagedeactivate(struct vm_page *);
 void		uvm_pageclean(struct vm_page *);
-void		uvm_pagefree(struct vm_page *);
+int		uvm_pagefree(struct vm_page *);
+#ifdef UPC
+struct vm_page	*uvm_pagealloc_after(struct uvm_object *, voff_t,
+		    struct vm_page *, int);
+int		uvm_pageclaim(struct vm_page *);
+void		uvm_pageunclaim(struct vm_page *, int);
+int		uvm_page_reuse_try(struct vm_page *);
+int		uvm_page_referenced(struct vm_page *, int);
+#endif
 void		uvm_page_unbusy(struct vm_page **, int);
 struct vm_page	*uvm_pagelookup(struct uvm_object *, voff_t);
 void		uvm_pageunwire(struct vm_page *);
@@ -237,6 +368,50 @@ void		uvm_pagealloc_pg(struct vm_page *, struct uvm_object *,
 
 struct uvm_constraint_range; /* XXX move to uvm_extern.h? */
 psize_t		uvm_pagecount(struct uvm_constraint_range*);
+
+/*
+ * uvm_page_owner_locked_p: return true if object associated with page is
+ * locked.  this is a weak check for runtime assertions only.
+ */
+static inline int
+uvm_page_owner_locked_p(struct vm_page *pg, boolean_t exclusive)
+{
+	if (pg->uobject != NULL) {
+		if (UVM_OBJ_IS_DUMMY(pg->uobject))
+			return 1;
+		return exclusive
+		    ? rw_write_held(pg->uobject->vmobjlock)
+		    : rw_lock_held(pg->uobject->vmobjlock);
+	}
+
+	if (pg->uanon != NULL) {
+		return exclusive
+		    ? rw_write_held(pg->uanon->an_lock)
+		    : rw_lock_held(pg->uanon->an_lock);
+	}
+	return 1;
+}
+
+/* The object lock protects acquisition of a busy page. */
+static inline void
+uvm_page_busy_enter(struct vm_page *pg)
+{
+	KASSERT(uvm_page_owner_locked_p(pg, TRUE));
+	KASSERT((pg->pg_flags & PG_BUSY) == 0);
+	atomic_setbits_int(&pg->pg_flags, PG_BUSY);
+}
+
+/* Make initialized contents visible before releasing the busy page. */
+static inline void
+uvm_page_busy_leave(struct vm_page *pg, u_int clear)
+{
+	KASSERT(uvm_page_owner_locked_p(pg, TRUE));
+	KASSERT(pg->pg_flags & PG_BUSY);
+	KASSERT(clear & PG_BUSY);
+
+	membar_producer();
+	atomic_clearbits_int(&pg->pg_flags, clear);
+}
 
 #if  VM_PHYSSEG_MAX == 1
 /*
@@ -282,8 +457,6 @@ int		vm_physseg_find(paddr_t, int *);
  * macros
  */
 
-#define uvm_lock_pageq()	mtx_enter(&uvm.pageqlock)
-#define uvm_unlock_pageq()	mtx_leave(&uvm.pageqlock)
 #define uvm_lock_fpageq()	mtx_enter(&uvm.fpageqlock)
 #define uvm_unlock_fpageq()	mtx_leave(&uvm.fpageqlock)
 

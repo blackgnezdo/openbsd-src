@@ -304,7 +304,11 @@ ioapic_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_data = (volatile u_int32_t *)(bh + IOAPIC_DATA);
 
 #ifdef MULTIPROCESSOR
-	mtx_init(&sc->sc_pic.pic_mutex, IPL_NONE);
+	/*
+	 * A deferred level interrupt can mask its pin while WITNESS holds
+	 * its graph mutex on this CPU.
+	 */
+	mtx_init_flags(&sc->sc_pic.pic_mutex, IPL_NONE, NULL, MTX_NOWITNESS);
 #endif
 
 	ver_sz = ioapic_read(sc, IOAPIC_VER);
@@ -822,6 +826,11 @@ apic_intr_disestablish(void *arg)
 	if (!ioapic_cold)
 		apic_vectorset(sc, intr, minlevel, maxlevel);
 
+#if defined(MPSTORAGE_IO) && defined(MULTIPROCESSOR)
+	/* A shared interrupt may have reached ih before it was unlinked. */
+	if (ih->ih_flags & IPL_MPSAFE)
+		intr_barrier(ih);
+#endif
 	evcount_detach(&ih->ih_count);
 	free(ih, M_DEVBUF, sizeof(*ih));
 }

@@ -51,7 +51,7 @@
 /* Find parent vnode of *lvpp, return in *uvpp */
 int
 vfs_getcwd_scandir(struct vnode **lvpp, struct vnode **uvpp, char **bpp,
-    char *bufp, struct proc *p)
+    char *bufp, struct proc *p, int flags)
 {
 	int eofflag, tries, dirbuflen = 0, len, reclen, error = 0;
 	off_t off;
@@ -81,7 +81,7 @@ vfs_getcwd_scandir(struct vnode **lvpp, struct vnode **uvpp, char **bpp,
 	}
 
 	cn.cn_nameiop = LOOKUP;
-	cn.cn_flags = ISLASTCN | ISDOTDOT | RDONLY;
+	cn.cn_flags = ISLASTCN | ISDOTDOT | RDONLY | (flags & CN_MOUNTWAIT);
 	cn.cn_proc = p;
 	cn.cn_cred = p->p_ucred;
 	cn.cn_pnbuf = NULL;
@@ -210,14 +210,17 @@ vfs_getcwd_getcache(struct vnode **lvpp, struct vnode **uvpp, char **bpp,
     char *bufp)
 {
 	struct vnode *lvp, *uvp = NULL;
+	struct vget_state get;
 	char *obp;
-	int error, vpid;
+	u_long vpid, lvid;
+	int error;
 
 	lvp = *lvpp;
+	lvid = READ_ONCE(lvp->v_id);
 	obp = *bpp;	/* Save original position to restore to on error */
 
-	error = cache_revlookup(lvp, uvpp, bpp, bufp);
-	if (error) {
+	error = cache_revlookup(lvp, uvpp, &get, &vpid, bpp, bufp);
+	if (error && error != CACHE_LOOKUP_RETRY) {
 		if (error != -1) {
 			vput(lvp);
 			*lvpp = NULL;
@@ -228,13 +231,16 @@ vfs_getcwd_getcache(struct vnode **lvpp, struct vnode **uvpp, char **bpp,
 	}
 
 	uvp = *uvpp;
-	vpid = uvp->v_id;
 
 
 	/* Release current lock before acquiring the parent lock */
 	VOP_UNLOCK(lvp);
+	if (error == CACHE_LOOKUP_RETRY) {
+		vget_abort(uvp, &get);
+		goto relock;
+	}
 
-	error = vget(uvp, LK_EXCLUSIVE | LK_RETRY);
+	error = vget_finish(uvp, &get);
 	if (error)
 		*uvpp = NULL;
 
@@ -242,7 +248,8 @@ vfs_getcwd_getcache(struct vnode **lvpp, struct vnode **uvpp, char **bpp,
 	 * Verify that vget() succeeded, and check that vnode capability
 	 * didn't change while we were waiting for the lock.
 	 */
-	if (error || (vpid != uvp->v_id)) {
+	if (error || vpid != READ_ONCE(uvp->v_id) ||
+	    lvid != READ_ONCE(lvp->v_id)) {
 		/*
 		 * Try to get our lock back. If that works, tell the caller to
 		 * try things the hard way, otherwise give up.
@@ -250,6 +257,7 @@ vfs_getcwd_getcache(struct vnode **lvpp, struct vnode **uvpp, char **bpp,
 		if (!error)
 			vput(uvp);
 
+relock:
 		*uvpp = NULL;
 
 		error = vn_lock(lvp, LK_EXCLUSIVE | LK_RETRY);
@@ -275,13 +283,10 @@ vfs_getcwd_common(struct vnode *lvp, struct vnode *rvp, char **bpp, char *bufp,
 	char *bp = NULL;
 	int error, perms = VEXEC;
 
-	if (rvp == NULL) {
-		rvp = fdp->fd_rdir;
-		if (rvp == NULL)
-			rvp = rootvnode;
-	}
-
-	vref(rvp);
+	if (rvp == NULL)
+		rvp = fd_rootref(fdp);
+	else
+		vref(rvp);
 	vref(lvp);
 
 	error = vn_lock(lvp, LK_EXCLUSIVE | LK_RETRY);
@@ -320,22 +325,43 @@ vfs_getcwd_common(struct vnode *lvp, struct vnode *rvp, char **bpp, char *bufp,
 
 		/* Step up if we're a covered vnode */
 		while (lvp->v_flag & VROOT) {
+			struct mount *mp;
 			struct vnode *tvp;
+			int busy, held;
 
 			if (lvp == rvp)
 				goto out;
 
-			tvp = lvp;
-			lvp = lvp->v_mount->mnt_vnodecovered;
-
-			vput(tvp);
-
-			if (lvp == NULL) {
+			mp = vfs_vnode_mount_ref(lvp);
+			if (mp == NULL) {
 				error = ENOENT;
 				goto out;
 			}
-
-			vref(lvp);
+			/*
+			 * The caller may already hold a read reference, so
+			 * waiting behind a writer here could deadlock.
+			 */
+			busy = vfs_busy(mp, VB_READ | VB_NOWAIT | VB_DUPOK) == 0;
+			/*
+			 * If a writer prevents the extra read reference, the
+			 * kernel lock protects the covered vnode lookup.
+			 */
+			held = busy ? 0 : vfs_kernel_enter();
+			tvp = ISSET(mp->mnt_flag, MNT_UNMOUNT) ? NULL :
+			    mp->mnt_vnodecovered;
+			if (tvp != NULL)
+				vref(tvp);
+			if (busy)
+				vfs_unbusy(mp);
+			else if (held)
+				KERNEL_UNLOCK();
+			vfs_mount_rele(mp);
+			if (tvp == NULL) {
+				error = ENOENT;
+				goto out;
+			}
+			vput(lvp);
+			lvp = tvp;
 
 			error = vn_lock(lvp, LK_EXCLUSIVE | LK_RETRY);
 			if (error) {
@@ -350,7 +376,7 @@ vfs_getcwd_common(struct vnode *lvp, struct vnode *rvp, char **bpp, char *bufp,
 
 		if (error == -1) {
 			/* If that fails, look in the directory */
-			error = vfs_getcwd_scandir(&lvp, &uvp, &bp, bufp, p);
+			error = vfs_getcwd_scandir(&lvp, &uvp, &bp, bufp, p, flags);
 		}
 
 		if (error)
@@ -396,6 +422,7 @@ sys___getcwd(struct proc *p, void *v, register_t *retval)
 	struct sys___getcwd_args *uap = v;
 	int error, len = SCARG(uap, len);
 	char *path, *bp;
+	struct vnode *cwd;
 
 	if (len > MAXPATHLEN * 4)
 		len = MAXPATHLEN * 4;
@@ -412,8 +439,10 @@ sys___getcwd(struct proc *p, void *v, register_t *retval)
 	 * Since each entry takes up at least 2 bytes in the output
 	 * buffer, limit it to N/2 vnodes for an N byte buffer.
 	 */
-	error = vfs_getcwd_common(p->p_fd->fd_cdir, NULL, &bp, path, len/2,
-	    GETCWD_CHECK_ACCESS, p);
+	cwd = fd_dirref(p->p_fd, 0);
+	error = vfs_getcwd_common(cwd, NULL, &bp, path, len/2,
+	    GETCWD_CHECK_ACCESS | CN_MOUNTWAIT, p);
+	vrele(cwd);
 
 	if (error)
 		goto out;

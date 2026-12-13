@@ -41,6 +41,8 @@
  */
 #ifdef _KERNEL
 
+#include <sys/mpstorage.h>
+
 /* Interrupt priority `levels'; not mutually exclusive. */
 #define	IPL_NONE	0	/* nothing */
 #define	IPL_SOFTCLOCK	2	/* soft clock interrupts */
@@ -157,6 +159,8 @@ void	riscv_clock_register(void (*)(void), void (*)(u_int), void (*)(int),
  **** interrupt controller structure and routines ****
  */
 struct cpu_info;
+#define MAX_INTERRUPT_CELLS	4
+
 struct interrupt_controller {
 	int	ic_node;
 	void	*ic_cookie;
@@ -174,8 +178,23 @@ struct interrupt_controller {
 	LIST_ENTRY(interrupt_controller) ic_list;
 	uint32_t ic_phandle;
 	uint32_t ic_cells;
+#ifdef MPSTORAGE_IO
+	int	 (*ic_check_irq)(void *, int *);
+	uint64_t ic_msi_addr;	/* [I] primary MSI doorbell */
+#endif
 };
 
+#ifdef MULTIPROCESSOR
+struct cpu_info *riscv_intr_peg(struct cpu_info *);
+void	 riscv_intr_unpeg(struct cpu_info *);
+#else
+#define riscv_intr_peg(ci)	(ci)
+#define riscv_intr_unpeg(ci)	((void)(ci))
+#endif
+#ifdef MPSTORAGE_IO
+int	 riscv_intr_msi_mpsafe(int, uint64_t, uint64_t);
+#endif
+struct interrupt_controller *riscv_intr_find_imap(int, int *, int, int *);
 void	 riscv_intr_init_fdt(void);
 void	 riscv_intr_register_fdt(struct interrupt_controller *);
 void	*riscv_intr_establish_fdt(int, int, int (*)(void *),

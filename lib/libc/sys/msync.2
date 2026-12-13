@@ -59,12 +59,80 @@ are unpredictable except after an
 .Pp
 The
 .Fa flags
-argument is the bitwise OR of zero or more of the following values:
+argument is the bitwise OR of one or more of the following values:
 .Bd -literal -offset indent
 MS_ASYNC	Perform asynchronous writes.
 MS_SYNC		Perform synchronous writes.
 MS_INVALIDATE	Invalidate cached data after writing.
 .Ed
+.Pp
+Specifying
+.Dv MS_INVALIDATE
+alone requests synchronous operation.
+.Pp
+A
+.Dv MAP_PRIVATE
+mapping and a shared mapping whose maximum protection excludes writing
+cause no backing-file I/O, including with
+.Dv MS_INVALIDATE .
+This applies to a shared mapping of a file opened read-only.
+Calling
+.Fn msync
+on such a range does not flush changes made through another mapping or
+by
+.Xr write 2 .
+Use
+.Xr fsync 2
+to synchronize the file through an open descriptor.
+.Pp
+Unless
+.Dv MS_ASYNC
+is specified, each file with a selected
+.Dv MAP_SHARED
+mapping whose maximum protection permits writing is synchronized once,
+as with
+.Xr fsync 2 ,
+after all selected ranges of that file that allow shared writes
+have been processed.
+This includes a
+.Dv PROT_READ
+mapping of a file opened read-write if the mapping could be changed to
+allow writing.
+Changing a shared mapping to read-only with
+.Xr mprotect 2
+preserves its maximum protection, so a subsequent synchronous
+.Fn msync
+still writes back earlier stores.
+.Pp
+File synchronization can write data and metadata outside the requested range,
+even when its pages are clean.
+Earlier writeback may have cleaned those pages before the data reached disk.
+.Pp
+Each vnode-backed mapping keeps a persistent error-observation cursor
+independent of every open file description and independently created mapping.
+A synchronous call observes pending errors even for a mapping that causes
+no file I/O, and advances only the portions covered by the requested range.
+Splitting a mapping copies its cursor, and
+.Xr fork 2
+copies the cursor into the child.
+Mappings with different observation states are not merged.
+.Pp
+A newly observed write error can be reported even if no page in the region
+has changed since the previous call.
+At most one such error is reported per backing file in one call;
+the call returns the first error encountered across the requested region.
+A filesystem error from the current synchronization takes precedence for
+that file, and its matching mapping cursors still advance.
+An event already acknowledged by a mapping is not reported again by that
+mapping solely because the event remains recorded for another observer.
+.Pp
+Errors that occur before anyone observes them can coalesce into one event;
+the first error code is retained.
+A mapping created while an event is unobserved can report it.
+A mapping created after an event has already been observed does not replay it.
+The
+.Dv MS_ASYNC
+flag does not advance mapping cursors or wait for the backing-file barrier.
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS
@@ -76,6 +144,8 @@ The
 flag was specified and a portion of the specified region
 was locked with
 .Xr mlock 2 .
+The call returns before writing any part of the range or observing
+pending write errors.
 .It Bq Er EINVAL
 The specified
 .Fa flags
@@ -99,9 +169,14 @@ Addresses in the specified region are outside the range allowed
 for the address space of the process, or specify one or more pages
 which are unmapped.
 .It Bq Er EIO
-An I/O error occurred while writing.
+An I/O error occurred while writing or synchronizing a backing file,
+or a previously unobserved write error was reported for a mapping.
 .El
+.Pp
+A backing-file synchronization or a retained write error can also
+report another error supplied by the filesystem.
 .Sh SEE ALSO
+.Xr fsync 2 ,
 .Xr madvise 2 ,
 .Xr mimmutable 2 ,
 .Xr minherit 2 ,
@@ -114,6 +189,12 @@ function has been available since
 .Bx 4.3 Net/2 .
 It was modified to conform to
 .St -p1003.1b-93
+.Sh CAVEATS
+A reported write error can mean that file data was only partially updated.
+Acknowledging it does not repair the data.
+Pending events persist only while the cached file identity survives.
+The bounded observation history can compare equal to a sufficiently stale
+cursor after 2^23 observed events.
 .Sh BUGS
 Writes are currently done synchronously even if the
 .Dv MS_ASYNC

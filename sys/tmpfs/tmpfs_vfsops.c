@@ -181,7 +181,7 @@ tmpfs_mount(struct mount *mp, const char *path, void *data,
 	tmp->tm_root = root;
 
 	mp->mnt_data = tmp;
-	mp->mnt_flag |= MNT_LOCAL;
+	atomic_setbits_int(&mp->mnt_flag, MNT_LOCAL);
 	mp->mnt_stat.f_namemax = TMPFS_MAXNAMLEN;
 	vfs_getnewfsid(mp);
 

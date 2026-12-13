@@ -51,7 +51,9 @@
 #include <sys/pool.h>
 #include <sys/proc.h>
 #include <sys/malloc.h>
+#include <sys/mount.h>
 #include <sys/vnode.h>
+#include <sys/buf.h>
 #include <sys/lock.h>
 #include <sys/disklabel.h>
 #include <sys/fcntl.h>
@@ -62,6 +64,10 @@
 
 #include <uvm/uvm.h>
 #include <uvm/uvm_vnode.h>
+#ifdef UPC
+#include <uvm/uvm_pc.h>
+#include <uvm/uvm_pc_io.h>
+#endif
 
 /*
  * private global data structure
@@ -70,8 +76,13 @@
  * we keep a simpleq of vnodes that are currently being sync'd.
  */
 struct pool			uvm_vnode_pool;
-LIST_HEAD(, uvm_vnode)		uvn_wlist =	/* [K] writeable uvns */
-    LIST_HEAD_INITIALIZER(uvn_wlist);
+TAILQ_HEAD(, uvm_vnode)		uvn_wlist =	/* [W] writeable uvns */
+    TAILQ_HEAD_INITIALIZER(uvn_wlist);
+static struct mutex uvn_wlist_mtx = MUTEX_INITIALIZER(IPL_VM);
+#ifdef UPC
+static unsigned int uvn_wcount;		/* [W] bounded cleaner pass size */
+static struct uvm_vnode *uvn_wpending;	/* [a] pending list additions */
+#endif
 SIMPLEQ_HEAD(, uvm_vnode)	uvn_sync_q;	/* [S] sync'ing uvns */
 struct rwlock uvn_sync_lock;			/* locks sync operation */
 
@@ -86,9 +97,82 @@ boolean_t	 uvn_flush(struct uvm_object *, voff_t, voff_t, int);
 int		 uvn_get(struct uvm_object *, voff_t, vm_page_t *, int *, int,
 		     vm_prot_t, int, int);
 void		 uvn_init(void);
-int		 uvn_io(struct uvm_vnode *, vm_page_t *, int, int, int);
+int		 uvn_io(struct uvm_vnode *, vm_page_t *, int, int, int, int *);
 int		 uvn_put(struct uvm_object *, vm_page_t *, int, boolean_t);
 void		 uvn_reference(struct uvm_object *);
+static int	 uvn_write_retry(int, int);
+
+#ifdef UPC
+/*
+ * A new writable object uses the next link until a list operation collects it.
+ * Removal holds the object lock and collects pending additions under the list
+ * mutex before using the previous link. No object lock is taken here.
+ */
+static void
+uvn_writeable_drain(void)
+{
+	struct uvm_vnode *uvn, *next;
+
+	MUTEX_ASSERT_LOCKED(&uvn_wlist_mtx);
+
+	uvn = atomic_swap_ptr(&uvn_wpending, NULL);
+	membar_consumer();
+	while (uvn != NULL) {
+		next = TAILQ_NEXT(uvn, u_wlist);
+		TAILQ_INSERT_TAIL(&uvn_wlist, uvn, u_wlist);
+		uvn_wcount++;
+		uvn = next;
+	}
+}
+#endif
+
+/* A cleaner only tries the object lock while holding the list mutex. */
+static void
+uvn_writeable_add(struct uvm_vnode *uvn)
+{
+#ifdef UPC
+	struct uvm_vnode *head, *actual;
+#endif
+
+	KASSERT(rw_write_held(uvn->u_obj.vmobjlock));
+	KASSERT(!(uvn->u_flags & UVM_VNODE_WRITEABLE));
+#ifdef UPC
+	uvn->u_flags |= UVM_VNODE_WRITEABLE;
+	head = READ_ONCE(uvn_wpending);
+	for (;;) {
+		TAILQ_NEXT(uvn, u_wlist) = head;
+		membar_producer();
+		actual = atomic_cas_ptr(&uvn_wpending, head, uvn);
+		if (actual == head)
+			break;
+		head = actual;
+	}
+#else
+	mtx_enter(&uvn_wlist_mtx);
+	uvn->u_flags |= UVM_VNODE_WRITEABLE;
+	TAILQ_INSERT_TAIL(&uvn_wlist, uvn, u_wlist);
+	mtx_leave(&uvn_wlist_mtx);
+#endif
+}
+
+static void
+uvn_writeable_remove(struct uvm_vnode *uvn)
+{
+	KASSERT(rw_write_held(uvn->u_obj.vmobjlock));
+	KASSERT(uvn->u_flags & UVM_VNODE_WRITEABLE);
+
+	mtx_enter(&uvn_wlist_mtx);
+#ifdef UPC
+	uvn_writeable_drain();
+#endif
+	TAILQ_REMOVE(&uvn_wlist, uvn, u_wlist);
+	uvn->u_flags &= ~UVM_VNODE_WRITEABLE;
+#ifdef UPC
+	KASSERT(uvn_wcount != 0);
+	uvn_wcount--;
+#endif
+	mtx_leave(&uvn_wlist_mtx);
+}
 
 /*
  * master pager structure
@@ -116,10 +200,31 @@ const struct uvm_pagerops uvm_vnodeops = {
 void
 uvn_init(void)
 {
-	pool_init(&uvm_vnode_pool, sizeof(struct uvm_vnode), 0, IPL_NONE,
+#if defined(UPC) && defined(MULTIPROCESSOR) && defined(__LP64__) && \
+    CACHELINESIZE == 64
+	/* Keep every reader field in the object's last cache line. */
+	CTASSERT(__alignof__(struct uvm_vnode) == CACHELINESIZE);
+	CTASSERT(sizeof(struct uvm_vnode) % CACHELINESIZE == 0);
+	CTASSERT(offsetof(struct uvm_vnode, u_memt_smr) >=
+	    sizeof(struct uvm_vnode) - CACHELINESIZE);
+	CTASSERT(offsetof(struct uvm_vnode, u_vnode) >=
+	    sizeof(struct uvm_vnode) - CACHELINESIZE);
+	CTASSERT(offsetof(struct uvm_vnode, u_flags) >=
+	    sizeof(struct uvm_vnode) - CACHELINESIZE);
+	CTASSERT(offsetof(struct uvm_vnode, u_size) >=
+	    sizeof(struct uvm_vnode) - CACHELINESIZE);
+#endif
+	pool_init(&uvm_vnode_pool, sizeof(struct uvm_vnode),
+	    MAX(ALIGN(1), __alignof__(struct uvm_vnode)), IPL_NONE,
 	    PR_WAITOK, "uvmvnodes", NULL);
 	/* note: uvn_sync_q init'd in uvm_vnp_sync() */
 	rw_init_flags(&uvn_sync_lock, "uvnsync", RWL_IS_VNODE);
+#ifdef UPC
+	uvm_page_smr_init();
+	uvm_pc_map_init();
+	uvm_pc_worker_init();
+	uvm_pc_read_init();
+#endif
 }
 
 /*
@@ -133,21 +238,208 @@ uvn_init(void)
  *
  * => in fact, nothing should be locked so that we can sleep here.
  */
+/*
+ * The vnode reference keeps its storage valid across allocation.  Install
+ * the initialized descriptor once.  It and its lock survive vnode reuse.
+ * A losing caller destroys its unused allocation.  Activation checks the
+ * filesystem identity separately.
+ */
+static struct uvm_vnode *
+uvn_alloc(struct vnode *vp)
+{
+	struct uvm_vnode *uvn, *allocated;
+
+	KASSERT(READ_ONCE(vp->v_usecount) != 0);
+
+	uvn = vnode_uvm(vp);
+	if (uvn != NULL)
+		return uvn;
+
+	allocated = pool_get(&uvm_vnode_pool, PR_WAITOK | PR_ZERO);
+	uvm_obj_init(&allocated->u_obj, &uvm_vnodeops, 0);
+	allocated->u_vnode = vp;
+#ifdef UPC
+	allocated->u_memt_smr.root = NULL;
+	allocated->u_memt_smr.enabled = 0;
+	TAILQ_INIT(&allocated->u_dirtyq);
+	LIST_INIT(&allocated->u_wb_jobs);
+#endif
+
+	membar_producer();
+	uvn = atomic_cas_ptr(&vp->v_uvm, NULL, allocated);
+	membar_consumer();
+	if (uvn == NULL)
+		uvn = allocated;
+
+	if (uvn != allocated) {
+#ifdef UPC
+		KASSERT(allocated->u_memt_smr.root == NULL);
+#endif
+		uvm_obj_destroy(&allocated->u_obj);
+		pool_put(&uvm_vnode_pool, allocated);
+	}
+	return uvn;
+}
+
+#ifdef UPC
+/* Reclassify the resident object without walking its pages. */
+void
+uvm_vnp_settext(struct uvm_vnode *uvn, int text)
+{
+	int npages = uvn->u_obj.uo_npages;
+
+	KASSERT(rw_write_held(uvn->u_obj.vmobjlock));
+
+	if (!!(uvn->u_flags & UVM_VNODE_TEXT) == !!text)
+		return;
+
+	if (text) {
+		uvn->u_flags |= UVM_VNODE_TEXT;
+		uvm_page_reclassify(UVM_PAGE_VNODE, UVM_PAGE_VTEXT, npages);
+	} else {
+		uvn->u_flags &= ~UVM_VNODE_TEXT;
+		uvm_page_reclassify(UVM_PAGE_VTEXT, UVM_PAGE_VNODE, npages);
+	}
+}
+
+/* Reuse and invalidation expire the object's boot-fixed history tag. */
+void
+uvm_vnp_reclaim_invalidate(struct uvm_vnode *uvn)
+{
+	KASSERT(rw_write_held(uvn->u_obj.vmobjlock));
+	uvm_reclaim_invalidate(&uvn->u_obj);
+}
+
+#endif
+/* Activate with the vnode and object locked. */
+static void
+uvn_activate(struct uvm_vnode *uvn, voff_t size)
+{
+	struct vnode *vp = uvn->u_vnode;
+
+	KASSERT(rw_write_held(uvn->u_obj.vmobjlock));
+	KASSERT((uvn->u_flags & (UVM_VNODE_VALID|UVM_VNODE_BLOCKED)) == 0);
+	/* now set up the uvn. */
+	KASSERT(uvn->u_obj.uo_refs == 0);
+#ifdef UPC
+	KASSERT(uvn->u_obj.uo_npages == 0);
+#endif
+	atomic_inc_int(&uvn->u_obj.uo_refs);
+	uvn->u_nio = 0;
+	uvn->u_wb_deadline = 0;
+	uvn->u_wb_serial = 0;
+	uvn->u_wb_failures = 0;
+	uvn->u_size = size;
+#ifdef UPC
+	KASSERT(uvn->u_memt_smr.root == NULL);
+	WRITE_ONCE(uvn->u_memt_smr.enabled, 0);
+	KASSERT(uvn->u_dirty_pages == 0);
+	KASSERT(uvn->u_wb_pages == 0);
+	uvn->u_fileid = 0;
+	timerclear(&uvn->u_wb_lasterror);
+	uvn->u_wb_devvp = NULL;
+	uvn->u_io_class = 0;
+	uvn->u_cleanleft = 0;
+	uvn->u_reclaim_next = 0;
+	KASSERT(uvn->u_faultwait == 0);
+	uvn->u_write_serial = 0;
+	WRITE_ONCE(uvn->u_wb_pending, 0);
+	WRITE_ONCE(uvn->u_sync_pending, 0);
+#endif
+	uvn->u_flags = UVM_VNODE_VALID|UVM_VNODE_CANPERSIST;
+#ifdef UPC
+	uvm_vnp_settext(uvn, vp->v_flag & VTEXT);
+	uvm_vnp_reclaim_invalidate(uvn);
+#endif
+
+	/*
+	 * this reference will stay as long as there is a valid
+	 * mapping of the vnode. dropped when the reference count
+	 * goes to zero [and we either free or persist].
+	 */
+	vref(vp);
+}
+
+/*
+ * An existing valid object needs no new attributes. Activating a new one
+ * requires current attributes and an exclusive vnode lock. The caller's
+ * reference keeps the vnode allocated across sleeps. Its operations and mount
+ * still need to be checked after waking.
+ */
 struct uvm_object *
 uvn_attach(struct vnode *vp, vm_prot_t accessprot)
 {
 	struct uvm_vnode *uvn;
 	struct vattr vattr;
-	int result;
 	struct partinfo pi;
+	const struct vops *ops;
+	struct mount *mp;
 	u_quad_t used_vnode_size = 0;
+	u_int vid;
+	int result, inherited, acquired = 0;
 
 	/* if we're mapping a BLK device, make sure it is a disk. */
-	if (vp->v_type == VBLK && bdevsw[major(vp->v_rdev)].d_type != D_DISK) {
+	if (vp->v_type == VBLK && bdevsw[major(vp->v_rdev)].d_type != D_DISK)
 		return NULL;
-	}
+	ops = vp->v_op;
+	mp = vp->v_mount;
+	vid = vp->v_id;
+	/* LK_EXCLOTHER means another thread holds the exclusive vnode lock. */
+	inherited = VOP_ISLOCKED(vp) == LK_EXCLUSIVE;
+	uvn = uvn_alloc(vp);
+	if (uvn == NULL || vp->v_id != vid || vp->v_op != ops ||
+	    vp->v_mount != mp)
+		return NULL;
 
+retry:
+	rw_enter(uvn->u_obj.vmobjlock, RW_WRITE);
+	if (uvn->u_flags & UVM_VNODE_BLOCKED) {
+		/*
+		 * A caller holding the vnode lock may have nested locks that
+		 * this routine cannot release.
+		 */
+		if (inherited) {
+			rw_exit(uvn->u_obj.vmobjlock);
+			return NULL;
+		}
+		/*
+		 * The thread draining the object may need the vnode lock before
+		 * it can wake this waiter.
+		 */
+		if (acquired) {
+			rw_exit(uvn->u_obj.vmobjlock);
+			VOP_UNLOCK(vp);
+			acquired = 0;
+			rw_enter(uvn->u_obj.vmobjlock, RW_WRITE);
+		}
+		while (uvn->u_flags & UVM_VNODE_BLOCKED) {
+			uvn->u_flags |= UVM_VNODE_WANTED;
+			rwsleep_nsec(uvn, uvn->u_obj.vmobjlock, PVM, "uvn_attach",
+			    INFSLP);
+		}
+		rw_exit(uvn->u_obj.vmobjlock);
+		if (vp->v_id != vid || vp->v_op != ops || vp->v_mount != mp)
+			return NULL;
+		goto retry;
+	}
+	if (uvn->u_flags & UVM_VNODE_VALID)
+		goto reference;
+	rw_exit(uvn->u_obj.vmobjlock);
+
+	if (!inherited && !acquired) {
+		result = vn_lock(vp, LK_EXCLUSIVE | LK_RETRY | LK_RECURSEFAIL);
+		if (result != 0)
+			return NULL;
+		acquired = 1;
+	}
+	if (vp->v_id != vid || vp->v_op != ops || vp->v_mount != mp)
+		goto failed;
+
+	/* Allocation and vnode acquisition may both have slept since entry. */
 	if (vp->v_type == VBLK) {
+		int held;
+
+		held = vfs_kernel_enter();
 		/*
 		 * We could implement this as a specfs getattr call, but:
 		 *
@@ -163,6 +455,8 @@ uvn_attach(struct vnode *vp, vm_prot_t accessprot)
 			used_vnode_size = (u_quad_t)pi.disklab->d_secsize *
 			    (u_quad_t)DL_GETPSIZE(pi.part);
 		}
+		if (held)
+			KERNEL_UNLOCK();
 	} else {
 		result = VOP_GETATTR(vp, &vattr, curproc->p_ucred, curproc);
 		if (result == 0)
@@ -170,77 +464,58 @@ uvn_attach(struct vnode *vp, vm_prot_t accessprot)
 	}
 
 	if (result != 0)
-		return NULL;
-
-	/*
-	 * make sure that the newsize fits within a vaddr_t
-	 * XXX: need to revise addressing data types
-	 */
-#ifdef DEBUG
-	if (vp->v_type == VBLK)
-		printf("used_vnode_size = %llu\n", (long long)used_vnode_size);
-#endif
-
-	if (vp->v_uvm == NULL) {
-		uvn = pool_get(&uvm_vnode_pool, PR_WAITOK | PR_ZERO);
-		KERNEL_ASSERT_LOCKED();
-		if (vp->v_uvm == NULL) {
-			uvm_obj_init(&uvn->u_obj, &uvm_vnodeops, 0);
-			uvn->u_vnode = vp;
-			vp->v_uvm = uvn;
-		} else
-			pool_put(&uvm_vnode_pool, uvn);
-	}
-
-	uvn = vp->v_uvm;
+		goto failed;
+	if (vp->v_id != vid || vp->v_op != ops || vp->v_mount != mp)
+		goto failed;
 	rw_enter(uvn->u_obj.vmobjlock, RW_WRITE);
-	while (uvn->u_flags & UVM_VNODE_BLOCKED) {
-		uvn->u_flags |= UVM_VNODE_WANTED;
-		rwsleep_nsec(uvn, uvn->u_obj.vmobjlock, PVM, "uvn_attach",
-		    INFSLP);
+	if (uvn->u_flags & UVM_VNODE_BLOCKED) {
+		rw_exit(uvn->u_obj.vmobjlock);
+		goto retry;
 	}
-
 	/*
-	 * now uvn must not be in a blocked state.
-	 * first check to see if it is already active, in which case
-	 * we can bump the reference count.
+	 * Another attach may have initialized the object while this thread
+	 * waited. Its saved attributes then take precedence.
 	 */
-	if (uvn->u_flags & UVM_VNODE_VALID) {	/* already active? */
+	if (uvn->u_flags & UVM_VNODE_VALID)
+		goto reference;
+	uvn_activate(uvn, used_vnode_size);
+#ifdef UPC
+	if (vp->v_type != VBLK)
+		uvn->u_fileid = vattr.va_fileid;
+#endif
+	goto attached;
 
-		/* regain vref if we were persisting */
-		if (atomic_inc_int_nv(&uvn->u_obj.uo_refs) == 1)
-			vref(vp);
-	} else {
-		/* now set up the uvn. */
-		KASSERT(uvn->u_obj.uo_refs == 0);
-		atomic_inc_int(&uvn->u_obj.uo_refs);
-		uvn->u_flags = UVM_VNODE_VALID|UVM_VNODE_CANPERSIST;
-		uvn->u_nio = 0;
-		uvn->u_size = used_vnode_size;
-
-		/*
-		 * this reference will stay as long as there is a valid
-		 * mapping of the vnode.   dropped when the reference count
-		 * goes to zero [and we either free or persist].
-		 */
+reference:
+	/* regain vref if we were persisting */
+	if (atomic_inc_int_nv(&uvn->u_obj.uo_refs) == 1)
 		vref(vp);
+attached:
+#ifdef UPC
+	if (uvm_pc_enabled(vp)) {
+		if (uvm_pc_read_mpsafe())
+			uvm_page_smr_enable(&uvn->u_obj);
+		/* Make activation visible to resident readers. */
+		membar_producer();
+		WRITE_ONCE(uvn->u_flags, uvn->u_flags | UVM_VNODE_PC);
 	}
+#endif
 
 	/* if write access, we need to add it to the wlist */
 	if ((accessprot & PROT_WRITE) &&
-	    !(uvn->u_flags & UVM_VNODE_WRITEABLE)) {
-		uvn->u_flags |= UVM_VNODE_WRITEABLE;	/* we are on wlist! */
-		KERNEL_ASSERT_LOCKED();
-		LIST_INSERT_HEAD(&uvn_wlist, uvn, u_wlist);
-	}
+	    !(uvn->u_flags & UVM_VNODE_WRITEABLE))
+		uvn_writeable_add(uvn);
 
 	if (uvn->u_flags & UVM_VNODE_WANTED)
 		wakeup(uvn);
 	rw_exit(uvn->u_obj.vmobjlock);
-
+	if (acquired)
+		VOP_UNLOCK(vp);
 	return &uvn->u_obj;
+failed:
+	if (acquired)
+		VOP_UNLOCK(vp);
+	return NULL;
 }
-
 
 /*
  * uvn_reference
@@ -251,7 +526,6 @@ uvn_attach(struct vnode *vp, vm_prot_t accessprot)
  *
  * => caller must be using the same accessprot as was used at attach time
  */
-
 
 void
 uvn_reference(struct uvm_object *uobj)
@@ -274,13 +548,8 @@ uvn_reference(struct uvm_object *uobj)
 }
 
 /*
- * uvn_detach
- *
- * remove a reference to a VM object.
- *
- * => caller must call with map locked.
- * => this starts the detach process, but doesn't have to finish it
- *    (async i/o could still be pending).
+ * uvn_detach drops the caller's object reference.  The object is unlocked on
+ * entry.  Outstanding asynchronous I/O can defer final cleanup.
  */
 void
 uvn_detach(struct uvm_object *uobj)
@@ -288,9 +557,61 @@ uvn_detach(struct uvm_object *uobj)
 	struct uvm_vnode *uvn;
 	struct vnode *vp;
 	int oldflags;
+#ifdef UPC
+	struct uvm_pc_image *private_image = NULL;
+#endif
 
+#ifdef MULTIPROCESSOR
+	/*
+	 * vmobjlock serializes decrements and transitions to and from zero.
+	 * Only a holder can add a reference without the lock.  If uo_refs
+	 * is one, we hold the sole reference and the count cannot grow.
+	 * The fast path needs no vnode flag change or kernel-locked callback.
+	 * The object and its lock stay allocated through the wakeups in
+	 * rw_exit(), even if the vnode is recycled.
+	 *
+	 * Other last-reference cases keep their reference while switching
+	 * locks.  The kernel lock must be acquired before vmobjlock.  Another
+	 * thread can attach between releasing and reacquiring vmobjlock, so the
+	 * slow path checks the count again.  Callers already holding the kernel
+	 * lock go directly to that path.
+	 */
+	if (!_kernel_lock_held()) {
+		rw_enter(uobj->vmobjlock, RW_WRITE);
+		KASSERT(READ_ONCE(uobj->uo_refs) > 0);
+		if (READ_ONCE(uobj->uo_refs) > 1) {
+			atomic_dec_int(&uobj->uo_refs);
+			rw_exit(uobj->vmobjlock);
+			return;
+		}
+		uvn = (struct uvm_vnode *)uobj;
+		vp = uvn->u_vnode;
+		if ((uvn->u_flags & (UVM_VNODE_VALID |
+		    UVM_VNODE_CANPERSIST | UVM_VNODE_BLOCKED)) ==
+		    (UVM_VNODE_VALID | UVM_VNODE_CANPERSIST)) {
+			/*
+			 * VTEXT may remain set after the last mapping.  Uncache
+			 * or release of the last exec reference clears it under
+			 * the kernel lock.  This protects exec preparations
+			 * that have yet to attach the object.
+			 */
+			atomic_dec_int(&uobj->uo_refs);
+#ifdef UPC
+			private_image = uvm_pc_reserve_reclaim(uvn);
+#endif
+			/*
+			 * Once the last reference is dropped, unlocking ends
+			 * access to the object and its vnode association.
+			 */
+			rw_exit(uobj->vmobjlock);
+			goto release_vnode;
+		}
+		rw_exit(uobj->vmobjlock);
+	}
+#endif
 	KERNEL_LOCK();
 	rw_enter(uobj->vmobjlock, RW_WRITE);
+	KASSERT(READ_ONCE(uobj->uo_refs) > 0);
 	if (atomic_dec_int_nv(&uobj->uo_refs) != 0) {
 		rw_exit(uobj->vmobjlock);
 		KERNEL_UNLOCK();
@@ -301,24 +622,45 @@ uvn_detach(struct uvm_object *uobj)
 	uvn = (struct uvm_vnode *) uobj;
 	vp = uvn->u_vnode;
 
-	/*
-	 * clear VTEXT flag now that there are no mappings left (VTEXT is used
-	 * to keep an active text file from being overwritten).
-	 */
-	vp->v_flag &= ~VTEXT;
+	/* No mapping remains.  An unattached exec preparation may remain. */
+#ifdef UPC
+	if (vp->v_exec_refs == 0) {
+		vp->v_flag &= ~VTEXT;
+		uvm_vnp_settext(uvn, 0);
+	}
+#else
+	if (vp->v_exec_refs == 0)
+		vp->v_flag &= ~VTEXT;
+#endif
 
 	/*
 	 * we just dropped the last reference to the uvn.   see if we can
 	 * let it "stick around".
 	 */
 	if (uvn->u_flags & UVM_VNODE_CANPERSIST) {
-		/* won't block */
-		uvn_flush(uobj, 0, 0, PGO_DEACTIVATE|PGO_ALLPAGES);
-		goto out;
+		/*
+		 * Dropping the last mapping or temporary reference leaves
+		 * persistent pages on their current queues.  The page daemon
+		 * ages them.  This avoids walking every page and changing its
+		 * pmap state under the kernel lock on each last detach.  Final
+		 * flush and explicit invalidation still handle their pages.
+		 */
+#ifdef UPC
+		private_image = uvm_pc_reserve_reclaim(uvn);
+#endif
+		/*
+		 * The zero reference count ends access to the object after
+		 * unlocking.
+		 */
+		rw_exit(uobj->vmobjlock);
+		KERNEL_UNLOCK();
+		goto release_vnode;
 	}
 
 	/* its a goner! */
 	uvn->u_flags |= UVM_VNODE_DYING;
+#ifdef UPC
+#endif
 
 	/*
 	 * even though we may unlock in flush, no one can gain a reference
@@ -348,31 +690,58 @@ uvn_detach(struct uvm_object *uobj)
 	}
 
 	if ((uvn->u_flags & UVM_VNODE_RELKILL) == 0) {
+		/*
+		 * Termination took over object cleanup. This detach still has
+		 * its vnode reference to release.
+		 */
 		rw_exit(uobj->vmobjlock);
 		KERNEL_UNLOCK();
-		return;
+		goto release_vnode;
 	}
 
 	/*
-	 * kill object now.   note that we can't be on the sync q because
-	 * all references are gone.
+	 * The empty object is no longer valid. A sync scan that still holds the
+	 * vnode checks the object again before adding a reference.
 	 */
-	if (uvn->u_flags & UVM_VNODE_WRITEABLE) {
-		LIST_REMOVE(uvn, u_wlist);
-	}
+	if (uvn->u_flags & UVM_VNODE_WRITEABLE)
+		uvn_writeable_remove(uvn);
 	KASSERT(RBT_EMPTY(uvm_objtree, &uobj->memt));
+#ifdef UPC
+	KASSERT(uvn->u_dirty_pages == 0);
+	KASSERT(uvn->u_wb_pages == 0);
+	uvn->u_wb_devvp = NULL;
+	uvn->u_io_class = 0;
+	KASSERT(!(uvn->u_write_prepared & UVM_PC_PRIVATE_BORROWED));
+	uvn->u_write_prepared = 0;
+	private_image = uvn->u_private_image;
+	uvn->u_private_image = NULL;
+#endif
+
 	oldflags = uvn->u_flags;
 	uvn->u_flags = 0;
 
 	/* wake up any sleepers */
 	if (oldflags & UVM_VNODE_WANTED)
 		wakeup(uvn);
-out:
+	/*
+	 * The object now has no pages, list entries or private buffer. An
+	 * outstanding exec reference keeps VTEXT set. Whether this thread
+	 * finished cleanup or RELKILL was cleared by termination, release_vnode
+	 * drops its vnode reference. Only that reference and the detached
+	 * buffer may be used after vmobjlock is released.
+	 */
 	rw_exit(uobj->vmobjlock);
-
-	/* drop our reference to the vnode. */
-	vrele(vp);
 	KERNEL_UNLOCK();
+release_vnode:
+#ifdef UPC
+	/* The free task releases the detached buffer. */
+	uvm_pc_reserve_free(private_image);
+#endif
+	/*
+	 * The inactive path checks the vnode and inserts it on the free list
+	 * under its own locks.
+	 */
+	(void)vrele(vp);
 }
 
 /*
@@ -403,9 +772,12 @@ out:
 void
 uvm_vnp_terminate(struct vnode *vp)
 {
-	struct uvm_vnode *uvn = vp->v_uvm;
+	struct uvm_vnode *uvn = vnode_uvm(vp);
 	struct uvm_object *uobj;
 	int oldflags;
+#ifdef UPC
+	struct uvm_pc_image *private_image;
+#endif
 
 	if (uvn == NULL)
 		return;
@@ -454,6 +826,15 @@ uvm_vnp_terminate(struct vnode *vp)
 	 *	pager-defined PGO_ constant [currently there are none].
 	 */
 	uvn->u_flags |= UVM_VNODE_DYING|UVM_VNODE_VNISLOCKED;
+#ifdef UPC
+	/*
+	 * A retained fault must recheck the closing vnode even before write
+	 * end.
+	 */
+	uvn->u_write_serial++;
+	if (uvn->u_faultwait != 0)
+		wakeup(&uvn->u_faultwait);
+#endif
 
 	(void) uvn_flush(&uvn->u_obj, 0, 0, PGO_CLEANIT|PGO_FREE|PGO_ALLPAGES);
 
@@ -487,6 +868,17 @@ uvm_vnp_terminate(struct vnode *vp)
 	 * terminating a uvn with active mappings we let it live ... future
 	 * calls down to the vnode layer will fail.
 	 */
+#ifdef UPC
+	KASSERT(uvn->u_dirty_pages == 0);
+	KASSERT(uvn->u_wb_pages == 0);
+	uvn->u_wb_devvp = NULL;
+	uvn->u_io_class = 0;
+	KASSERT(!(uvn->u_write_prepared & UVM_PC_PRIVATE_BORROWED));
+	uvn->u_write_prepared = 0;
+	private_image = uvn->u_private_image;
+	uvn->u_private_image = NULL;
+#endif
+
 	oldflags = uvn->u_flags;
 	if (uvn->u_obj.uo_refs) {
 		/*
@@ -500,12 +892,8 @@ uvm_vnp_terminate(struct vnode *vp)
 		 * free the uvn now.   note that the vref reference is already
 		 * gone [it is dropped when we enter the persist state].
 		 */
-		if (uvn->u_flags & UVM_VNODE_IOSYNCWANTED)
-			panic("uvm_vnp_terminate: io sync wanted bit set");
-
-		if (uvn->u_flags & UVM_VNODE_WRITEABLE) {
-			LIST_REMOVE(uvn, u_wlist);
-		}
+		if (uvn->u_flags & UVM_VNODE_WRITEABLE)
+			uvn_writeable_remove(uvn);
 		uvn->u_flags = 0;	/* uvn is history, clear all bits */
 	}
 
@@ -513,6 +901,9 @@ uvm_vnp_terminate(struct vnode *vp)
 		wakeup(uvn);
 
 	rw_exit(uobj->vmobjlock);
+#ifdef UPC
+	uvm_pc_reserve_free(private_image);
+#endif
 }
 
 /*
@@ -552,47 +943,60 @@ uvm_vnp_terminate(struct vnode *vp)
  */
 
 /*
- * uvn_flush: flush pages out of a uvm object.
+ * uvn_flush cleans or frees resident pages.  PGO_CLEANIT can wait for I/O, so
+ * the caller may need to release higher-level locks such as a map lock first.
+ * Without PGO_CLEANIT or PGO_FREE the call does not block.  PGO_ALLPAGES
+ * selects the entire object.  The caller must enter without page queue locks
+ * because this routine can acquire them.  An I/O error returns FALSE.
  *
- * => if PGO_CLEANIT is set, we may block (due to I/O).   thus, a caller
- *	might want to unlock higher level resources (e.g. vm_map)
- *	before calling flush.
- * => if PGO_CLEANIT is not set, then we will not block
- * => if PGO_ALLPAGE is set, then all pages in the object are valid targets
- *	for flushing.
- * => NOTE: we are allowed to lock the page queues, so the caller
- *	must not be holding the lock on them [e.g. pagedaemon had
- *	better not call us with the queues locked]
- * => we return TRUE unless we encountered some sort of I/O error
- *
- * comment on "cleaning" object and PG_BUSY pages:
- *	this routine is holding the lock on the object.   the only time
- *	that it can run into a PG_BUSY page that it does not own is if
- *	some other process has started I/O on the page (e.g. either
- *	a pagein, or a pageout).    if the PG_BUSY page is being paged
- *	in, then it can not be dirty (!PG_CLEAN) because no one has
- *	had a chance to modify it yet.    if the PG_BUSY page is being
- *	paged out then it means that someone else has already started
- *	cleaning the page for us (how nice!).    in this case, if we
- *	have syncio specified, then after we make our pass through the
- *	object we need to wait for the other PG_BUSY pages to clear
- *	off (i.e. we need to do an iosync).   also note that once a
- *	page is PG_BUSY it must stay in its object until it is un-busyed.
+ * Synchronous cleaning waits for a busy page and looks it up again by offset.
+ * Another pageout may have failed and left it dirty even after the I/O count
+ * fell to zero.  The page may also have been freed while the caller slept.
  */
 boolean_t
 uvn_flush(struct uvm_object *uobj, voff_t start, voff_t stop, int flags)
 {
 	struct uvm_vnode *uvn = (struct uvm_vnode *) uobj;
-	struct vm_page *pp, *ptmp;
+	struct vm_page *pp, *nextpp = NULL, key;
 	struct vm_page *pps[MAXBSIZE >> PAGE_SHIFT], **ppsp;
-	int npages, result, lcv;
-	boolean_t retval, need_iosync, needs_clean;
-	voff_t curoff;
+	int npages, result, lookup = 1;
+	boolean_t retval, needs_clean;
+	voff_t curoff, resumeoff;
 
 	KASSERT(rw_write_held(uobj->vmobjlock));
+#ifdef UPC
+	/* A partial invalidation conservatively expires all old history. */
+	if (flags & PGO_FREE)
+		uvm_vnp_reclaim_invalidate(uvn);
+#endif
+
+	/*
+	 * Callers that need an empty range prevent new pages from entering.
+	 * UPC holds the vnode lock and teardown sets DYING.  These callers
+	 * check completion.  A legacy truncate can
+	 * leave busy pages marked RELEASED until the I/O finishes.
+	 *
+	 * msync(MS_INVALIDATE) retains stock concurrent-fault behavior.
+	 * POSIX requires subsequent references to obtain data consistent
+	 * with storage sometime between msync entry and the first
+	 * subsequent memory reference.  The resident-page tree need not be
+	 * empty: a page inserted during I/O may remain.  Do not restart this
+	 * walk to chase pages dirtied behind its cursor.
+	 */
+
+#ifdef UPC
+	if ((uvn->u_flags & UVM_VNODE_PC) &&
+	    (flags & (PGO_CLEANIT|PGO_FREE)))
+		return uvm_pc_flush_object(uobj, start, stop, flags);
+#endif
+
+	/* A refused background pass must not promote itself to sync I/O. */
+	if ((flags & PGO_CLEANIT) &&
+	    (flags & (PGO_SYNCIO | PGO_FREE)) == 0 &&
+	    !uvm_vnp_writeback_ready(uobj))
+		return FALSE;
 
 	/* get init vals and determine how we are going to traverse object */
-	need_iosync = FALSE;
 	retval = TRUE;		/* return value */
 	if (flags & PGO_ALLPAGES) {
 		start = 0;
@@ -614,19 +1018,52 @@ uvn_flush(struct uvm_object *uobj, voff_t start, voff_t stop, int flags)
 	 */
 	if ((flags & PGO_CLEANIT) != 0) {
 		KASSERT(uobj->pgops->pgo_mk_pcluster != 0);
-		for (curoff = start ; curoff < stop; curoff += PAGE_SIZE) {
-			if ((pp = uvm_pagelookup(uobj, curoff)) != NULL)
-				atomic_clearbits_int(&pp->pg_flags,
-				    PG_CLEANCHK);
-		}
+		key.offset = start;
+		for (pp = RBT_NFIND(uvm_objtree, &uobj->memt, &key);
+		    pp != NULL && pp->offset < stop;
+		    pp = RBT_NEXT(uvm_objtree, pp))
+			atomic_clearbits_int(&pp->pg_flags, PG_CLEANCHK);
 	}
 
 	ppsp = NULL;		/* XXX: shut up gcc */
-	uvm_lock_pageq();
-	/* locked: both page queues */
 	for (curoff = start; curoff < stop; curoff += PAGE_SIZE) {
-		if ((pp = uvm_pagelookup(uobj, curoff)) == NULL)
+		resumeoff = curoff;
+		/*
+		 * A cached successor is valid only while the object stays locked.
+		 * Page waits and pager output require offset-based reselection.
+		 */
+		if (lookup) {
+			key.offset = curoff;
+			pp = RBT_NFIND(uvm_objtree, &uobj->memt, &key);
+			lookup = 0;
+		} else
+			pp = nextpp;
+		nextpp = NULL;
+		if (pp == NULL || pp->offset >= stop)
+			break;
+		curoff = pp->offset;
+		/* Save the successor before this page can be freed. */
+		nextpp = RBT_NEXT(uvm_objtree, pp);
+		/*
+		 * Invalidation must not wait behind its own vnode-held writer.
+		 */
+		if ((pp->pg_flags & PG_BUSY) &&
+		    (flags & (PGO_CLEANIT|PGO_FREE)) == PGO_FREE) {
+			atomic_setbits_int(&pp->pg_flags, PG_RELEASED);
 			continue;
+		}
+		if ((pp->pg_flags & PG_BUSY) != 0 &&
+		    ((flags & PGO_FREE) != 0 ||
+		    (flags & (PGO_CLEANIT|PGO_SYNCIO)) ==
+		    (PGO_CLEANIT|PGO_SYNCIO))) {
+			nextpp = NULL;
+			lookup = 1;
+			uvm_pagewait(pp, uobj->vmobjlock, "uvn_flsh");
+			pp = NULL;
+			rw_enter(uobj->vmobjlock, RW_WRITE);
+			curoff = resumeoff - PAGE_SIZE;
+			continue;
+		}
 		/*
 		 * handle case where we do not need to clean page (either
 		 * because we are not clean or because page is not dirty or
@@ -639,22 +1076,18 @@ uvn_flush(struct uvm_object *uobj, voff_t start, voff_t stop, int flags)
 		 */
 		if ((flags & PGO_CLEANIT) == 0 || (pp->pg_flags & PG_BUSY) != 0) {
 			needs_clean = FALSE;
-			if ((pp->pg_flags & PG_BUSY) != 0 &&
-			    (flags & (PGO_CLEANIT|PGO_SYNCIO)) ==
-			             (PGO_CLEANIT|PGO_SYNCIO))
-				need_iosync = TRUE;
 		} else {
 			/*
 			 * freeing: nuke all mappings so we can sync
 			 * PG_CLEAN bit with no race
 			 */
-			if ((pp->pg_flags & PG_CLEAN) != 0 &&
-			    (flags & PGO_FREE) != 0 &&
-			    (pp->pg_flags & PQ_ACTIVE) != 0)
-				pmap_page_protect(pp, PROT_NONE);
-			if ((pp->pg_flags & PG_CLEAN) != 0 &&
-			    pmap_is_modified(pp))
-				atomic_clearbits_int(&pp->pg_flags, PG_CLEAN);
+			if (pp->pg_flags & PG_CLEAN) {
+				if ((flags & PGO_FREE) && (uvm_pageq_state(pp) & PQ_ACTIVE))
+					pmap_page_protect(pp, PROT_NONE);
+				needs_clean = pmap_is_modified(pp);
+				if (needs_clean)
+					atomic_clearbits_int(&pp->pg_flags, PG_CLEAN);
+			}
 			atomic_setbits_int(&pp->pg_flags, PG_CLEANCHK);
 
 			needs_clean = ((pp->pg_flags & PG_CLEAN) == 0);
@@ -663,163 +1096,61 @@ uvn_flush(struct uvm_object *uobj, voff_t start, voff_t stop, int flags)
 		/* if we don't need a clean, deactivate/free pages then cont. */
 		if (!needs_clean) {
 			if (flags & PGO_DEACTIVATE) {
-				uvm_unlock_pageq();
 				uvm_pagedeactivate(pp);
-				uvm_lock_pageq();
 			} else if (flags & PGO_FREE) {
-				if (pp->pg_flags & PG_BUSY) {
-					uvm_unlock_pageq();
-					uvm_pagewait(pp, uobj->vmobjlock,
-					    "uvn_flsh");
-					rw_enter(uobj->vmobjlock, RW_WRITE);
-					uvm_lock_pageq();
-					curoff -= PAGE_SIZE;
-					continue;
-				} else {
-					pmap_page_protect(pp, PROT_NONE);
-					/* dequeue to prevent lock recursion */
-					if (pp->pg_flags &
-					    (PQ_ACTIVE|PQ_INACTIVE))
-						uvm_pagedequeue(pp);
-					uvm_pagefree(pp);
-				}
+				pmap_page_protect(pp, PROT_NONE);
+				uvm_pagefree(pp);
 			}
 			continue;
 		}
 
-ReTry:
 		/*
-		 * pp points to a page in the object that we are
-		 * working on.  if it is !PG_CLEAN,!PG_BUSY and we asked
-		 * for cleaning (PGO_CLEANIT).  we clean it now.
-		 *
-		 * let uvm_pager_put attempted a clustered page out.
-		 * note: locked: page queues.
+		 * PGO_CLEANIT selects this idle dirty page for output.  The
+		 * pager may cluster it with neighbouring pages.  The center is
+		 * marked busy immediately before the pager call.
 		 */
-		atomic_setbits_int(&pp->pg_flags, PG_BUSY);
+		uvm_page_busy_enter(pp);
 		UVM_PAGE_OWN(pp, "uvn_flush");
 		pmap_page_protect(pp, PROT_READ);
 		ppsp = pps;
 		npages = sizeof(pps) / sizeof(struct vm_page *);
 
+		uvm_pageq_lock(uvm_pageq_nodeof(pp));
+		/* Output may release the center and its cached successor. */
+		nextpp = NULL;
+		lookup = 1;
 		result = uvm_pager_put(uobj, pp, &ppsp, &npages,
 			   flags | PGO_DOACTCLUST, start, stop);
+		pp = NULL;
 
 		/*
-		 * if we did an async I/O it is remotely possible for the
-		 * async i/o to complete and the page "pp" be freed or what
-		 * not before we get a chance to relock the object. Therefore,
-		 * we only touch it when it won't be freed, RELEASED took care
-		 * of the rest.
+		 * Vnode output returns with every submitted slot cleared.
+		 * The center may have been released.  Only its saved offset
+		 * survives.  Reselect under the object lock on every retry.
 		 */
-		uvm_lock_pageq();
 
 		/*
-		 * VM_PAGER_AGAIN: given the structure of this pager, this
-		 * can only happen when we are doing async I/O and can't
-		 * map the pages into kernel memory (pager_map) due to lack
-		 * of vm space.   if this happens we drop back to sync I/O.
+		 * A non-waiting pager mapping may have run out of space.
+		 * Retry once with a waiting allocation.  uvn_put() can also
+		 * return AGAIN when the vnode is being recycled.  Waiting for
+		 * that vnode here would block its page cleanup.
 		 */
-		if (result == VM_PAGER_AGAIN) {
-			KASSERT((flags & PGO_SYNCIO) == 0);
+		if (result == VM_PAGER_AGAIN && (flags & PGO_SYNCIO) == 0 &&
+		    uvm_vnp_writeback_ready(uobj)) {
 			flags |= PGO_SYNCIO;
-			goto ReTry;
-		}
-
-		/*
-		 * the cleaning operation is now done.   finish up.  note that
-		 * on error (!OK, !PEND) uvm_pager_put drops the cluster for us.
-		 * if success (OK, PEND) then uvm_pager_put returns the cluster
-		 * to us in ppsp/npages.
-		 */
-		/*
-		 * for pending async i/o if we are not deactivating
-		 * we can move on to the next page. aiodoned deals with
-		 * the freeing case for us.
-		 */
-		if (result == VM_PAGER_PEND && (flags & PGO_DEACTIVATE) == 0)
+			/*
+			 * Buffer output may have released the former center
+			 * page.
+			 */
+			curoff = resumeoff - PAGE_SIZE;
 			continue;
-
-		/*
-		 * need to look at each page of the I/O operation, and do what
-		 * we gotta do.
-		 */
-		for (lcv = 0 ; lcv < npages; lcv++) {
-			ptmp = ppsp[lcv];
-			/*
-			 * verify the page didn't get moved
-			 */
-			if (result == VM_PAGER_PEND && ptmp->uobject != uobj)
-				continue;
-
-			/*
-			 * unbusy the page if I/O is done.   note that for
-			 * pending I/O it is possible that the I/O op
-			 * finished
-			 * (in which case the page is no longer busy).
-			 */
-			if (result != VM_PAGER_PEND) {
-				if (ptmp->pg_flags & PG_WANTED)
-					wakeup(ptmp);
-
-				atomic_clearbits_int(&ptmp->pg_flags,
-				    PG_WANTED|PG_BUSY);
-				UVM_PAGE_OWN(ptmp, NULL);
-				atomic_setbits_int(&ptmp->pg_flags,
-				    PG_CLEAN|PG_CLEANCHK);
-				if ((flags & PGO_FREE) == 0)
-					pmap_clear_modify(ptmp);
-			}
-
-			/* dispose of page */
-			if (flags & PGO_DEACTIVATE) {
-				uvm_unlock_pageq();
-				uvm_pagedeactivate(ptmp);
-				uvm_lock_pageq();
-			} else if (flags & PGO_FREE &&
-			    result != VM_PAGER_PEND) {
-				if (result != VM_PAGER_OK) {
-					static struct timeval lasttime;
-					static const struct timeval interval =
-					    { 5, 0 };
-
-					if (ratecheck(&lasttime, &interval)) {
-						printf("%s: obj=%p, "
-						   "offset=0x%llx.  error "
-						   "during pageout.\n",
-						    __func__, pp->uobject,
-						    (long long)pp->offset);
-						printf("%s: WARNING: "
-						    "changes to page may be "
-						    "lost!\n", __func__);
-					}
-					retval = FALSE;
-				}
-				pmap_page_protect(ptmp, PROT_NONE);
-				/* dequeue first to prevent lock recursion */
-				if (ptmp->pg_flags & (PQ_ACTIVE|PQ_INACTIVE))
-					uvm_pagedequeue(ptmp);
-				uvm_pagefree(ptmp);
-			}
-
-		}		/* end of "lcv" for loop */
+		}
+		KASSERT(result != VM_PAGER_PEND);
+		KASSERT(ppsp[0] == NULL);
+		if (result != VM_PAGER_OK)
+			retval = FALSE;
 
 	}		/* end of "pp" for loop */
-
-	/* done with pagequeues: unlock */
-	uvm_unlock_pageq();
-
-	/* now wait for all I/O if required. */
-	if (need_iosync) {
-		while (uvn->u_nio != 0) {
-			uvn->u_flags |= UVM_VNODE_IOSYNC;
-			rwsleep_nsec(&uvn->u_nio, uobj->vmobjlock, PVM,
-			    "uvn_flush", INFSLP);
-		}
-		if (uvn->u_flags & UVM_VNODE_IOSYNCWANTED)
-			wakeup(&uvn->u_flags);
-		uvn->u_flags &= ~(UVM_VNODE_IOSYNC|UVM_VNODE_IOSYNCWANTED);
-	}
 
 	return retval;
 }
@@ -837,12 +1168,25 @@ uvn_cluster(struct uvm_object *uobj, voff_t offset, voff_t *loffset,
     voff_t *hoffset)
 {
 	struct uvm_vnode *uvn = (struct uvm_vnode *) uobj;
+#ifdef UPC
+	struct vm_page *pg;
+#endif
+
 	*loffset = offset;
 
 	KASSERT(rw_write_held(uobj->vmobjlock));
 
-	if (*loffset >= uvn->u_size)
+	if (*loffset >= uvn->u_size) {
+#ifdef UPC
+		pg = uvm_pagelookup(uobj, offset);
+		if ((uvn->u_flags & UVM_VNODE_PC) && pg != NULL &&
+		    uvm_pc_pageout_bytes(pg, uvn->u_size) != 0) {
+			*hoffset = offset + PAGE_SIZE;
+			return;
+		}
+#endif
 		panic("uvn_cluster: offset out of range");
+	}
 
 	/*
 	 * XXX: old pager claims we could use VOP_BMAP to get maxcontig value.
@@ -853,42 +1197,109 @@ uvn_cluster(struct uvm_object *uobj, voff_t offset, voff_t *loffset,
 }
 
 /*
- * uvn_put: flush page data to backing store.
- *
- * => prefer map unlocked (not required)
- * => flags: PGO_SYNCIO -- use sync. I/O
- * => note: caller must set PG_CLEAN and pmap_clear_modify (if needed)
- * => XXX: currently we use VOP_READ/VOP_WRITE which are only sync.
- *	[thus we never do async i/o!  see iodone comment]
+ * uvn_put writes pages to the backing vnode.  The map may remain locked,
+ * although an unlocked map is preferable.  PGO_SYNCIO requests synchronous I/O.
+ * VOP_READ and VOP_WRITE currently complete synchronously.  Buffer output
+ * finishes each submitted slot and clears its pointer.
  */
+/*
+ * Vnode writes return synchronously even without WAITOK.  Only complete pages
+ * known to have reached the provider count as successful.  A failed buffer may
+ * have consumed bytes without writing a whole page.  Each slot is cleared once
+ * under the object lock so no caller can reuse a released page pointer.
+ * PGO_FREE explicitly requests disposal.  Otherwise failed and unsubmitted
+ * pages remain dirty for retry.  A cluster error cannot mark an individual page
+ * clean.
+ */
+static void
+uvn_put_finish(struct uvm_object *uobj, struct vm_page **pps, int npages,
+    int completed, int result, int flags)
+{
+	struct vm_page *pg;
+	int i, discard;
+
+	KASSERT(rw_write_held(uobj->vmobjlock));
+	KASSERT(completed >= 0 && completed <= npages);
+	KASSERT(result != VM_PAGER_PEND);
+	for (i = 0; i < npages; i++) {
+		pg = pps[i];
+		KASSERT(pg != NULL && pg != PGO_DONTCARE);
+		KASSERT(pg->uobject == uobj && (pg->pg_flags & PG_BUSY));
+		KASSERT((pg->pg_flags & PG_FAKE) == 0);
+		/*
+		 * The slot is cleared before any wakeup, free or queue change
+		 * makes its pointer unsafe.
+		 */
+		pps[i] = NULL;
+		if (i < completed) {
+			pmap_clear_modify(pg);
+			atomic_setbits_int(&pg->pg_flags, PG_CLEAN|PG_CLEANCHK);
+		} else
+			atomic_clearbits_int(&pg->pg_flags, PG_CLEAN);
+
+		/*
+		 * PG_RELEASED requests disposal when invalidation does not
+		 * write the page.
+		 */
+		discard = (pg->pg_flags & PG_RELEASED) != 0;
+		if ((flags & PGO_FREE) && (i < completed ||
+		    ((flags & PGO_KEEPDIRTY) == 0 &&
+		    (result != VM_PAGER_AGAIN || (flags & PGO_SYNCIO)))))
+			discard = 1;
+		if (discard) {
+			if (i >= completed && (pg->pg_flags & PG_RELEASED) == 0) {
+				static struct timeval lasttime;
+				static const struct timeval interval = { 5, 0 };
+
+				if (ratecheck(&lasttime, &interval))
+					printf("uvn_put: discarding failed image "
+					    "obj=%p offset=0x%llx\n", uobj,
+					    (long long)pg->offset);
+			}
+			atomic_setbits_int(&pg->pg_flags, PG_RELEASED);
+		} else if (flags & PGO_DEACTIVATE)
+			uvm_pagedeactivate(pg);
+		else if (i < completed && (flags & PGO_PDFREECLUST))
+			pmap_clear_reference(pg);
+		/*
+		 * The helper removes pmap entries and takes the page queue lock
+		 * as needed.
+		 */
+		uvm_page_unbusy(&pg, 1);
+	}
+}
+
 int
 uvn_put(struct uvm_object *uobj, struct vm_page **pps, int npages, int flags)
 {
 	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
-	int dying, retval;
+	int dying, retval, completed = 0;
 
 	KASSERT(rw_write_held(uobj->vmobjlock));
 
+#ifdef UPC
+	if (uvn->u_flags & UVM_VNODE_PC)
+		return uvm_pc_put(uobj, pps, npages, flags);
+#endif
+
 	/*
-	 * Unless we're recycling this vnode, grab a reference to it
-	 * to prevent it from being recycled from under our feet.
-	 * This also makes sure we can don't panic if we end up in
-	 * uvn_vnp_uncache() as a result of the I/O operation as that
-	 * function assumes we hold a reference.
-	 *
-	 * If the vnode is in the process of being recycled by someone
-	 * else, grabbing a reference will fail.  In that case the
-	 * pages will already be written out by whoever is cleaning
-	 * the vnode, so simply return VM_PAGER_AGAIN such that we
-	 * skip these pages.
+	 * Unless the caller is recycling the vnode, a reference keeps it
+	 * allocated during output.  This also covers cached vnodes after the
+	 * file closes.  The pager copies its own data so the FFS write callback
+	 * need not uncache it recursively.  If another thread is recycling the
+	 * vnode, the reference cannot be obtained.  That thread cleans the
+	 * pages.  VM_PAGER_AGAIN leaves them for that cleanup.
 	 */
 	dying = (uvn->u_flags & UVM_VNODE_DYING);
 	if (!dying) {
-		if (vget(uvn->u_vnode, LK_NOWAIT))
+		if (vget(uvn->u_vnode, LK_NOWAIT)) {
+			uvn_put_finish(uobj, pps, npages, 0, VM_PAGER_AGAIN, flags);
 			return VM_PAGER_AGAIN;
+		}
 	}
 
-	retval = uvn_io((struct uvm_vnode*)uobj, pps, npages, flags, UIO_WRITE);
+	retval = uvn_io(uvn, pps, npages, flags, UIO_WRITE, &completed);
+	uvn_put_finish(uobj, pps, npages, completed, retval, flags);
 
 	if (!dying)
 		vrele(uvn->u_vnode);
@@ -897,26 +1308,104 @@ uvn_put(struct uvm_object *uobj, struct vm_page **pps, int npages, int flags)
 }
 
 /*
- * uvn_get: get pages (synchronously) from backing store
- *
- * => prefer map unlocked (not required)
- * => flags: PGO_ALLPAGES: get all of the pages
- *           PGO_LOCKED: fault data structures are locked
- * => NOTE: offset is the offset of pps[0], _NOT_ pps[centeridx]
- * => NOTE: caller must check for released pages!!
+ * Resource, space and quota errors can be retried without losing data.
+ * Record hard errors in the vnode history and keep failed images dirty.
+ * Explicit FREE and invalidation retain their existing disposal rules.
+ * Do not discard an entire cluster after one provider operation fails.
+ */
+static int
+uvn_write_retry(int error, int transferred)
+{
+	switch (error) {
+	case ESTALE:
+		/* NFS can return an old error before consuming this image. */
+		return !transferred;
+	case EAGAIN:
+	case EBUSY:
+	case EINTR:
+	case ERESTART:
+	case ENOMEM:
+	case ENOSPC:
+	case EDQUOT:
+		return 1;
+	default:
+		return 0;
+	}
+}
+
+/*
+ * On a failed bulk read this call releases only the pages it acquired.
+ * Supplied pages and PGO_DONTCARE entries were never added to its list.  Valid
+ * pages remain cached.  PG_FAKE and released pages cannot become available for
+ * faults.
+ */
+static void
+uvn_get_abort(struct uvm_object *uobj, struct vm_page **pps,
+    struct vm_page **acquired, int npages)
+{
+	struct vm_page *pg;
+	int i;
+
+	KASSERT(rw_write_held(uobj->vmobjlock));
+	for (i = 0; i < npages; i++) {
+		pg = acquired[i];
+		if (pg == NULL)
+			continue;
+		KASSERT(pg->uobject == uobj && (pg->pg_flags & PG_BUSY));
+		KASSERT(pps[i] == NULL || pps[i] == pg);
+		pps[i] = NULL;
+		if (pg->pg_flags & PG_FAKE)
+			atomic_setbits_int(&pg->pg_flags, PG_RELEASED);
+		if ((pg->pg_flags & PG_RELEASED) == 0) {
+			/*
+			 * A filled page has not yet received the fault's
+			 * activation.
+			 */
+			uvm_pageactivate(pg);
+		}
+		uvm_page_unbusy(&pg, 1);
+		acquired[i] = NULL;
+	}
+}
+
+/*
+ * uvn_get reads pages synchronously.  An unlocked map is preferable but not
+ * required.  PGO_ALLPAGES requests every page.  With PGO_LOCKED the caller
+ * holds the fault data structures locked.  offset names pps[0], which may
+ * differ from pps[centeridx].  The caller must check for released pages.  A
+ * failed slow read releases only newly acquired pages and leaves supplied pages
+ * and PGO_DONTCARE slots with the caller.
  */
 int
 uvn_get(struct uvm_object *uobj, voff_t offset, struct vm_page **pps,
     int *npagesp, int centeridx, vm_prot_t access_type, int advice, int flags)
 {
+	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
 	voff_t current_offset;
 	struct vm_page *ptmp;
+	struct vm_page *local[16], **acquired;
+	int nslots, slot;
 	int lcv, result, gotpages;
 	boolean_t done;
 
 	KASSERT(rw_lock_held(uobj->vmobjlock));
 	KASSERT(rw_write_held(uobj->vmobjlock) ||
 	    ((flags & PGO_LOCKED) != 0 && (access_type & PROT_WRITE) == 0));
+
+	/*
+	 * The page count must be valid before indexing the stack array or
+	 * allocating a larger one.
+	 */
+	if (pps == NULL || npagesp == NULL || *npagesp <= 0 ||
+	    centeridx < 0 || centeridx >= *npagesp ||
+	    offset > (voff_t)LLONG_MAX -
+	    ((voff_t)(*npagesp - 1) << PAGE_SHIFT)) {
+		if (npagesp != NULL)
+			*npagesp = 0;
+		if ((flags & PGO_LOCKED) == 0)
+			rw_exit(uobj->vmobjlock);
+		return VM_PAGER_BAD;
+	}
 
 	/* step 1: handled the case where fault data structures are locked. */
 	if (flags & PGO_LOCKED) {
@@ -925,6 +1414,25 @@ uvn_get(struct uvm_object *uobj, voff_t offset, struct vm_page **pps,
 		 * we pass back up to caller via *npagesp.
 		 */
 		gotpages = 0;
+		/*
+		 * Hold the object lock while mapping or wiring resident
+		 * pages.
+		 */
+		if ((uvn->u_flags & (UVM_VNODE_VALID | UVM_VNODE_BLOCKED)) !=
+		    UVM_VNODE_VALID) {
+			*npagesp = 0;
+			return VM_PAGER_UNLOCK;
+		}
+#ifdef UPC
+		if (UVM_OBJ_IS_VNODE(uobj) && (uvn->u_flags & UVM_VNODE_PC) &&
+		    ((uvn->u_flags & UVM_VNODE_RESIZING) ||
+		    ((access_type & PROT_WRITE) && vn_is_backing_file(
+		    uvn->u_vnode)))) {
+
+			*npagesp = 0;
+			return VM_PAGER_UNLOCK;
+		}
+#endif
 
 		/*
 		 * step 1a: get pages that are already resident.   only do this
@@ -941,11 +1449,25 @@ uvn_get(struct uvm_object *uobj, voff_t offset, struct vm_page **pps,
 
 			/* lookup page */
 			ptmp = uvm_pagelookup(uobj, current_offset);
+			if (current_offset >= uvn->u_size)
+				ptmp = NULL;
+#ifdef UPC
+			if (uvm_pc_snapshot_page(uvn, current_offset))
+				ptmp = NULL;
+#endif
 
 			/*
 			 * to be useful must get a non-busy page
 			 */
-			if (ptmp == NULL || (ptmp->pg_flags & PG_BUSY) != 0) {
+#ifdef UPC
+			if (ptmp != NULL && (uvn->u_flags & UVM_VNODE_PC) &&
+			    lcv == centeridx && (access_type & PROT_WRITE) &&
+			    (ptmp->pg_filemap == NULL ||
+			    uvn->u_write_prepared == 0))
+				ptmp = NULL;
+#endif
+			if (ptmp == NULL ||
+			    (ptmp->pg_flags & (PG_BUSY|PG_FAKE|PG_RELEASED))) {
 				if (lcv == centeridx) {
 					/* need to do a wait or I/O! */
 					done = FALSE;
@@ -958,9 +1480,48 @@ uvn_get(struct uvm_object *uobj, voff_t offset, struct vm_page **pps,
 			}
 
 			/*
-			 * useful page: busy it and plug it in our
-			 * result array
+			 * The object remains locked through pmap_enter() and
+			 * insertion into the result array.  This resident page
+			 * need not be marked busy.
 			 */
+#ifdef UPC
+			if (lcv == centeridx && (uvn->u_flags & UVM_VNODE_PC) &&
+			    (access_type & PROT_WRITE)) {
+
+
+				/*
+				 * Only the page that faulted can receive a
+				 * writable PTE.  Neighbouring pages are mapped
+				 * read-only.  A page with retained backing
+				 * needs only a new dirty charge, which can be
+				 * made under the object lock before installing
+				 * the PTE.  Even a write with an active
+				 * rollback range can grant access to existing
+				 * backing this way because no metadata changes.
+				 * Allocation, resize and device checks require
+				 * vnode-first locking.
+				 */
+				if (uvn->u_io_class == UVM_PC_IO_LOGICAL) {
+					if (!uvm_pc_dirty_tryenter_logical(uobj,
+					    &ptmp, 1)) {
+						done = FALSE;
+						continue;
+					}
+				} else if ((flags & PGO_USER) &&
+				    uvn->u_io_class == UVM_PC_IO_PHYSICAL &&
+				    ptmp->wire_count == 0) {
+					if (!uvm_pc_dirty_tryenter_user(uobj,
+					    &ptmp, 1)) {
+						done = FALSE;
+						continue;
+					}
+				} else
+					uvm_pc_dirty_enter_batch(uobj, &ptmp, 1);
+
+				atomic_setbits_int(&ptmp->pg_flags, PG_WRITEGRANTED);
+				atomic_clearbits_int(&ptmp->pg_flags, PG_CLEAN);
+			}
+#endif
 			pps[lcv] = ptmp;
 			gotpages++;
 
@@ -986,132 +1547,130 @@ uvn_get(struct uvm_object *uobj, voff_t offset, struct vm_page **pps,
 		return done ? VM_PAGER_OK : VM_PAGER_UNLOCK;
 	}
 
+#ifdef UPC
+	/* UPC unlocked faults prepare vnode-first and then restart. */
+	KASSERT((uvn->u_flags & UVM_VNODE_PC) == 0);
+#endif
+
 	/*
-	 * step 2: get non-resident or busy pages.
-	 * data structures are unlocked.
-	 *
-	 * XXX: because we can't do async I/O at this level we get things
-	 * page at a time (otherwise we'd chunk).   the VOP_READ() will do
-	 * async-read-ahead for us at a lower level.
+	 * A single fault or small cluster records new busy pages on the stack.
+	 * Larger clusters allocate the array before taking any page busy.
+	 * Failure unwinds only the pages acquired by this call.
 	 */
-	for (lcv = 0, current_offset = offset;
-			 lcv < *npagesp ; lcv++, current_offset += PAGE_SIZE) {
+	nslots = (flags & PGO_ALLPAGES) ? *npagesp : 1;
+	acquired = local;
+	if (nslots > (int)nitems(local)) {
+		acquired = mallocarray(nslots, sizeof(*acquired), M_TEMP,
+		    M_NOWAIT | M_ZERO);
+		if (acquired == NULL) {
+			rw_exit(uobj->vmobjlock);
+			return VM_PAGER_AGAIN;
+		}
+	} else
+		memset(acquired, 0, nslots * sizeof(*acquired));
 
-		/* skip over pages we've already gotten or don't want */
-		/* skip over pages we don't _have_ to get */
-		if (pps[lcv] != NULL || (lcv != centeridx &&
-		    (flags & PGO_ALLPAGES) == 0))
+	for (lcv = 0, current_offset = offset; lcv < *npagesp;
+	    lcv++, current_offset += PAGE_SIZE) {
+		if (pps[lcv] != NULL ||
+		    (lcv != centeridx && (flags & PGO_ALLPAGES) == 0))
 			continue;
-
 		/*
-		 * we have yet to locate the current page (pps[lcv]).   we first
-		 * look for a page that is already at the current offset.   if
-		 * we fine a page, we check to see if it is busy or released.
-		 * if that is the case, then we sleep on the page until it is
-		 * no longer busy or released and repeat the lookup.    if the
-		 * page we found is neither busy nor released, then we busy it
-		 * (so we own it) and plug it into pps[lcv].   this breaks the
-		 * following while loop and indicates we are ready to move on
-		 * to the next page in the "lcv" loop above.
+		 * A page can become resident between the locked lookup and
+		 * this pass. If it is busy, wait and repeat the lookup since
+		 * the page may be gone by the time we get the lock back.
 		 *
-		 * if we exit the while loop with pps[lcv] still set to NULL,
-		 * then it means that we allocated a new busy/fake/clean page
-		 * ptmp in the object and we need to do I/O to fill in the data.
+		 * Put a valid resident page in pps[lcv] as soon as we make
+		 * it busy. For a newly allocated page, leave pps[lcv] NULL
+		 * until I/O fills the page and we can clear PG_FAKE.
 		 */
-		while (pps[lcv] == NULL) {	/* top of "pps" while loop */
-			/* look for a current page */
+		slot = (flags & PGO_ALLPAGES) ? lcv : 0;
+		for (;;) {
+			if (!uvm_vnp_fault_ready(uobj, current_offset)) {
+				result = (uvn->u_flags & UVM_VNODE_BLOCKED) ?
+				    VM_PAGER_AGAIN : VM_PAGER_BAD;
+				goto failed;
+			}
 			ptmp = uvm_pagelookup(uobj, current_offset);
-
-			/* nope?   allocate one now (if we can) */
 			if (ptmp == NULL) {
-				ptmp = uvm_pagealloc(uobj, current_offset,
-				    NULL, 0);
-
-				/* out of RAM? */
+				ptmp = uvm_pagealloc(uobj, current_offset, NULL, 0);
 				if (ptmp == NULL) {
+					rw_exit(uobj->vmobjlock);
 					uvm_wait("uvn_getpage");
-
-					/* goto top of pps while loop */
+					rw_enter(uobj->vmobjlock, RW_WRITE);
 					continue;
 				}
-
-				/*
-				 * got new page ready for I/O.  break pps
-				 * while loop.  pps[lcv] is still NULL.
-				 */
+				acquired[slot] = ptmp;
 				break;
 			}
-
-			/* page is there, see if we need to wait on it */
-			if ((ptmp->pg_flags & PG_BUSY) != 0) {
+			if (ptmp->pg_flags & PG_BUSY) {
 				uvm_pagewait(ptmp, uobj->vmobjlock, "uvn_get");
 				rw_enter(uobj->vmobjlock, RW_WRITE);
-				continue;	/* goto top of pps while loop */
+				continue;
 			}
-
-			/*
-			 * if we get here then the page has become resident
-			 * and unbusy between steps 1 and 2.  we busy it
-			 * now (so we own it) and set pps[lcv] (so that we
-			 * exit the while loop).
-			 */
-			atomic_setbits_int(&ptmp->pg_flags, PG_BUSY);
+			/* Idle vnode pages must already have valid contents. */
+			KASSERT((ptmp->pg_flags & (PG_FAKE | PG_RELEASED)) == 0);
+			uvm_page_busy_enter(ptmp);
 			UVM_PAGE_OWN(ptmp, "uvn_get2");
+			acquired[slot] = ptmp;
 			pps[lcv] = ptmp;
+			break;
 		}
+		if (pps[lcv] != NULL)
+			continue;
 
-		/*
-		 * if we own the a valid page at the correct offset, pps[lcv]
-		 * will point to it.   nothing more to do except go to the
-		 * next page.
-		 */
-		if (pps[lcv])
-			continue;			/* next lcv */
-
-		/*
-		 * we have a "fake/busy/clean" page that we just allocated.  do
-		 * I/O to fill it with valid data.
-		 */
-		result = uvn_io((struct uvm_vnode *) uobj, &ptmp, 1,
-		    PGO_SYNCIO|PGO_NOWAIT, UIO_READ);
-
-		/*
-		 * I/O done.  because we used syncio the result can not be
-		 * PEND or AGAIN.
-		 */
-		if (result != VM_PAGER_OK) {
-			if (ptmp->pg_flags & PG_WANTED)
-				wakeup(ptmp);
-
-			atomic_clearbits_int(&ptmp->pg_flags,
-			    PG_WANTED|PG_BUSY);
-			UVM_PAGE_OWN(ptmp, NULL);
-			uvm_pagefree(ptmp);
-			rw_exit(uobj->vmobjlock);
-			return result;
-		}
-
-		/*
-		 * we got the page!   clear the fake flag (indicates valid
-		 * data now in page) and plug into our result array.   note
-		 * that page is still busy.
-		 *
-		 * it is the callers job to:
-		 * => check if the page is released
-		 * => unbusy the page
-		 * => activate the page
-		 */
-
-		/* data is valid ... */
+		/* A failed read supplies no validity for its one FAKE page. */
+		result = uvn_io(uvn, &ptmp, 1, PGO_SYNCIO | PGO_NOWAIT,
+		    UIO_READ, NULL);
+		if (result == VM_PAGER_OK &&
+		    !uvm_vnp_fault_ready(uobj, current_offset))
+			result = (uvn->u_flags & UVM_VNODE_BLOCKED) ?
+			    VM_PAGER_AGAIN : VM_PAGER_BAD;
+		if (result == VM_PAGER_OK && (ptmp->pg_flags & PG_RELEASED))
+			result = VM_PAGER_AGAIN;
+		if (result != VM_PAGER_OK)
+			goto failed;
 		atomic_clearbits_int(&ptmp->pg_flags, PG_FAKE);
-		pmap_clear_modify(ptmp);		/* ... and clean */
+		pmap_clear_modify(ptmp);
+#ifdef UPC
+		uvm_reclaim_refault(ptmp);
+#endif
 		pps[lcv] = ptmp;
-
 	}
 
-
+	/*
+	 * Later I/O could release an earlier page while its BUSY claim stayed.
+	 */
+	for (slot = 0; slot < nslots; slot++) {
+		ptmp = acquired[slot];
+		if (ptmp == NULL)
+			continue;
+		if (!uvm_vnp_fault_ready(uobj, ptmp->offset)) {
+			result = (uvn->u_flags & UVM_VNODE_BLOCKED) ?
+			    VM_PAGER_AGAIN : VM_PAGER_BAD;
+			goto failed;
+		}
+		if (ptmp->pg_flags & PG_RELEASED) {
+			result = VM_PAGER_AGAIN;
+			goto failed;
+		}
+	}
+	result = VM_PAGER_OK;
+	/*
+	 * The pages are still busy. The caller must check for released
+	 * pages and unbusy the pages when it is done with them.
+	 */
+	if (acquired != local)
+		free(acquired, M_TEMP, nslots * sizeof(*acquired));
 	rw_exit(uobj->vmobjlock);
-	return (VM_PAGER_OK);
+	return result;
+
+failed:
+	uvn_get_abort(uobj, (flags & PGO_ALLPAGES) ? pps : pps + centeridx,
+	    acquired, nslots);
+	if (acquired != local)
+		free(acquired, M_TEMP, nslots * sizeof(*acquired));
+	rw_exit(uobj->vmobjlock);
+	return result;
 }
 
 /*
@@ -1123,37 +1682,94 @@ uvn_get(struct uvm_object *uobj, voff_t offset, struct vm_page **pps,
  *	[thus we never do async i/o!  see iodone comment]
  */
 
+/*
+ * The object lock protects the writeback retry deadline for buffered and
+ * page-cache output. Failure retains dirty pages and the recorded error. Expiry
+ * only allows another background attempt. Explicit sync and final disposal keep
+ * their usual handling. Several failures in one interval advance the delay
+ * once. A successful write can clear it only if the failure serial still
+ * matches the value at the start of the write.
+ */
 int
-uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
+uvm_vnp_writeback_ready(struct uvm_object *uobj)
+{
+	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
+
+	KASSERT(rw_write_held(uobj->vmobjlock));
+	return uvn->u_wb_deadline == 0 ||
+	    getnsecuptime() >= uvn->u_wb_deadline;
+}
+
+void
+uvm_vnp_writeback_done(struct uvm_object *uobj, uint64_t serial, int error)
+{
+	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
+	uint64_t now, delay;
+
+	KASSERT(rw_write_held(uobj->vmobjlock));
+	if (error == 0) {
+		if (serial == uvn->u_wb_serial) {
+			uvn->u_wb_deadline = 0;
+			uvn->u_wb_failures = 0;
+		}
+		return;
+	}
+	/*
+	 * Invalidate previously started writeback attempts when a failure is
+	 * recorded.
+	 */
+	if (++uvn->u_wb_serial == 0)
+		uvn->u_wb_serial++;
+	now = getnsecuptime();
+	if (now < uvn->u_wb_deadline)
+		return;
+	/* Delays double from 100 ms to 6.4 s. No timer is needed. */
+	delay = MSEC_TO_NSEC(100) << uvn->u_wb_failures;
+	if (uvn->u_wb_failures < 6)
+		uvn->u_wb_failures++;
+	uvn->u_wb_deadline = UINT64_MAX - now < delay ?
+	    UINT64_MAX : now + delay;
+}
+
+int
+uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw,
+    int *completed)
 {
 	struct uvm_object *uobj = &uvn->u_obj;
 	struct vnode *vn;
+	struct mount *pager_mount = NULL;
+	struct vn_lock_guard pager_guard;
+#ifdef BIO_PROVIDER_ENABLED
+	struct bio_provider *provider;
+#endif
+	int retained = 0, tryretained, output;
 	struct uio uio;
 	struct iovec iov;
 	vaddr_t kva;
+	uint64_t wbserial;
 	off_t file_offset;
 	int waitf, result, mapinflags;
 	size_t got, wanted;
-	int vnlocked, netunlocked = 0;
+	int vnlocked, netunlocked = 0, triedio = 0;
 	int lkflags = (flags & PGO_NOWAIT) ? LK_NOWAIT : 0;
 	voff_t uvnsize;
+	int past_eof = 0;
 
 	KASSERT(rw_write_held(uobj->vmobjlock));
+	if (completed != NULL)
+		*completed = 0;
+
+	wbserial = uvn->u_wb_serial;
+	if (rw == UIO_WRITE &&
+	    (flags & (PGO_SYNCIO | PGO_FREE)) == 0 &&
+	    (uvn->u_flags & (UVM_VNODE_DYING | UVM_VNODE_RELKILL)) == 0 &&
+	    !uvm_vnp_writeback_ready(uobj))
+		return VM_PAGER_AGAIN;
 
 	/* init values */
 	waitf = (flags & PGO_SYNCIO) ? M_WAITOK : M_NOWAIT;
 	vn = uvn->u_vnode;
 	file_offset = pps[0]->offset;
-
-	/* check for sync'ing I/O. */
-	while (uvn->u_flags & UVM_VNODE_IOSYNC) {
-		if (waitf == M_NOWAIT) {
-			return VM_PAGER_AGAIN;
-		}
-		uvn->u_flags |= UVM_VNODE_IOSYNCWANTED;
-		rwsleep_nsec(&uvn->u_flags, uobj->vmobjlock, PVM, "uvn_iosync",
-		    INFSLP);
-	}
 
 	/* check size */
 	if (file_offset >= uvn->u_size) {
@@ -1170,28 +1786,31 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 	}
 
 	/*
-	 * ok, now bump u_nio up.   at this point we are done with uvn
-	 * and can unlock it.   if we still don't have a kva, try again
-	 * (this time with sleep ok).
+	 * Incrementing u_nio before dropping the object lock makes termination
+	 * wait through mapping allocation and vnode locking.
 	 */
 	uvn->u_nio++;			/* we have an I/O in progress! */
-	vnlocked = (uvn->u_flags & UVM_VNODE_VNISLOCKED);
-	uvnsize = uvn->u_size;
+	/* NOWAIT callers cannot borrow a concurrent terminator's lock. */
+	vnlocked = (uvn->u_flags & UVM_VNODE_VNISLOCKED) &&
+	    (flags & PGO_NOWAIT) == 0;
+	/*
+	 * Final detach, reclaim and callers holding existing locks use the
+	 * original path.
+	 */
+	output = rw == UIO_WRITE && (uvn->u_flags &
+	    (UVM_VNODE_DYING|UVM_VNODE_RELKILL|UVM_VNODE_VNISLOCKED)) == 0;
 	rw_exit(uobj->vmobjlock);
 	if (kva == 0)
 		kva = uvm_pagermapin(pps, npages,
 		    mapinflags | UVMPAGER_MAPIN_WAITOK);
 
 	/*
-	 * ok, mapped in.  our pages are PG_BUSY so they are not going to
-	 * get touched (so we can look at "offset" without having to lock
-	 * the object).  set up for I/O.
+	 * PG_BUSY retains the pages while the object is unlocked.
+	 * The vnode and size still need revalidation below.
 	 */
 	/* fill out uio/iov */
 	iov.iov_base = (caddr_t) kva;
 	wanted = (size_t)npages << PAGE_SHIFT;
-	if (file_offset + wanted > uvnsize)
-		wanted = uvnsize - file_offset;	/* XXX: needed? */
 	iov.iov_len = wanted;
 	uio.uio_iov = &iov;
 	uio.uio_iovcnt = 1;
@@ -1200,6 +1819,8 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 	uio.uio_rw = rw;
 	uio.uio_resid = wanted;
 	uio.uio_procp = curproc;
+	uio.uio_wb_error = 0;
+	uio.uio_wb_done = 0;
 
 	/*
 	 * This process may already have the NET_LOCK(), if we
@@ -1221,44 +1842,156 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 	 * Ideally, this kind of operation *should* work.
 	 */
 	result = 0;
-	KERNEL_LOCK();
-	if (!vnlocked)
-		result = vn_lock(vn, LK_EXCLUSIVE | LK_RECURSEFAIL | lkflags);
-	if (result == 0) {
-		/* NOTE: vnode now locked! */
-		if (rw == UIO_READ)
-			result = VOP_READ(vn, &uio, 0, curproc->p_ucred);
-		else
-			result = VOP_WRITE(vn, &uio,
-			    (flags & PGO_PDFREECLUST) ? IO_NOCACHE : 0,
-			    curproc->p_ucred);
-
-		if (!vnlocked)
-			VOP_UNLOCK(vn);
-
+	/*
+	 * Busy pages, u_nio and the pager mapping keep the data available.
+	 * uvn_put also holds a vnode reference for output.  The page daemon has
+	 * released the queue lock, map cleaning has detached its list of
+	 * objects, and sync has removed this entry from its list.  Nothing here
+	 * relies on a previously selected page or list protected only by the
+	 * kernel lock.  The retained path excludes existing vnode locks,
+	 * teardown and failed nonblocking reservations.
+	 */
+	tryretained = (rw == UIO_READ || output) && !vnlocked &&
+	    !READ_ONCE(cold) && READ_ONCE(panicstr) == NULL;
+#ifndef BIO_PROVIDER_ENABLED
+	tryretained = 0;
+#endif
+#ifdef MULTIPROCESSOR
+	if (_kernel_lock_held() && rw != UIO_WRITE)
+		tryretained = 0;
+#endif
+	if (tryretained && vn_lock_vop(vn,
+	    LK_EXCLUSIVE | LK_NOWAIT | LK_RECURSEFAIL,
+	    rw == UIO_READ ? VN_LOCK_PAGER_READ : VN_LOCK_PAGER_WRITE,
+	    &pager_guard) == 0) {
+		/*
+		 * A vnode pin alone cannot stabilize remount/reload geometry.
+		 */
+		pager_mount = vn->v_mount;
+		if (pager_mount != NULL &&
+		    vfs_mount_read_enter(pager_mount, NULL)) {
+#ifdef BIO_PROVIDER_ENABLED
+			/*
+			 * The checked provider cannot fault on user memory or
+			 * call back into VFS.
+			 */
+			provider = pager_mount->mnt_io_provider;
+			retained = provider != NULL &&
+			    (provider->bp_caps & BIO_CAP_NOVFS) != 0 &&
+			    provider->bp_devvp == pager_mount->mnt_io_devvp &&
+			    provider->bp_dev == pager_mount->mnt_io_dev;
+#endif
+			if (!retained) {
+				vn_unlock_vop(&pager_guard);
+				vfs_mount_read_leave(pager_mount);
+			}
+		} else
+			vn_unlock_vop(&pager_guard);
 	}
-	KERNEL_UNLOCK();
+	if (!retained) {
+		KERNEL_LOCK();
+		if (!vnlocked)
+			result = vn_lock(vn,
+			    LK_EXCLUSIVE | LK_RECURSEFAIL | lkflags);
+	}
+	if (result == 0) {
+		/* The file may have changed while mapping or locking. */
+		rw_enter(uobj->vmobjlock, RW_WRITE);
+		uvnsize = uvn->u_size;
+		rw_exit(uobj->vmobjlock);
+		if (file_offset >= uvnsize) {
+			past_eof = 1;
+		} else {
+			/*
+			 * Subtract only after the EOF check.  Never add
+			 * offsets.
+			 */
+			if (uvnsize - file_offset < (voff_t)wanted)
+				wanted = uvnsize - file_offset;
+			iov.iov_len = uio.uio_resid = wanted;
+			triedio = 1;
+			if (rw == UIO_READ)
+				result = retained ? VOP_READ_PAGER(vn, &uio,
+				    curproc->p_ucred, &pager_guard) :
+				    VOP_READ(vn, &uio, IO_VMIO, curproc->p_ucred);
+			else
+				/*
+				 * Flushing existing pages is not this process's
+				 * write.
+				 */
+				result = retained ? VOP_WRITE_PAGER(vn, &uio,
+				    (flags & PGO_PDFREECLUST) ? IO_NOCACHE : 0,
+				    curproc->p_ucred, &pager_guard) :
+				    VOP_WRITE(vn, &uio,
+				    IO_NOLIMIT | IO_WBERROR | IO_WBPROGRESS | IO_VMIO |
+				    ((flags & PGO_PDFREECLUST) ? IO_NOCACHE : 0),
+				    curproc->p_ucred);
+			if (rw == UIO_WRITE && result == 0 && uio.uio_resid != 0)
+				result = EIO;
+			if (rw == UIO_WRITE && result != 0 &&
+			    !uvn_write_retry(result, uio.uio_resid != wanted)) {
+				if (uio.uio_wb_error) {
+					/*
+					 * Reassert the old latch, not an
+					 * already reported event.
+					 */
+					atomic_setbits_int(&vn->v_bioflag, VBIOERROR);
+				} else
+					vbioerror_set(vn, result);
+			}
+
+			if (rw == UIO_WRITE && completed != NULL) {
+				/*
+				 * On error uio_resid shows how many bytes the
+				 * filesystem accepted.  It cannot establish
+				 * which pages reached storage.
+				 */
+				KASSERT(uio.uio_wb_done <= wanted - uio.uio_resid);
+				if (result == 0)
+					*completed = howmany(wanted, PAGE_SIZE);
+				else
+					*completed = uio.uio_wb_done >> PAGE_SHIFT;
+			}
+
+			/*
+			 * Page-in completes before buffered writes are allowed
+			 * again.
+			 */
+			if (result == 0) {
+				got = wanted - uio.uio_resid;
+
+				/*
+				 * wanted was limited to the file size under the
+				 * vnode lock.
+				 */
+				if (got == 0 || (rw == UIO_READ &&
+				    got != wanted)) {
+					result = EIO;
+				} else if (rw == UIO_READ &&
+				    got < ((size_t)npages << PAGE_SHIFT)) {
+					memset((void *) (kva + got), 0,
+					       ((size_t)npages << PAGE_SHIFT) - got);
+				}
+			}
+		}
+
+		if (!vnlocked) {
+			if (retained)
+				vn_unlock_vop(&pager_guard);
+			else
+				VOP_UNLOCK(vn);
+		}
+	}
+	/*
+	 * Mount parameters remain stable until the vnode unlock has completed.
+	 */
+	if (retained)
+		vfs_mount_read_leave(pager_mount);
+	else
+		KERNEL_UNLOCK();
 
 	if (netunlocked)
 		NET_LOCK();
-
-
-	/* NOTE: vnode now unlocked (unless vnislocked) */
-	/*
-	 * result == unix style errno (0 == OK!)
-	 *
-	 * zero out rest of buffer (if needed)
-	 */
-	if (result == 0) {
-		got = wanted - uio.uio_resid;
-
-		if (wanted && got == 0) {
-			result = EIO;		/* XXX: error? */
-		} else if (got < PAGE_SIZE * npages && rw == UIO_READ) {
-			memset((void *) (kva + got), 0,
-			       ((size_t)npages << PAGE_SHIFT) - got);
-		}
-	}
 
 	/* now remove pager mapping */
 	uvm_pagermapout(kva, npages);
@@ -1266,12 +1999,20 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 	/* now clean up the object (i.e. drop I/O count) */
 	rw_enter(uobj->vmobjlock, RW_WRITE);
 	uvn->u_nio--;			/* I/O DONE! */
+	if (rw == UIO_WRITE && !past_eof)
+		uvm_vnp_writeback_done(uobj, wbserial, result);
 	if ((uvn->u_flags & UVM_VNODE_IOSYNC) != 0 && uvn->u_nio == 0) {
 		wakeup(&uvn->u_nio);
 	}
 
+	/* A size race is EOF, not successful I/O or write refusal. */
+	if (past_eof)
+		return VM_PAGER_BAD;
 	if (result == 0) {
 		return VM_PAGER_OK;
+	} else if (rw == UIO_WRITE &&
+	    (!triedio || uvn_write_retry(result, uio.uio_resid != wanted))) {
+		return VM_PAGER_AGAIN;
 	} else if (result == EBUSY) {
 		KASSERT(flags & PGO_NOWAIT);
 		return VM_PAGER_AGAIN;
@@ -1284,6 +2025,40 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 		}
 		return VM_PAGER_ERROR;
 	}
+}
+
+/*
+ * A synchronous map clean calls the filesystem's fsync even for a clean object.
+ * Earlier asynchronous cleaning may already have moved all dirty data into
+ * filesystem buffers. The caller keeps an object reference with no busy map or
+ * pages and no map or object lock. The map scan checks that the entry still
+ * maps this object before advancing its cursor under the map lock. This fsync
+ * bypasses the previously reported kernel error only. New I/O errors still
+ * propagate.
+ */
+int
+uvm_vnp_fsync(struct uvm_object *uobj)
+{
+	struct vnode *vp = ((struct uvm_vnode *)uobj)->u_vnode;
+
+	KASSERT(UVM_OBJ_IS_VNODE(uobj));
+	return (vn_fsync_observe(vp, curproc->p_ucred, curproc, NULL));
+}
+
+/*
+ * Both resident lookup and I/O recovery use this test with the object locked
+ * until the mapping is installed. The offset is a page start. Comparing
+ * directly with size avoids overflow in round_page at the address limit.
+ */
+int
+uvm_vnp_fault_ready(struct uvm_object *uobj, voff_t offset)
+{
+	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
+
+	KASSERT(rw_lock_held(uobj->vmobjlock));
+	KASSERT(UVM_OBJ_IS_VNODE(uobj));
+	return ((uvn->u_flags & (UVM_VNODE_VALID | UVM_VNODE_BLOCKED)) ==
+	    UVM_VNODE_VALID && offset < uvn->u_size);
 }
 
 /*
@@ -1327,17 +2102,81 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 int
 uvm_vnp_uncache(struct vnode *vp)
 {
-	struct uvm_vnode *uvn = vp->v_uvm;
+	struct uvm_vnode *uvn;
 	struct uvm_object *uobj;
+	int held, idle;
 
+	/* A real UFS inode lock excludes the first executable-image hold. */
+	if (vp->v_tag != VT_UFS || (vp->v_type != VREG && vp->v_type != VDIR) ||
+	    VOP_ISLOCKED(vp) != LK_EXCLUSIVE || READ_ONCE(vp->v_exec_refs) ||
+	    (READ_ONCE(vp->v_flag) & VTEXT))
+		goto lock;
+	uvn = vnode_uvm(vp);
 	if (uvn == NULL)
 		return TRUE;
+	uobj = &uvn->u_obj;
+	rw_enter_write(uobj->vmobjlock);
+#ifdef UPC
+	if (uvm_pc_enabled(vp)) {
+		idle = uobj->uo_refs == 0;
+		rw_exit_write(uobj->vmobjlock);
+		return idle;
+	}
+#endif
+	if ((uvn->u_flags & (UVM_VNODE_VALID | UVM_VNODE_BLOCKED)) !=
+	    UVM_VNODE_VALID) {
+		rw_exit_write(uobj->vmobjlock);
+		return TRUE;
+	}
+	if (uobj->uo_refs != 0) {
+		uvn->u_flags &= ~UVM_VNODE_CANPERSIST;
+		rw_exit_write(uobj->vmobjlock);
+		return FALSE;
+	}
+	rw_exit_write(uobj->vmobjlock);
+lock:
+	/*
+	 * The final flush and VTEXT change require a new check under the kernel
+	 * lock.
+	 */
+	held = vfs_kernel_enter();
+	/* An exec preparation can precede the first VM-object attach. */
+	uvn = vnode_uvm(vp);
+	KERNEL_ASSERT_LOCKED();
+	if (vp->v_exec_refs != 0) {
+		idle = FALSE;
+		goto done;
+	}
+
+#ifdef UPC
+	if (uvm_pc_enabled(vp)) {
+		if (uvn == NULL) {
+			vp->v_flag &= ~VTEXT;
+			idle = TRUE;
+			goto done;
+		}
+		rw_enter(uvn->u_obj.vmobjlock, RW_WRITE);
+		idle = uvn->u_obj.uo_refs == 0;
+		if (idle) {
+			vp->v_flag &= ~VTEXT;
+			uvm_vnp_settext(uvn, 0);
+		}
+		rw_exit(uvn->u_obj.vmobjlock);
+		goto done;
+	}
+#endif
+	if (uvn == NULL) {
+		vp->v_flag &= ~VTEXT;
+		idle = TRUE;
+		goto done;
+	}
 	uobj = &uvn->u_obj;
 	rw_enter(uobj->vmobjlock, RW_WRITE);
 	if ((uvn->u_flags & UVM_VNODE_VALID) == 0 ||
 	    (uvn->u_flags & UVM_VNODE_BLOCKED) != 0) {
 		rw_exit(uobj->vmobjlock);
-		return TRUE;
+		idle = TRUE;
+		goto done;
 	}
 
 	/*
@@ -1347,7 +2186,8 @@ uvm_vnp_uncache(struct vnode *vp)
 	uvn->u_flags &= ~UVM_VNODE_CANPERSIST;
 	if (uvn->u_obj.uo_refs) {
 		rw_exit(uobj->vmobjlock);
-		return FALSE;
+		idle = FALSE;
+		goto done;
 	}
 
 	/*
@@ -1368,20 +2208,21 @@ uvm_vnp_uncache(struct vnode *vp)
 #endif
 
 	/*
-	 * now drop our reference to the vnode.   if we have the sole
-	 * reference to the vnode then this will cause it to die [as we
-	 * just cleared the persist flag].   we have to unlock the vnode
-	 * while we are doing this as it may trigger I/O.
-	 *
-	 * XXX: it might be possible for uvn to get reclaimed while we are
-	 * unlocked causing us to return TRUE when we should not.   we ignore
-	 * this as a false-positive return value doesn't hurt us.
+	 * Without persistence the last vnode reference can initiate I/O.
+	 * Detach therefore drops the vnode lock before releasing the reference.
+	 * A new exec may start during that interval.  After relocking, the exec
+	 * reference count and VTEXT must be checked again before allowing
+	 * writes.
 	 */
 	VOP_UNLOCK(vp);
 	uvn_detach(&uvn->u_obj);
 	vn_lock(vp, LK_EXCLUSIVE | LK_RETRY);
 
-	return TRUE;
+	idle = vp->v_exec_refs == 0 && (vp->v_flag & VTEXT) == 0;
+done:
+	if (held)
+		KERNEL_UNLOCK();
+	return idle;
 }
 
 /*
@@ -1407,28 +2248,66 @@ uvm_vnp_uncache(struct vnode *vp)
 void
 uvm_vnp_setsize(struct vnode *vp, off_t newsize)
 {
-	struct uvm_vnode *uvn = vp->v_uvm;
+	struct uvm_vnode *uvn = vnode_uvm(vp);
 	struct uvm_object *uobj;
+	int held = 0;
 
-	KERNEL_ASSERT_LOCKED();
 	if (uvn == NULL)
 		return;
 	uobj = &uvn->u_obj;
 	rw_enter(uobj->vmobjlock, RW_WRITE);
+#ifdef MULTIPROCESSOR
+	/*
+	 * Page removal callbacks ran with the lock dropped, so this check can
+	 * change.
+	 */
+	if (!_kernel_lock_held() && uvn->u_size > newsize && uobj->uo_npages &&
+	    (uvn->u_flags & UVM_VNODE_VALID)
+#ifdef UPC
+	    && !(uvn->u_flags & UVM_VNODE_PC)
+#endif
+	    ) {
+		rw_exit_write(uobj->vmobjlock);
+		held = vfs_kernel_enter();
+		rw_enter_write(uobj->vmobjlock);
+	}
+#endif
 	if (uvn->u_flags & UVM_VNODE_VALID) {
+#ifdef UPC
+		if (uvn->u_size > newsize)
+			uvm_vnp_reclaim_invalidate(uvn);
+		if (uvn->u_flags & UVM_VNODE_PC) {
+#ifdef DIAGNOSTIC
+			/* Object activation and setting its size are separate operations. */
+			if (newsize != uvn->u_size && !vn_is_backing_file(vp))
+				VN_IO_ASSERT_EXCLUSIVE(vp);
+#endif
+			/*
+			 * Logical growth also excludes changes to the
+			 * partial EOF page.
+			 */
+			KASSERT(vn_pageio_mode(vp) != VNODE_PAGEIO_LOGICAL ||
+			    newsize == uvn->u_size ||
+			    (uvn->u_flags & UVM_VNODE_RESIZING));
+			KASSERT(newsize >= uvn->u_size ||
+			    (uvn->u_flags & UVM_VNODE_RESIZING));
+		} else
+#endif
 
 		/*
 		 * now check if the size has changed: if we shrink we had better
 		 * toss some pages...
 		 */
 
-		if (uvn->u_size > newsize) {
+		if (uvn->u_size > newsize && uobj->uo_npages) {
 			(void)uvn_flush(&uvn->u_obj, newsize,
 			    uvn->u_size, PGO_FREE);
 		}
 		uvn->u_size = newsize;
 	}
 	rw_exit(uobj->vmobjlock);
+	if (held)
+		KERNEL_UNLOCK();
 }
 
 /*
@@ -1446,7 +2325,8 @@ uvm_vnp_sync(struct mount *mp)
 {
 	struct uvm_vnode *uvn;
 	struct vnode *vp;
-
+	boolean_t cleaned;
+	int selected;
 	/*
 	 * step 1: ensure we are only ones using the uvn_sync_q by locking
 	 * our lock...
@@ -1454,43 +2334,81 @@ uvm_vnp_sync(struct mount *mp)
 	rw_enter_write(&uvn_sync_lock);
 
 	/*
-	 * step 2: build up a simpleq of uvns of interest based on the
-	 * write list.   we gain a reference to uvns of interest. 
+	 * The write-list mutex protects collection of pointers to permanently
+	 * allocated vnode VM objects.  Their allocations survive vnode reuse.
+	 * uvn_sync_lock protects the private sync links, which are kept intact
+	 * during reuse.  After releasing the list mutex the scan obtains a
+	 * reference and checks each current vnode association.  Recycling
+	 * before that point already flushed the old object.  No object state is
+	 * read before obtaining the reference.
 	 */
 	SIMPLEQ_INIT(&uvn_sync_q);
-	LIST_FOREACH(uvn, &uvn_wlist, u_wlist) {
+	mtx_enter(&uvn_wlist_mtx);
+#ifdef UPC
+	uvn_writeable_drain();
+#endif
+	TAILQ_FOREACH(uvn, &uvn_wlist, u_wlist) {
 		vp = uvn->u_vnode;
-		if (mp && vp->v_mount != mp)
-			continue;
+		vnode_interlock_enter(vp);
+		selected = mp == NULL || vp->v_mount == mp;
+		mtx_leave(&vp->v_interlock);
+		if (selected)
+			SIMPLEQ_INSERT_HEAD(&uvn_sync_q, uvn, u_syncq);
+	}
+	mtx_leave(&uvn_wlist_mtx);
 
+	/* step 3: we now have a list of uvn's that may need cleaning. */
+	while ((uvn = SIMPLEQ_FIRST(&uvn_sync_q)) != NULL) {
 		/*
-		 * If the vnode is "blocked" it means it must be dying, which
-		 * in turn means its in the process of being flushed out so
-		 * we can safely skip it.
+		 * The entry leaves the sync list before any sleep or reference
+		 * attempt.
 		 */
-		if ((uvn->u_flags & UVM_VNODE_BLOCKED) != 0)
+		SIMPLEQ_REMOVE_HEAD(&uvn_sync_q, u_syncq);
+		vp = uvn->u_vnode;
+		/* The kernel lock covers one nonwaiting reference get. */
+		if (vget(vp, LK_NOWAIT) != 0)
 			continue;
-
+		vnode_interlock_enter(vp);
+		selected = mp == NULL || vp->v_mount == mp;
+		mtx_leave(&vp->v_interlock);
+		if (!selected) {
+			vrele(vp);
+			continue;
+		}
+		rw_enter(uvn->u_obj.vmobjlock, RW_WRITE);
 		/*
-		 * gain reference.   watch out for persisting uvns (need to
-		 * regain vnode REF).  uvn_reference() can take another
-		 * reference without the kernel lock.
+		 * Detach or forced unmount may already have invalidated this
+		 * object.
+		 */
+		if ((uvn->u_flags & (UVM_VNODE_VALID|UVM_VNODE_WRITEABLE|
+		    UVM_VNODE_BLOCKED)) !=
+		    (UVM_VNODE_VALID|UVM_VNODE_WRITEABLE)) {
+			rw_exit(uvn->u_obj.vmobjlock);
+			vrele(vp);
+			continue;
+		}
+#ifdef UPC
+		if ((uvn->u_flags & UVM_VNODE_PC) &&
+		    uvn->u_io_class == UVM_PC_IO_LOGICAL) {
+			/*
+			 * Queue bounded output without waiting for the
+			 * server.  The cleaner drops the object lock.
+			 */
+			WRITE_ONCE(uvn->u_wb_pending, 1);
+			WRITE_ONCE(uvn->u_sync_pending, 1);
+			if (uvm_pc_clean_object(&uvn->u_obj, 1))
+				uvm_pc_cleaner_request();
+			vrele(vp);
+			continue;
+		}
+#endif
+		/*
+		 * The snapshot pin retains the persistent vnode across 0 -> 1.
 		 */
 		if (atomic_inc_int_nv(&uvn->u_obj.uo_refs) == 1)
 			vref(vp);
-
-		SIMPLEQ_INSERT_HEAD(&uvn_sync_q, uvn, u_syncq);
-	}
-
-	/* step 3: we now have a list of uvn's that may need cleaning. */
-	SIMPLEQ_FOREACH(uvn, &uvn_sync_q, u_syncq) {
-		rw_enter(uvn->u_obj.vmobjlock, RW_WRITE);
-#ifdef DEBUG
-		if (uvn->u_flags & UVM_VNODE_DYING) {
-			printf("uvm_vnp_sync: dying vnode on sync list\n");
-		}
-#endif
-		uvn_flush(&uvn->u_obj, 0, 0, PGO_CLEANIT|PGO_ALLPAGES|PGO_DOACTCLUST);
+		cleaned = uvn_flush(&uvn->u_obj, 0, 0,
+		    PGO_CLEANIT|PGO_ALLPAGES|PGO_DOACTCLUST);
 
 		/*
 		 * if we have the only reference and we just cleaned the uvn,
@@ -1498,16 +2416,408 @@ uvm_vnp_sync(struct mount *mp)
 		 * thus allowing us to avoid thinking about flushing it again
 		 * on later sync ops.
 		 */
-		if (uvn->u_obj.uo_refs == 1 &&
-		    (uvn->u_flags & UVM_VNODE_WRITEABLE)) {
-			LIST_REMOVE(uvn, u_wlist);
-			uvn->u_flags &= ~UVM_VNODE_WRITEABLE;
-		}
+		if (cleaned && uvn->u_nio == 0 && uvn->u_obj.uo_refs == 1 &&
+		    (uvn->u_flags & UVM_VNODE_WRITEABLE))
+			uvn_writeable_remove(uvn);
 		rw_exit(uvn->u_obj.vmobjlock);
 
 		/* now drop our reference to the uvn */
 		uvn_detach(&uvn->u_obj);
+		vrele(vp);
 	}
 
 	rw_exit_write(&uvn_sync_lock);
+}
+
+/* Each shutdown worker owns only its mount's vnode traversal. */
+static int
+uvm_vnp_sync_mount_vnode(struct vnode *vp, void *arg)
+{
+	struct mount *mp = arg;
+	struct uvm_vnode *uvn = vnode_uvm(vp);
+	boolean_t cleaned;
+
+	if (uvn == NULL || vget(vp, LK_NOWAIT) != 0)
+		return 0;
+	if (vp->v_mount != mp) {
+		vrele(vp);
+		return 0;
+	}
+	rw_enter(uvn->u_obj.vmobjlock, RW_WRITE);
+	if ((uvn->u_flags & (UVM_VNODE_VALID | UVM_VNODE_WRITEABLE |
+	    UVM_VNODE_BLOCKED)) != (UVM_VNODE_VALID | UVM_VNODE_WRITEABLE)) {
+		rw_exit(uvn->u_obj.vmobjlock);
+		vrele(vp);
+		return 0;
+	}
+#ifdef UPC
+	if ((uvn->u_flags & UVM_VNODE_PC) &&
+	    uvn->u_io_class == UVM_PC_IO_LOGICAL) {
+		WRITE_ONCE(uvn->u_wb_pending, 1);
+		WRITE_ONCE(uvn->u_sync_pending, 1);
+		if (uvm_pc_clean_object(&uvn->u_obj, 1))
+			uvm_pc_cleaner_request();
+		vrele(vp);
+		return 0;
+	}
+#endif
+	if (atomic_inc_int_nv(&uvn->u_obj.uo_refs) == 1)
+		vref(vp);
+	cleaned = uvn_flush(&uvn->u_obj, 0, 0,
+	    PGO_CLEANIT | PGO_ALLPAGES | PGO_DOACTCLUST);
+	if (cleaned && uvn->u_nio == 0 && uvn->u_obj.uo_refs == 1 &&
+	    (uvn->u_flags & UVM_VNODE_WRITEABLE))
+		uvn_writeable_remove(uvn);
+	rw_exit(uvn->u_obj.vmobjlock);
+	uvn_detach(&uvn->u_obj);
+	vrele(vp);
+	return 0;
+}
+
+/* A dead filesystem cannot hold the global sync list ahead of another one. */
+void
+uvm_vnp_sync_mount(struct mount *mp)
+{
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(!cold && panicstr == NULL);
+	KASSERT(rw_write_held(&mp->mnt_lock));
+	(void)vfs_mount_foreach_vnode(mp, uvm_vnp_sync_mount_vnode, mp);
+}
+
+#ifdef UPC
+/*
+ * Queue eligible UPC data across mounts before shutdown waits for a mount.
+ * Object selection never waits. Existing worker queues retain accepted work,
+ * and a full queue leaves the object's demand pending for the cleaner.
+ */
+void
+uvm_vnp_sync_start(void)
+{
+	struct uvm_vnode *uvn;
+	unsigned int remaining;
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(!cold && panicstr == NULL);
+	remaining = uvm_pc_clean_count();
+	while (remaining != 0) {
+		mtx_enter(&uvn_wlist_mtx);
+		uvn_writeable_drain();
+		remaining = MIN(remaining, uvn_wcount);
+		uvn = TAILQ_FIRST(&uvn_wlist);
+		if (uvn == NULL) {
+			mtx_leave(&uvn_wlist_mtx);
+			break;
+		}
+		remaining--;
+		TAILQ_REMOVE(&uvn_wlist, uvn, u_wlist);
+		TAILQ_INSERT_TAIL(&uvn_wlist, uvn, u_wlist);
+		if (rw_enter(uvn->u_obj.vmobjlock,
+		    RW_WRITE | RW_NOSLEEP | RW_NOSPIN) != 0) {
+			mtx_leave(&uvn_wlist_mtx);
+			continue;
+		}
+		mtx_leave(&uvn_wlist_mtx);
+		if (!(uvn->u_flags & UVM_VNODE_PC)) {
+			rw_exit(uvn->u_obj.vmobjlock);
+			continue;
+		}
+		WRITE_ONCE(uvn->u_wb_pending, 1);
+		if (uvn->u_io_class == UVM_PC_IO_LOGICAL)
+			WRITE_ONCE(uvn->u_sync_pending, 1);
+		(void)uvm_pc_clean_object(&uvn->u_obj, 1);
+	}
+	uvm_pc_cleaner_request();
+}
+
+/* The object lock excludes cleaning until the new dirty pages are queued. */
+void
+uvm_pc_writeable(struct uvm_vnode *uvn)
+{
+	KASSERT(rw_write_held(uvn->u_obj.vmobjlock));
+	if (!(uvn->u_flags & UVM_VNODE_WRITEABLE))
+		uvn_writeable_add(uvn);
+}
+
+/* The list lock protects the count, membership and scan position. */
+unsigned int
+uvm_pc_clean_count(void)
+{
+	unsigned int count;
+
+	mtx_enter(&uvn_wlist_mtx);
+	uvn_writeable_drain();
+	count = uvn_wcount;
+	mtx_leave(&uvn_wlist_mtx);
+	return count;
+}
+
+/*
+ * At most 16 objects are tried before yielding, each with a separate page
+ * budget. List membership keeps storage valid until the object lock is taken.
+ * Removal requires both locks. To avoid inversion the scan never waits for an
+ * object under the list mutex. Once locked, the object cannot be reassociated
+ * until the scan releases it. Only the remaining count survives dropping the
+ * list mutex.
+ */
+unsigned int
+uvm_pc_clean(unsigned int remaining, int initial, int *more)
+{
+
+	struct uvm_vnode *uvn;
+	unsigned int n;
+
+	for (n = 0; n < 16 && remaining != 0; n++, remaining--) {
+		mtx_enter(&uvn_wlist_mtx);
+		uvn_writeable_drain();
+		/* Removing objects may shorten the list between visits. */
+		remaining = MIN(remaining, uvn_wcount);
+		uvn = TAILQ_FIRST(&uvn_wlist);
+		if (uvn == NULL) {
+			remaining = 0;
+			mtx_leave(&uvn_wlist_mtx);
+			break;
+		}
+		TAILQ_REMOVE(&uvn_wlist, uvn, u_wlist);
+		TAILQ_INSERT_TAIL(&uvn_wlist, uvn, u_wlist);
+		if (rw_enter(uvn->u_obj.vmobjlock,
+		    RW_WRITE | RW_NOSLEEP | RW_NOSPIN) != 0) {
+			mtx_leave(&uvn_wlist_mtx);
+
+			continue;
+		}
+		mtx_leave(&uvn_wlist_mtx);
+		if (uvn->u_flags & UVM_VNODE_PC) {
+
+			/*
+			 * Drops the object lock. Do not access uvn after the
+			 * call.
+			 */
+			if (uvm_pc_clean_object(&uvn->u_obj, initial))
+				*more = 1;
+		} else
+			rw_exit(uvn->u_obj.vmobjlock);
+	}
+
+	return remaining;
+}
+
+/* A later writer reattaches with PROT_WRITE before charging pages. */
+void
+uvm_pc_clean_idle(struct uvm_vnode *uvn)
+{
+	KASSERT(rw_write_held(uvn->u_obj.vmobjlock));
+
+	if (uvn->u_dirty_pages != 0 || uvn->u_nio != 0 ||
+	    uvn->u_flush != NULL || uvn->u_fsync != 0 ||
+	    READ_ONCE(uvn->u_sync_pending) ||
+	    READ_ONCE(uvn->u_vnode->v_syncer_retained) ||
+	    uvn->u_obj.uo_refs != 0 ||
+	    !(uvn->u_flags & UVM_VNODE_WRITEABLE))
+		return;
+
+	KASSERT(TAILQ_EMPTY(&uvn->u_dirtyq));
+	uvn_writeable_remove(uvn);
+}
+#endif /* UPC */
+
+/*
+ * A wiring request increments u_wiring before setting wired_count or marking
+ * the map busy. A buffered writer prevents new wires through the entire write
+ * but allows faults during user copy. UPC writes check the narrower range
+ * reserved for rollback and any device restrictions. vmobjlock protects the
+ * object state. uvn_wire_lock lets callers wait for changes after releasing
+ * vnode and map locks and clearing map-busy. No object, vnode or map lock may
+ * be taken under uvn_wire_lock.
+ */
+static struct mutex uvn_wire_lock = MUTEX_INITIALIZER(IPL_VM);
+static unsigned int uvn_wire_generation;
+static unsigned int uvn_wire_active;
+static unsigned int uvn_wire_waiters;
+static unsigned int uvn_mapwire_generation;
+static unsigned int uvn_mapwire_active;
+static unsigned int uvn_mapwire_waiters;
+
+static void
+uvn_wire_activity(int enter, int blocker)
+{
+	mtx_enter(&uvn_wire_lock);
+	if (enter) {
+		uvn_wire_active++;
+		if (blocker)
+			uvn_mapwire_active++;
+	} else {
+		KASSERT(uvn_wire_active != 0);
+		uvn_wire_active--;
+		uvn_wire_generation++;
+		if (uvn_wire_waiters != 0)
+			wakeup(&uvn_wire_generation);
+
+		if (blocker) {
+			KASSERT(uvn_mapwire_active != 0);
+			uvn_mapwire_active--;
+			uvn_mapwire_generation++;
+			if (uvn_mapwire_waiters != 0)
+				wakeup(&uvn_mapwire_generation);
+		}
+	}
+	mtx_leave(&uvn_wire_lock);
+}
+
+/* A write that excludes map wiring holds an activity reference. */
+void
+uvm_vnp_wire_activity(int enter)
+{
+	uvn_wire_activity(enter, 1);
+}
+
+#ifdef UPC
+/* A waiting fault delays the next write without blocking map wiring. */
+void
+uvm_vnp_fault_activity(int enter)
+{
+	uvn_wire_activity(enter, 0);
+}
+#endif
+
+unsigned int
+uvm_vnp_wiregen(void)
+{
+	unsigned int generation;
+
+	mtx_enter(&uvn_wire_lock);
+	generation = uvn_wire_generation;
+	mtx_leave(&uvn_wire_lock);
+	return generation;
+}
+
+/* Wait only in a top-level caller that has no map marked busy. */
+int
+uvm_vnp_wirewait(unsigned int generation)
+{
+	int changed;
+
+	mtx_enter(&uvn_wire_lock);
+	while (generation == uvn_wire_generation && uvn_wire_active != 0) {
+		KASSERT(uvn_wire_waiters != UINT_MAX);
+		uvn_wire_waiters++;
+		(void)msleep_nsec(&uvn_wire_generation, &uvn_wire_lock,
+		    PVM, "vnwire", INFSLP);
+		uvn_wire_waiters--;
+	}
+	changed = generation != uvn_wire_generation;
+	mtx_leave(&uvn_wire_lock);
+	return changed;
+}
+
+unsigned int
+uvm_vnp_mapwiregen(void)
+{
+	unsigned int generation;
+
+	mtx_enter(&uvn_wire_lock);
+	generation = uvn_mapwire_generation;
+	mtx_leave(&uvn_wire_lock);
+	return generation;
+}
+
+/*
+ * A failed multi-entry wire releases its own earlier wiring requests. Those
+ * are not progress by the writer it needs to wait for. Observe only blocker
+ * completions here, otherwise a later-entry refusal can retry forever.
+ */
+int
+uvm_vnp_mapwirewait(unsigned int generation)
+{
+	int changed;
+
+	mtx_enter(&uvn_wire_lock);
+	while (generation == uvn_mapwire_generation &&
+	    uvn_mapwire_active != 0) {
+		KASSERT(uvn_mapwire_waiters != UINT_MAX);
+		uvn_mapwire_waiters++;
+		(void)msleep_nsec(&uvn_mapwire_generation, &uvn_wire_lock,
+		    PVM, "vnmapwire", INFSLP);
+		uvn_mapwire_waiters--;
+	}
+	changed = generation != uvn_mapwire_generation;
+	mtx_leave(&uvn_wire_lock);
+	return changed;
+}
+
+/* Called with the object lock held immediately before a wire grant. */
+int
+uvm_vnp_wire_blocked(struct uvm_object *uobj, voff_t off)
+{
+	struct uvm_vnode *uvn;
+
+	KASSERT(rw_lock_held(uobj->vmobjlock));
+
+	if (!UVM_OBJ_IS_VNODE(uobj))
+		return 0;
+
+	uvn = (struct uvm_vnode *)uobj;
+	if (uvn->u_flags & UVM_VNODE_BLOCKED)
+		return EBUSY;
+#ifdef UPC
+	if (uvn->u_flags & UVM_VNODE_PC) {
+		if ((uvn->u_flags & UVM_VNODE_RESIZING) ||
+		    uvm_pc_snapshot_page(uvn, off))
+			return EBUSY;
+		if (vn_is_backing_file(uvn->u_vnode))
+			return EACCES;
+		if ((uvn->u_flags & UVM_VNODE_WRITING) &&
+		    off >= uvn->u_write_first && off < uvn->u_write_end)
+			return EBUSY;
+	}
+#endif
+	return 0;
+}
+
+/* Map is write locked, but not yet busy. No vnode is acquired here. */
+int
+uvm_vnp_wire_enter(struct uvm_object *uobj, voff_t start, voff_t end)
+{
+	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
+	int error = 0;
+
+	KASSERT(UVM_OBJ_IS_VNODE(uobj));
+	if (end < start)
+		return EINVAL;
+	rw_enter(uobj->vmobjlock, RW_WRITE);
+	if (uvn->u_flags & UVM_VNODE_BLOCKED)
+		error = EBUSY;
+#ifdef UPC
+	else if (uvn->u_flags & UVM_VNODE_PC) {
+		if ((uvn->u_flags & UVM_VNODE_RESIZING) ||
+		    ((uvn->u_flags & UVM_VNODE_WRITEIMAGE) &&
+		    start < uvn->u_wb_end && end > uvn->u_wb_first))
+			error = EBUSY;
+		else if (vn_is_backing_file(uvn->u_vnode))
+			error = EACCES;
+		else if ((uvn->u_flags & UVM_VNODE_WRITING) &&
+		    start < uvn->u_write_end &&
+		    end > uvn->u_write_first)
+			error = EBUSY;
+	}
+#endif
+	if (error == 0) {
+		uvn->u_wiring++;
+		uvn_wire_activity(1, 0);
+	}
+	rw_exit(uobj->vmobjlock);
+	return error;
+}
+
+void
+uvm_vnp_wire_leave(struct uvm_object *uobj)
+{
+	struct uvm_vnode *uvn = (struct uvm_vnode *)uobj;
+
+	KASSERT(UVM_OBJ_IS_VNODE(uobj));
+
+	rw_enter(uobj->vmobjlock, RW_WRITE);
+	KASSERT(uvn->u_wiring != 0);
+	uvn->u_wiring--;
+	uvn_wire_activity(0, 0);
+	rw_exit(uobj->vmobjlock);
 }

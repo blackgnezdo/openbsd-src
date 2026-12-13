@@ -18,6 +18,7 @@
 #include "xcall.h"
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/atomic.h>
 #include <sys/timetc.h>
@@ -524,6 +525,24 @@ arm_intr_establish_fdt_msi(int node, uint64_t *addr, uint64_t *data,
 	    func, cookie, name);
 }
 
+int
+arm_intr_msi_affinity(int node, uint64_t data)
+{
+	struct interrupt_controller *ic;
+	uint32_t phandle;
+
+	phandle = arm_intr_map_msi(node, &data);
+	if (phandle == 0)
+		return 0;
+
+	LIST_FOREACH(ic, &interrupt_controllers, ic_list) {
+		if (ic->ic_phandle == phandle)
+			return ic->ic_establish_msi != NULL && ic->ic_msi_affinity;
+	}
+
+	return 0;
+}
+
 void *
 arm_intr_establish_fdt_msi_cpu(int node, uint64_t *addr, uint64_t *data,
     int level, struct cpu_info *ci, int (*func)(void *), void *cookie,
@@ -958,6 +977,24 @@ arm_send_ipi(struct cpu_info *ci, int id)
 {
 	(*intr_send_ipi_func)(ci, id);
 }
+
+#ifdef __HAVE_CPU_DUMP_PARK
+int
+cpu_dump_park_ipi(void)
+{
+	struct cpu_info *ci;
+	CPU_INFO_ITERATOR cii;
+
+	if (intr_send_ipi_func == arm_no_send_ipi)
+		return EOPNOTSUPP;
+
+	CPU_INFO_FOREACH(cii, ci) {
+		if (ci != curcpu() && CPU_IS_RUNNING(ci))
+			arm_send_ipi(ci, ARM_IPI_HALT);
+	}
+	return 0;
+}
+#endif
 
 void
 arm_no_send_ipi(struct cpu_info *ci, int id)

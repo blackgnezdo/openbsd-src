@@ -59,10 +59,15 @@ int	 ufs_bmap(void *);
 int	 ufs_close(void *);
 int	 ufs_create(void *);
 int	 ufs_getattr(void *);
+#ifdef UPC
+void	ufs_knote(struct vnode *, long);
+#endif
 int	 ufs_inactive(void *);
 int	 ufs_ioctl(void *);
 int	 ufs_islocked(void *);
 int	 ufs_link(void *);
+void	 ufs_link_adjust(struct inode *, int, int);
+void	 ufs_link_set(struct inode *, int);
 int	 ufs_lock(void *);
 int	 ufs_lookup(void *);
 int	 ufs_mkdir(void *);
@@ -91,13 +96,19 @@ int	ufsfifo_close(void *);
 #endif
 
 /* ufs_bmap.c */
+void ufs_bmap_init(void);
+void ufs_bmap_destroy(struct inode *);
+void ufs_bmap_invalidate(struct inode *);
+void ufs_bmap_update_begin(struct inode *);
+void ufs_bmap_update_range(struct inode *, daddr_t, daddr_t);
+void ufs_bmap_update_end(struct inode *);
 int ufs_bmaparray(struct vnode *, daddr_t, daddr_t *, struct indir *,
 		       int *, int *);
 int ufs_getlbns(struct vnode *, daddr_t, struct indir *, int *);
 
 /* ufs_ihash.c */
 void ufs_ihashinit(void);
-struct vnode *ufs_ihashget(dev_t, ufsino_t);
+struct vnode *ufs_ihashget(struct mount *, dev_t, ufsino_t, int);
 int ufs_ihashins(struct inode *);
 void ufs_ihashrem(struct inode *);
 
@@ -116,9 +127,11 @@ int ufs_dirremove(struct vnode *, struct inode *, int, int);
 int ufs_dirrewrite(struct inode *, struct inode *,
 		        ufsino_t, int, int);
 int ufs_dirempty(struct inode *, ufsino_t, struct ucred *);
-int ufs_checkpath(struct inode *, struct inode *, struct ucred *);
+int ufs_dirparent(struct inode *, ino_t *, struct ucred *);
+int ufs_checkpath(struct mount *, ino_t, struct inode *, struct ucred *);
 
 /* ufs_vfsops.c */
+int ufs_iopending(struct mount *);
 int ufs_start(struct mount *, int, struct proc *);
 int ufs_root(struct mount *, struct vnode **);
 int ufs_quotactl(struct mount *, int, uid_t, caddr_t, struct proc *);
@@ -128,5 +141,10 @@ int ufs_check_export(struct mount *, struct mbuf *, int *,
 
 /* ufs_vnops.c */
 void ufs_itimes(struct vnode *);
+/*
+ * FFS uses i_mtx and a mount policy reference. Callers without UPC also hold
+ * the kernel lock.
+ */
+u_int ufs_itimes_locked(struct vnode *, u_int);
 int ufs_makeinode(int, struct vnode *, struct vnode **,
 		  struct componentname *);

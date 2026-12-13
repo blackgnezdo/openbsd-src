@@ -61,7 +61,11 @@ struct proc;
 struct rwlock {
 	volatile unsigned long	 rwl_owner;
 	volatile unsigned int	 rwl_waiters;
-	volatile unsigned int	 rwl_readers;
+	union {
+		volatile unsigned int rwl_readers;
+		/* Queued locks retain their bypass count in this word. */
+		unsigned int rwl_bypasses;
+	};
 	const char		*rwl_name;
 #ifdef WITNESS
 	struct lock_object	 rwl_lock_obj;
@@ -94,16 +98,17 @@ struct rwlock {
 
 #ifdef WITNESS
 #define RWLOCK_INITIALIZER(name) \
-	{ 0, 0, 0, name, .rwl_lock_obj = RWLOCK_LO_INITIALIZER(name, 0), 0 }
+	{ 0, 0, { 0 }, name, .rwl_lock_obj = RWLOCK_LO_INITIALIZER(name, 0), 0 }
 #define RWLOCK_INITIALIZER_TRACE(name, trace) \
-	{ 0, 0, 0, name, .rwl_lock_obj = RWLOCK_LO_INITIALIZER(name, 0), trace }
+	{ 0, 0, { 0 }, name, .rwl_lock_obj = RWLOCK_LO_INITIALIZER(name, 0), trace }
 #else
 #define RWLOCK_INITIALIZER(name) \
-	{ 0, 0, 0, name, 0 }
+	{ 0, 0, { 0 }, name, 0 }
 #define RWLOCK_INITIALIZER_TRACE(name, trace) \
-	{ 0, 0, 0, name, trace }
+	{ 0, 0, { 0 }, name, trace }
 #endif
 
+#define RWLOCK_QUEUED		0x01UL
 #define RWLOCK_WRLOCK		0x04UL
 #define RWLOCK_MASK		0x07UL
 
@@ -122,6 +127,8 @@ struct rwlock {
 #define RW_NOSLEEP		0x0040UL /* don't wait for the lock */
 #define RW_RECURSEFAIL		0x0080UL /* Fail on recursion for RRW locks. */
 #define RW_DUPOK		0x0100UL /* Permit duplicate lock */
+/* skips adaptive spinning (RW_NOSLEEP also prevents waiting) */
+#define RW_NOSPIN		0x0200UL
 
 /*
  * for rw_status() and rrw_status() only: exclusive lock held by
@@ -178,6 +185,10 @@ void	rw_assert_unlocked(struct rwlock *);
 int	rw_enter(struct rwlock *, int);
 void	rw_exit(struct rwlock *);
 int	rw_status(struct rwlock *);
+
+/* Do not mix rwq_* with rw_* acquisition, downgrade or release. */
+int	rwq_enter(struct rwlock *, int);
+void	rwq_exit(struct rwlock *);
 
 static inline int
 rw_read_held(struct rwlock *rwl)

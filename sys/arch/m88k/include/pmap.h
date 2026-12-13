@@ -78,6 +78,7 @@ int	pmap_translation_info(pmap_t, vaddr_t, paddr_t *, uint32_t *);
 
 #define	pmap_map_direct(pg)		((vaddr_t)VM_PAGE_TO_PHYS(pg))
 vm_page_t pmap_unmap_direct(vaddr_t);
+int	pmap_mpsafe_copy(void);
 
 #define	PMAP_CHECK_COPYIN	1
 

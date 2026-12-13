@@ -117,7 +117,7 @@ sys_acct(struct proc *p, void *v, register_t *retval)
 	 * writing and make sure it's 'normal'.
 	 */
 	if (SCARG(uap, path) != NULL) {
-		NDINIT(&nd, 0, 0, UIO_USERSPACE, SCARG(uap, path), p);
+		NDINIT(&nd, 0, CN_MOUNTWAIT, UIO_USERSPACE, SCARG(uap, path), p);
 		nd.ni_unveil = UNVEIL_WRITE;
 		if ((error = vn_open(&nd, FWRITE|O_APPEND, 0)) != 0)
 			return (error);

@@ -98,7 +98,6 @@ sr_concat_rw(struct sr_workunit *wu)
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct scsi_xfer	*xs = wu->swu_xs;
 	struct sr_ccb		*ccb;
-	struct sr_chunk		*scp;
 	daddr_t			blkno;
 	int64_t			lbaoffs, offset;
 	int64_t			no_chunk, chunkend, chunk, chunksize;
@@ -137,8 +136,7 @@ sr_concat_rw(struct sr_workunit *wu)
 		length = MIN(MIN(leftover, chunkend - lbaoffs), MAXPHYS);
 
 		/* make sure chunk is online */
-		scp = sd->sd_vol.sv_chunks[chunk];
-		if (scp->src_meta.scm_status != BIOC_SDONLINE)
+		if (sr_chunk_state(sd, chunk) != BIOC_SDONLINE)
 			goto bad;
 
 		DNPRINTF(SR_D_DIS, "%s: %s %s io lbaoffs %lld "

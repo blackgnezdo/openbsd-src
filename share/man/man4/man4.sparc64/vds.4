@@ -37,10 +37,13 @@ The
 driver uses block devices or disk images in the form of regular files.
 The name of the block device or file used for the disk image is taken from the
 domain's machine description.
+The server requires the size of the backing file or block device
+before making the virtual disk available.
 .Pp
 The
 .Nm
 driver supports version 1.0 and version 1.1 of the vDisk protocol.
+An incomplete read of the backing store fails the guest read request.
 .Sh SEE ALSO
 .Xr cbus 4 ,
 .Xr intro 4 ,

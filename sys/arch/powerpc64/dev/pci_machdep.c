@@ -85,7 +85,7 @@ pci_msix_table_unmap(pci_chipset_tag_t pc, pcitag_t tag,
 	bus_space_unmap(memt, memh, tblsz * 16);
 }
 
-void
+int
 pci_msix_enable(pci_chipset_tag_t pc, pcitag_t tag, bus_space_tag_t memt,
     int vec, bus_addr_t addr, uint32_t data)
 {
@@ -100,7 +100,7 @@ pci_msix_enable(pci_chipset_tag_t pc, pcitag_t tag, bus_space_tag_t memt,
 	KASSERT(vec <= PCI_MSIX_MC_TBLSZ(reg));
 
 	if (pci_msix_table_map(pc, tag, memt, &memh))
-		panic("%s: cannot map registers", __func__);
+		return -1;
 
 	bus_space_write_4(memt, memh, PCI_MSIX_MA(vec), addr);
 	bus_space_write_4(memt, memh, PCI_MSIX_MAU32(vec), addr >> 32);
@@ -114,6 +114,7 @@ pci_msix_enable(pci_chipset_tag_t pc, pcitag_t tag, bus_space_tag_t memt,
 	pci_msix_table_unmap(pc, tag, memt, memh);
 
 	pci_conf_write(pc, tag, off, reg | PCI_MSIX_MC_MSIXE);
+	return 0;
 }
 
 int
@@ -129,6 +130,7 @@ _pci_intr_map_msi(struct pci_attach_args *pa, pci_intr_handle_t *ihp)
 
 	ihp->ih_pc = pa->pa_pc;
 	ihp->ih_tag = pa->pa_tag;
+	ihp->ih_intrpin = 0;
 	ihp->ih_type = (reg & PCI_MSI_MC_C64) ? PCI_MSI64 : PCI_MSI32;
 
 	return 0;

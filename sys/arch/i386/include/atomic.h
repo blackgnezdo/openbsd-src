@@ -273,36 +273,46 @@ _atomic_sub_long_nv(volatile unsigned long *p, unsigned long v)
 static __inline u_int64_t
 i386_atomic_testset_uq(volatile u_int64_t *ptr, u_int64_t val)
 {
-	__asm__ volatile ("\n1:\t" _LOCK " cmpxchg8b (%1); jnz 1b" : "+A" (val) :
-	    "r" (ptr), "b" ((u_int32_t)val), "c" ((u_int32_t)(val >> 32)));
+	__asm__ volatile ("\n1:\t" _LOCK " cmpxchg8b %1; jnz 1b"
+	    : "+&A" (val), "+m" (*ptr)
+	    : "b" ((u_int32_t)val), "c" ((u_int32_t)(val >> 32)));
 	return val;
+}
+
+static __inline u_int64_t
+i386_atomic_cas_uq(volatile u_int64_t *ptr, u_int64_t old, u_int64_t val)
+{
+	__asm volatile(_LOCK " cmpxchg8b %1"
+	    : "+A" (old), "+m" (*ptr)
+	    : "b" ((u_int32_t)val), "c" ((u_int32_t)(val >> 32)));
+	return old;
 }
 
 static __inline u_int32_t
 i386_atomic_testset_ul(volatile u_int32_t *ptr, unsigned long val)
 {
-	__asm__ volatile ("xchgl %0,(%2)" :"=r" (val):"0" (val),"r" (ptr));
+	__asm__ volatile ("xchgl %0,%1" : "+r" (val), "+m" (*ptr));
 	return val;
 }
 
 static __inline int
 i386_atomic_testset_i(volatile int *ptr, unsigned long val)
 {
-	__asm__ volatile ("xchgl %0,(%2)" :"=r" (val):"0" (val),"r" (ptr));
+	__asm__ volatile ("xchgl %0,%1" : "+r" (val), "+m" (*ptr));
 	return val;
 }
 
 static __inline void
 i386_atomic_setbits_l(volatile u_int32_t *ptr, unsigned long bits)
 {
-	__asm volatile(_LOCK " orl %1,%0" :  "=m" (*ptr) : "ir" (bits));
+	__asm volatile(_LOCK " orl %1,%0" : "+m" (*ptr) : "ir" (bits));
 }
 
 static __inline void
 i386_atomic_clearbits_l(volatile u_int32_t *ptr, unsigned long bits)
 {
 	bits = ~bits;
-	__asm volatile(_LOCK " andl %1,%0" :  "=m" (*ptr) : "ir" (bits));
+	__asm volatile(_LOCK " andl %1,%0" : "+m" (*ptr) : "ir" (bits));
 }
 
 #define atomic_setbits_int i386_atomic_setbits_l

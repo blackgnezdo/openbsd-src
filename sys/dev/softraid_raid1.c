@@ -113,6 +113,9 @@ sr_raid1_set_chunk_state(struct sr_discipline *sd, int c, int new_state)
 
 	/* ok to go to splbio since this only happens in error path */
 	s = splbio();
+#ifdef MPSTORAGE
+	mtx_enter(&sd->sd_io_mtx);
+#endif
 	old_state = sd->sd_vol.sv_chunks[c]->src_meta.scm_status;
 
 	/* multiple IOs to the same chunk that fail will come through here */
@@ -172,6 +175,9 @@ sr_raid1_set_chunk_state(struct sr_discipline *sd, int c, int new_state)
 
 	default:
 die:
+#ifdef MPSTORAGE
+		mtx_leave(&sd->sd_io_mtx);
+#endif
 		splx(s); /* XXX */
 		panic("%s: %s: %s: invalid chunk state transition %d -> %d",
 		    DEVNAME(sd->sd_sc),
@@ -185,8 +191,16 @@ die:
 	sd->sd_set_vol_state(sd);
 
 	sd->sd_must_flush = 1;
+#ifdef MPSTORAGE
+	sd->sd_meta_changes++;
+	task_add(sd->sd_control_taskq, &sd->sd_meta_save_task);
+#else
 	task_add(systq, &sd->sd_meta_save_task);
+#endif
 done:
+#ifdef MPSTORAGE
+	mtx_leave(&sd->sd_io_mtx);
+#endif
 	splx(s);
 }
 
@@ -318,7 +332,11 @@ die:
 
 	/* If we have just become degraded, look for a hotspare. */
 	if (new_state == BIOC_SVDEGRADED)
+#ifdef MPSTORAGE
+		task_add(sd->sd_control_taskq, &sd->sd_hotspare_rebuild_task);
+#else
 		task_add(systq, &sd->sd_hotspare_rebuild_task);
+#endif
 }
 
 int
@@ -327,7 +345,6 @@ sr_raid1_rw(struct sr_workunit *wu)
 	struct sr_discipline	*sd = wu->swu_dis;
 	struct scsi_xfer	*xs = wu->swu_xs;
 	struct sr_ccb		*ccb;
-	struct sr_chunk		*scp;
 	int			ios, chunk, i, rt;
 	daddr_t			blkno;
 
@@ -345,10 +362,8 @@ sr_raid1_rw(struct sr_workunit *wu)
 			rt = 0;
 ragain:
 			/* interleave reads */
-			chunk = sd->mds.mdd_raid1.sr1_counter++ %
-			    sd->sd_meta->ssdi.ssd_chunk_no;
-			scp = sd->sd_vol.sv_chunks[chunk];
-			switch (scp->src_meta.scm_status) {
+			chunk = sr_read_chunk(sd, &sd->mds.mdd_raid1.sr1_counter);
+			switch (sr_chunk_state(sd, chunk)) {
 			case BIOC_SDONLINE:
 			case BIOC_SDSCRUB:
 				break;
@@ -369,8 +384,7 @@ ragain:
 		} else {
 			/* writes go on all working disks */
 			chunk = i;
-			scp = sd->sd_vol.sv_chunks[chunk];
-			switch (scp->src_meta.scm_status) {
+			switch (sr_chunk_state(sd, chunk)) {
 			case BIOC_SDONLINE:
 			case BIOC_SDSCRUB:
 			case BIOC_SDREBUILD:

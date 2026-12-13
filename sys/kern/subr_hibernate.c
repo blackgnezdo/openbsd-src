@@ -1105,7 +1105,7 @@ hibernate_resume(void)
 {
 	uint8_t buf[DEV_BSIZE];
 	union hibernate_info *hib = (union hibernate_info *)&buf;
-	int s;
+	int s, quiesced = 0;
 #ifndef NO_PROPOLICE
 	vsize_t off = (vaddr_t)&__guard_local -
 	    trunc_page((vaddr_t)&__guard_local);
@@ -1179,6 +1179,11 @@ hibernate_resume(void)
 	bdsw = NULL;
 
 	DPRINTF("hibernate: quiescing devices\n");
+	/*
+	 * A driver can fail after earlier drivers have quiesced. The failure
+	 * path must wake those drivers too.
+	 */
+	quiesced = 1;
 	if (config_suspend_all(DVACT_QUIESCE) != 0)
 		goto fail;
 
@@ -1232,6 +1237,9 @@ fail:
 	else if ((*bdsw->d_close)(hib->dev, 0, S_IFCHR, curproc))
 		printf("hibernate_resume device close failed\n");
 	splx(s);
+	/* After splx(), the device wakeup callbacks can sleep. */
+	if (quiesced)
+		config_suspend_all(DVACT_WAKEUP);
 }
 
 /*

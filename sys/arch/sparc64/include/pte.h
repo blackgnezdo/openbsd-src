@@ -92,7 +92,22 @@ typedef struct sun4u_tte pte_t;
 extern void (*sp_tlb_flush_pte)(vaddr_t, uint64_t);
 extern void (*sp_tlb_flush_ctx)(uint64_t);
 
+#if defined(SUN4V) && defined(PMAP_TLB_SYNC)
+void sun4v_tlb_flush_pte(vaddr_t, uint64_t);
+void sun4v_tlb_flush_ctx(uint64_t);
+#endif
+
 #if defined(MULTIPROCESSOR)
+#ifdef PMAP_TLB_SYNC
+/* [I] Initialized before the IPI.  [a] Updated atomically by IPI handlers. */
+struct tlb_flush {
+	uint64_t	tf_ctx;		/* [I] context to demap */
+	volatile u_int	tf_done;	/* [a] completed CPUs */
+	volatile u_int	tf_error;	/* [a] nonzero hypervisor status */
+};
+
+#endif
+
 void smp_tlb_flush_pte(vaddr_t, uint64_t);
 void smp_tlb_flush_ctx(uint64_t);
 #define tlb_flush_pte(va,ctx)	smp_tlb_flush_pte(va, ctx)

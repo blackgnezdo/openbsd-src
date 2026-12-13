@@ -1025,6 +1025,82 @@ EXIT(TLABEL(emu))
 #define	TLB_STATS_AFT(t)	/**/
 #endif
 
+/*
+ * Serialize software TLB fills with PTE changes and broadcast purges.
+ * Kernel identity mappings do not change after startup. A fill on the
+ * CPU changing a PTE can also proceed, since it accesses another mapping.
+ * Bit 24 in r1 records whether this trap acquired the lock.
+ */
+#ifdef MULTIPROCESSOR
+	.data
+	.align	16
+pmap_tlb_mutex:
+	.word	1
+	.word	0
+
+#define TLB_ENTER \
+	depi	0, 24, 1, r1				! \
+	comb,<>	r8, r0, 1f				! \
+	ldil	L%physmem, r16				! \
+	ldw	R%physmem(r16), r17			! \
+	shd	r17, r0, 20, r17				! \
+	comb,<<,n r9, r17, 4f				! \
+1:	ldil	L%pmap_tlb_mutex, r16			! \
+	ldo	R%pmap_tlb_mutex(r16), r16		! \
+	mfctl	cr29, r25				! \
+	ldw	4(r16), r17				! \
+	comb,=,n r17, r25, 4f				! \
+2:	ldcws	0(r16), r17				! \
+	comb,=,n r17, r0, 2b				! \
+	nop						! \
+	sync						! \
+	depi	1, 24, 1, r1				! \
+4:
+
+#define TLB_LEAVE \
+	extru	r1, 24, 1, r16				! \
+	comib,=,n 0, r16, 1f				! \
+	sync						! \
+	ldil	L%pmap_tlb_mutex, r16			! \
+	ldi	1, r17					! \
+	stw	r17, R%pmap_tlb_mutex(r16)		! \
+1:	depi	0, 24, 1, r1
+#else
+#define TLB_ENTER
+#define TLB_LEAVE
+#endif
+
+LEAF_ENTRY(pmap_tlb_enter)
+	mfctl	eiem, ret0
+	mtctl	r0, eiem
+#ifdef MULTIPROCESSOR
+	ldil	L%pmap_tlb_mutex, t1
+	ldo	R%pmap_tlb_mutex(t1), t1
+1:	ldcws	0(t1), t2
+	comb,=,n t2, r0, 1b
+	nop
+	sync
+	mfctl	cr29, t2
+	stw	t2, 4(t1)
+#endif
+	bv	r0(rp)
+	nop
+EXIT(pmap_tlb_enter)
+
+LEAF_ENTRY(pmap_tlb_leave)
+	sync
+#ifdef MULTIPROCESSOR
+	ldil	L%pmap_tlb_mutex, t1
+	ldo	R%pmap_tlb_mutex(t1), t1
+	stw	r0, 4(t1)
+	sync
+	ldi	1, t2
+	stw	t2, 0(t1)
+#endif
+	bv	r0(rp)
+	mtctl	arg0, eiem
+EXIT(pmap_tlb_leave)
+
 #if defined(HP7000_CPU) || defined(HP7100_CPU) || defined(HP7200_CPU)
 #define	TLB_PULL(bits,lbl)							! \
 	/* space:pgaddr -- r8:r9 */					! \
@@ -1052,13 +1128,15 @@ EXIT(TLABEL(emu))
 LEAF_ENTRY($tlbd_s)
 ALTENTRY($tlbd_t)
 	TLB_STATS_PRE(tlbd)
-	TLB_PULL(1, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL(1, $tlb_fault)
 	mfsp	sr1, r16
 	mtsp	r8, sr1
 	idtlba	r17,(sr1, r9)
 	idtlbp	r25,(sr1, r9)
 	mtsp	r16, sr1
 	TLB_STATS_AFT(tlbd)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($tlbd_s)
@@ -1066,7 +1144,8 @@ EXIT($tlbd_s)
 LEAF_ENTRY($itlb_s)
 ALTENTRY($itlb_t)
 	TLB_STATS_PRE(itlb)
-	TLB_PULL(0, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL(0, $tlb_fault)
 	extru,=	r25, 5, 1, r0	/* gateway page needs to be public */
 	depi	0, 30, 15, r25
 	mfsp	sr1, r16
@@ -1075,6 +1154,7 @@ ALTENTRY($itlb_t)
 	iitlbp	r25,(sr1, r9)
 	mtsp	r16, sr1
 	TLB_STATS_AFT(itlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($itlb_s)
@@ -1082,13 +1162,15 @@ EXIT($itlb_s)
 LEAF_ENTRY($dtlb_s)
 ALTENTRY($dtlb_t)
 	TLB_STATS_PRE(dtlb)
-	TLB_PULL(0, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL(0, $tlb_fault)
 	mfsp	sr1, r16
 	mtsp	r8, sr1
 	idtlba	r17,(sr1, r9)
 	idtlbp	r25,(sr1, r9)
 	mtsp	r16, sr1
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($dtlb_s)
@@ -1098,6 +1180,7 @@ ALTENTRY($itlbna_s)
 ALTENTRY($dtlbna_t)
 ALTENTRY($itlbna_t)
 	TLB_STATS_PRE(dtlb)
+	TLB_ENTER
 	TLB_PULL(0, $dtlbna_t_fake)
 	mfsp	sr1, r16
 	mtsp	r8, sr1
@@ -1105,6 +1188,7 @@ ALTENTRY($itlbna_t)
 	idtlbp	r25,(sr1, r9)
 	mtsp	r16, sr1
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 $dtlbna_s_fake
@@ -1112,10 +1196,10 @@ $dtlbna_t_fake
 	/* parse prober/w insns, have to decent to trap() to set regs proper */
 	mfctl	iir, r16
 	extru	r16, 6, 6, r24
-	comib,=,n 1, r24, TLABEL(all)
+	comib,=,n 1, r24, $tlb_fault
 	extru	r16, 24, 6, r24
 	subi,<>	0x23, r24, r0
-	b	TLABEL(all)
+	b	$tlb_fault
 	/* otherwise generate a flush-only tlb entry */
 	copy	r0, r17
 	zdep	r8, 30, 15, r25
@@ -1127,6 +1211,7 @@ $dtlbna_t_fake
 	idtlbp	r25,(sr1, r9)
 	mtsp	r16, sr1
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($dtlbna_s)
@@ -1171,10 +1256,11 @@ EXIT($dtlbna_s)
 	.align	32
 LEAF_ENTRY($tlbd_l)
 	TLB_STATS_PRE(tlbd)
-	TLB_PULL_L(1, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL_L(1, $tlb_fault)
 	IDTLBAF(17)
 	IDTLBPF(25)
-#ifdef USE_HPT
+#if defined(USE_HPT) && !defined(MULTIPROCESSOR)
 	/* invalidate instead of update */
 	mfctl	cr28, r17
 	ldw	0(r17), r24
@@ -1183,6 +1269,7 @@ LEAF_ENTRY($tlbd_l)
 	stw	r0, 0(r17)
 #endif
 	TLB_STATS_AFT(tlbd)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($tlbd_l)
@@ -1194,12 +1281,14 @@ EXIT($tlbd_l)
 	 */
 LEAF_ENTRY($itlb_l)
 	TLB_STATS_PRE(itlb)
-	TLB_PULL_L(0, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL_L(0, $tlb_fault)
 	extru,=	r25, 5, 1, r0	/* gateway page needs to be public */
 	depi	0, 30, 15, r25
 	IITLBAF(17)
 	IITLBPF(25)
 	TLB_STATS_AFT(itlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($itlb_l)
@@ -1207,20 +1296,22 @@ EXIT($itlb_l)
 LEAF_ENTRY($dtlbna_l)
 ALTENTRY($itlbna_l)
 	TLB_STATS_PRE(dtlb)
+	TLB_ENTER
 	TLB_PULL_L(0, $dtlbna_l_fake)
 	IDTLBAF(17)
 	IDTLBPF(25)
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 $dtlbna_l_fake
 	/* parse prober/w insns, have to decent to trap() to set regs proper */
 	mfctl	iir, r16
 	extru	r16, 6, 6, r24
-	comib,=,n 1, r24, TLABEL(all)
+	comib,=,n 1, r24, $tlb_fault
 	extru	r16, 24, 6, r24
 	subi,<>	0x23, r24, r0
-	b	TLABEL(all)
+	b	$tlb_fault
 	/* otherwise generate a flush-only tlb entry */
 	copy	r0, r17
 	zdep	r8, 30, 15, r25
@@ -1229,16 +1320,18 @@ $dtlbna_l_fake
 	IDTLBAF(17)
 	IDTLBPF(25)
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($dtlbna_l)
 
 LEAF_ENTRY($dtlb_l)
 	TLB_STATS_PRE(dtlb)
-	TLB_PULL_L(0, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL_L(0, $tlb_fault)
 	IDTLBAF(17)
 	IDTLBPF(25)
-#ifdef USE_HPT
+#if defined(USE_HPT) && !defined(MULTIPROCESSOR)
 	/*
 	 * cache the next page mapping in the hpt.
 	 *
@@ -1280,6 +1373,7 @@ LEAF_ENTRY($dtlb_l)
 $dtlb_done_l
 #endif
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($dtlb_l)
@@ -1293,12 +1387,12 @@ EXIT($dtlb_l)
 	extrw,u	r25, 14, 13, r16		! \
 	depdi	0, 31, 32, r17			! \
 		/* fix io mappings */		! \
-	extrd,s	r17, 42, 4, r1			! \
-	addi,<>	1, r1, r0			! \
+	extrd,s	r17, 42, 4, r24			! \
+	addi,<>	1, r24, r0			! \
 	depdi	-1, 38, 32, r17			! \
 		/* fix prom mappings */		! \
-	extrd,s	r17, 46, 8, r1			! \
-	addi,<>	0x10, r1, r0			! \
+	extrd,s	r17, 46, 8, r24			! \
+	addi,<>	0x10, r24, r0			! \
 	depdi	0, 38, 4, r17			! \
 		/* weak ordering, dyn bp */	! \
 	depwi	1, 31, 2, r16			! \
@@ -1307,22 +1401,26 @@ EXIT($dtlb_l)
 
 LEAF_ENTRY($tlbd_u)
 	TLB_STATS_PRE(tlbd)
-	TLB_PULL_L(1, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL_L(1, $tlb_fault)
 	TLB_PCX2PCXU
 	idtlbt	r17, r25
 	TLB_STATS_AFT(tlbd)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($tlbd_u)
 
 LEAF_ENTRY($itlb_u)
 	TLB_STATS_PRE(itlb)
-	TLB_PULL_L(0, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL_L(0, $tlb_fault)
 	extru,=	r25, 5, 1, r0	/* gateway page needs to be public */
 	depi	0, 30, 15, r25
 	TLB_PCX2PCXU
 	iitlbt	r17, r25
 	TLB_STATS_AFT(itlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($itlb_u)
@@ -1330,20 +1428,22 @@ EXIT($itlb_u)
 LEAF_ENTRY($dtlbna_u)
 ALTENTRY($itlbna_u)
 	TLB_STATS_PRE(dtlb)
+	TLB_ENTER
 	TLB_PULL_L(0, $dtlbna_u_fake)
 	TLB_PCX2PCXU
 	idtlbt	r17, r25
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 $dtlbna_u_fake
 	/* parse prober/w insns, have to decent to trap() to set regs proper */
 	mfctl	iir, r16
 	extru	r16, 6, 6, r24
-	comib,=,n 1, r24, TLABEL(all)
+	comib,=,n 1, r24, $tlb_fault
 	extru	r16, 24, 6, r24
 	subi,<>	0x23, r24, r0
-	b	TLABEL(all)
+	b	$tlb_fault
 	/* otherwise generate a flush-only tlb entry */
 	copy	r0, r17
 	zdep	r8, 30, 15, r25
@@ -1351,22 +1451,31 @@ $dtlbna_u_fake
 	ldo	2(r25), r25   /* 3? */
 	idtlbt	r17, r25
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($dtlbna_u)
 
 LEAF_ENTRY($dtlb_u)
 	TLB_STATS_PRE(dtlb)
-	TLB_PULL_L(0, TLABEL(all))
+	TLB_ENTER
+	TLB_PULL_L(0, $tlb_fault)
 	TLB_PCX2PCXU
 	idtlbt	r17, r25
 	TLB_STATS_AFT(dtlb)
+	TLB_LEAVE
 	rfir
 	nop
 EXIT($dtlb_u)
 
 	.level	1.1
 #endif /* HP8000_CPU */
+
+/* Keep miss branches forward so their delay-slot loads are not nullified. */
+LEAF_ENTRY($tlb_fault)
+	TLB_LEAVE
+	b,n	TLABEL(all)
+EXIT($tlb_fault)
 
 	.align	64
 	.export	TLABEL(all), entry

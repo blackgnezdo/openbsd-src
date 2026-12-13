@@ -46,7 +46,8 @@ SECTIONS
 		etext = ABSOLUTE(.);
 	} =0x00000000
 
-	. = 0x600000;
+	/* Keep read-only data beyond the block-mapped text. */
+	. = MAX(0x600000, ALIGN(0x200000));
 
 	.rodata :
 	{

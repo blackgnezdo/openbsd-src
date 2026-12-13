@@ -567,6 +567,27 @@ unsleep(struct proc *p)
 }
 
 /*
+ * Observe a sleep channel without changing its waiters. The scheduler lock
+ * keeps each matching process and its queue link valid for this snapshot.
+ */
+int
+sleepq_haswaiters(const volatile void *ident)
+{
+	struct proc *p;
+	int found = 0;
+
+	SCHED_LOCK();
+	TAILQ_FOREACH(p, &slpque[LOOKUP(ident)], p_runq) {
+		if (p->p_wchan == ident) {
+			found = 1;
+			break;
+		}
+	}
+	SCHED_UNLOCK();
+	return found;
+}
+
+/*
  * Make a number of processes sleeping on the specified identifier runnable.
  */
 void

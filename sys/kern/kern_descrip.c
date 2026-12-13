@@ -243,6 +243,27 @@ fd_getfile(struct filedesc *fdp, int fd)
 	return (fp);
 }
 
+/* After the stall barrier, the descriptor flags and file are read together. */
+struct file *
+fd_getfile_flags(struct filedesc *fdp, int fd, int *flagsp)
+{
+	struct file *fp = NULL;
+
+	vfs_stall_barrier();
+	fdplock(fdp);
+	if ((u_int)fd < fdp->fd_nfiles) {
+		mtx_enter(&fdp->fd_fplock);
+		fp = fdp->fd_ofiles[fd];
+		if (fp != NULL) {
+			atomic_inc_int(&fp->f_count);
+			*flagsp = fdp->fd_ofileflags[fd];
+		}
+		mtx_leave(&fdp->fd_fplock);
+	}
+	fdpunlock(fdp);
+	return fp;
+}
+
 struct file *
 fd_getfile_mode(struct filedesc *fdp, int fd, int mode)
 {
@@ -707,6 +728,9 @@ fdinsert(struct filedesc *fdp, int fd, int flags, struct file *fp)
 
 	mtx_enter(&fhdlk);
 	if ((fp->f_iflags & FIF_INSERTED) == 0) {
+		/* The file description has its vnode and is still private. */
+		if (fp->f_type == DTYPE_VNODE)
+			fp->f_wb_cursor = vwb_error_sample(fp->f_data);
 		atomic_setbits_int(&fp->f_iflags, FIF_INSERTED);
 		if ((fq = fdp->fd_ofiles[0]) != NULL) {
 			LIST_INSERT_AFTER(fq, fp, f_list);
@@ -1052,6 +1076,9 @@ fnew(struct proc *p)
 	 * with and without the KERNEL_LOCK().
 	 */
 	mtx_init(&fp->f_mtx, IPL_MPFLOOR);
+#ifdef UPC
+	rw_init(&fp->f_offsetlock, "foffset");
+#endif
 	fp->f_count = 1;
 	fp->f_cred = p->p_ucred;
 	crhold(fp->f_cred);
@@ -1069,6 +1096,7 @@ fdinit(void)
 
 	newfdp = pool_get(&fdesc_pool, PR_WAITOK|PR_ZERO);
 	rw_init(&newfdp->fd_fd.fd_lock, "fdlock");
+	mtx_init(&newfdp->fd_fd.fd_dirmtx, IPL_MPFLOOR);
 	mtx_init(&newfdp->fd_fd.fd_fplock, IPL_MPFLOOR);
 	LIST_INIT(&newfdp->fd_fd.fd_kqlist);
 
@@ -1085,6 +1113,53 @@ fdinit(void)
 	newfdp->fd_fd.fd_lastfile = 0;
 
 	return (&newfdp->fd_fd);
+}
+
+/*
+ * A reference protects the selected directory after the descriptor lock is
+ * dropped.
+ */
+struct vnode *
+fd_dirref(struct filedesc *fdp, int root)
+{
+	struct vnode *vp;
+
+	mtx_enter(&fdp->fd_dirmtx);
+	vp = root ? fdp->fd_rdir : fdp->fd_cdir;
+	if (vp != NULL)
+		vref(vp);
+	mtx_leave(&fdp->fd_dirmtx);
+	return vp;
+}
+
+struct vnode *
+fd_rootref(struct filedesc *fdp)
+{
+	struct vnode *vp = fd_dirref(fdp, 1);
+
+	return vp != NULL ? vp : vfs_rootref();
+}
+
+mode_t
+fd_cmask(struct filedesc *fdp)
+{
+	mode_t mask;
+
+	mtx_enter(&fdp->fd_dirmtx);
+	mask = fdp->fd_cmask;
+	mtx_leave(&fdp->fd_dirmtx);
+	return mask;
+}
+
+int
+fd_ischrooted(struct filedesc *fdp)
+{
+	int rooted;
+
+	mtx_enter(&fdp->fd_dirmtx);
+	rooted = fdp->fd_rdir != NULL;
+	mtx_leave(&fdp->fd_dirmtx);
+	return rooted;
 }
 
 /*
@@ -1109,14 +1184,6 @@ fdcopy(struct process *pr)
 	newfdp = fdinit();
 
 	fdplock(fdp);
-	if (fdp->fd_cdir) {
-		vref(fdp->fd_cdir);
-		newfdp->fd_cdir = fdp->fd_cdir;
-	}
-	if (fdp->fd_rdir) {
-		vref(fdp->fd_rdir);
-		newfdp->fd_rdir = fdp->fd_rdir;
-	}
 
 	/*
 	 * If the number of open files fits in the internal arrays
@@ -1146,8 +1213,6 @@ fdcopy(struct process *pr)
 	}
 	newfdp->fd_freefile = fdp->fd_freefile;
 	newfdp->fd_flags = fdp->fd_flags;
-	newfdp->fd_cmask = fdp->fd_cmask;
-
 	for (i = 0; i <= fdp->fd_lastfile; i++) {
 		struct file *fp = fdp->fd_ofiles[i];
 
@@ -1176,6 +1241,21 @@ fdcopy(struct process *pr)
 			fd_used(newfdp, i);
 		}
 	}
+	/*
+	 * Directory references are copied after the last allocation that can
+	 * sleep.
+	 */
+	mtx_enter(&fdp->fd_dirmtx);
+	if (fdp->fd_cdir) {
+		vref(fdp->fd_cdir);
+		newfdp->fd_cdir = fdp->fd_cdir;
+	}
+	if (fdp->fd_rdir) {
+		vref(fdp->fd_rdir);
+		newfdp->fd_rdir = fdp->fd_rdir;
+	}
+	newfdp->fd_cmask = fdp->fd_cmask;
+	mtx_leave(&fdp->fd_dirmtx);
 	fdpunlock(fdp);
 
 	return (newfdp);
@@ -1282,6 +1362,10 @@ fdrop(struct file *fp, struct proc *p)
 	else
 		error = 0;
 
+#ifdef UPC
+	if (fp->f_readahead != NULL)
+		free(fp->f_readahead, M_FILEDESC, sizeof(*fp->f_readahead));
+#endif
 	crfree(fp->f_cred);
 	atomic_dec_int(&numfiles);
 	pool_put(&file_pool, fp);

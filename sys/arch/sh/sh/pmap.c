@@ -40,6 +40,7 @@
 
 #include <sh/mmu.h>
 #include <sh/cache.h>
+#include <sh/pcb.h>
 
 #ifdef DEBUG
 #define	STATIC
@@ -795,6 +796,114 @@ pmap_copy_page(vm_page_t srcpg, vm_page_t dstpg)
 		memcpy((void *)SH3_PHYS_TO_P1SEG(dst),
 		    (void *)SH3_PHYS_TO_P1SEG(src), PAGE_SIZE);
 	}
+}
+
+/*
+ * Copy through P1 after flushing aliases of a different cache color.
+ * Remove the P1 alias afterwards, before the page can be mapped elsewhere.
+ */
+int
+pmap_copy_pages(struct vm_page **pages, u_int npages, vsize_t off,
+    void *buffer, vsize_t len, int flags, size_t *done)
+{
+	struct cpu_info *ci;
+	struct pcb *pcb = NULL;
+	struct pv_entry *pv;
+	struct vm_page *pg;
+	caddr_t onfault = NULL;
+	vaddr_t addr = (vaddr_t)buffer, va;
+	vsize_t copied = 0, pos, piece;
+	paddr_t pa;
+	u_int i;
+	int error = 0, s;
+
+	if (done == NULL)
+		return EINVAL;
+	*done = 0;
+	if ((flags & ~(PMAP_COPY_TO_PAGE | PMAP_COPY_USER)) != 0 ||
+	    pages == NULL || npages == 0 || npages > PMAP_COPY_MAXPAGES ||
+	    off >= PAGE_SIZE || len > (vsize_t)npages * PAGE_SIZE - off ||
+	    (buffer == NULL && flags == 0))
+		return EINVAL;
+	if (len == 0)
+		return 0;
+	if (flags & PMAP_COPY_USER) {
+		if (addr >= VM_MAXUSER_ADDRESS || curproc == NULL)
+			return EFAULT;
+	} else if (buffer != NULL && len > (vaddr_t)-1 - addr)
+		return EINVAL;
+
+	npages = atop(round_page(off + len));
+	for (i = 0; i < npages; i++) {
+		if (pages[i] == NULL)
+			return EINVAL;
+	}
+
+	KERNEL_ASSERT_LOCKED();
+
+	s = splvm();
+	ci = curcpu();
+	if (flags & PMAP_COPY_USER) {
+		pcb = curproc->p_md.md_pcb;
+		onfault = pcb->pcb_onfault;
+		ci->ci_inatomic++;
+	}
+
+	while (copied < len) {
+		pos = off + copied;
+		piece = MIN(len - copied, PAGE_SIZE - (pos & PAGE_MASK));
+		if (flags & PMAP_COPY_USER) {
+			if (addr + copied >= VM_MAXUSER_ADDRESS) {
+				error = EFAULT;
+				break;
+			}
+			piece = MIN(piece, PAGE_SIZE -
+			    ((addr + copied) & PAGE_MASK));
+			piece = MIN(piece, VM_MAXUSER_ADDRESS - (addr + copied));
+		}
+
+		pg = pages[atop(pos)];
+		pa = VM_PAGE_TO_PHYS(pg) + (pos & PAGE_MASK);
+		va = SH3_PHYS_TO_P1SEG(pa);
+		if (SH_HAS_VIRTUAL_ALIAS) {
+			SLIST_FOREACH(pv, &pg->mdpage.pvh_head, pv_link) {
+				if (((pv->pv_va ^ va) & sh_cache_prefer_mask &
+				    ~PAGE_MASK) != 0)
+					sh_dcache_wbinv_range_index(pv->pv_va +
+					    (pos & PAGE_MASK), piece);
+			}
+		}
+
+		if (flags & PMAP_COPY_USER) {
+			if (flags & PMAP_COPY_TO_PAGE)
+				error = copyin((void *)(addr + copied),
+				    (void *)va, piece);
+			else
+				error = copyout((void *)va,
+				    (void *)(addr + copied), piece);
+		} else if (flags & PMAP_COPY_TO_PAGE) {
+			if (buffer == NULL)
+				memset((void *)va, 0, piece);
+			else
+				memcpy((void *)va, (void *)(addr + copied), piece);
+		} else
+			memcpy((void *)(addr + copied), (void *)va, piece);
+
+		if (SH_HAS_VIRTUAL_ALIAS)
+			sh_dcache_wbinv_range(va, piece);
+
+		if (error != 0)
+			break;
+		copied += piece;
+		*done = copied;
+	}
+
+	if (flags & PMAP_COPY_USER) {
+		pcb->pcb_onfault = onfault;
+		ci->ci_inatomic--;
+	}
+	splx(s);
+	return error;
 }
 
 boolean_t

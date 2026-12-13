@@ -102,7 +102,7 @@ ext2fs_mknod(void *v)
 	if (error != 0)
 		return (error);
 	ip = VTOI(*vpp);
-	ip->i_flag |= IN_ACCESS | IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(ip, IN_ACCESS | IN_CHANGE | IN_UPDATE);
 	if (vap->va_rdev != VNOVAL) {
 		/*
 		 * Want to be able to use this to make badblock
@@ -237,7 +237,7 @@ ext2fs_setattr(void *v)
 		} else {
 			return (EPERM);
 		}
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 		if (vap->va_flags & (IMMUTABLE | APPEND))
 			return (0);
 	}
@@ -284,13 +284,13 @@ ext2fs_setattr(void *v)
 			(error = VOP_ACCESS(vp, VWRITE, cred, ap->a_p))))
 			return (error);
 		if (vap->va_mtime.tv_nsec != VNOVAL)
-			ip->i_flag |= IN_CHANGE | IN_UPDATE;
+			UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 		else if (vap->va_vaflags & VA_UTIMES_CHANGE)
-			ip->i_flag |= IN_CHANGE;
+			UFS_INODE_SET(ip, IN_CHANGE);
 		if (vap->va_atime.tv_nsec != VNOVAL) {
 			if (!(vp->v_mount->mnt_flag & MNT_NOATIME) ||
-			    (ip->i_flag & (IN_CHANGE | IN_UPDATE)))
-				ip->i_flag |= IN_ACCESS;
+			    (UFS_INODE_FLAGS(ip) & (IN_CHANGE | IN_UPDATE)))
+				UFS_INODE_SET(ip, IN_ACCESS);
 		}
 		EXT2FS_ITIMES(ip);
 		if (vap->va_mtime.tv_nsec != VNOVAL)
@@ -330,7 +330,7 @@ ext2fs_chmod(struct vnode *vp, mode_t mode, struct ucred *cred)
 	}
 	ip->i_e2fs_mode &= ~ALLPERMS;
 	ip->i_e2fs_mode |= (mode & ALLPERMS);
-	ip->i_flag |= IN_CHANGE;
+	UFS_INODE_SET(ip, IN_CHANGE);
 	if ((vp->v_flag & VTEXT) && (ip->i_e2fs_mode & S_ISTXT) == 0)
 		(void) uvm_vnp_uncache(vp);
 	return (0);
@@ -367,7 +367,7 @@ ext2fs_chown(struct vnode *vp, uid_t uid, gid_t gid, struct ucred *cred)
 	ip->i_e2fs_gid = gid;
 	ip->i_e2fs_uid = uid;
 	if (ouid != uid || ogid != gid)
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 	if (ouid != uid && cred->cr_uid != 0)
 		ip->i_e2fs_mode &= ~ISUID;
 	if (ogid != gid && cred->cr_uid != 0)
@@ -394,7 +394,7 @@ ext2fs_remove(void *v)
 	error = ext2fs_dirremove(dvp, ap->a_cnp);
 	if (error == 0) {
 		ip->i_e2fs_nlink--;
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 	}
 out:
 	return (error);
@@ -433,13 +433,13 @@ ext2fs_link(void *v)
 		goto out1;
 	}
 	ip->i_e2fs_nlink++;
-	ip->i_flag |= IN_CHANGE;
+	UFS_INODE_SET(ip, IN_CHANGE);
 	error = ext2fs_update(ip, 1);
 	if (!error)
 		error = ext2fs_direnter(ip, dvp, cnp);
 	if (error) {
 		ip->i_e2fs_nlink--;
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 	}
 	pool_put(&namei_pool, cnp->cn_pnbuf);
 out1:
@@ -578,12 +578,12 @@ abortit:
 		    dp == ip ||
 			(fcnp->cn_flags&ISDOTDOT) ||
 			(tcnp->cn_flags & ISDOTDOT) ||
-		    (ip->i_flag & IN_RENAME)) {
+		    (UFS_INODE_FLAGS(ip) & IN_RENAME)) {
 			VOP_UNLOCK(fvp);
 			error = EINVAL;
 			goto abortit;
 		}
-		ip->i_flag |= IN_RENAME;
+		UFS_INODE_SET(ip, IN_RENAME);
 		oldparent = dp->i_number;
 		doingdirectory++;
 	}
@@ -605,7 +605,7 @@ abortit:
 	 *    may be wrong, but correctable.
 	 */
 	ip->i_e2fs_nlink++;
-	ip->i_flag |= IN_CHANGE;
+	UFS_INODE_SET(ip, IN_CHANGE);
 	if ((error = ext2fs_update(ip, 1)) != 0) {
 		VOP_UNLOCK(fvp);
 		goto bad;
@@ -663,7 +663,7 @@ abortit:
 				goto bad;
 			}
 			dp->i_e2fs_nlink++;
-			dp->i_flag |= IN_CHANGE;
+			UFS_INODE_SET(dp, IN_CHANGE);
 			if ((error = ext2fs_update(dp, 1)) != 0)
 				goto bad;
 		}
@@ -671,7 +671,7 @@ abortit:
 		if (error != 0) {
 			if (doingdirectory && newparent) {
 				dp->i_e2fs_nlink--;
-				dp->i_flag |= IN_CHANGE;
+				UFS_INODE_SET(dp, IN_CHANGE);
 				(void)ext2fs_update(dp, 1);
 			}
 			goto bad;
@@ -728,7 +728,7 @@ abortit:
 		 */
 		if (doingdirectory && !newparent) {
 			dp->i_e2fs_nlink--;
-			dp->i_flag |= IN_CHANGE;
+			UFS_INODE_SET(dp, IN_CHANGE);
 		}
 		vput(tdvp);
 		/*
@@ -748,7 +748,7 @@ abortit:
 			error = ext2fs_truncate(xp, (off_t)0, IO_SYNC,
 			    tcnp->cn_cred);
 		}
-		xp->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(xp, IN_CHANGE);
 		vput(tvp);
 		xp = NULL;
 	}
@@ -795,7 +795,7 @@ abortit:
 		 */
 		if (doingdirectory && newparent) {
 			dp->i_e2fs_nlink--;
-			dp->i_flag |= IN_CHANGE;
+			UFS_INODE_SET(dp, IN_CHANGE);
 			error = vn_rdwr(UIO_READ, fvp, (caddr_t)&dirbuf,
 				sizeof (struct ext2fs_dirtemplate), (off_t)0,
 				UIO_SYSSPACE, IO_NODELOCKED,
@@ -822,9 +822,9 @@ abortit:
 		error = ext2fs_dirremove(fdvp, fcnp);
 		if (!error) {
 			xp->i_e2fs_nlink--;
-			xp->i_flag |= IN_CHANGE;
+			UFS_INODE_SET(xp, IN_CHANGE);
 		}
-		xp->i_flag &= ~IN_RENAME;
+		UFS_INODE_CLEAR(xp, IN_RENAME);
 	}
 	if (dp)
 		vput(fdvp);
@@ -839,10 +839,10 @@ bad:
 	vput(ITOV(dp));
 out:
 	if (doingdirectory)
-		ip->i_flag &= ~IN_RENAME;
+		UFS_INODE_CLEAR(ip, IN_RENAME);
 	if (vn_lock(fvp, LK_EXCLUSIVE) == 0) {
 		ip->i_e2fs_nlink--;
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 		vput(fvp);
 	} else
 		vrele(fvp);
@@ -886,7 +886,7 @@ ext2fs_mkdir(void *v)
 	ip = VTOI(tvp);
 	ip->i_e2fs_uid = cnp->cn_cred->cr_uid;
 	ip->i_e2fs_gid = dp->i_e2fs_gid;
-	ip->i_flag |= IN_ACCESS | IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(ip, IN_ACCESS | IN_CHANGE | IN_UPDATE);
 	ip->i_e2fs_mode = dmode;
 	tvp->v_type = VDIR;	/* Rest init'd in getnewvnode(). */
 	ip->i_e2fs_nlink = 2;
@@ -899,7 +899,7 @@ ext2fs_mkdir(void *v)
 	 * so reparation is possible if we crash.
 	 */
 	dp->i_e2fs_nlink++;
-	dp->i_flag |= IN_CHANGE;
+	UFS_INODE_SET(dp, IN_CHANGE);
 	if ((error = ext2fs_update(dp, 1)) != 0)
 		goto bad;
 
@@ -926,7 +926,7 @@ ext2fs_mkdir(void *v)
 	    IO_NODELOCKED|IO_SYNC, cnp->cn_cred, NULL, curproc);
 	if (error) {
 		dp->i_e2fs_nlink--;
-		dp->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(dp, IN_CHANGE);
 		goto bad;
 	}
 	if (VTOI(dvp)->i_e2fs->e2fs_bsize >
@@ -936,17 +936,17 @@ ext2fs_mkdir(void *v)
 		error = ext2fs_setsize(ip, VTOI(dvp)->i_e2fs->e2fs_bsize);
 		if (error) {
 			dp->i_e2fs_nlink--;
-			dp->i_flag |= IN_CHANGE;
+			UFS_INODE_SET(dp, IN_CHANGE);
 			goto bad;
 		}
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 	}
 
 	/* Directory set up, now install its entry in the parent directory. */
 	error = ext2fs_direnter(ip, dvp, cnp);
 	if (error != 0) {
 		dp->i_e2fs_nlink--;
-		dp->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(dp, IN_CHANGE);
 	}
 bad:
 	/*
@@ -955,7 +955,7 @@ bad:
 	 */
 	if (error) {
 		ip->i_e2fs_nlink = 0;
-		ip->i_flag |= IN_CHANGE;
+		UFS_INODE_SET(ip, IN_CHANGE);
 		vput(tvp);
 	} else
 		*ap->a_vpp = tvp;
@@ -1007,7 +1007,7 @@ ext2fs_rmdir(void *v)
 	if (error != 0)
 		goto out;
 	dp->i_e2fs_nlink--;
-	dp->i_flag |= IN_CHANGE;
+	UFS_INODE_SET(dp, IN_CHANGE);
 	cache_purge(dvp);
 	vput(dvp);
 	dvp = NULL;
@@ -1063,7 +1063,7 @@ ext2fs_symlink(void *v)
 		error = ext2fs_setsize(ip, len);
 		if (error)
 			goto bad;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	} else
 		error = vn_rdwr(UIO_WRITE, vp, ap->a_target, len, (off_t)0,
 		    UIO_SYSSPACE, IO_NODELOCKED, ap->a_cnp->cn_cred, NULL,
@@ -1153,7 +1153,7 @@ ext2fs_makeinode(int mode, struct vnode *dvp, struct vnode **vpp,
 	ip = VTOI(tvp);
 	ip->i_e2fs_gid = pdir->i_e2fs_gid;
 	ip->i_e2fs_uid = cnp->cn_cred->cr_uid;
-	ip->i_flag |= IN_ACCESS | IN_CHANGE | IN_UPDATE;
+	UFS_INODE_SET(ip, IN_ACCESS | IN_CHANGE | IN_UPDATE);
 	ip->i_e2fs_mode = mode;
 	tvp->v_type = IFTOVT(mode);	/* Rest init'd in getnewvnode(). */
 	ip->i_e2fs_nlink = 1;
@@ -1182,7 +1182,7 @@ bad:
 	 */
 	pool_put(&namei_pool, cnp->cn_pnbuf);
 	ip->i_e2fs_nlink = 0;
-	ip->i_flag |= IN_CHANGE;
+	UFS_INODE_SET(ip, IN_CHANGE);
 	tvp->v_type = VNON;
 	vput(tvp);
 	return (error);

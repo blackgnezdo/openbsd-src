@@ -29,15 +29,18 @@
 #ifndef _MACHINE_PMAP_H_
 #define _MACHINE_PMAP_H_
 
+/* Retained pages are copied through cache-compatible kernel mappings. */
+#define __HAVE_PMAP_COPY_MAPPED
+#define __HAVE_PMAP_MPSAFE_FRAME_CLAIM
+#define __HAVE_PMAP_MPSAFE_IO_COPY
+
 #include <uvm/uvm_object.h>
-#include <sys/mutex.h>
 
 #ifdef	_KERNEL
 #include <sys/systm.h>
 #include <machine/pte.h>
 
 struct pmap {
-	struct mutex pm_mtx;
 	struct uvm_object pm_obj;
 	struct vm_page	*pm_ptphint;
 	struct vm_page	*pm_pdir_pg;	/* vm_page for pdir */
@@ -58,7 +61,7 @@ typedef struct pmap *pmap_t;
 #define KERNEL_TEXT_PROT (TLB_AR_KRX | (KERNEL_ACCESS_ID << 1))
 #define KERNEL_DATA_PROT (TLB_AR_KRW | (KERNEL_ACCESS_ID << 1))
 
-struct pv_entry {			/* locked by its list's pvh_lock */
+struct pv_entry {			/* locked by pmap_mtx */
 	struct pv_entry	*pv_next;
 	struct pmap	*pv_pmap;	/* the pmap */
 	vaddr_t		pv_va;		/* the virtual address */
@@ -156,12 +159,10 @@ pmap_protect(struct pmap *pmap, vaddr_t sva, vaddr_t eva, vm_prot_t prot)
 #if !defined(_LOCORE)
 struct pv_entry;
 struct vm_page_md {
-	struct mutex pvh_mtx;
-	struct pv_entry	*pvh_list;	/* head of list (locked by pvh_mtx) */
+	struct pv_entry	*pvh_list;	/* locked by pmap_mtx */
 };
 
 #define	VM_MDPAGE_INIT(pg) do {				\
-	mtx_init(&(pg)->mdpage.pvh_mtx, IPL_VM);	\
 	(pg)->mdpage.pvh_list = NULL;			\
 } while (0)
 #endif

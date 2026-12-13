@@ -415,10 +415,18 @@ tlb_exception(struct proc *p, struct trapframe *tf, uint32_t va)
 		return;
 	}
 
-	err = uvm_fault(map, va, 0, access_type);
+	/* A retained file page must not wait for a user-buffer fault. */
+	if (!usermode && curcpu()->ci_inatomic != 0) {
+		TLB_ASSERT(p != NULL && p->p_md.md_pcb->pcb_onfault != NULL,
+		    "no nonfaulting copy handler");
+		tf->tf_spc = (int)p->p_md.md_pcb->pcb_onfault;
+		return;
+	}
+
+	err = uvm_fault(map, va, usermode ? VM_FAULT_USER : 0, access_type);
 	if (usermode && access_type == PROT_READ && err == EACCES) {
 		access_type = PROT_EXEC;
-		err = uvm_fault(map, va, 0, access_type);
+		err = uvm_fault(map, va, VM_FAULT_USER, access_type);
 	}
 
 	/* User stack extension */

@@ -134,6 +134,8 @@ struct virtqueue {
 	uint16_t		vq_used_idx;
 	int			vq_queued;
 
+	/* Optional handler serializes the used-ring check with submission. */
+	int			(*vq_intr)(struct virtqueue *);	/* [I] */
 	/* interrupt handler */
 	int			(*vq_done)(struct virtqueue*);
 	/* 1.x only: offset for notify address calculation */
@@ -177,6 +179,8 @@ struct virtio_softc {
 	const struct virtio_ops	*sc_ops;	/* set by transport */
 
 	int			 sc_ipl;		/* set by child */
+	int			 sc_intr_ready;
+	int			 sc_intr_mpsafe;	/* set by transport */
 
 	uint64_t		 sc_driver_features;
 	uint64_t		 sc_active_features;
@@ -210,6 +214,9 @@ struct virtio_softc {
 #define	virtio_set_status(sc, i)		(sc)->sc_ops->set_status(sc, i)
 #define	virtio_intr_barrier(sc)			(sc)->sc_ops->intr_barrier(sc)
 
+/* The transport checks the selected routes in virtio_attach_prepare(). */
+#define	virtio_intr_mpsafe(sc)			((sc)->sc_intr_mpsafe)
+
 /*
  * virtio_intr_establish() only works if va_nintr > 1. If it is called by a
  * child driver, the transport driver will skip automatic intr allocation and
@@ -229,11 +236,17 @@ virtio_has_feature(struct virtio_softc *sc, uint64_t fbit)
 	return 0;
 }
 
+void virtio_init_vq(struct virtio_softc *, struct virtqueue *);
 int virtio_alloc_vq(struct virtio_softc*, struct virtqueue*, int, int,
 		    const char*);
 int virtio_free_vq(struct virtio_softc*, struct virtqueue*);
+void virtio_free_vq_mem(struct virtio_softc *, struct virtqueue *);
+int virtio_attach_prepare(struct virtio_softc *, struct virtio_attach_args *,
+    int);
 int virtio_attach_finish(struct virtio_softc *, struct virtio_attach_args *);
 void virtio_reset(struct virtio_softc *);
+void virtio_reset_ack(struct virtio_softc *);
+int virtio_reset_wait(struct virtio_softc *, int);
 void virtio_reinit_start(struct virtio_softc *);
 void virtio_reinit_end(struct virtio_softc *);
 
@@ -251,6 +264,7 @@ void virtio_enqueue_trim(struct virtqueue*, int, int);
 int virtio_dequeue(struct virtio_softc*, struct virtqueue*, int *, int *);
 int virtio_dequeue_commit(struct virtqueue*, int);
 
+int virtio_vq_pending(struct virtio_softc *, struct virtqueue *);
 int virtio_check_vqs(struct virtio_softc *);
 int virtio_check_vq(struct virtio_softc *, struct virtqueue *);
 void virtio_stop_vq_intr(struct virtio_softc *, struct virtqueue *);

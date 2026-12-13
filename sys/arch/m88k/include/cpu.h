@@ -144,6 +144,8 @@ struct cpu_info {
 	int		 ci_want_resched;	/* need_resched() invoked */
 
 	u_int		 ci_idepth;		/* interrupt depth */
+	/* [o] current CPU, nonfaulting user copy */
+	int		 ci_inatomic;
 
 	int		 ci_ddb_state;		/* ddb status */
 #define	CI_DDB_RUNNING	0

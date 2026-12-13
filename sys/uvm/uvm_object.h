@@ -98,9 +98,15 @@ RBT_PROTOTYPE(uvm_objtree, vm_page, objt, uvm_pagecmp)
 #define	UVM_OBJ_IS_DEVICE(uobj)						\
 	((uobj)->pgops == &uvm_deviceops)
 
+#ifdef UPC
+#define	UVM_OBJ_IS_VTEXT(uobj)						\
+	((uobj)->pgops == &uvm_vnodeops &&				\
+	 (((struct uvm_vnode *)(uobj))->u_flags & UVM_VNODE_TEXT))
+#else
 #define	UVM_OBJ_IS_VTEXT(uobj)						\
 	((uobj)->pgops == &uvm_vnodeops &&				\
 	 ((struct vnode *)uobj)->v_flag & VTEXT)
+#endif
 
 #define	UVM_OBJ_IS_AOBJ(uobj)						\
 	((uobj)->pgops == &aobj_pager)

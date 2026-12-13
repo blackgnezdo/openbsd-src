@@ -5,35 +5,59 @@
 .Dt VWAKEUP 9
 .Os
 .Sh NAME
+.Nm vstartio ,
+.Nm vnumoutput ,
 .Nm vwakeup
-.Nd update outstanding I/O count and do wakeup on a vnode
+.Nd account for outstanding writes on a vnode
 .Sh SYNOPSIS
 .In sys/param.h
 .In sys/vnode.h
 .Ft void
+.Fn vstartio "struct vnode *vp"
+.Ft u_int
+.Fn vnumoutput "struct vnode *vp"
+.Ft void
 .Fn vwakeup "struct vnode *vp"
 .Sh DESCRIPTION
 The
-.Fn vwakeup
-function updates the number of outstanding I/O operations on the target
-vnode, stored in its
-.Va v_numoutput
-field.
-If the target vnode has the
-.Dv VBIOWAIT
-flag set in its
-.Va v_bioflag
-field and has no outstanding I/O operations remaining, a
-.Xr wakeup 9
-is performed as well.
+.Fn vstartio
+function registers one write on
+.Fa vp .
+It must be called before publishing the request, since the request may
+complete before submission returns.
 .Pp
 The
 .Fn vwakeup
-function must be called at
-.Xr splbio 9 .
+function retires one registered write.
+When the last write retires, it calls
+.Xr wakeup 9
+for threads enrolled by
+.Xr vwaitforio 9 .
+Passing
+.Dv NULL
+has no effect.
+.Pp
+The
+.Fn vnumoutput
+function returns a snapshot of the number of registered writes.
+It does not prevent another write from starting after the snapshot.
+.Pp
+The count and waiter enrollment are protected by the vnode's
+.Va v_output_mtx
+mutex at
+.Dv IPL_BIO .
+These functions provide their own interrupt protection and do not require
+the kernel lock.
+Other buffer and filesystem state retains its own locking requirements.
+.Pp
+The caller must keep the vnode identity alive until the function returns.
+An output owner must retain its existing vnode, buffer, or VM ownership
+until the matching
+.Fn vwakeup .
+The output count does not acquire a vnode reference.
 .Sh SEE ALSO
+.Xr mutex 9 ,
 .Xr panic 9 ,
-.Xr splbio 9 ,
 .Xr vnode 9 ,
 .Xr vwaitforio 9 ,
 .Xr wakeup 9
@@ -43,6 +67,6 @@ This document first appeared in
 .Sh CAVEATS
 Calling
 .Fn vwakeup
-more times than the number of outstanding I/O operations will cause the
-system to
+without a registered write, or allowing the output count to overflow,
+causes the system to
 .Xr panic 9 .

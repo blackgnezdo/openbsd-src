@@ -16,8 +16,13 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
+#include <sys/atomic.h>
+#include <sys/rwlock.h>
+#include <sys/sched.h>
 #include <sys/systm.h>
 #include <sys/device.h>
+#include <sys/evcount.h>
 #include <sys/extent.h>
 
 #include <machine/bus.h>
@@ -31,6 +36,11 @@
 #include <dev/ofw/openfirm.h>
 #include <dev/ofw/fdt.h>
 
+#ifdef MPSTORAGE_IO
+extern struct machine_bus_dma_tag mainbus_dma_tag;
+static int phb_dmamap_mp(bus_dma_tag_t);
+#endif
+
 extern paddr_t physmax;		/* machdep.c */
 
 #define IODA_TVE_SELECT		(1ULL << 59)
@@ -43,6 +53,39 @@ extern paddr_t physmax;		/* machdep.c */
 #define PHB_DMA_OFFSET		(1ULL << 32)
 
 struct phb_dmamem;
+struct phb_softc;
+
+struct phb_intrcb {
+	int			(*pc_func)(void *);	/* [I] */
+	void			*pc_arg;		/* [I] */
+	/* [primary CPU] INTx count */
+	struct evcount		pc_count;
+};
+
+struct phb_intx;
+struct phb_intrhand {
+	struct phb_intrhand	*pi_next;		/* [I] INTx chain */
+	struct phb_intx		*pi_intx;		/* [I] */
+	LIST_ENTRY(phb_intrhand) pi_list;		/* [sc_intr_lock] */
+	pci_intr_handle_t	pi_ih;			/* [I] */
+	struct cpu_info		*pi_cpu;		/* [I] */
+	struct phb_softc		*pi_sc;		/* [I] */
+	int			pi_level;		/* [I] */
+	uint32_t		pi_girq;		/* [I] MSI source */
+	uint64_t		pi_addr;		/* [I] MSI address */
+	uint32_t		pi_data;		/* [I] MSI data */
+	char			pi_name[32];		/* [I] evcount name */
+	struct phb_intrcb	*pi_cb;			/* [a] */
+};
+
+struct phb_intx {
+	LIST_ENTRY(phb_intx)	px_list;		/* [sc_intr_lock] */
+	struct interrupt_controller *px_ic;		/* [I] */
+	unsigned int		px_girq;		/* [I] */
+	int			px_level;		/* [sc_intr_lock] */
+	void			*px_cookie;		/* [I] */
+	struct phb_intrhand	*px_handlers;		/* [a] */
+};
 
 struct phb_range {
 	uint32_t		flags;
@@ -69,6 +112,10 @@ struct phb_softc {
 	struct phb_dmamem	*sc_tce_table;
 	uint32_t		sc_msi_ranges[2];
 	uint32_t		sc_xive;
+	int			sc_msi_eoi;
+	struct rwlock		sc_intr_lock;
+	LIST_HEAD(, phb_intx) sc_intx;		/* [sc_intr_lock] */
+	LIST_HEAD(, phb_intrhand) sc_intrs;	/* [sc_intr_lock] */
 
 	struct bus_space	sc_bus_iot;
 	struct bus_space	sc_bus_memt;
@@ -119,11 +166,15 @@ int	phb_conf_size(void *, pcitag_t);
 pcireg_t phb_conf_read(void *, pcitag_t, int);
 void	phb_conf_write(void *, pcitag_t, int, pcireg_t);
 
+#ifdef MPSTORAGE_IO
+static int phb_intr_mpsafe(void *, pci_intr_handle_t, int);
+#endif
 int	phb_intr_map(struct pci_attach_args *, pci_intr_handle_t *);
 const char *phb_intr_string(void *, pci_intr_handle_t);
 void	*phb_intr_establish(void *, pci_intr_handle_t, int, struct cpu_info *,
 	    int (*)(void *), void *, char *);
 void	phb_intr_disestablish(void *, void *);
+static void phb_intr_wait(struct phb_intrhand *);
 
 int	phb_bs_iomap(bus_space_tag_t, bus_addr_t, bus_size_t, int,
 	    bus_space_handle_t *);
@@ -169,6 +220,7 @@ phb_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_node = faa->fa_node;
 	sc->sc_phb_id = OF_getpropint64(sc->sc_node, "ibm,opal-phbid", 0);
 	sc->sc_pe_number = 0;
+	sc->sc_msi_eoi = OF_is_compatible(sc->sc_node, "ibm,ioda2-phb");
 
 	if (OF_getproplen(sc->sc_node, "ibm,chip-id") == sizeof(chip_id)) {
 		chip_id = OF_getpropint(sc->sc_node, "ibm,chip-id", 0);
@@ -240,7 +292,7 @@ phb_attach(struct device *parent, struct device *self, void *aux)
 	    sizeof(struct phb_range), M_DEVBUF, M_ZERO | M_WAITOK);
 	sc->sc_nranges = nranges + 1;
 
-	for (i = 0, j = 0; i < sc->sc_nranges; i++) {
+	for (i = 0, j = 0; i < nranges; i++) {
 		sc->sc_ranges[i].flags = ranges[j++];
 		sc->sc_ranges[i].pci_base = ranges[j++];
 		if (sc->sc_acells - 1 == 2) {
@@ -387,6 +439,9 @@ phb_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_bus_dmat._cookie = sc;
 	sc->sc_bus_dmat._dmamap_load_buffer = phb_dmamap_load_buffer;
 	sc->sc_bus_dmat._dmamap_load_raw = phb_dmamap_load_raw;
+#ifdef MPSTORAGE_IO
+	sc->sc_bus_dmat._dmamap_mp = phb_dmamap_mp;
+#endif
 
 	sc->sc_pc.pc_conf_v = sc;
 	sc->sc_pc.pc_attach_hook = phb_attach_hook;
@@ -397,7 +452,11 @@ phb_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_pc.pc_conf_read = phb_conf_read;
 	sc->sc_pc.pc_conf_write = phb_conf_write;
 
+	rw_init(&sc->sc_intr_lock, "phbirq");
 	sc->sc_pc.pc_intr_v = sc;
+#ifdef MPSTORAGE_IO
+	sc->sc_pc.pc_intr_mpsafe = phb_intr_mpsafe;
+#endif
 	sc->sc_pc.pc_intr_map = phb_intr_map;
 	sc->sc_pc.pc_intr_map_msi = _pci_intr_map_msi;
 	sc->sc_pc.pc_intr_map_msix = _pci_intr_map_msix;
@@ -440,8 +499,10 @@ phb_setup_tce_table(struct phb_softc *sc)
 	OF_getpropintarray(sc->sc_node, "ibm,supported-tce-sizes",
 	    tce_sizes, len);
 	tce_page_shift = 0;
-	for (i = 0; i < len / sizeof(uint32_t); i++)
-		tce_page_shift = MAX(tce_page_shift, tce_sizes[i]);
+	for (i = 0; i < len / sizeof(uint32_t); i++) {
+		if (tce_sizes[i] <= 32)
+			tce_page_shift = MAX(tce_page_shift, tce_sizes[i]);
+	}
 	free(tce_sizes, M_TEMP, len);
 
 	/* Bail out if we don't support 1G pages. */
@@ -590,6 +651,62 @@ phb_conf_write(void *v, pcitag_t tag, int reg, pcireg_t data)
 	opal_pci_config_write_word(sc->sc_phb_id, tag, reg, data);
 }
 
+#ifdef MPSTORAGE_IO
+static int
+phb_intr_mpsafe(void *v, pci_intr_handle_t ih, int affinity)
+{
+	struct phb_softc *sc = v;
+	struct phb_intrhand *pi;
+	struct cpu_info *ci;
+	CPU_INFO_ITERATOR cii;
+	int usable = 0;
+
+	if (OF_getproplen(sc->sc_node, "ibm,opal-msi-ranges") !=
+	    sizeof(sc->sc_msi_ranges) || sc->sc_msi_ranges[1] >
+	    UINT32_MAX - sc->sc_msi_ranges[0] || ih.ih_pc != &sc->sc_pc ||
+	    (ih.ih_type != PCI_MSI32 && ih.ih_type != PCI_MSI64 &&
+	    ih.ih_type != PCI_MSIX) || intr_irq_usable == NULL ||
+	    !intr_storage_ready())
+		return 0;
+
+	rw_enter_read(&sc->sc_intr_lock);
+	LIST_FOREACH(pi, &sc->sc_intrs, pi_list) {
+		if (pi->pi_ih.ih_tag == ih.ih_tag &&
+		    pi->pi_ih.ih_type == ih.ih_type &&
+		    pi->pi_ih.ih_intrpin == ih.ih_intrpin && pi->pi_cb != NULL)
+			goto out;
+	}
+
+	if (sc->sc_xive < sc->sc_msi_ranges[1] &&
+	    intr_irq_usable(sc->sc_msi_ranges[0] + sc->sc_xive)) {
+		usable = 1;
+		goto out;
+	}
+
+	/* With no new source, every requested target needs an idle route. */
+	CPU_INFO_FOREACH(cii, ci) {
+		if (!affinity && !CPU_IS_PRIMARY(ci))
+			continue;
+		LIST_FOREACH(pi, &sc->sc_intrs, pi_list) {
+			if (pi->pi_ih.ih_tag == ih.ih_tag &&
+			    pi->pi_ih.ih_type == ih.ih_type &&
+			    pi->pi_ih.ih_intrpin == ih.ih_intrpin &&
+			    pi->pi_level ==
+			    (IPL_BIO | IPL_MPSAFE | IPL_STORAGE) &&
+			    pi->pi_cpu == ci && pi->pi_cb == NULL)
+				break;
+		}
+		if (pi == NULL)
+			goto out;
+	}
+	usable = 1;
+
+out:
+	rw_exit_read(&sc->sc_intr_lock);
+	return usable;
+}
+#endif
+
 int
 phb_intr_map(struct pci_attach_args *pa, pci_intr_handle_t *ihp)
 {
@@ -623,14 +740,126 @@ phb_intr_string(void *v, pci_intr_handle_t ih)
 	return "intx";
 }
 
-void *
-phb_intr_establish(void *v, pci_intr_handle_t ih, int level,
-    struct cpu_info *ci, int (*func)(void *), void *arg, char *name)
+static int
+phb_intr(void *arg)
+{
+	struct phb_intrhand *pi = arg;
+	struct phb_intrcb *cb = READ_ONCE(pi->pi_cb);
+	struct phb_softc *sc = pi->pi_sc;
+	int handled;
+
+	handled = cb != NULL ? cb->pc_func(cb->pc_arg) : 0;
+
+	/*
+	 * PHB3 MSIs need source completion before the ICP is EOI'd.
+	 * This clears P and replays any queued interrupt, even if the
+	 * driver callback has already been removed.
+	 */
+	if (sc->sc_msi_eoi)
+		opal_pci_msi_eoi(sc->sc_phb_id, pi->pi_girq);
+	return handled;
+}
+
+static int
+phb_intx_intr(void *arg)
+{
+	struct phb_intx *px = arg;
+	struct phb_intrhand *pi;
+	struct phb_intrcb *cb;
+	int handled = 0, rv;
+
+	for (pi = READ_ONCE(px->px_handlers); pi != NULL; pi = pi->pi_next) {
+		cb = READ_ONCE(pi->pi_cb);
+		if (cb == NULL)
+			continue;
+		rv = cb->pc_func(cb->pc_arg);
+		if (rv != 0) {
+			cb->pc_count.ec_count++;
+			handled |= rv;
+		}
+	}
+	return handled;
+}
+
+/* Reprogram an idle wire before another interrupt level uses it. */
+static int
+phb_intx_level(struct phb_intx *px, int level)
+{
+	struct phb_intrhand *pi;
+	int s, error;
+#ifdef MULTIPROCESSOR
+	int peg = curcpu() != cpu_info_primary;
+#endif
+
+	if (px->px_level == level)
+		return 0;
+
+	for (pi = px->px_handlers; pi != NULL; pi = pi->pi_next) {
+		if (pi->pi_cb != NULL)
+			return EBUSY;
+	}
+	if (_intr_setlevel == NULL)
+		return EOPNOTSUPP;
+
+#ifdef MULTIPROCESSOR
+	if (peg)
+		sched_peg_curproc(cpu_info_primary);
+#endif
+	s = splhigh();
+	error = _intr_setlevel(px->px_cookie, cpu_info_primary, level);
+	splx(s);
+#ifdef MULTIPROCESSOR
+	if (peg)
+		sched_unpeg_curproc();
+#endif
+
+	if (error == 0)
+		px->px_level = level;
+	return error;
+}
+
+static struct phb_intrhand *
+phb_intr_add(void *v, pci_intr_handle_t ih, int level,
+    struct cpu_info *ci, char *name)
 {
 	struct phb_softc *sc = v;
-	void *cookie = NULL;
+	struct phb_intrhand *pi, *idle = NULL;
+	void *cookie;
 
 	KASSERT(ih.ih_type != PCI_NONE);
+#ifdef MPSTORAGE_IO
+	if ((level & IPL_STORAGE) && ih.ih_type == PCI_INTX)
+		return NULL;
+#endif
+
+	if (ci == NULL || ih.ih_type == PCI_INTX)
+		ci = cpu_info_primary;
+
+	LIST_FOREACH(pi, &sc->sc_intrs, pi_list) {
+		if (pi->pi_ih.ih_tag != ih.ih_tag ||
+		    pi->pi_ih.ih_type != ih.ih_type ||
+		    pi->pi_ih.ih_intrpin != ih.ih_intrpin)
+			continue;
+		if (ih.ih_type != PCI_INTX && pi->pi_cb != NULL)
+			return NULL;
+		if (pi->pi_cb == NULL && pi->pi_cpu == ci &&
+		    pi->pi_level == level)
+			idle = pi;
+	}
+	if (idle != NULL) {
+		if (idle->pi_intx != NULL &&
+		    phb_intx_level(idle->pi_intx, level) != 0)
+			return NULL;
+		return idle;
+	}
+
+	pi = malloc(sizeof(*pi), M_DEVBUF, M_WAITOK | M_ZERO);
+	pi->pi_ih = ih;
+	pi->pi_cpu = ci;
+	pi->pi_sc = sc;
+	pi->pi_level = level;
+	if (ih.ih_type != PCI_INTX && name != NULL)
+		strlcpy(pi->pi_name, name, sizeof(pi->pi_name));
 
 	if (ih.ih_type != PCI_INTX) {
 		uint32_t addr32, data;
@@ -639,15 +868,21 @@ phb_intr_establish(void *v, pci_intr_handle_t ih, int level,
 		int64_t error;
 
 		if (sc->sc_xive >= sc->sc_msi_ranges[1])
-			return NULL;
+			goto fail;
 
 		/* Allocate an MSI. */
-		xive = sc->sc_xive++;
+		xive = sc->sc_xive;
+#ifdef MPSTORAGE_IO
+		if ((level & IPL_STORAGE) && (intr_irq_usable == NULL ||
+		    !intr_irq_usable(sc->sc_msi_ranges[0] + xive)))
+			goto fail;
+		level &= ~IPL_STORAGE;
+#endif
 
 		error = opal_pci_set_xive_pe(sc->sc_phb_id,
 		    sc->sc_pe_number, xive);
 		if (error != OPAL_SUCCESS)
-			return NULL;
+			goto fail;
 
 		/*
 		 * Use a 32-bit MSI address whenever possible.  Some
@@ -663,22 +898,23 @@ phb_intr_establish(void *v, pci_intr_handle_t ih, int level,
 			    1, opal_phys(&addr), opal_phys(&data));
 		}
 		if (error != OPAL_SUCCESS)
-			return NULL;
+			goto fail;
 
-		cookie = intr_establish(sc->sc_msi_ranges[0] + xive,
-		    IST_EDGE, level, ci, func, arg, name);
+		pi->pi_girq = sc->sc_msi_ranges[0] + xive;
+		cookie = intr_establish(pi->pi_girq,
+		    IST_EDGE, level, ci, phb_intr, pi,
+		    name != NULL ? pi->pi_name : NULL);
 		if (cookie == NULL)
-			return NULL;
+			goto fail;
 
-		if (ih.ih_type == PCI_MSIX) {
-			pci_msix_enable(ih.ih_pc, ih.ih_tag,
-			    &sc->sc_bus_memt, ih.ih_intrpin, addr, data);
-		} else
-			pci_msi_enable(ih.ih_pc, ih.ih_tag, addr, data);
+		sc->sc_xive++;
+		pi->pi_addr = addr;
+		pi->pi_data = data;
 	} else {
-		int bus, dev, fn;
+		struct interrupt_controller *ic;
+		struct phb_intx *px;
+		int bus, dev, fn, node, spec[MAX_INTERRUPT_CELLS];
 		uint32_t reg[4];
-		int node;
 
 		phb_decompose_tag(sc, ih.ih_tag, &bus, &dev, &fn);
 
@@ -689,19 +925,166 @@ phb_intr_establish(void *v, pci_intr_handle_t ih, int level,
 		/* Host bridge child node holds the interrupt map. */
 		node = OF_child(sc->sc_node);
 		if (node == 0)
-			return NULL;
+			goto fail;
 
-		cookie = fdt_intr_establish_imap(node, reg, sizeof(reg),
-		    level, func, arg, name);
+		ic = fdt_intr_map(node, reg, sizeof(reg), spec);
+		if (ic == NULL || ic->ic_cells < 2)
+			goto fail;
+		LIST_FOREACH(px, &sc->sc_intx, px_list) {
+			if (px->px_ic == ic && px->px_girq == spec[0])
+				break;
+		}
+		if (px == NULL) {
+			px = malloc(sizeof(*px), M_DEVBUF, M_WAITOK | M_ZERO);
+			px->px_ic = ic;
+			px->px_girq = spec[0];
+			px->px_level = level;
+			px->px_cookie = ic->ic_establish(ic->ic_cookie, spec,
+			    level, ci, phb_intx_intr, px, NULL);
+			if (px->px_cookie == NULL) {
+				free(px, M_DEVBUF, sizeof(*px));
+				goto fail;
+			}
+			LIST_INSERT_HEAD(&sc->sc_intx, px, px_list);
+		} else if (phb_intx_level(px, level) != 0)
+			goto fail;
+
+		pi->pi_intx = px;
+		pi->pi_next = px->px_handlers;
+		membar_producer();
+		WRITE_ONCE(px->px_handlers, pi);
 	}
 
-	return cookie;
+	LIST_INSERT_HEAD(&sc->sc_intrs, pi, pi_list);
+	return pi;
+fail:
+	free(pi, M_DEVBUF, sizeof(*pi));
+	return NULL;
+}
+
+static void
+phb_intr_clear(struct phb_intrhand *pi)
+{
+	struct phb_intrcb *cb = pi->pi_cb;
+
+	WRITE_ONCE(pi->pi_cb, NULL);
+	membar_sync();
+	phb_intr_wait(pi);
+
+	if (cb->pc_count.ec_name != NULL)
+		evcount_detach(&cb->pc_count);
+	free(cb, M_DEVBUF, sizeof(*cb));
+}
+
+void *
+phb_intr_establish(void *v, pci_intr_handle_t ih, int level,
+    struct cpu_info *ci, int (*func)(void *), void *arg, char *name)
+{
+	struct phb_softc *sc = v;
+	struct phb_intrhand *pi;
+	struct phb_intrcb *cb;
+
+	cb = malloc(sizeof(*cb), M_DEVBUF, M_WAITOK | M_ZERO);
+	cb->pc_func = func;
+	cb->pc_arg = arg;
+
+	rw_enter_write(&sc->sc_intr_lock);
+	pi = phb_intr_add(sc, ih, level, ci, name);
+	if (pi == NULL) {
+		free(cb, M_DEVBUF, sizeof(*cb));
+	} else {
+		if (pi->pi_intx != NULL && name != NULL)
+			evcount_attach(&cb->pc_count, name,
+			    &pi->pi_intx->px_girq);
+		membar_producer();
+		WRITE_ONCE(pi->pi_cb, cb);
+		if (ih.ih_type == PCI_MSIX) {
+			if (pci_msix_enable(ih.ih_pc, ih.ih_tag,
+			    &sc->sc_bus_memt, ih.ih_intrpin, pi->pi_addr,
+			    pi->pi_data)) {
+				phb_intr_clear(pi);
+				pi = NULL;
+			}
+		} else if (ih.ih_type != PCI_INTX)
+			pci_msi_enable(ih.ih_pc, ih.ih_tag, pi->pi_addr,
+			    pi->pi_data);
+	}
+	rw_exit_write(&sc->sc_intr_lock);
+	return pi;
+}
+
+static void
+phb_intr_wait(struct phb_intrhand *pi)
+{
+#ifdef MULTIPROCESSOR
+	struct cpu_info *ci = pi->pi_cpu;
+	unsigned int gen;
+	int nlocks = 0;
+
+	if (ci == curcpu() || !CPU_IS_RUNNING(ci))
+		return;
+
+	if (_kernel_lock_held())
+		nlocks = __mp_release_all(&kernel_lock);
+	membar_sync();
+
+	if (atomic_load_int(&ci->ci_schedstate.spc_schedflags) & SPCF_HALTED) {
+		gen = atomic_load_int(&ci->ci_idle_gen);
+		while ((gen & 1) == 0 &&
+		    atomic_load_int(&ci->ci_idle_gen) == gen &&
+		    (atomic_load_int(&ci->ci_schedstate.spc_schedflags) &
+		    SPCF_HALTED))
+			CPU_BUSY_CYCLE();
+		if ((gen & 1) || atomic_load_int(&ci->ci_idle_gen) != gen) {
+			membar_consumer();
+			goto out;
+		}
+	}
+
+	sched_barrier(ci);
+
+out:
+	if (nlocks != 0)
+		__mp_acquire_count(&kernel_lock, nlocks);
+#endif
 }
 
 void
 phb_intr_disestablish(void *v, void *cookie)
 {
+	struct phb_softc *sc = v;
+	struct phb_intrhand *pi = cookie;
+
+	rw_enter_write(&sc->sc_intr_lock);
+	phb_intr_clear(pi);
+	rw_exit_write(&sc->sc_intr_lock);
 }
+
+#ifdef MPSTORAGE_IO
+void
+intr_barrier(void *cookie)
+{
+	struct phb_softc *sc;
+	struct phb_intrhand *pi;
+	int i;
+
+	for (i = 0; i < phb_cd.cd_ndevs; i++) {
+		if ((sc = phb_cd.cd_devs[i]) == NULL ||
+		    sc->sc_pc.pc_intr_establish == NULL)
+			continue;
+		rw_enter_read(&sc->sc_intr_lock);
+		LIST_FOREACH(pi, &sc->sc_intrs, pi_list) {
+			if (pi == cookie)
+				break;
+		}
+		rw_exit_read(&sc->sc_intr_lock);
+		if (pi != NULL) {
+			phb_intr_wait(pi);
+			return;
+		}
+	}
+}
+#endif
 
 int
 phb_bs_iomap(bus_space_tag_t t, bus_addr_t addr, bus_size_t size,
@@ -768,6 +1151,30 @@ phb_bs_mmap(bus_space_tag_t t, bus_addr_t addr, off_t off,
 
 	return -1;
 }
+
+#ifdef MPSTORAGE_IO
+/*
+ * The IODA2/3 TCE table maps RAM once at attach.  Bypass adds the
+ * window selector to the physical address.  Neither changes a TCE
+ * when a private DMA map is loaded or unloaded.
+ */
+static int
+phb_dmamap_mp(bus_dma_tag_t t)
+{
+	struct phb_softc *sc = t->_cookie;
+
+	return sc != NULL && t == &sc->sc_bus_dmat &&
+	    sc->sc_dmat == &mainbus_dma_tag && sc->sc_dmat->_dma_mask == 0 &&
+	    sc->sc_dmat->_dmamap_load_buffer == _dmamap_load_buffer &&
+	    sc->sc_dmat->_dmamap_load_raw == _dmamap_load_raw &&
+	    t->_dmamap_create == _dmamap_create &&
+	    t->_dmamap_load == _dmamap_load &&
+	    t->_dmamap_load_buffer == phb_dmamap_load_buffer &&
+	    t->_dmamap_load_raw == phb_dmamap_load_raw &&
+	    t->_dmamap_sync == _dmamap_sync &&
+	    t->_dmamap_unload == _dmamap_unload && t->_dma_mask == 0;
+}
+#endif
 
 int
 phb_dmamap_load_buffer(bus_dma_tag_t t, bus_dmamap_t map, void *buf,

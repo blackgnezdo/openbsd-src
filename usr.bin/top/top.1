@@ -437,6 +437,10 @@ the number of processes in each state
 and a percentage of time spent in each of the processor states
 (user, nice, system, spinning, interrupt, and idle).
 It also includes information about physical and virtual memory allocation.
+The Cache field on the memory line reports the buffer cache followed by
+resident file pages managed by the UVM page cache, separated by a slash.
+These values describe different caches and are not additional memory
+beyond the physical memory totals.
 The load average numbers give the number of jobs in the run queue averaged
 over 1, 5, and 15 minutes.
 .Pp

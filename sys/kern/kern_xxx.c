@@ -33,6 +33,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/mount.h>
 #include <sys/proc.h>
@@ -41,7 +42,89 @@
 #include <sys/syscallargs.h>
 #include <sys/task.h>
 
+#ifdef MPSTORAGE
+#include <sys/atomic.h>
+static unsigned int dump_cpu;		/* [a] CPU number plus one */
+
+int
+cpu_dump_parked(void)
+{
+	return atomic_load_int(&dump_cpu) != 0;
+}
+#endif
+
+#ifdef __HAVE_CPU_DUMP_PARK
+#include <machine/cpufunc.h>
+
+static unsigned int dump_parked[MAXCPUS];	/* [a] set by the stopped CPU */
+
+/* A terminal dump can interrupt a CPU holding any kernel lock. */
+void
+cpu_dump_park_check(void)
+{
+	unsigned int n = cpu_number();
+	unsigned int self = atomic_load_int(&dump_cpu);
+
+	if (self == 0 || self == n + 1)
+		return;
+	intr_disable();
+	membar_sync();
+	atomic_store_int(&dump_parked[n], 1);
+	for (;;)
+		CPU_BUSY_CYCLE();
+}
+#endif
+
 int rebooting = 0;
+
+#ifdef MPSTORAGE
+int
+cpu_dump_park(void)
+{
+#ifdef __HAVE_CPU_DUMP_PARK
+	struct cpu_info *ci;
+	CPU_INFO_ITERATOR cii;
+	unsigned int self = cpu_number() + 1, old;
+	int pending, t;
+#endif
+
+	if (!cold || !rebooting || (boothowto & RB_DUMP) == 0 ||
+	    (panicstr == NULL && !db_active))
+		return EINVAL;
+#ifndef MULTIPROCESSOR
+	atomic_store_int(&dump_cpu, 1);
+	return 0;
+#elif defined(__HAVE_CPU_DUMP_PARK)
+	old = atomic_cas_uint(&dump_cpu, 0, self);
+	if (old != 0 && old != self)
+		return EBUSY;
+	membar_sync();
+
+	/* DDB-stopped CPUs also check dump_cpu in their wait loop. */
+	for (t = 0; t < 1000; t++) {
+		pending = 0;
+		CPU_INFO_FOREACH(cii, ci) {
+			if (ci == curcpu() || !CPU_IS_RUNNING(ci))
+				continue;
+			if (atomic_load_int(&dump_parked[ci->ci_cpuid]) == 0) {
+				pending = 1;
+				break;
+			}
+		}
+		if (!pending) {
+			membar_sync();
+			return 0;
+		}
+		if (t == 0 && cpu_dump_park_ipi() != 0)
+			return EBUSY;
+		delay(1000);
+	}
+	return EBUSY;
+#else
+	return EOPNOTSUPP;
+#endif
+}
+#endif
 
 int
 sys_reboot(struct proc *p, void *v, register_t *retval)

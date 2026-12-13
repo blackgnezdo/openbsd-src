@@ -151,7 +151,7 @@ ext2_ind_read(struct vnode *vp, struct inode *ip, struct m_ext2fs *fs,
 		brelse(bp);
 
 	if (!(vp->v_mount->mnt_flag & MNT_NOATIME)) {
-		ip->i_flag |= IN_ACCESS;
+		UFS_INODE_SET(ip, IN_ACCESS);
 	}
 	return (error);
 }
@@ -242,12 +242,15 @@ ext2fs_write(void *v)
 	int32_t lbn;
 	off_t osize;
 	int blkoffset, error, extended, flags, ioflag, size, xfersize;
+	int error_recorded = 0;
 	size_t resid;
 	ssize_t overrun;
 
 	extended = 0;
 	ioflag = ap->a_ioflag;
 	uio = ap->a_uio;
+	if (ioflag & IO_WBERROR)
+		uio->uio_wb_error = 0;
 	vp = ap->a_vp;
 	ip = VTOI(vp);
 
@@ -304,10 +307,14 @@ ext2fs_write(void *v)
 		else
 			flags &= ~B_CLRBUF;
 
-		error = ext2fs_buf_alloc(ip,
-			lbn, blkoffset + xfersize, ap->a_cred, &bp, flags);
-		if (error)
+		error = ext2fs_buf_alloc_report(ip,
+		    lbn, blkoffset + xfersize, ap->a_cred, &bp, flags,
+		    (ioflag & IO_WBERROR) ? &error_recorded : NULL);
+		if (error) {
+			if (ioflag & IO_WBERROR)
+				uio->uio_wb_error = error_recorded;
 			break;
+		}
 		if (uio->uio_offset + xfersize > ext2fs_size(ip)) {
 			error = ext2fs_setsize(ip, uio->uio_offset + xfersize);
 			if (error)
@@ -346,7 +353,7 @@ ext2fs_write(void *v)
 			bdwrite(bp);
 		if (error || xfersize == 0)
 			break;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
+		UFS_INODE_SET(ip, IN_CHANGE | IN_UPDATE);
 	}
 	/*
 	 * If we successfully wrote any data, and we are not the superuser

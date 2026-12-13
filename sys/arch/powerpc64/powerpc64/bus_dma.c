@@ -55,6 +55,7 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 #include <sys/param.h>
+#include <sys/mpstorage.h>
 #include <sys/systm.h>
 #include <sys/kernel.h>
 #include <sys/proc.h>
@@ -63,7 +64,7 @@
 
 #include <uvm/uvm_extern.h>
 
-#include <machine/bus.h>
+#include <sys/bus_dma.h>
 #include <machine/cpu.h>
 #include <machine/cpufunc.h>
 
@@ -98,6 +99,9 @@ _dmamap_create(bus_dma_tag_t t, bus_size_t size, int nsegments,
 		return (ENOMEM);
 
 	map = (struct machine_bus_dmamap *)mapstore;
+#ifdef MPSTORAGE_IO
+	map->_dm_tag = t;
+#endif
 	map->_dm_size = size;
 	map->_dm_segcnt = nsegments;
 	map->_dm_maxsegsz = maxsegsz;
@@ -142,6 +146,11 @@ _dmamap_load(bus_dma_tag_t t, bus_dmamap_t map, void *buf, bus_size_t buflen,
 	if (buflen > map->_dm_size)
 		return (EINVAL);
 
+#ifdef MPSTORAGE_IO
+	if ((flags & BUS_DMA_MPSAFE) &&
+	    (p != NULL || !bus_dmamap_mpsafe(t, map)))
+		return EINVAL;
+#endif
 	seg = 0;
 	error = (*t->_dmamap_load_buffer)(t, map, buf, buflen, p, flags,
 	    &lastaddr, &seg, 1);
@@ -532,6 +541,12 @@ _dmamap_load_buffer(bus_dma_tag_t t, bus_dmamap_t map, void *buf,
 		/*
 		 * Get the physical address for this segment.
 		 */
+#ifdef MPSTORAGE_IO
+		if (flags & BUS_DMA_MPSAFE) {
+			if (!pmap_extract_wired(vaddr, &curaddr))
+				return EFAULT;
+		} else
+#endif
 		if (pmap_extract(pmap, vaddr, &curaddr) == FALSE)
 			panic("_dmapmap_load_buffer: pmap_extract(%p, %lx) failed!",
 			    pmap, vaddr);
@@ -661,3 +676,39 @@ _dmamem_alloc_range(bus_dma_tag_t t, bus_size_t size, bus_size_t alignment,
 
 	return (0);
 }
+
+#ifdef MPSTORAGE_IO
+int
+bus_dmatag_mpsafe(bus_dma_tag_t t, int flags)
+{
+	return t != NULL && t->_dmamap_mp != NULL && t->_dmamap_mp(t) &&
+	    (flags & BUS_DMA_64BIT) != 0;
+}
+
+int
+bus_dmamap_mpsafe(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return map != NULL && map->_dm_tag == t &&
+	    bus_dmatag_mpsafe(t, map->_dm_flags);
+}
+
+int
+bus_dmatag_nobounce(bus_dma_tag_t t, int flags)
+{
+	return bus_dmatag_mpsafe(t, flags);
+}
+
+int
+bus_dmamap_nobounce(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return bus_dmamap_mpsafe(t, map);
+}
+
+int
+bus_dmamap_mpsafe_direct(bus_dma_tag_t t, bus_dmamap_t map)
+{
+	return map != NULL && map->_dm_tag == t && map->dm_mapsize != 0 &&
+	    map->dm_nsegs > 0 && t != NULL && t->_dmamap_mp != NULL &&
+	    t->_dmamap_mp(t);
+}
+#endif

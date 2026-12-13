@@ -1,0 +1,46 @@
+Run `make regress` on an OpenBSD kernel with UPC and vnd. Root access,
+the base compiler sets and an unused vscsi0 adapter are required. The
+regress framework skips the test when the adapter node or root access
+is absent, or when the running kernel has no UPC worker.
+
+The test creates a 16 MiB FFS image containing a fully allocated random
+file. A vscsi target serves a private copy of this image and identifies
+the first write's physical data sector from its original 512 bytes.
+The target returns one SCSI medium error on a write covering that
+sector. All subsequent data writes use the private image normally.
+A random signature identifies the newly attached disk before mounting.
+vnconfig allocates an unused vnd for the file on that mount.
+
+The first 4096-byte raw vnd pwrite at 32768 must return EIO. The second
+pwrite at 262144 must return 4096. An explicit fsync on the backing
+file description opened before the writes must still return EIO. The
+target must report exactly one medium error. The fixture has no inner
+filesystem.
+
+After fsync, the test reads the original failed sector from the raw outer
+disk while both vnodes are held. Its 512 bytes must contain the first
+write's pattern, including when fsync returns the earlier EIO.
+
+The cluster target uses the same private SCSI disk to reject one 16 KiB
+write covering a single faulty sector inside an allocated block. Before calling fsync, it checks that all
+four pages still contain the original bytes on the raw disk and the new
+bytes through the file. A single fsync must rewrite all 16 KiB without a
+second pwrite and report the recorded EIO. The next fsync must succeed.
+A second fresh disk checks an explicit synchronous retry. That pwrite
+must rewrite all 16 KiB and succeed. The following fsync must return the
+original EIO, and the next fsync must succeed. The target logs the SCSI
+transfer offsets and sizes. The test requires 4 KiB pages.
+
+The snapshot target holds a 16 KiB write at the emulated disk. A process
+with an already writable shared mapping attempts a second store to each
+page while the transfer is held. The controller releases the disk once
+the writer either faults on the in-flight snapshot or completes its
+store. The disk must receive the original snapshot intact. A second
+fsync must persist the later stores. Both raw disk reads and reads of
+the remounted file verify all four pages.
+
+The syncwrite target performs the disjoint-range error test through a
+regular file opened with O_SYNC. A separate file checks a partial EOF
+block, a write after a gap in that block, and a second extension beyond
+5 GiB. The target verifies zero-filled gaps, both data patterns on the
+raw 16 MiB disk before unmount, and the final size and data on remount.
