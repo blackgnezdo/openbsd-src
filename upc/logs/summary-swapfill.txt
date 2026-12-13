@@ -2,3 +2,5 @@
 19:05:54 SF-GS-1: UPCRUN STATUS: FAIL kern=GS suite=swapfill fsck=clean log=/home/claude/upc-kasan/upc/logs/SF-GS-1.log | FAIL vmlog does not match the running kernel; csv=0 rss=0
 19:11:14 SF-GU-minpct0: UPCRUN STATUS: PASS kern=GU suite=swapfill fsck=clean log=/home/claude/upc-kasan/upc/logs/SF-GU-minpct0.log | # swap 99% full at 1797185179 (+14 s);RSS # swap 99% full at 1797185179 (+14 s);vmlog ok: 36 columns;vmstat -s shows the 3 new lines; csv=16 rss=16
 19:11:14 SWAPFILL DONE
+19:17:06 SF-GS-2: UPCRUN STATUS: PASS kern=GS suite=swapfill fsck=clean log=/home/claude/upc-kasan/upc/logs/SF-GS-2.log | # swap 99% full at 1797185662 (+148 s);RSS # swap 99% full at 1797185662 (+148 s);vmlog ok: 25 columns; csv=147 rss=133
+19:17:06 SWAPFILL-GS DONE

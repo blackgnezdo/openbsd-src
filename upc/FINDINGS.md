@@ -529,3 +529,49 @@ Summary: logs/summary-U2fix.txt.
   a mapping of the same file EFAULTs). Stress had never been run on a
   stock kernel before (no C or B stress run).
 - No panic in any GENERIC run; host fsck clean.
+
+## Swap-fill observability (non-KASAN, claude/project-thread-qoor9u)
+
+- GU rebuilt = GENERIC.MP + option UPC of 29aec6ccea6 = AO3 tree
+  4fd755395e2 + feec09305 (pdfilefreed, pdpolicyskips, pdrelaxed),
+  cherry-picked clean; kernel and vmstat build clean (vmstat built
+  static on home against the tree's headers, staged per kernel from
+  ~/upck/kern/GU/extra). `vmstat -s` on GU shows the three new lines.
+  The previous GU is kept as kern/GU-noobs. GS = GENERIC.MP stock
+  2c399693451.
+- vmlog.c (upc-swapfill/vmlog.c) built in the guest: GU with -DUPC_UVMEXP
+  -DUPC_OBS, GS plain. The guest's installed /usr/include/uvm/uvmexp.h
+  matches neither kernel (vmlog: "vm.uvmexp size 344, header 408" on GS,
+  run SF-GS-1), so each kernel's own tree uvmexp.h is staged and used
+  with -I; vmlog's size check then passes on both (GU 36 columns, GS 25).
+- The sysctl names are vm.vnodemin / vm.vtextmin (MIB names; stored in
+  uvmexp.vnodeminpct / vtextminpct). Run GU-minpct0 logged
+  "vm.vnodemin: 10 -> 0", "vm.vtextmin: 5 -> 0" (vm.anonmin=10).
+- Suite suites/swapfill.sh (memhog -H 1828 MB + memhog -W 4x192M, 1G swap
+  on sd0b, 2G guest): vmlog 1 and memhog RSS every second from just before
+  memhog until swap is 99% full. Driver tests/swapfill-run.sh (+ -gs.sh),
+  summary logs/summary-swapfill.txt, CSVs logs/swapfill/vmlog-*.csv and
+  rss-*.csv, console logs logs/SF-*.log.
+- Swap-fill time (memhog start to 99% of 1G swap):
+  GS (stock):            148 s
+  GU:                     14 s
+  GU, vnodemin=vtextmin=0: 14 s
+- Over the fill (deltas from the CSVs):
+  GS: pgswapout +258971 in 149 s; pdfreed +272898; hog RSS reaches
+  929 MB within seconds and stays there; buffer cache 24964 -> 99880
+  pages.
+  GU: pgswapout +260035 in 14 s; filepages 15770 -> 209281, anonpages
+  3068 -> 236245; pdfilefreed +9177 (= filereclaimed) while
+  pdpolicyskips +175893 and pdrelaxed +2; hog RSS peaks at 849 MB and
+  falls to 511 MB; bias 0 throughout.
+  GU minpct0: pdpolicyskips 0, pdfilefreed +215611, yet pgswapout
+  +256815 in 14 s; filepages still reach 197058; hog RSS falls from
+  998 MB to 396 MB; bias 0.
+- Reading: with the class minimums in force the pagedaemon skips file
+  pages (175893 skips, 9177 file pages freed) and pages anon out
+  instead. Turning the minimums off makes it free 215611 file pages, but
+  the writers refill the page cache (about 800 MB of file pages) just as
+  fast, and swap still fills in 14 s. Neither the refault bias nor the
+  class minimums explain the 10x difference; the size of UPC's file
+  cache under the writers (vs about 390 MB of buffer cache on stock) is
+  the visible difference.
