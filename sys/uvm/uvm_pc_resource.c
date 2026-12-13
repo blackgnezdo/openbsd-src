@@ -415,6 +415,8 @@ uvm_pc_reclaimed(struct vm_page *pg)
 	uvn = (struct uvm_vnode *)pg->uobject;
 	devvp = uvn->u_wb_devvp;
 	counters_inc(uvmexp_counters, file_reclaimed);
+	if (curproc == uvm.pagedaemon_proc)
+		atomic_inc_int(&uvmexp.pdfilefreed);
 	uvm_pc_trace(UVM_PC_TRACE_RECLAIM,
 	    devvp != NULL ? devvp->v_rdev : NODEV,
 	    uvn->u_fileid, pg->offset, 1, 0);

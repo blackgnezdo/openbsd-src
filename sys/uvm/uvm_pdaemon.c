@@ -920,6 +920,7 @@ uvmpd_policy_allow(struct vm_page *pg, unsigned int reserved,
 		return 1;
 	if (uvm_reclaim_allow(pg, reserved))
 		return 1;
+	atomic_inc_int(&uvmexp.pdpolicyskips);
 	if (round != NULL) {
 		scan->policy->policy_skipped = 1;
 		round->skipped |= 1ULL << scan->node->index;
@@ -944,6 +945,8 @@ uvmpd_policy_advance(struct uvmpd_policy_round *round, int needed)
 	if (needed && (round->completed & required) != required)
 		return;
 	round->relaxed = needed && !round->relaxed && round->skipped != 0;
+	if (round->relaxed)
+		atomic_inc_int(&uvmexp.pdrelaxed);
 	round->generation++;
 	round->completed = round->skipped = 0;
 }

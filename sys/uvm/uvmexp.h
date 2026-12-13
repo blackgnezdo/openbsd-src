@@ -170,6 +170,9 @@ struct uvmexp {
 	uint64_t refaulthistbytes;	/* [I] history allocation and control */
 	int refaultslots;	/* [I] exact-key history slots */
 	int refaultbias;	/* [a] prefer anonymous reclaim */
+	int pdfilefreed;	/* [ao] clean file pages the daemon reclaimed */
+	int pdpolicyskips;	/* [ao] pages skipped by class minimums */
+	int pdrelaxed;		/* [ao] scan rounds that relaxed the minimums */
 };
 
 struct _ps_strings {

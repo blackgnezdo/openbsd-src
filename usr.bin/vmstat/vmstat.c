@@ -537,6 +537,12 @@ dosum(void)
 	(void)printf("%11u file eviction history slots\n", uvmexp.refaultslots);
 	(void)printf("%11u anonymous reclaim preference active\n",
 	    uvmexp.refaultbias);
+	(void)printf("%11u clean file pages reclaimed by pagedaemon\n",
+	    uvmexp.pdfilefreed);
+	(void)printf("%11u pages skipped by pagedaemon class minimums\n",
+	    uvmexp.pdpolicyskips);
+	(void)printf("%11u pagedaemon rounds that relaxed class minimums\n",
+	    uvmexp.pdrelaxed);
 
 	/* per-cpu cache */
 	(void)printf("%11u per-cpu cache hits\n", uvmexp.pcphit);
