@@ -5,3 +5,4 @@
 08:28:30 O3fix3-swap-2G-1: UPCRUN STATUS: PASS kern=AO3 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix3-swap-2G-1.log OK memhog W 784 UVM: pid 82040 (memhog) hog: MEMHOG 1568  maxswap=819560K full99=23:18:23
 08:38:54 O3fix3-swap-2G-2: UPCRUN STATUS: PASS kern=AO3 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix3-swap-2G-2.log OK memhog W 812 UVM: pid 68681 (memhog) hog: MEMHOG 1536  maxswap=930588K full99=23:28:47
 08:49:17 O3fix3-swap-2G-3: UPCRUN STATUS: PASS kern=AO3 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix3-swap-2G-3.log OK memhog W 845 UVM: pid 63749 (memhog) hog: MEMHOG 1480  maxswap=828008K full99=23:39:10
+08:59:41 O3nobias-swap-2G: UPCRUN STATUS: PASS kern=AON suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3nobias-swap-2G.log OK memhog W 823 UVM: pid 13794 (memhog) hog: MEMHOG 1412  maxswap=952292K full99=23:49:34
