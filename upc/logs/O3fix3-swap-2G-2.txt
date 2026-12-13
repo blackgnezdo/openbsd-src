@@ -1,0 +1,281 @@
+== phase pressure
+  UPC 23:28:40 BEGIN pressure t=600 j=4 z=192M swap=1
+  UPC 23:28:40 kernel OpenBSD 8.0-current (AO3) #0: Sat Dec 12 22:52:16 PST 2026 (AO3)
+  UPC 23:28:40 ncpu 4 physmem 2130706432
+  UPC 23:28:40 upc active 
+  UPC 23:28:47 swap on /dev/sd0b
+  UPC 23:28:47 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 23:28:47 hb  4  62   34M   1565M 28228   0   0   0   0   0 2339   5 1323 39097 4352  3 19 78
+  UPC 23:28:47 ps 68681 2212 - memhog;87476 1636 kqread syslogd;96165 1064 kqread ntpd;66650 1228 sigsusp sh;22472 924 sigsusp sh;39237 988 - tail;18054 656 - vmstat;
+  UPC 23:28:47 swap 0K used of 1048560K  bias=0 filerefaults=0 fileevictions=0 swpginuse=0 swpages=262140 
+  UPC 23:28:52 ps 68681 606768 - memhog;92334 2100 nanoslp memhog;87476 1636 kqread syslogd;96165 1064 kqread ntpd;66650 1228 sigsusp sh;18320 132 nanoslp sleep;
+  UPC 23:28:52 swap 0K used of 1048560K  bias=0 filerefaults=0 fileevictions=0 swpginuse=0 swpages=262140 
+  UPC 23:28:58 ps 68681 629996 - memhog;92334 1296 nanoslp memhog;87476 512 kqread syslogd;96165 248 kqread ntpd;66650 400 sigsusp sh;18320 72 nanoslp sleep;
+  UPC 23:28:58 swap 243992K used of 1048560K  bias=0 filerefaults=100 fileevictions=803 swpginuse=61606 swpages=262140 
+  UPC 23:29:03 ps 68681 677424 - memhog;92334 1432 nanoslp memhog;87476 928 kqread syslogd;96165 248 kqread ntpd;66650 400 sigsusp sh;18320 72 nanoslp sleep;
+  UPC 23:29:03 swap 521356K used of 1048560K  bias=0 filerefaults=9194 fileevictions=15863 swpginuse=131454 swpages=262140 
+  UPC 23:29:08 ps 68681 589904 - memhog;92334 888 nanoslp memhog;87476 572 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;18320 20 nanoslp sleep;
+  UPC 23:29:09 swap 791476K used of 1048560K  bias=0 filerefaults=17275 fileevictions=48925 swpginuse=198205 swpages=262140 
+  UPC 23:29:14 ps 92334 944 nanoslp memhog;87476 648 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;18320 20 nanoslp sleep;68681 0 - memhog;
+  UPC 23:29:14 swap 930588K used of 1048560K  bias=0 filerefaults=27108 fileevictions=58611 swpginuse=231200 swpages=262140 
+  UPC 23:29:14 KILL UVM: pid 68681 (memhog), uid 0 killed: out of swap
+  UPC 23:29:17 hb  6  62  774M    811M 19502 1255   7 787   0 18099 716 273 3802 15959 7274  4 65 31
+  UPC 23:29:19 ps 92334 1012 nanoslp memhog;87476 648 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;19629 140 nanoslp sleep;
+  UPC 23:29:19 swap 10252K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2563 swpages=262140 
+  UPC 23:29:24 ps 92334 1012 nanoslp memhog;87476 648 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;19629 140 nanoslp sleep;
+  UPC 23:29:24 swap 10252K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2563 swpages=262140 
+  UPC 23:29:29 ps 92334 1012 nanoslp memhog;87476 648 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;19629 140 nanoslp sleep;
+  UPC 23:29:29 swap 10252K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2563 swpages=262140 
+  UPC 23:29:34 ps 92334 1012 nanoslp memhog;87476 648 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;19629 140 nanoslp sleep;
+  UPC 23:29:34 swap 10252K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2563 swpages=262140 
+  UPC 23:29:39 ps 92334 1012 nanoslp memhog;87476 648 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;19629 140 nanoslp sleep;
+  UPC 23:29:39 swap 10252K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2563 swpages=262140 
+  UPC 23:29:44 ps 92334 1012 nanoslp memhog;87476 648 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;19629 140 nanoslp sleep;
+  UPC 23:29:45 swap 10252K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2563 swpages=262140 
+  UPC 23:29:47 hb  8  60  782M    812M 11617 732   4 459   0 10558 421 160 4548 13277 9736  5 64 31
+  UPC 23:29:50 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;47522 132 nanoslp sleep;
+  UPC 23:29:50 swap 10224K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2556 swpages=262140 
+  UPC 23:29:55 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;47522 132 nanoslp sleep;
+  UPC 23:29:55 swap 10224K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2556 swpages=262140 
+  UPC 23:30:00 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;47522 132 nanoslp sleep;
+  UPC 23:30:00 swap 10224K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2556 swpages=262140 
+  UPC 23:30:05 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;47522 132 nanoslp sleep;
+  UPC 23:30:05 swap 10224K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2556 swpages=262140 
+  UPC 23:30:10 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;47522 132 nanoslp sleep;
+  UPC 23:30:10 swap 10224K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2556 swpages=262140 
+  UPC 23:30:15 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 4 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;47522 132 nanoslp sleep;
+  UPC 23:30:15 swap 10224K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2556 swpages=262140 
+  UPC 23:30:17 hb  2  65  782M    812M 8370 517   3 324   0 7453 298 113 4794 12116 10579  5 63 32
+  UPC 23:30:20 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 1809 136 nanoslp sleep;
+  UPC 23:30:20 swap 10220K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2555 swpages=262140 
+  UPC 23:30:25 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 1809 136 nanoslp sleep;
+  UPC 23:30:25 swap 10220K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2555 swpages=262140 
+  UPC 23:30:31 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 1809 136 nanoslp sleep;
+  UPC 23:30:31 swap 10220K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2555 swpages=262140 
+  UPC 23:30:36 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 1809 136 nanoslp sleep;
+  UPC 23:30:36 swap 10220K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2555 swpages=262140 
+  UPC 23:30:41 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 1809 136 nanoslp sleep;
+  UPC 23:30:41 swap 10220K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2555 swpages=262140 
+  UPC 23:30:46 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 1809 136 nanoslp sleep;
+  UPC 23:30:46 swap 10220K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2555 swpages=262140 
+  UPC 23:30:47 hb  2  65  782M    812M 6599 399   3 250   0 5759 232  88 4831 11168 10665  5 62 33
+  UPC 23:30:51 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 9365 136 nanoslp sleep;
+  UPC 23:30:51 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:30:56 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 9365 136 nanoslp sleep;
+  UPC 23:30:56 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:01 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 9365 136 nanoslp sleep;
+  UPC 23:31:02 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:07 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 9365 136 nanoslp sleep;
+  UPC 23:31:07 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:12 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 9365 136 nanoslp sleep;
+  UPC 23:31:12 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:17 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 9365 136 nanoslp sleep;
+  UPC 23:31:17 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:17 hb  1  65  782M    813M 5484 325   2 204   0 4692 189  71 4786 10607 10671  5 60 35
+  UPC 23:31:22 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;38279 136 nanoslp sleep;
+  UPC 23:31:22 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:27 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;38279 136 nanoslp sleep;
+  UPC 23:31:27 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:32 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;38279 136 nanoslp sleep;
+  UPC 23:31:32 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:37 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;38279 136 nanoslp sleep;
+  UPC 23:31:37 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:42 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;38279 136 nanoslp sleep;
+  UPC 23:31:42 swap 10212K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2553 swpages=262140 
+  UPC 23:31:47 hb  2  64  782M    813M 4703 275   2 172   0 3959 160  60 4850 10371 10918  5 60 35
+  UPC 23:31:47 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;42368 136 nanoslp sleep;
+  UPC 23:31:48 swap 10208K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2552 swpages=262140 
+  UPC 23:31:53 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;42368 136 nanoslp sleep;
+  UPC 23:31:53 swap 10208K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2552 swpages=262140 
+  UPC 23:31:58 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;42368 136 nanoslp sleep;
+  UPC 23:31:58 swap 10208K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2552 swpages=262140 
+  UPC 23:32:03 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;42368 136 nanoslp sleep;
+  UPC 23:32:03 swap 10208K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2552 swpages=262140 
+  UPC 23:32:08 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;42368 136 nanoslp sleep;
+  UPC 23:32:08 swap 10208K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2552 swpages=262140 
+  UPC 23:32:13 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;42368 136 nanoslp sleep;
+  UPC 23:32:13 swap 10208K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2552 swpages=262140 
+  UPC 23:32:17 hb  4  64  782M    813M 4145 237   2 149   0 3424 138  52 4952 10228 11138  6 60 35
+  UPC 23:32:18 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;58010 132 nanoslp sleep;
+  UPC 23:32:18 swap 10204K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2551 swpages=262140 
+  UPC 23:32:23 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;58010 132 nanoslp sleep;
+  UPC 23:32:23 swap 10204K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2551 swpages=262140 
+  UPC 23:32:28 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;58010 132 nanoslp sleep;
+  UPC 23:32:28 swap 10204K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2551 swpages=262140 
+  UPC 23:32:33 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;58010 132 nanoslp sleep;
+  UPC 23:32:33 swap 10204K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2551 swpages=262140 
+  UPC 23:32:39 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;58010 132 nanoslp sleep;
+  UPC 23:32:39 swap 10204K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2551 swpages=262140 
+  UPC 23:32:44 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;58010 132 nanoslp sleep;
+  UPC 23:32:44 swap 10204K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2551 swpages=262140 
+  UPC 23:32:48 hb  0  65  782M    813M 3705 208   2 131   0 3005 122  46 5006 10096 11281  6 60 34
+  UPC 23:32:49 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;67140 132 nanoslp sleep;
+  UPC 23:32:49 swap 10192K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2548 swpages=262140 
+  UPC 23:32:54 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;67140 132 nanoslp sleep;
+  UPC 23:32:54 swap 10192K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2548 swpages=262140 
+  UPC 23:32:59 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;67140 132 nanoslp sleep;
+  UPC 23:32:59 swap 10192K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2548 swpages=262140 
+  UPC 23:33:04 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;67140 132 nanoslp sleep;
+  UPC 23:33:04 swap 10192K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2548 swpages=262140 
+  UPC 23:33:09 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;67140 132 nanoslp sleep;
+  UPC 23:33:09 swap 10192K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2548 swpages=262140 
+  UPC 23:33:15 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;67140 132 nanoslp sleep;
+  UPC 23:33:15 swap 10192K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2548 swpages=262140 
+  UPC 23:33:18 hb  3  65  782M    814M 3374 186   1 117   0 2686 109  41 5036 10009 11394  6 60 34
+  UPC 23:33:20 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;59221 136 nanoslp sleep;
+  UPC 23:33:20 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:33:25 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;59221 136 nanoslp sleep;
+  UPC 23:33:25 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:33:30 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;59221 136 nanoslp sleep;
+  UPC 23:33:30 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:33:35 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;59221 136 nanoslp sleep;
+  UPC 23:33:35 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:33:40 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;59221 136 nanoslp sleep;
+  UPC 23:33:40 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:33:45 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;59221 136 nanoslp sleep;
+  UPC 23:33:45 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:33:48 hb  1  65  782M    814M 3106 168   1 106   0 2429  98  37 5077  9946 11509  6 60 34
+  UPC 23:33:50 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;93122 132 nanoslp sleep;
+  UPC 23:33:50 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:33:55 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;93122 132 nanoslp sleep;
+  UPC 23:33:55 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:34:01 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;93122 132 nanoslp sleep;
+  UPC 23:34:01 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:34:06 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;93122 132 nanoslp sleep;
+  UPC 23:34:06 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:34:11 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;93122 132 nanoslp sleep;
+  UPC 23:34:11 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:34:16 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;93122 132 nanoslp sleep;
+  UPC 23:34:16 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:34:18 hb  5  63  782M    814M 2884 154   1  96   0 2216  90  34 5128  9929 11638  6 61 34
+  UPC 23:34:21 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;90766 136 nanoslp sleep;
+  UPC 23:34:21 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:34:26 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;90766 136 nanoslp sleep;
+  UPC 23:34:26 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:34:31 ps 92334 1012 nanoslp memhog;87476 656 kqread syslogd;96165 600 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;90766 136 nanoslp sleep;
+  UPC 23:34:31 swap 10188K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2547 swpages=262140 
+  UPC 23:34:36 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;90766 136 nanoslp sleep;
+  UPC 23:34:36 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:34:41 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;90766 136 nanoslp sleep;
+  UPC 23:34:41 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:34:47 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;90766 136 nanoslp sleep;
+  UPC 23:34:47 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:34:48 hb  3  65  784M    811M 2734 141   1  89   0 2038  86  31 5096  9684 11406  6 59 35
+  UPC 23:34:52 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;73773 132 nanoslp sleep;
+  UPC 23:34:52 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:34:57 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;73773 132 nanoslp sleep;
+  UPC 23:34:57 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:02 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;73773 132 nanoslp sleep;
+  UPC 23:35:02 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:07 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;73773 132 nanoslp sleep;
+  UPC 23:35:07 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:12 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;73773 132 nanoslp sleep;
+  UPC 23:35:12 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:17 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;73773 132 nanoslp sleep;
+  UPC 23:35:17 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:18 hb  0  65  784M    811M 2573 131   1  82   0 1886  80  29 5165  9621 11441  6 59 36
+  UPC 23:35:22 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;54597 136 nanoslp sleep;
+  UPC 23:35:22 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:27 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;54597 136 nanoslp sleep;
+  UPC 23:35:27 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:33 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;54597 136 nanoslp sleep;
+  UPC 23:35:33 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:38 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;54597 136 nanoslp sleep;
+  UPC 23:35:38 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:43 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;54597 136 nanoslp sleep;
+  UPC 23:35:43 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:48 hb  6  62  784M    811M 2429 122   1  76   0 1756  74  27 5172  9583 11494  6 59 35
+  UPC 23:35:48 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;66341 136 nanoslp sleep;
+  UPC 23:35:48 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:53 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;66341 136 nanoslp sleep;
+  UPC 23:35:53 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:35:58 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;66341 136 nanoslp sleep;
+  UPC 23:35:58 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:36:03 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;66341 136 nanoslp sleep;
+  UPC 23:36:03 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:36:09 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;66341 136 nanoslp sleep;
+  UPC 23:36:09 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:36:14 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;66341 136 nanoslp sleep;
+  UPC 23:36:14 swap 9976K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2494 swpages=262140 
+  UPC 23:36:18 hb  1  64  784M    811M 2309 114   1  71   0 1642  70  25 5134  9472 11444  6 59 35
+  UPC 23:36:19 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;61318 132 nanoslp sleep;
+  UPC 23:36:19 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:36:24 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;61318 132 nanoslp sleep;
+  UPC 23:36:24 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:36:29 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;61318 132 nanoslp sleep;
+  UPC 23:36:29 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:36:34 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;61318 132 nanoslp sleep;
+  UPC 23:36:34 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:36:39 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;61318 132 nanoslp sleep;
+  UPC 23:36:39 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:36:44 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;61318 132 nanoslp sleep;
+  UPC 23:36:44 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:36:48 hb  6  62  784M    811M 2203 107   1  67   0 1542  65  24 5129  9435 11452  6 59 35
+  UPC 23:36:50 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;89737 136 nanoslp sleep;
+  UPC 23:36:50 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:36:55 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;89737 136 nanoslp sleep;
+  UPC 23:36:55 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:00 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;89737 136 nanoslp sleep;
+  UPC 23:37:00 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:05 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;89737 136 nanoslp sleep;
+  UPC 23:37:05 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:10 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;89737 136 nanoslp sleep;
+  UPC 23:37:10 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:15 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;89737 136 nanoslp sleep;
+  UPC 23:37:15 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:18 hb  6  62  784M    811M 2110 101   1  63   0 1453  62  22 5156  9401 11499  6 59 35
+  UPC 23:37:20 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 2553 136 nanoslp sleep;
+  UPC 23:37:20 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:25 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 2553 136 nanoslp sleep;
+  UPC 23:37:25 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:30 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 2553 136 nanoslp sleep;
+  UPC 23:37:30 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:35 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 2553 136 nanoslp sleep;
+  UPC 23:37:36 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:41 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 2553 136 nanoslp sleep;
+  UPC 23:37:41 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:46 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh; 2553 136 nanoslp sleep;
+  UPC 23:37:46 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:48 hb  0  65  784M    811M 2027  95   1  60   0 1375  58  21 5177  9376 11519  6 59 36
+  UPC 23:37:51 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;45166 136 nanoslp sleep;
+  UPC 23:37:51 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:37:56 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;45166 136 nanoslp sleep;
+  UPC 23:37:56 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:01 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;45166 136 nanoslp sleep;
+  UPC 23:38:01 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:06 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;45166 136 nanoslp sleep;
+  UPC 23:38:06 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:11 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;45166 136 nanoslp sleep;
+  UPC 23:38:11 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:16 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;45166 136 nanoslp sleep;
+  UPC 23:38:16 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:18 hb  2  64  784M    811M 1952  90   1  57   0 1304  55  20 5138  9282 11446  6 58 36
+  UPC 23:38:21 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;69229 132 nanoslp sleep;
+  UPC 23:38:22 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:27 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;69229 132 nanoslp sleep;
+  UPC 23:38:27 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:32 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;69229 132 nanoslp sleep;
+  UPC 23:38:32 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:37 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;69229 132 nanoslp sleep;
+  UPC 23:38:37 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:42 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;69229 132 nanoslp sleep;
+  UPC 23:38:42 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:47 ps 92334 1012 nanoslp memhog;87476 688 kqread syslogd;96165 900 kqread ntpd;66650 20 sigsusp sh;22472 4 sigsusp sh;69229 132 nanoslp sleep;
+  UPC 23:38:47 swap 9972K used of 1048560K  bias=0 filerefaults=27127 fileevictions=58611 swpginuse=2493 swpages=262140 
+  UPC 23:38:48 hb  1  64  592M   1003M 1885  86   1  54   0 1240  53  19 5145  9278 11471  6 58 36
+  UPC 23:38:50 PASS memhog-W
+  UPC 23:38:50 hog: MEMHOG 1536
+  UPC 23:38:50 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=AO3 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix3-swap-2G-2.log
