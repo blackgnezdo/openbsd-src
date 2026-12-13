@@ -23,7 +23,10 @@ cd /root/upc/swapfill
 if [ "$SF_UPC" = 1 ]; then
 	cc -O2 -DUPC_UVMEXP -DUPC_OBS -I$X/include -o vmlog vmlog.c > /tmp/cc.vmlog 2>&1
 else
-	cc -O2 -o vmlog vmlog.c > /tmp/cc.vmlog 2>&1
+	# the guest's /usr/include is not the stock kernel's: use the kernel
+	# tree's uvmexp.h when the runner staged one
+	I=; [ -d $X/include ] && I=-I$X/include
+	cc -O2 $I -o vmlog vmlog.c > /tmp/cc.vmlog 2>&1
 fi
 r=$?; sed 's/^/  cc: /' /tmp/cc.vmlog
 [ $r = 0 ] || { fail "cc vmlog rc=$r"; finish; exit 1; }
