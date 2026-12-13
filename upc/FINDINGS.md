@@ -443,3 +443,47 @@ Summary: logs/summary-U2fix.txt.
   Stock C, at full swap for 4 min, killed nothing.
 - fsx matrix (logs/O3fix2-fsxmatrix.log): 20/20 cells PASS.
 - No KASAN report, witness warning or panic in any run; host fsck clean.
+
+## O3 fix3 (6e38c8c67) and the refault-bias experiment
+
+- AO3: tree 4fd755395e2 (branch upck/kasan-upc-o3c) = AO2 tree ef85642cef4
+  + fix3-over-fix2.diff (patch -p1, clean); AF + fix3.diff gives an
+  identical tree. AON (debug, not a fix): tree e6c8e5c4cb6 (branch
+  upck/kasan-upc-o3nb) = AO2 + experiment-nobias.diff (refault bias
+  forced to 0). Both KASAN_SYZKALLER (KASAN + WITNESS + option UPC),
+  both compile with -Werror. Driver tests/fixtest-O3c.sh, summary
+  logs/summary-O3fix3.txt (its full99= column is a parsing bug; ignore).
+- New sampler field: the guest's vmstat predates the bias counter, so
+  progs/uvmx.c reads refaultbias, filerefaults, fileevictions and swap
+  pages from sysctl vm.uvmexp with the tree's own struct uvmexp
+  (progs/uvmexp_upc.h, a renamed copy of sys/uvm/uvmexp.h) and warns if
+  the size differs from the kernel's. No run printed a warning.
+- KASAN gate: negtest 29/29 PASS (logs/O3fix3-negtest.txt).
+- Swap off, 768M (logs/O3fix3-pressure-768M.log): only memhog -H (pid
+  36248) killed, 6 s after the start; no stall (max sample gap 18 s,
+  from 6 min in while writers ran); memhog -W 779 passes (AO2 1102,
+  B 988).
+- Swap off, 2G (logs/O3fix3-pressure-2G.log): only memhog -H (pid 38395)
+  killed, 10 s after the start; 140 samples, max gap 6 s; memhog -W 836
+  passes (AO2 803).
+- Swap on, 2G, 1828 MB hog, 3 runs (logs/O3fix3-swap-2G-{1,2,3}.log):
+  every run kills memhog (and nothing else) 26-27 s in. Swap at 5 s
+  samples, run 1: 259M 536M 820M (kill); run 2: 244M 521M 791M 931M
+  (kill); run 3: 222M 505M 792M 828M (kill): about 55 MB/s, so swap
+  very likely reaches full between the last sample and the kill.
+  memhog -W 784/812/845 passes. Not "nothing killed as on C".
+  Bias during the fill: run 1: 0 1 0 1; run 2: 0 0 0 0; run 3: 0 0 1 0
+  (3 of 12 samples read 1). After the kill run 1 holds bias=1 with
+  swap at 10M for the rest of the run; runs 2 and 3 read 0.
+- Nobias experiment, swap on, 2G, 1828 MB hog, once
+  (logs/O3nobias-swap-2G.log): bias reads 0 throughout, and swap still
+  fills at about 50 MB/s (220M 412M 708M 952M at 5 s samples); memhog
+  killed 33 s in, nothing else; memhog -W 823 passes. Stock C took
+  about 6 min to fill the same swap (logs/O3ctl-swap-2G-C-r2.log).
+- Verdict on the explanation: the refault bias is not what makes the
+  UPC kernels fill swap fast. With the bias forced off swap fills at the
+  same rate, and on AO3 the bias reads 0 for most of the fill. Some
+  other UPC difference pushes anonymous pages out about 10x faster than
+  stock under this load.
+- fsx matrix on AO3 (logs/O3fix3-fsxmatrix.log): 20/20 cells PASS.
+- No KASAN report, witness warning or panic in any run; host fsck clean.

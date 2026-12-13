@@ -115,3 +115,18 @@ smr: dispatch took 2.520029s
 UPC 00:01:08 PASS fsx ffs4k/default ops: 20000 20000 20000 20000 
 UPC 00:01:12 PASS fsx ffs4k/nommap ops: 20000 20000 20000 20000 
 UPC 00:01:22 PASS fsx ffs4k/flush ops: 20000 20000 20000 20000 
+UPC 00:01:29 PASS fsx ffs4k/sync ops: 20000 20000 20000 20000 
+UPC 00:01:38 PASS fsx ffs4k/reopen ops: 20000 20000 20000 20000 
+UPC 00:02:04 PASS fsx ffs4k/big ops: 20000 20000 20000 20000 
+UPC 00:02:14 PASS fsstress ffs4k
+UPC 00:02:29 read-back ffs4k     4010 entries
+UPC 00:02:37 PASS fsx mfs/default ops: 20000 20000 20000 20000 
+UPC 00:02:41 PASS fsx mfs/nommap ops: 20000 20000 20000 20000 
+UPC 00:02:49 PASS fsx mfs/flush ops: 20000 20000 20000 20000 
+UPC 00:02:54 PASS fsx mfs/sync ops: 20000 20000 20000 20000 
+UPC 00:03:02 PASS fsx mfs/reopen ops: 20000 20000 20000 20000 
+UPC 00:03:24 PASS fsx mfs/big ops: 20000 20000 20000 20000 
+UPC 00:03:34 PASS fsstress mfs
+UPC 00:03:44 END rc=0
+starting local daemons: cron.
+Sun Dec 13 00:03:44 PST 2026

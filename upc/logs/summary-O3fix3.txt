@@ -6,3 +6,6 @@
 08:38:54 O3fix3-swap-2G-2: UPCRUN STATUS: PASS kern=AO3 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix3-swap-2G-2.log OK memhog W 812 UVM: pid 68681 (memhog) hog: MEMHOG 1536  maxswap=930588K full99=23:28:47
 08:49:17 O3fix3-swap-2G-3: UPCRUN STATUS: PASS kern=AO3 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix3-swap-2G-3.log OK memhog W 845 UVM: pid 63749 (memhog) hog: MEMHOG 1480  maxswap=828008K full99=23:39:10
 08:59:41 O3nobias-swap-2G: UPCRUN STATUS: PASS kern=AON suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3nobias-swap-2G.log OK memhog W 823 UVM: pid 13794 (memhog) hog: MEMHOG 1412  maxswap=952292K full99=23:49:34
+09:03:48 O3fix3-fsxmatrix: UPCRUN STATUS: PASS kern=AO3 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix3-fsxmatrix.log  maxswap= full99=
+09:03:48 O3fix3 DONE
+note: full99= above is wrong for every run (the awk also matched the "swap on /dev/sd0b" line); see FINDINGS.md for swap use per sample.
