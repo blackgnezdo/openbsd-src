@@ -1,2 +1,3 @@
 07:54:54 AO3 tree 4fd755395e28fdf040b6787c6b6da2e03231a15b = AO2 ef85642cef4 + fix3-over-fix2.diff (6e38c8c67) (= AF + fix3.diff); AON tree e6c8e5c4cb6 = AO2 + experiment-nobias.diff
 07:57:21 negtest: rc=0 == summary: 29 cases, 29 passed, 0 failed == STATUS: PASS 
+08:07:43 O3fix3-pressure-768M: UPCRUN STATUS: PASS kern=AO3 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix3-pressure-768M.log OK memhog W 779 UVM: pid 36248 (memhog) hog: MEMHOG H target 676 MB  maxswap= full99=22:57:38
