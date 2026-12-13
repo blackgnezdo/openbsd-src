@@ -1,0 +1,11 @@
+diff --git a/sys/uvm/uvm_reclaim.c b/sys/uvm/uvm_reclaim.c
+index 59368d61e..5325b3906 100644
+--- a/sys/uvm/uvm_reclaim.c
++++ b/sys/uvm/uvm_reclaim.c
+@@ -361,5 +361,6 @@ uvm_reclaim_update(unsigned int pending)
+ 	    uvm_reclaim_min(atomic_load_sint(&uvmexp.anonminpct)) ||
+ 	    uvm_swapisfilled())
+ 		bias = 0;
++	bias = 0;	/* EXPERIMENT ONLY: never prefer anon reclaim */
+ 	atomic_store_int(&uvmexp.refaultbias, bias);
+ }

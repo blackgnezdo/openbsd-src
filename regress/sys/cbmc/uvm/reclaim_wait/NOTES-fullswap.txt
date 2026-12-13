@@ -1,0 +1,32 @@
+O3 at full swap (after fix2 runtime results, 2026-12-13)
+
+Q2: why UPC fills 1G swap in 30-80 s at 2G where stock takes ~6 min.
+Reading, not measured:
+- UPC file pages share the page queues with anon; stock's buffer cache
+  is capped by bufcachepercent and is not on them.
+- uvm_reclaim.c refault bias: three one-second samples with >= 64 file
+  evictions and >= 25% of them read back within 30 s set
+  uvmexp.refaultbias.  While it is set and anon pages exceed anonminpct
+  (10%), uvm_reclaim_allow() refuses every file page, so the inactive
+  scan evicts only anon, i.e. swaps.  It clears only when anon falls to
+  its floor or uvm_swapisfilled().  memhog -W rewrites and then preads
+  4 x 192 MB, which is exactly a quick-refault pattern.
+- uvm_pc.c window allocations (read and write) pass UVM_PGA_USERESERVE,
+  so file I/O can allocate into the kernel reserve while user faults
+  wait at free <= reserve_kernel + 1.
+Check: vmstat -s ("refault bias", "file evictions", "quick file
+readbacks") sampled every 5 s during the swap-on 2G run; A/B with
+experiment-nobias.diff (debug only) should stretch the fill time if the
+bias is the cause.
+
+Q1: policy at full swap.  In the r2 run, tr (small) was killed after
+fix2's 160 waits while memhog lived.  Hog + RAM + swap do not exhaust
+memory (1.8 G of anon, 3 G of RAM + swap), so nobody should die, as on
+C.  tr starved because file I/O allocated from the reserve (above) while
+its fault waited.  fix3 = fix2 + page-cache window allocations stop
+using the reserve while a page fault waits with free at the reserve
+(new uvmpd_fault_waiters, uvm_pc_alloc_reserve_flag()).  fix2's limits
+stay as the backstop for real exhaustion (O3 with swap off).
+Not modelled: the priority change is about who gets freed pages, which
+model2.c does not represent; runtime decides.  Syntax-checked with gcc,
+UPC and non-UPC; not built.
