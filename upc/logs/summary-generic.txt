@@ -13,3 +13,4 @@
 10:07:58 G-GU-swap-2G: UPCRUN STATUS: PASS kern=GU suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GU-swap-2G.log OK memhog W 1082 hog: OK memhog H held 1828 MB 
 10:18:12 G-GS-pressure-768M: UPCRUN STATUS: PASS kern=GS suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GS-pressure-768M.log OK memhog W 1362 UVM: pid 17456 (memhog) hog: MEMHOG H target 676 MB 
 10:28:25 G-GS-pressure-2G: UPCRUN STATUS: PASS kern=GS suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GS-pressure-2G.log OK memhog W 684 UVM: pid 83281 (memhog) hog: MEMHOG H target 1828 MB 
+10:38:38 G-GS-swap-2G: UPCRUN STATUS: PASS kern=GS suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GS-swap-2G.log OK memhog W 668 hog: OK memhog H held 1828 MB 

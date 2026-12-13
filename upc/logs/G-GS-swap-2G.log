@@ -1,0 +1,382 @@
+
+==== phase pressure ====
+Connected to /dev/ttyp5 (speed 115200)
+[ using 4978392 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (GS) #0: Sun Dec 13 00:24:45 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/GS
+real mem = 2130706432 (2032MB)
+avail mem = 2044370944 (1949MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:db:34
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 2048MB, 512 bytes/sector, 4194304 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 13 01:28:30 kasan syslogd[51850]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 01:28:31 BEGIN pressure t=600 j=4 z=192M swap=1
+UPC 01:28:31 kernel OpenBSD 8.0-current (GS) #0: Sun Dec 13 00:24:45 PST 2026 (GS)
+UPC 01:28:31 ncpu 4 physmem 2130706432
+UPC 01:28:31 upc inactive 
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+    b:          2097152         18454880    swap                    # none
+UPC 01:28:33 swap on /dev/sd0b
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+UPC 01:28:33 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+UPC 01:28:33 hb  7  42   20M   1747M 84494   0   0   0   0   0 2292  11 1521 117216 6364  7  8 85
+UPC 01:28:33 ps 20630 2280 - memhog; 362 1060 kqread ntpd;24687 1236 sigsusp sh;90423 904 sigsusp sh;51850 1660 kqread syslogd;78602 1128 piperd tail;26297 352 - vmstat; 1495 284 - memhog;
+UPC 01:28:33 swap 0K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=0 swpages=262140 
+UPC 01:28:38 ps 20630 973344 - memhog; 1495 856 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;77070 20 nanoslp sleep;
+UPC 01:28:38 swap 0K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=4502 swpages=262140 
+UPC 01:28:47 ps 20630 951148 - memhog; 1495 1244 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;77070 20 nanoslp sleep;
+UPC 01:28:47 swap 481700K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=120425 swpages=262140 
+UPC 01:28:52 ps 20630 951132 biowait memhog; 1495 1488 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;77070 20 nanoslp sleep;
+UPC 01:28:52 swap 530692K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=132673 swpages=262140 
+UPC 01:28:57 ps 20630 951160 biowait memhog; 1495 1488 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;77070 20 nanoslp sleep;
+UPC 01:28:57 swap 566108K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=141527 swpages=262140 
+UPC 01:29:03 ps 20630 950612 biowait memhog; 1495 1488 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;77070 20 nanoslp sleep;
+UPC 01:29:03 swap 589160K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=147290 swpages=262140 
+UPC 01:29:03 hb  2  46 1506M     87M 25097 1760 964 560   0 406481 2206 7104 6445 18948 5525  4 69 27
+UPC 01:29:08 ps 20630 949908 biowait memhog; 1495 1488 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;91341 132 nanoslp sleep;
+UPC 01:29:08 swap 621504K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=155376 swpages=262140 
+UPC 01:29:13 ps 20630 949884 biowait memhog; 1495 1488 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;91341 132 nanoslp sleep;
+UPC 01:29:13 swap 653804K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=163451 swpages=262140 
+UPC 01:29:19 ps 20630 950360 biowait memhog; 1495 1488 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;91341 132 nanoslp sleep;
+UPC 01:29:19 swap 677296K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=169324 swpages=262140 
+UPC 01:29:24 ps 20630 950524 biowait memhog; 1495 1452 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;91341 132 nanoslp sleep;
+UPC 01:29:24 swap 707412K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=176853 swpages=262140 
+UPC 01:29:29 ps 20630 950420 biowait memhog; 1495 1460 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;91341 132 nanoslp sleep;
+UPC 01:29:29 swap 738660K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=184665 swpages=262140 
+UPC 01:29:33 hb  4  45 1668M     87M 14194 935 1162 379   0 216593 2472 8574 7724 13503 6144  5 73 22
+UPC 01:29:34 ps 20630 949516 - memhog; 1495 1460 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;27463 136 nanoslp sleep;
+UPC 01:29:34 swap 769500K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=192375 swpages=262140 
+UPC 01:29:40 ps 20630 950524 biowait memhog; 1495 1460 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;27463 136 nanoslp sleep;
+UPC 01:29:40 swap 802052K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=200513 swpages=262140 
+UPC 01:29:45 ps 20630 949904 biowait memhog; 1495 1460 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;27463 136 nanoslp sleep;
+UPC 01:29:45 swap 835340K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=208835 swpages=262140 
+UPC 01:29:50 ps 20630 950132 biowait memhog; 1495 1460 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;27463 136 nanoslp sleep;
+UPC 01:29:51 swap 865412K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=216353 swpages=262140 
+UPC 01:29:56 ps 20630 949656 - memhog; 1495 1460 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;27463 136 nanoslp sleep;
+UPC 01:29:56 swap 901564K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=225391 swpages=262140 
+UPC 01:30:01 ps 20630 950568 - memhog; 1495 1268 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;27463 136 nanoslp sleep;
+UPC 01:30:01 swap 927796K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=231949 swpages=262140 
+UPC 01:30:03 hb  5  44 1845M     87M 10316 636 1272 318   0 147949 2648 9036 8155 11519 6404  5 75 21
+UPC 01:30:06 ps 20630 949720 - memhog; 1495 1464 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;92267 128 nanoslp sleep;
+UPC 01:30:06 swap 957884K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=239471 swpages=262140 
+UPC 01:30:11 ps 20630 949684 - memhog; 1495 1464 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;92267 128 nanoslp sleep;
+UPC 01:30:11 swap 994188K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=248547 swpages=262140 
+UPC 01:30:16 ps 20630 949972 biowait memhog; 1495 1464 nanoslp memhog; 362 4 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;92267 128 nanoslp sleep;
+UPC 01:30:16 swap 1028912K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=257228 swpages=262140 
+UPC 01:30:22 ps 20630 949692 biowait memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;92267 128 nanoslp sleep;
+UPC 01:30:22 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:30:27 ps 20630 949440 biowait memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;92267 128 nanoslp sleep;
+UPC 01:30:27 swap 1047952K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261988 swpages=262140 
+UPC 01:30:32 ps 20630 948940 - memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;92267 128 nanoslp sleep;
+UPC 01:30:33 swap 1047900K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261975 swpages=262140 
+UPC 01:30:33 hb  4  45 1953M     86M 8252 479 1322 458   0 111627 2746 9184 8407 10461 6518  5 75 21
+UPC 01:30:38 ps 20630 949020 biowait memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;40320 132 nanoslp sleep;
+UPC 01:30:38 swap 1047940K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261985 swpages=262140 
+UPC 01:30:43 ps 20630 947272 - memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;40320 132 nanoslp sleep;
+UPC 01:30:43 swap 1047968K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261992 swpages=262140 
+UPC 01:30:48 ps 20630 947796 biowait memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;40320 132 nanoslp sleep;
+UPC 01:30:48 swap 1047956K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261989 swpages=262140 
+UPC 01:30:54 ps 20630 949024 biowait memhog; 1495 1420 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;40320 132 nanoslp sleep;
+UPC 01:30:54 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:30:59 ps 20630 947676 biowait memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;40320 132 nanoslp sleep;
+UPC 01:30:59 swap 1048020K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262005 swpages=262140 
+UPC 01:31:03 hb  3  46 1953M     87M 6995 416 1320 434   0 90313 2723 9259 8538  9829 6507  5 75 20
+UPC 01:31:04 ps 20630 948052 - memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85234 132 nanoslp sleep;
+UPC 01:31:04 swap 1048000K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262000 swpages=262140 
+UPC 01:31:09 ps 20630 947592 - memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85234 132 nanoslp sleep;
+UPC 01:31:09 swap 1047972K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261993 swpages=262140 
+UPC 01:31:15 ps 20630 947616 biowait memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85234 132 nanoslp sleep;
+UPC 01:31:15 swap 1047964K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261991 swpages=262140 
+UPC 01:31:20 ps 20630 946980 biowait memhog; 1495 1464 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85234 132 nanoslp sleep;
+UPC 01:31:20 swap 1047852K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261963 swpages=262140 
+UPC 01:31:25 ps 20630 947412 biowait memhog; 1495 1420 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85234 132 nanoslp sleep;
+UPC 01:31:25 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:31:30 ps 20630 946672 biowait memhog; 1495 1412 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85234 132 nanoslp sleep;
+UPC 01:31:30 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:31:33 hb  4  45 1953M     88M 6189 350 1348 428   0 75911 2767 9054 8539  9417 6467  5 76 19
+UPC 01:31:35 ps 20630 947044 biowait memhog; 1495 1412 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83224 132 nanoslp sleep;
+UPC 01:31:35 swap 1047972K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261993 swpages=262140 
+UPC 01:31:41 ps 20630 947300 biowait memhog; 1495 1412 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83224 132 nanoslp sleep;
+UPC 01:31:41 swap 1047928K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261982 swpages=262140 
+UPC 01:31:46 ps 20630 946988 biowait memhog; 1495 1412 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83224 132 nanoslp sleep;
+UPC 01:31:46 swap 1047948K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261987 swpages=262140 
+UPC 01:31:51 ps 20630 946188 biowait memhog; 1495 1412 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83224 132 nanoslp sleep;
+UPC 01:31:51 swap 1047948K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261987 swpages=262140 
+UPC 01:31:56 ps 20630 947232 biowait memhog; 1495 1412 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83224 132 nanoslp sleep;
+UPC 01:31:57 swap 1047908K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261977 swpages=262140 
+UPC 01:32:02 ps 20630 947532 - memhog; 1495 1412 nanoslp memhog; 362 736 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83224 132 nanoslp sleep;
+UPC 01:32:02 swap 1047916K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261979 swpages=262140 
+UPC 01:32:03 hb  3  46 1953M     87M 5576 301 1335 421   0 65496 2734 8921 8559  9139 6379  5 76 19
+UPC 01:32:07 ps 20630 937968 - memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85909 136 nanoslp sleep;
+UPC 01:32:08 swap 1047968K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261992 swpages=262140 
+UPC 01:32:13 ps 20630 942076 biowait memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85909 136 nanoslp sleep;
+UPC 01:32:13 swap 1047912K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261978 swpages=262140 
+UPC 01:32:18 ps 20630 941864 biowait memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85909 136 nanoslp sleep;
+UPC 01:32:18 swap 1047976K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261994 swpages=262140 
+UPC 01:32:23 ps 20630 941632 - memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85909 136 nanoslp sleep;
+UPC 01:32:23 swap 1047936K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261984 swpages=262140 
+UPC 01:32:28 ps 20630 941336 biowait memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;85909 136 nanoslp sleep;
+UPC 01:32:28 swap 1047928K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261982 swpages=262140 
+UPC 01:32:33 hb  5  44 1952M     86M 5166 266 1335 427   0 57648 2728 8875 8627  8955 6395  5 77 18
+UPC 01:32:34 ps 20630 941908 biowait memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;76573 136 nanoslp sleep;
+UPC 01:32:34 swap 1047908K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261977 swpages=262140 
+UPC 01:32:39 ps 20630 940544 - memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;76573 136 nanoslp sleep;
+UPC 01:32:40 swap 1047964K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261991 swpages=262140 
+UPC 01:32:45 ps 20630 941504 - memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;76573 136 nanoslp sleep;
+UPC 01:32:45 swap 1047944K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261986 swpages=262140 
+UPC 01:32:50 ps 20630 941660 biowait memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;76573 136 nanoslp sleep;
+UPC 01:32:50 swap 1047956K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261989 swpages=262140 
+UPC 01:32:55 ps 20630 941372 - memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;76573 136 nanoslp sleep;
+UPC 01:32:56 swap 1047940K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261985 swpages=262140 
+UPC 01:33:01 ps 20630 941856 - memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;76573 136 nanoslp sleep;
+UPC 01:33:01 swap 1047932K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261983 swpages=262140 
+UPC 01:33:03 hb  5  44 1952M     86M 4808 237 1336 428   0 51507 2725 8801 8607  8776 6351  5 77 18
+UPC 01:33:07 ps 20630 940400 biowait memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;93273 136 nanoslp sleep;
+UPC 01:33:07 swap 1047956K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261989 swpages=262140 
+UPC 01:33:12 ps 20630 941420 biowait memhog; 1495 1412 nanoslp memhog; 362 1028 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;93273 136 nanoslp sleep;
+UPC 01:33:12 swap 1047892K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261973 swpages=262140 
+UPC 01:33:17 ps 20630 942080 - memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;93273 136 nanoslp sleep;
+UPC 01:33:17 swap 1048000K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262000 swpages=262140 
+UPC 01:33:22 ps 20630 941124 biowait memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;93273 136 nanoslp sleep;
+UPC 01:33:22 swap 1047972K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261993 swpages=262140 
+UPC 01:33:27 ps 20630 943144 - memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;93273 136 nanoslp sleep;
+UPC 01:33:27 swap 1047936K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261984 swpages=262140 
+UPC 01:33:32 ps 20630 943424 biowait memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;93273 136 nanoslp sleep;
+UPC 01:33:33 swap 1047924K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261981 swpages=262140 
+UPC 01:33:33 hb  5  44 1953M     86M 4536 214 1352 487   0 46589 2753 8660 8545  8596 6314  5 77 18
+UPC 01:33:38 ps 20630 943900 biowait memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;57092 132 nanoslp sleep;
+UPC 01:33:38 swap 1047860K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261965 swpages=262140 
+UPC 01:33:43 ps 20630 943596 - memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;57092 132 nanoslp sleep;
+UPC 01:33:43 swap 1048432K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262108 swpages=262140 
+UPC 01:33:49 ps 20630 943168 biowait memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;57092 132 nanoslp sleep;
+UPC 01:33:49 swap 1048424K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262106 swpages=262140 
+UPC 01:33:54 ps 20630 943400 - memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;57092 132 nanoslp sleep;
+UPC 01:33:54 swap 1047960K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261990 swpages=262140 
+UPC 01:33:59 ps 20630 943576 - memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;57092 132 nanoslp sleep;
+UPC 01:33:59 swap 1047960K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261990 swpages=262140 
+UPC 01:34:04 hb  0  46 1952M     86M 4276 194 1337 481   0 42524 2719 8635 8567  8476 6262  5 78 18
+UPC 01:34:05 ps 20630 943556 - memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;55210 136 nanoslp sleep;
+UPC 01:34:05 swap 1047952K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261988 swpages=262140 
+UPC 01:34:10 ps 20630 943616 biowait memhog; 1495 1412 nanoslp memhog; 362 992 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;55210 136 nanoslp sleep;
+UPC 01:34:10 swap 1047856K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261964 swpages=262140 
+UPC 01:34:15 ps 20630 942464 - memhog; 1495 1412 nanoslp memhog; 362 1024 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;55210 136 nanoslp sleep;
+UPC 01:34:16 swap 1047976K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261994 swpages=262140 
+UPC 01:34:21 ps 20630 943076 - memhog; 1495 1284 nanoslp memhog; 362 1024 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;55210 136 nanoslp sleep;
+UPC 01:34:21 swap 1047964K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261991 swpages=262140 
+UPC 01:34:26 ps 20630 943716 - memhog; 1495 1412 nanoslp memhog; 362 1024 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;55210 136 nanoslp sleep;
+UPC 01:34:26 swap 1047940K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261985 swpages=262140 
+UPC 01:34:31 ps 20630 943464 biowait memhog; 1495 1412 nanoslp memhog; 362 1024 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;55210 136 nanoslp sleep;
+UPC 01:34:31 swap 1047940K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261985 swpages=262140 
+UPC 01:34:34 hb  2  46 1952M     86M 4075 178 1333 475   0 39136 2707 8599 8581  8380 6232  5 78 17
+UPC 01:34:37 ps 20630 943192 - memhog; 1495 1412 nanoslp memhog; 362 1024 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;24787 144 nanoslp sleep;
+UPC 01:34:37 swap 1048416K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262104 swpages=262140 
+UPC 01:34:42 ps 20630 943472 biowait memhog; 1495 1412 nanoslp memhog; 362 1024 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;24787 144 nanoslp sleep;
+UPC 01:34:42 swap 1047964K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261991 swpages=262140 
+UPC 01:34:47 ps 20630 943188 biowait memhog; 1495 1412 nanoslp memhog; 362 1024 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;24787 144 nanoslp sleep;
+UPC 01:34:47 swap 1047880K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261970 swpages=262140 
+UPC 01:34:52 ps 20630 943092 - memhog; 1495 1412 nanoslp memhog; 362 1024 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;24787 144 nanoslp sleep;
+UPC 01:34:52 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:34:57 ps 20630 946852 biowait memhog; 1495 1412 nanoslp memhog; 362 532 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;24787 144 nanoslp sleep;
+UPC 01:34:58 swap 1048000K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262000 swpages=262140 
+UPC 01:35:03 ps 20630 946340 - memhog; 1495 1412 nanoslp memhog; 362 504 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;24787 144 nanoslp sleep;
+UPC 01:35:03 swap 1047972K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261993 swpages=262140 
+UPC 01:35:04 hb  4  45 1952M     87M 3917 165 1342 477   0 36275 2723 8537 8574  8292 6222  5 78 17
+UPC 01:35:08 ps 20630 947140 - memhog; 1495 1412 nanoslp memhog; 362 504 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh; 6676 132 nanoslp sleep;
+UPC 01:35:08 swap 1047964K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261991 swpages=262140 
+UPC 01:35:13 ps 20630 947720 - memhog; 1495 1412 nanoslp memhog; 362 504 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh; 6676 132 nanoslp sleep;
+UPC 01:35:13 swap 1047976K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261994 swpages=262140 
+UPC 01:35:18 ps 20630 946888 - memhog; 1495 1412 nanoslp memhog; 362 504 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh; 6676 132 nanoslp sleep;
+UPC 01:35:18 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:35:23 ps 20630 947060 biowait memhog; 1495 1412 nanoslp memhog; 362 504 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh; 6676 132 nanoslp sleep;
+UPC 01:35:24 swap 1048024K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262006 swpages=262140 
+UPC 01:35:29 ps 20630 947200 - memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh; 6676 132 nanoslp sleep;
+UPC 01:35:29 swap 1047972K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261993 swpages=262140 
+UPC 01:35:34 hb  4  45 1952M     86M 3770 156 1345 477   0 33824 2728 8531 8607  8218 6229  5 78 17
+UPC 01:35:34 ps 20630 946972 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;41127 132 nanoslp sleep;
+UPC 01:35:34 swap 1047948K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261987 swpages=262140 
+UPC 01:35:39 ps 20630 947760 - memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;41127 132 nanoslp sleep;
+UPC 01:35:39 swap 1047968K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261992 swpages=262140 
+UPC 01:35:44 ps 20630 947108 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;41127 132 nanoslp sleep;
+UPC 01:35:45 swap 1047952K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261988 swpages=262140 
+UPC 01:35:50 ps 20630 946920 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;41127 132 nanoslp sleep;
+UPC 01:35:51 swap 1048016K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262004 swpages=262140 
+UPC 01:35:56 ps 20630 946840 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;41127 132 nanoslp sleep;
+UPC 01:35:56 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:36:01 ps 20630 946980 - memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;41127 132 nanoslp sleep;
+UPC 01:36:01 swap 1047996K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261999 swpages=262140 
+UPC 01:36:04 hb  6  43 1952M     86M 3639 147 1339 476   0 31679 2713 8543 8646  8168 6221  5 78 17
+UPC 01:36:06 ps 20630 947460 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;16539 132 nanoslp sleep;
+UPC 01:36:06 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:36:12 ps 20630 948004 - memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;16539 132 nanoslp sleep;
+UPC 01:36:12 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:36:17 ps 20630 947316 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;16539 132 nanoslp sleep;
+UPC 01:36:17 swap 1047968K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261992 swpages=262140 
+UPC 01:36:22 ps 20630 947940 - memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;16539 132 nanoslp sleep;
+UPC 01:36:23 swap 1047968K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261992 swpages=262140 
+UPC 01:36:28 ps 20630 947600 - memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;16539 132 nanoslp sleep;
+UPC 01:36:28 swap 1047840K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261960 swpages=262140 
+UPC 01:36:33 ps 20630 945064 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;16539 132 nanoslp sleep;
+UPC 01:36:33 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:36:34 hb  4  45 1953M     87M 3521 138 1330 473   0 29794 2693 8537 8676  8130 6203  5 78 17
+UPC 01:36:38 ps 20630 945376 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;99571 132 nanoslp sleep;
+UPC 01:36:38 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:36:43 ps 20630 944788 - memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;99571 132 nanoslp sleep;
+UPC 01:36:43 swap 1047988K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261997 swpages=262140 
+UPC 01:36:49 ps 20630 945080 biowait memhog; 1495 1368 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;99571 132 nanoslp sleep;
+UPC 01:36:49 swap 1048368K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262092 swpages=262140 
+UPC 01:36:54 ps 20630 945272 - memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;99571 132 nanoslp sleep;
+UPC 01:36:54 swap 1047960K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261990 swpages=262140 
+UPC 01:37:00 ps 20630 945072 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;99571 132 nanoslp sleep;
+UPC 01:37:00 swap 1047960K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261990 swpages=262140 
+UPC 01:37:04 hb  3  46 1953M     86M 3413 129 1323 505   0 28131 2678 8530 8692  8085 6188  5 78 17
+UPC 01:37:05 ps 20630 944924 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35903 136 nanoslp sleep;
+UPC 01:37:05 swap 1048388K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262097 swpages=262140 
+UPC 01:37:10 ps 20630 944548 biowait memhog; 1495 1412 nanoslp memhog; 362 496 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35903 136 nanoslp sleep;
+UPC 01:37:10 swap 1048492K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262123 swpages=262140 
+UPC 01:37:15 ps 20630 945104 - memhog; 1495 1412 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35903 136 nanoslp sleep;
+UPC 01:37:15 swap 1047936K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261984 swpages=262140 
+UPC 01:37:20 ps 20630 945404 biowait memhog; 1495 1412 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35903 136 nanoslp sleep;
+UPC 01:37:20 swap 1047916K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261979 swpages=262140 
+UPC 01:37:25 ps 20630 945324 biowait memhog; 1495 1368 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35903 136 nanoslp sleep;
+UPC 01:37:25 swap 1047940K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261985 swpages=262140 
+UPC 01:37:30 ps 20630 944272 - memhog; 1495 1412 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35903 136 nanoslp sleep;
+UPC 01:37:30 swap 1047972K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261993 swpages=262140 
+UPC 01:37:34 hb  4  45 1953M     87M 3323 122 1323 506   0 26609 2680 8505 8659  8025 6163  5 78 17
+UPC 01:37:35 ps 20630 944184 - memhog; 1495 1412 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83091 136 nanoslp sleep;
+UPC 01:37:36 swap 1047996K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261999 swpages=262140 
+UPC 01:37:41 ps 20630 944164 - memhog; 1495 1412 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83091 136 nanoslp sleep;
+UPC 01:37:41 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:37:46 ps 20630 944368 - memhog; 1495 1412 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83091 136 nanoslp sleep;
+UPC 01:37:46 swap 1048420K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262105 swpages=262140 
+UPC 01:37:51 ps 20630 944668 - memhog; 1495 1412 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83091 136 nanoslp sleep;
+UPC 01:37:51 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:37:56 ps 20630 943880 - memhog; 1495 1412 nanoslp memhog; 362 440 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83091 136 nanoslp sleep;
+UPC 01:37:56 swap 1047968K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261992 swpages=262140 
+UPC 01:38:01 ps 20630 947032 biowait memhog; 1495 1412 nanoslp memhog; 362 756 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;83091 136 nanoslp sleep;
+UPC 01:38:02 swap 1047944K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261986 swpages=262140 
+UPC 01:38:04 hb  5  44 1952M     87M 3245 116 1320 508   0 25290 2674 8517 8676  7988 6161  5 78 17
+UPC 01:38:07 ps 20630 947036 biowait memhog; 1495 1412 nanoslp memhog; 362 756 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35522 136 nanoslp sleep;
+UPC 01:38:07 swap 1047892K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261973 swpages=262140 
+UPC 01:38:12 ps 20630 946972 - memhog; 1495 1412 nanoslp memhog; 362 756 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35522 136 nanoslp sleep;
+UPC 01:38:12 swap 1047980K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261995 swpages=262140 
+UPC 01:38:17 ps 20630 946880 biowait memhog; 1495 1412 nanoslp memhog; 362 756 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35522 136 nanoslp sleep;
+UPC 01:38:17 swap 1048448K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262112 swpages=262140 
+UPC 01:38:22 ps 20630 947480 biowait memhog; 1495 1412 nanoslp memhog; 362 756 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35522 136 nanoslp sleep;
+UPC 01:38:22 swap 1047896K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261974 swpages=262140 
+UPC 01:38:27 ps 20630 947292 biowait memhog; 1495 1412 nanoslp memhog; 362 756 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35522 136 nanoslp sleep;
+UPC 01:38:28 swap 1047944K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=261986 swpages=262140 
+UPC 01:38:33 ps 20630 946888 - memhog; 1495 1412 nanoslp memhog; 362 756 kqread ntpd;24687 20 sigsusp sh;90423 4 sigsusp sh;35522 136 nanoslp sleep;
+UPC 01:38:33 swap 1047884K used of 1048560K  uvmx: size mismatch: kernel 344, header 408 bias=0 filerefaults=0 fileevictions=0 swpginuse=262110 swpages=262140 
+  OK memhog W 668 passes
+UPC 01:38:33 PASS memhog-W
+UPC 01:38:34 hog: OK memhog H held 1828 MB gen 2
+  vmstat <      449077 pages free
+  vmstat >      478102 pages free
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >    13601122 number of times the pagedaemon scanned for free pages
+  vmstat >      930284 pages freed by pagedaemon
+UPC 01:38:34 END rc=0
+
+==== host fsck_ffs -fn ====
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
