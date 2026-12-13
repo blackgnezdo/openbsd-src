@@ -487,3 +487,45 @@ Summary: logs/summary-U2fix.txt.
   stock under this load.
 - fsx matrix on AO3 (logs/O3fix3-fsxmatrix.log): 20/20 cells PASS.
 - No KASAN report, witness warning or panic in any run; host fsck clean.
+
+## KASAN off: GENERIC.MP runs (GU = UPC + all fixes, GS = stock)
+
+- Before this, every kernel in the campaign was KASAN (A*, B, C) or
+  KASAN_SYZKALLER; nothing had been built or run without KASAN.
+- GU = GENERIC.MP + option UPC of the AO3 tree 4fd755395e2 (U2-U5 fixes,
+  O3 fix2 + fix3); GS = GENERIC.MP of C's stock tree 2c399693451. Both
+  built clean (home ~/upck/bin/buildk.sh, now with EXTRA config lines).
+  GU's binary has UPC (upcread etc.) and no KASAN symbols. Driver
+  tests/generic.sh, summary logs/summary-generic.txt, logs G-*.
+- U2 repro (fsxmatrix ffs16k flush) x3 on GU: PASS, no "Flags: 0x2".
+- U3 nfssilly mode 1 x3 and mode 0 x1 on GU: PASS.
+- U4/U5 (nfsrw, modes 1 and 0) on GU: PASS (logs/G-nfsrw.log).
+- NFS stress mode 1 on GU: PASS (logs/G-nfs-m1.log).
+- Pressure, no swap (sampler every 5 s, all max gaps 6 s, no stall):
+  GU 768M: only memhog killed, 5 s in, memhog -W 2285 passes.
+  GU 2G:   only memhog killed, 5 s in, memhog -W 1402 passes.
+  GS 768M: only memhog killed, 6 s in, memhog -W 1362 passes.
+  GS 2G:   only memhog killed, 11 s in, memhog -W 684 passes.
+  So with KASAN off, UPC + fixes matches stock (and the writers do
+  more work).
+- Pressure, swap on (1G sd0b), 1828 MB hog, 2G:
+  GU: swap full at 21 s (469M 695M 1017M 1048M at 5 s samples), stays
+  full, nothing killed, hog held 1828 MB to the end, memhog -W 1082.
+  Bias 0 during the fill (8 of 116 samples read 1, all later).
+  GS: swap full at 1:49, nothing killed, hog held 1828 MB, memhog -W
+  668. (uvmx warns of a struct size mismatch on GS, as expected for a
+  kernel without UPC; its bias values there mean nothing.)
+  GU 768M swap on: nothing killed, swap peak 704M, memhog -W 2096.
+  The UPC kernel still fills swap about 5x faster than stock without
+  KASAN (21 s against 109 s; under KASAN it was about 30 s against
+  6 min), but at full swap neither kernel kills anything in these runs,
+  unlike the KASAN AO2/AO3 runs. The early kills there look like a
+  KASAN timing effect on the 5 s wait budget.
+- fsx matrix on GU: PASS (21 cells).
+- stress: GU fails only growwrite partialsrc and its -R verify (O1, as
+  on every UPC kernel). GS (stock, no UPC) fails warmread, growwrite
+  (selfsrc EFAULT), redirty, redirty_x and truncmap: the known stock
+  limits these tests target (no unified buffer cache; write sourced from
+  a mapping of the same file EFAULTs). Stress had never been run on a
+  stock kernel before (no C or B stress run).
+- No panic in any GENERIC run; host fsck clean.
