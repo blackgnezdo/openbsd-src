@@ -1,2 +1,8 @@
 09:25:10 GU = GENERIC.MP + option UPC @ 4fd755395e2; GS = GENERIC.MP @ 2c399693451
 09:25:29 G-U2-repro-1: UPCRUN STATUS: PASS kern=GU suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U2-repro-1.log 
+09:25:48 G-U2-repro-2: UPCRUN STATUS: PASS kern=GU suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U2-repro-2.log 
+09:26:06 G-U2-repro-3: UPCRUN STATUS: PASS kern=GU suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U2-repro-3.log 
+09:26:22 G-U3-silly-1: UPCRUN STATUS: PASS kern=GU suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U3-silly-1.log 
+09:26:36 G-U3-silly-2: UPCRUN STATUS: PASS kern=GU suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U3-silly-2.log 
+09:26:51 G-U3-silly-3: UPCRUN STATUS: PASS kern=GU suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U3-silly-3.log 
+09:27:03 G-U3-silly-m0: UPCRUN STATUS: PASS kern=GU suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/G-U3-silly-m0.log 
