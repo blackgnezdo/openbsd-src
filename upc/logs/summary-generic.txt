@@ -9,3 +9,4 @@
 09:28:21 G-nfsrw: UPCRUN STATUS: PASS kern=GU suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/G-nfsrw.log 
 09:37:17 G-nfs-m1: UPCRUN STATUS: PASS kern=GU suite=nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/G-nfs-m1.log 
 09:47:29 G-GU-pressure-768M: UPCRUN STATUS: PASS kern=GU suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GU-pressure-768M.log OK memhog W 2285 UVM: pid 1750 (memhog) hog: MEMHOG H target 676 MB 
+09:57:43 G-GU-pressure-2G: UPCRUN STATUS: PASS kern=GU suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/G-GU-pressure-2G.log OK memhog W 1402 UVM: pid 95776 (memhog) hog: MEMHOG H target 1828 MB 

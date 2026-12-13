@@ -109,4 +109,171 @@ UPC 00:47:38 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
 UPC 00:47:38 hb  5  62   39M   1811M 67801   0   0   0   0   0 5723  11 3100 93605 9458  6  7 86
 UPC 00:47:38 ps 87616 1040 kqread ntpd;36946 1232 sigsusp sh;17868 904 sigsusp sh;38854 1632 kqread syslogd; 6474 1580 kqread sshd;95776 1048 - memhog;98763 220 - vmstat;
 UVM: pid 95776 (memhog), uid 0 killed: out of swap
-
+UPC 00:47:43 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 928 kqread syslogd;73875 72 nanoslp sleep;
+UPC 00:47:43 KILL UVM: pid 95776 (memhog), uid 0 killed: out of swap
+UPC 00:47:48 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 928 kqread syslogd;73875 72 nanoslp sleep;
+UPC 00:47:53 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1080 kqread syslogd;73875 72 nanoslp sleep;
+UPC 00:47:58 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1088 kqread syslogd;73875 72 nanoslp sleep;
+UPC 00:48:03 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1088 kqread syslogd;73875 72 nanoslp sleep;
+UPC 00:48:08 hb  1  65  834M   1003M 19138 1307   0   0   0 4921 838 994 6849 27428 37698  9 23 68
+UPC 00:48:08 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd; 5128 136 nanoslp sleep;
+UPC 00:48:13 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd; 5128 136 nanoslp sleep;
+UPC 00:48:18 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd; 5128 136 nanoslp sleep;
+UPC 00:48:23 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd; 5128 136 nanoslp sleep;
+UPC 00:48:28 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd; 5128 136 nanoslp sleep;
+UPC 00:48:33 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd; 5128 136 nanoslp sleep;
+UPC 00:48:38 hb  0  65  834M   1003M 10453 704   0   0   0 2650 452 536 7028 22412 41672  9 24 67
+UPC 00:48:38 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;13798 132 nanoslp sleep;
+UPC 00:48:43 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;13798 132 nanoslp sleep;
+UPC 00:48:48 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;13798 132 nanoslp sleep;
+UPC 00:48:53 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;13798 132 nanoslp sleep;
+UPC 00:48:58 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;13798 132 nanoslp sleep;
+UPC 00:49:03 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;13798 132 nanoslp sleep;
+UPC 00:49:08 hb  1  64  834M   1004M 7251 482   0   0   0 1813 310 367 6879 20054 40953  9 23 68
+UPC 00:49:08 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;56880 136 nanoslp sleep;
+UPC 00:49:13 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;56880 136 nanoslp sleep;
+UPC 00:49:18 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;56880 136 nanoslp sleep;
+UPC 00:49:23 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;56880 136 nanoslp sleep;
+UPC 00:49:28 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;56880 136 nanoslp sleep;
+UPC 00:49:33 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;56880 136 nanoslp sleep;
+UPC 00:49:38 hb  0  65  834M   1004M 5586 366   0   0   0 1378 236 279 6710 18541 39480  8 22 70
+UPC 00:49:38 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;18530 128 nanoslp sleep;
+UPC 00:49:44 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;18530 128 nanoslp sleep;
+UPC 00:49:49 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;18530 128 nanoslp sleep;
+UPC 00:49:54 ps 98171 1516 nanoslp memhog;87616 212 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;18530 128 nanoslp sleep;
+UPC 00:49:59 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;18530 128 nanoslp sleep;
+UPC 00:50:04 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;18530 128 nanoslp sleep;
+UPC 00:50:08 hb  1  65  834M   1004M 4566 295   0   0   0 1111 190 225 6676 17735 38493  8 21 71
+UPC 00:50:09 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;51849 132 nanoslp sleep;
+UPC 00:50:14 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;51849 132 nanoslp sleep;
+UPC 00:50:19 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;51849 132 nanoslp sleep;
+UPC 00:50:24 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;51849 132 nanoslp sleep;
+UPC 00:50:29 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;51849 132 nanoslp sleep;
+UPC 00:50:34 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;51849 132 nanoslp sleep;
+UPC 00:50:38 hb  2  65  834M   1005M 3877 247   0   0   0 931 159 189 6588 17014 37450  8 20 72
+UPC 00:50:39 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;91589 136 nanoslp sleep;
+UPC 00:50:44 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;91589 136 nanoslp sleep;
+UPC 00:50:49 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;91589 136 nanoslp sleep;
+UPC 00:50:54 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;91589 136 nanoslp sleep;
+UPC 00:50:59 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;91589 136 nanoslp sleep;
+UPC 00:51:04 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;91589 136 nanoslp sleep;
+UPC 00:51:08 hb  0  65  834M   1005M 3380 213   0   0   0 801 137 162 6621 16795 37381  8 20 72
+UPC 00:51:09 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;14011 136 nanoslp sleep;
+UPC 00:51:14 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;14011 136 nanoslp sleep;
+UPC 00:51:19 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;14011 136 nanoslp sleep;
+UPC 00:51:24 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;14011 136 nanoslp sleep;
+UPC 00:51:29 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;14011 136 nanoslp sleep;
+UPC 00:51:34 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;14011 136 nanoslp sleep;
+UPC 00:51:38 hb  1  65  834M   1005M 3005 187   0   0   0 703 120 142 6585 16442 36991  8 19 73
+UPC 00:51:39 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;35719 132 nanoslp sleep;
+UPC 00:51:44 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;35719 132 nanoslp sleep;
+UPC 00:51:49 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;35719 132 nanoslp sleep;
+UPC 00:51:54 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;35719 132 nanoslp sleep;
+UPC 00:51:59 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;35719 132 nanoslp sleep;
+UPC 00:52:04 ps 98171 1516 nanoslp memhog;87616 924 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;35719 132 nanoslp sleep;
+UPC 00:52:08 hb  2  64  834M   1003M 2756 166   0   0   0 626 109 127 6548 16201 36739  8 19 73
+UPC 00:52:09 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;88952 132 nanoslp sleep;
+UPC 00:52:14 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;88952 132 nanoslp sleep;
+UPC 00:52:19 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;88952 132 nanoslp sleep;
+UPC 00:52:24 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;88952 132 nanoslp sleep;
+UPC 00:52:29 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;88952 132 nanoslp sleep;
+UPC 00:52:34 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;88952 132 nanoslp sleep;
+UPC 00:52:38 hb  0  65  835M   1004M 2516 150   0   0   0 565  98 114 6523 15979 36540  8 19 73
+UPC 00:52:39 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;75188 132 nanoslp sleep;
+UPC 00:52:44 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;75188 132 nanoslp sleep;
+UPC 00:52:49 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;75188 132 nanoslp sleep;
+UPC 00:52:54 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;75188 132 nanoslp sleep;
+UPC 00:52:59 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;75188 132 nanoslp sleep;
+UPC 00:53:04 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;75188 132 nanoslp sleep;
+UPC 00:53:08 hb  1  65  834M   1004M 2319 137   0   0   0 514  89 104 6558 15939 36763  8 19 73
+UPC 00:53:09 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;27315 136 nanoslp sleep;
+UPC 00:53:14 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;27315 136 nanoslp sleep;
+UPC 00:53:19 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;27315 136 nanoslp sleep;
+UPC 00:53:24 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;27315 136 nanoslp sleep;
+UPC 00:53:29 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;27315 136 nanoslp sleep;
+UPC 00:53:34 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;27315 136 nanoslp sleep;
+UPC 00:53:38 hb  1  65  834M   1004M 2154 125   0   0   0 472  82  96 6524 15764 36627  8 19 73
+UPC 00:53:39 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;39733 136 nanoslp sleep;
+UPC 00:53:44 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;39733 136 nanoslp sleep;
+UPC 00:53:49 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;39733 136 nanoslp sleep;
+UPC 00:53:54 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;39733 136 nanoslp sleep;
+UPC 00:53:59 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;39733 136 nanoslp sleep;
+UPC 00:54:04 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;39733 136 nanoslp sleep;
+UPC 00:54:08 hb  1  65  835M   1005M 2015 116   0   0   0 436  76  88 6525 15660 36603  8 18 74
+UPC 00:54:10 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;32998 132 nanoslp sleep;
+UPC 00:54:15 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;32998 132 nanoslp sleep;
+UPC 00:54:20 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;32998 132 nanoslp sleep;
+UPC 00:54:25 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;32998 132 nanoslp sleep;
+UPC 00:54:30 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;32998 132 nanoslp sleep;
+UPC 00:54:35 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;32998 132 nanoslp sleep;
+UPC 00:54:38 hb  3  65  834M   1005M 1895 108   0   0   0 405  70  82 6515 15574 36665  8 18 74
+UPC 00:54:40 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;98896 136 nanoslp sleep;
+UPC 00:54:45 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;98896 136 nanoslp sleep;
+UPC 00:54:50 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;98896 136 nanoslp sleep;
+UPC 00:54:55 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;98896 136 nanoslp sleep;
+UPC 00:55:00 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;98896 136 nanoslp sleep;
+UPC 00:55:05 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;98896 136 nanoslp sleep;
+UPC 00:55:08 hb  1  64  835M   1005M 1791 101   0   0   0 379  66  77 6531 15554 36754  8 18 74
+UPC 00:55:10 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;45119 136 nanoslp sleep;
+UPC 00:55:15 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;45119 136 nanoslp sleep;
+UPC 00:55:20 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;45119 136 nanoslp sleep;
+UPC 00:55:25 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;45119 136 nanoslp sleep;
+UPC 00:55:30 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;45119 136 nanoslp sleep;
+UPC 00:55:35 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;45119 136 nanoslp sleep;
+UPC 00:55:38 hb  0  65  835M   1005M 1700  94   0   0   0 355  62  72 6514 15446 36719  8 18 74
+UPC 00:55:40 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;23981 136 nanoslp sleep;
+UPC 00:55:45 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;23981 136 nanoslp sleep;
+UPC 00:55:50 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;23981 136 nanoslp sleep;
+UPC 00:55:55 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;23981 136 nanoslp sleep;
+UPC 00:56:00 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;23981 136 nanoslp sleep;
+UPC 00:56:05 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;23981 136 nanoslp sleep;
+UPC 00:56:08 hb  3  65  835M   1005M 1619  89   0   0   0 334  58  68 6486 15319 36603  8 18 74
+UPC 00:56:10 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;77639 136 nanoslp sleep;
+UPC 00:56:15 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;77639 136 nanoslp sleep;
+UPC 00:56:20 ps 98171 1516 nanoslp memhog;87616 1164 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;77639 136 nanoslp sleep;
+UPC 00:56:25 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;77639 136 nanoslp sleep;
+UPC 00:56:30 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;77639 136 nanoslp sleep;
+UPC 00:56:35 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;77639 136 nanoslp sleep;
+UPC 00:56:38 hb  0  65  835M   1005M 1547  84   0   0   0 316  55  64 6480 15263 36641  8 18 74
+UPC 00:56:40 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;52396 136 nanoslp sleep;
+UPC 00:56:45 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;52396 136 nanoslp sleep;
+UPC 00:56:50 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;52396 136 nanoslp sleep;
+UPC 00:56:55 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;52396 136 nanoslp sleep;
+UPC 00:57:00 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;52396 136 nanoslp sleep;
+UPC 00:57:05 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;52396 136 nanoslp sleep;
+UPC 00:57:08 hb  0  65  835M   1005M 1483  80   0   0   0 300  52  61 6499 15275 36749  8 18 74
+UPC 00:57:10 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;28306 128 nanoslp sleep;
+UPC 00:57:15 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;28306 128 nanoslp sleep;
+UPC 00:57:20 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;28306 128 nanoslp sleep;
+UPC 00:57:25 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;28306 128 nanoslp sleep;
+UPC 00:57:30 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;28306 128 nanoslp sleep;
+UPC 00:57:35 ps 98171 1516 nanoslp memhog;87616 1168 kqread ntpd;36946 400 sigsusp sh;17868 324 sigsusp sh;38854 1132 kqread syslogd;28306 128 nanoslp sleep;
+UPC 00:57:38 hb  1  65  835M   1005M 1425  76   0   0   0 285  49  58 6495 15246 36874  8 18 74
+  OK memhog W 1402 passes
+UPC 00:57:39 PASS memhog-W
+Killed 
+UPC 00:57:39 hog: MEMHOG H target 1828 MB
+  UVM: pid 95776 (memhog), uid 0 killed: out of swap
+  vmstat <      467486 pages free
+  vmstat >      454658 pages free
+  vmstat <       14675 resident file cache pages
+  vmstat <          26 file pages charged to dirty budget
+  vmstat >       14318 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12559 resident executable file pages
+  vmstat <        2116 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >    10587012 waits for file dirty budget
+  vmstat >       98029 clean file pages reclaimed
+  vmstat >       12484 resident executable file pages
+  vmstat >        1834 resident other file pages
+  vmstat >       56460 file pages read back within 30 seconds
+  vmstat >       98026 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >         308 number of times the pagedaemon scanned for free pages
+  vmstat >       95165 pages freed by pagedaemon
+UPC 00:57:39 END rc=0
