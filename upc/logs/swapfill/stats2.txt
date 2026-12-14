@@ -1,0 +1,24 @@
+GU-a: disks swap=sd0 test=sd1; # swap 99% full at 1797207689 (+14 s); peak swpginuse 1022 MB; peak filepages 823 MB; rows 16 (15 s)
+  whole run: swap wbytes 1023 MB / test wbytes 3226 MB = 0.317
+  whole run: dpgswapout 261869 / dpdfreed 570127 = 0.459; dpageins 25077 / dpgswapout = 0.096; pgswapout/pdpageouts = 261869/33991 = 7.704
+  at test disk 768 MB written, +5 s: swpginuse 165 MB, filepages 151 MB, bufpages 4 MB, memhog rss 706 MB; swap wbytes 151 / test wbytes 769 MB = 0.197; dpgswapout/dpdfreed 0.169; dpageins/dpgswapout 0.001; pgswapout/pdpageouts 7.615
+GS-a: disks swap=sd0 test=sd1; # swap 99% full at 1797208489 (+131 s); peak swpginuse 1012 MB; peak bufpages 390 MB; rows 129 (131 s)
+  whole run: swap wbytes 1017 MB / test wbytes 23688 MB = 0.043
+  whole run: dpgswapout 258967 / dpdfreed 272897 = 0.949; dpageins 144378 / dpgswapout = 0.558; pgswapout/pdpageouts = 258967/51010 = 5.077
+  at test disk 768 MB written, +4 s: swpginuse 15 MB, bufpages 363 MB, memhog rss 934 MB; swap wbytes 27 / test wbytes 769 MB = 0.035; dpgswapout/dpdfreed 0.220; dpageins/dpgswapout 0.001; pgswapout/pdpageouts 7.984
+GU-b: disks swap=sd0 test=sd1; # swap 99% full at 1797208017 (+21 s); peak swpginuse 1023 MB; peak filepages 58 MB; rows 23 (22 s)
+  whole run: swap wbytes 1025 MB / test wbytes 0 MB = inf
+  whole run: dpgswapout 316835 / dpdfreed 262476 = 1.207; dpageins 238330 / dpgswapout = 0.752; pgswapout/pdpageouts = 316835/33882 = 9.351
+  at end (test disk <768 MB), +22 s: swpginuse 1023 MB, filepages 56 MB, bufpages 3 MB, memhog rss 925 MB; swap wbytes 1025 / test wbytes 0 MB = inf; dpgswapout/dpdfreed 1.207; dpageins/dpgswapout 0.752; pgswapout/pdpageouts 9.351
+GS-b: disks swap=sd0 test=sd1; # swap 99% full at 1797208723 (+41 s); peak swpginuse 1001 MB; peak bufpages 94 MB; rows 28 (42 s)
+  whole run: swap wbytes 1002 MB / test wbytes 0 MB = inf
+  whole run: dpgswapout 256292 / dpdfreed 269979 = 0.949; dpageins 218593 / dpgswapout = 0.853; pgswapout/pdpageouts = 256292/33001 = 7.766
+  at end (test disk <768 MB), +42 s: swpginuse 1001 MB, bufpages 94 MB, memhog rss 1130 MB; swap wbytes 1002 / test wbytes 0 MB = inf; dpgswapout/dpdfreed 0.949; dpageins/dpgswapout 0.853; pgswapout/pdpageouts 7.766
+GU-c: disks swap=sd0 test=sd1; # swap 99% full at 1797208068 (+31 s); peak swpginuse 1004 MB; peak filepages 250 MB; rows 32 (32 s)
+  whole run: swap wbytes 1007 MB / test wbytes 11924 MB = 0.084
+  whole run: dpgswapout 256999 / dpdfreed 274143 = 0.937; dpageins 173162 / dpgswapout = 0.674; pgswapout/pdpageouts = 256999/31959 = 8.042
+  at test disk 768 MB written, +3 s: swpginuse 0 MB, filepages 250 MB, bufpages 3 MB, memhog rss 1126 MB; swap wbytes 0 / test wbytes 953 MB = 0.000; dpgswapout/dpdfreed n/a; dpageins/dpgswapout n/a; pgswapout/pdpageouts n/a
+GS-c: disks swap=sd0 test=sd1; # swap 99% full at 1797208975 (+232 s); peak swpginuse 1011 MB; peak bufpages 286 MB; rows 227 (233 s)
+  whole run: swap wbytes 1014 MB / test wbytes 61127 MB = 0.017
+  whole run: dpgswapout 258770 / dpdfreed 272670 = 0.949; dpageins 195347 / dpgswapout = 0.755; pgswapout/pdpageouts = 258770/31992 = 8.089
+  at test disk 768 MB written, +4 s: swpginuse 0 MB, bufpages 286 MB, memhog rss 1243 MB; swap wbytes 0 / test wbytes 860 MB = 0.000; dpgswapout/dpdfreed n/a; dpageins/dpgswapout n/a; pgswapout/pdpageouts n/a

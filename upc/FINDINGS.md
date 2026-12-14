@@ -575,3 +575,54 @@ Summary: logs/summary-U2fix.txt.
   class minimums explain the 10x difference; the size of UPC's file
   cache under the writers (vs about 390 MB of buffer cache on stock) is
   the visible difference.
+
+## Swap-fill round 2: per-disk I/O (GENERIC.MP, no KASAN)
+
+GU = 29aec6ccea6 (AO3 4fd755395e2 + feec09305), GS = stock 2c399693451.
+vmlog from a86b61303, run as `vmlog 1 sd0 sd1`: swapctl -l shows
+/dev/sd0b as the swap, and mount shows /dev/sd1a on /mnt/t as the test
+filesystem. Hog = memhog -H -m 1828 (memhog's default on 2G), 1G swap.
+Runs: (a) hog + memhog -W -j 4 -z 192; (b) hog only, -t 120; (c) hog +
+memhog -W -j 4 -z 48. Sampling stops at 99% swap full, as in round 1,
+so (b) stopped early. No process was killed in any run; all 6 PASS.
+Metrics are from `tests/swapfill/sf2stats.py` (logs/swapfill/stats2.txt);
+the CSVs are logs/swapfill/vmlog2-*.csv and rss2-*.csv.
+
+Whole run (first to last vmlog row):
+
+| run | fill | swap MB / test MB written | Δpgswapout/Δpdfreed | Δpageins/Δpgswapout | pgswapout/pdpageouts | peak cache |
+|---|---|---|---|---|---|---|
+| GU-a | 14 s | 1023/3226 = 0.317 | 0.459 | 0.096 | 7.70 | filepages 823 MB |
+| GS-a | 131 s | 1017/23688 = 0.043 | 0.949 | 0.558 | 5.08 | bufpages 390 MB |
+| GU-b | 21 s | 1025/0 | 1.207 | 0.752 | 9.35 | filepages 58 MB |
+| GS-b | 41 s | 1002/0 | 0.949 | 0.853 | 7.77 | bufpages 94 MB |
+| GU-c | 31 s | 1007/11924 = 0.084 | 0.937 | 0.674 | 8.04 | filepages 250 MB |
+| GS-c | 232 s | 1014/61127 = 0.017 | 0.949 | 0.755 | 8.09 | bufpages 286 MB |
+
+At the point where sd1 has 768 MB written (3–5 s in for a and c; the end
+of the run for b). memhog RSS is matched by elapsed time, to about ±1 s:
+
+| run | +s | swpginuse | file cache | memhog RSS | swap/test written |
+|---|---|---|---|---|---|
+| GU-a | 5 | 165 MB | filepages 151 MB | 706 MB | 151/769 = 0.197 |
+| GS-a | 4 | 15 MB | bufpages 363 MB | 934 MB | 27/769 = 0.035 |
+| GU-b | 22 (end) | 1023 MB | filepages 56 MB | 925 MB | — |
+| GS-b | 42 (end) | 1001 MB | bufpages 94 MB | 1130 MB | — |
+| GU-c | 3 | 0 | filepages 250 MB | 1126 MB | 0/953 |
+| GS-c | 4 | 0 | bufpages 286 MB | 1243 MB | 0/860 |
+
+Reading:
+- The hog alone fills 1G of swap on both kernels, in 21 s on GU and
+  41 s on GS. So the writers change the rate, not whether swap fills.
+- The test-disk write rates are similar: GU-a 215 MB/s, GS-a 181 MB/s.
+  Per byte written to the test disk, though, GU writes about 7× more to
+  swap at -z 192 (0.317 vs 0.043) and about 5× more at -z 48 (0.084 vs
+  0.017).
+- In GU-a, swap-outs are about half of the pages freed (0.459), against
+  0.95 on GS. GU frees many file pages and still swaps. Readback of
+  swapped pages is low on GU-a (0.096 against 0.558): the run is too
+  short for the hog to touch its pages again.
+- Pages per pageout operation are similar on both kernels (about 5–9),
+  so clustering is not the difference.
+- The 768 MB point arrives before swapping starts in (c), so the
+  whole-run ratios are the useful ones there.

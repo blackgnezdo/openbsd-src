@@ -7,9 +7,14 @@
 #   SF_UPC=1      build vmlog with -DUPC_UVMEXP -DUPC_OBS against
 #                 /root/upc/extra/include (the kernel tree's uvmexp.h)
 #   SF_SYSCTL     sysctl settings applied before the run
+#   SF_W=0        hog only: no memhog -W writers; sample for PR_T s
+#   PR_M          hog size in MB (1828, memhog's default on 2G, is passed
+#                 explicitly); PR_J / PR_Z the writer set
+# vmlog is run as "vmlog 1 <swap disk> <test-fs disk>" (names found from
+# swapctl -l and mount) for per-disk hw.diskstats columns.
 . /root/upc/lib.sh
-: ${PR_T:=300} ${PR_J:=4} ${PR_Z:=192}
-say "BEGIN swapfill t=$PR_T upc=${SF_UPC:-0} sysctl='${SF_SYSCTL}'"
+: ${PR_T:=300} ${PR_J:=4} ${PR_Z:=192} ${PR_M:=1828} ${SF_W:=1}
+say "BEGIN swapfill t=$PR_T m=$PR_M w=$SF_W j=$PR_J z=$PR_Z upc=${SF_UPC:-0} sysctl='${SF_SYSCTL}'"
 info
 buildprogs
 X=/root/upc/extra
@@ -30,11 +35,6 @@ else
 fi
 r=$?; sed 's/^/  cc: /' /tmp/cc.vmlog
 [ $r = 0 ] || { fail "cc vmlog rc=$r"; finish; exit 1; }
-./vmlog 1 > /tmp/vmlog.probe 2>&1 & p=$!; sleep 2; kill $p 2>/dev/null; wait $p 2>/dev/null
-if grep -q 'vmlog:' /tmp/vmlog.probe; then
-	sed 's/^/  /' /tmp/vmlog.probe; fail "vmlog does not match the running kernel"; finish; exit 1
-fi
-say "vmlog ok: $(head -1 /tmp/vmlog.probe | tr ',' '\n' | wc -l | tr -d ' ') columns"
 cd /
 # The knobs are vm.vnodemin / vm.vtextmin / vm.anonmin (MIB names; the
 # kernel stores them in uvmexp.*minpct, in percent).
@@ -48,9 +48,19 @@ for d in $(swapctl -l | awk 'NR>1 && $1 ~ /^\/dev/ {print $1}'); do swapctl -d $
 swapctl -a /dev/sd0b && say "swap on /dev/sd0b" || fail "swapctl -a /dev/sd0b"
 swapctl -lk | sed 's/^/  /'
 mkfs1; mnt
-/root/upc/swapfill/vmlog 1 > /tmp/vmlog.csv 2>&1 & vp=$!
+SWD=$(swapctl -l | awk 'NR>1 && $1 ~ /^\/dev\// {sub("/dev/","",$1); sub("[a-p]$","",$1); print $1; exit}')
+TFD=$(mount | awk -v m=$M '$3 == m {sub("/dev/","",$1); sub("[a-p]$","",$1); print $1; exit}')
+say "disks: swap=$SWD test-fs=$TFD ($(swapctl -l | awk 'NR==2{print $1}'), $(mount | grep " on $M "))"
+cd /root/upc/swapfill
+./vmlog 1 $SWD $TFD > /tmp/vmlog.probe 2>&1 & p=$!; sleep 2; kill $p 2>/dev/null; wait $p 2>/dev/null
+if grep -q 'vmlog:' /tmp/vmlog.probe; then
+	sed 's/^/  /' /tmp/vmlog.probe; fail "vmlog does not match the running kernel"; finish; exit 1
+fi
+say "vmlog ok: $(head -1 /tmp/vmlog.probe | tr ',' '\n' | wc -l | tr -d ' ') columns: $(head -1 /tmp/vmlog.probe)"
+cd /
+/root/upc/swapfill/vmlog 1 $SWD $TFD > /tmp/vmlog.csv 2>&1 & vp=$!
 sleep 1
-memhog -H -t $PR_T > /tmp/hog.out 2>&1 &
+memhog -H -m $PR_M -t $PR_T > /tmp/hog.out 2>&1 &
 hp=$!
 t0=$(date +%s)
 say "memhog -H pid $hp started (t0=$t0), vmlog pid $vp"
@@ -70,7 +80,7 @@ say "memhog -H pid $hp started (t0=$t0), vmlog pid $vp"
 	kill $vp 2>/dev/null
 ) > /tmp/rss.csv 2>&1 &
 rp=$!
-run memhog-W memhog -W -t $PR_T -j $PR_J -z $PR_Z $M
+if [ "$SF_W" = 1 ]; then run memhog-W memhog -W -t $PR_T -j $PR_J -z $PR_Z $M; fi
 wait $rp 2>/dev/null
 kill $hp $vp 2>/dev/null; wait $hp 2>/dev/null
 say "hog: $(tail -1 /tmp/hog.out)"
