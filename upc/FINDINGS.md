@@ -713,3 +713,78 @@ Reading:
   point where swap is full.
 - GS swaps out more than its pagedaemon frees when the hog runs alone
   (1.506 against 1.205 on GU). With the writers both are close to 1.
+
+## O3 fix4 (fix4-over-fix3.diff, 332e2b066): AO4 (KASAN) and GU4 (GENERIC.MP)
+
+Tree c671ed9f11e = AO3 4fd755395e2 + fix4-over-fix3.diff, applied with
+patch -p1 (offsets of 1–2 lines, no fuzz). Built twice, both with no
+warnings: AO4 = KASAN_SYZKALLER (KASAN + WITNESS + option UPC) and
+GU4 = GENERIC.MP + option UPC. Summary: logs/summary-O3fix4.txt; logs:
+logs/O3fix4-*.
+
+New sleep-message check. ps(1) cannot show these names: kinfo_proc
+carries p_wmesg cut to KI_WMESGLEN − 1 = 7 characters, so flt_noram1 and
+flt_noram3 both read "flt_nor". tests/progs/wmesg.c reads each thread's
+struct proc through kvm (kern.allowkmem=1, set in the staged
+sysctl.conf) and prints the whole p_wmesg. The kernel threads come
+from KERN_PROC_KTHREAD; a probe at the start shows names such as
+"scheduler" and "pgdaemon" in full.
+- Every 5 s the pressure sampler appends `ps -axko pid,rss,wchan,comm`
+  to /tmp/psk.log in the guest. It prints a "ps wq" line with the count
+  in flt_noram1/fltamapcopy/upc_page (old3), the count in
+  flt_noram3/flt_noamap/flt_pmfail1/2 (new), and each thread in a
+  flt*/upc_page/uvm_wait sleep.
+- If cleaner, update, a upc* taskq, pagedaemon or aiodoned is in
+  upc_page while any fault waits, the guest prints WANTDDB. The host
+  then breaks into ddb for ps, ps /o, show uvmexp and per-CPU traces, as
+  it already did for a stall over 30 s.
+- Neither trigger fired in any run.
+
+Results:
+- negtest: AO4 29/29 PASS. Not applicable to GU4 (no KASAN).
+- U2 repro (fsxmatrix ffs16k/flush), U3 nfssilly mode 1 ×3, and U4/U5
+  nfsrw modes 1 and 0: all PASS on both kernels.
+- fsx matrix: 18/18 cells PASS on both kernels, fsck clean; the same as
+  AO3 and GU.
+
+Swap off. Only memhog -H was killed "out of swap". No heartbeat,
+vmstat, tr or memhog -W was killed, and there was no stall. Kill time is
+measured from the start of the writers, at the sampler's 5 s
+resolution:
+
+| run | killed at | memhog -W passes | AO3/GU passes |
+|---|---|---|---|
+| GU4 768M | +5 s | 2241 | 2285 (GU) |
+| GU4 2G | +6 s | 1370 | 1402 (GU) |
+| AO4 768M | +6 s | 1042 | 779 (AO3) |
+| AO4 2G | +10 s | 874 | 836 (AO3) |
+
+On AO4 the pass counts are above AO3's. On GU4 they are 2% lower than
+GU's: one run each, within run-to-run noise, but not "at least".
+
+Swap on (hog 1828 MB at 2G, 676 MB at 768M):
+
+| run | killed | swap peak | memhog -W passes |
+|---|---|---|---|
+| GU4 768M | none | 687 MB | 1922 |
+| GU4 2G ×3 | none ×3 | full ×3 | 1082 / 1159 / 1121 |
+| AO4 768M | none | 687 MB | 779 |
+| AO4 2G-1 | none | full | 725 |
+| AO4 2G-2 | **memhog -H** at about +31 s (swap at 96% at +27 s) | 980 MB | 828 |
+| AO4 2G-3 | none | full | 736 |
+
+AO3 killed memhog -H in all three of these runs, at 26–27 s; AO4 kills
+it in one of three, at about the same point. GU4 matches C: nothing
+killed. The AO4 kill came with no stall, no WANTDDB and no thread in an
+old3 wait.
+
+Sleeps seen in samples (a 5 s sample misses short waits):
+- Swap off, both kernels, and every GU4 run: no thread was ever in old3
+  or new.
+- AO4 swap-on 2G: the hog (the large-RSS memhog) was seen only in
+  flt_noram3, never in flt_noram1, fltamapcopy or upc_page. The
+  memhog -W writer was seen in upc_page 2 times in run 1 and 3 times in
+  run 3. The writer only calls write/pread (no mmap), so that sleep is
+  the write(2) path's page cache allocation, which fix4 leaves alone; it
+  is not a fault.
+- No cleaner, syncer or other kernel thread was ever in upc_page.

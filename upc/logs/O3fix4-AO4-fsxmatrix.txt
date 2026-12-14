@@ -1,0 +1,42 @@
+== phase fsxmatrix
+  UPC 23:35:56 BEGIN fsxmatrix fs='ffs16k ffs4k mfs' cells='default nommap flush sync reopen big' N=20000 P=4
+  UPC 23:35:56 kernel OpenBSD 8.0-current (AO4) #0: Sun Dec 13 21:13:27 PST 2026 (AO4)
+  UPC 23:35:56 ncpu 4 physmem 2130706432
+  UPC 23:35:56 upc active 
+  UPC 23:36:01 PASS fsx ffs16k/default ops: 20000 20000 20000 20000 
+  UPC 23:36:04 PASS fsx ffs16k/nommap ops: 20000 20000 20000 20000 
+  UPC 23:36:12 PASS fsx ffs16k/flush ops: 20000 20000 20000 20000 
+  UPC 23:36:18 PASS fsx ffs16k/sync ops: 20000 20000 20000 20000 
+  UPC 23:36:26 PASS fsx ffs16k/reopen ops: 20000 20000 20000 20000 
+  UPC 23:36:42 PASS fsx ffs16k/big ops: 20000 20000 20000 20000 
+  UPC 23:36:50 PASS fsstress ffs16k
+  UPC 23:37:03 read-back ffs16k     3990 entries
+  UPC 23:37:12 PASS fsx ffs4k/default ops: 20000 20000 20000 20000 
+  UPC 23:37:16 PASS fsx ffs4k/nommap ops: 20000 20000 20000 20000 
+  UPC 23:37:26 PASS fsx ffs4k/flush ops: 20000 20000 20000 20000 
+  UPC 23:37:33 PASS fsx ffs4k/sync ops: 20000 20000 20000 20000 
+  UPC 23:37:42 PASS fsx ffs4k/reopen ops: 20000 20000 20000 20000 
+  UPC 23:38:08 PASS fsx ffs4k/big ops: 20000 20000 20000 20000 
+  UPC 23:38:18 PASS fsstress ffs4k
+  UPC 23:38:33 read-back ffs4k     4004 entries
+  UPC 23:38:42 PASS fsx mfs/default ops: 20000 20000 20000 20000 
+  UPC 23:38:45 PASS fsx mfs/nommap ops: 20000 20000 20000 20000 
+  UPC 23:38:53 PASS fsx mfs/flush ops: 20000 20000 20000 20000 
+  UPC 23:38:59 PASS fsx mfs/sync ops: 20000 20000 20000 20000 
+  UPC 23:39:07 PASS fsx mfs/reopen ops: 20000 20000 20000 20000 
+  UPC 23:39:29 PASS fsx mfs/big ops: 20000 20000 20000 20000 
+  UPC 23:39:38 PASS fsstress mfs
+  UPC 23:39:48 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+3741 files, 645313 used, 6684540 free (100 frags, 835555 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=AO4 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-fsxmatrix.log

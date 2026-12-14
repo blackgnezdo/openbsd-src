@@ -24,3 +24,5 @@
 08:24:17 O3fix4-AO4-swap-2G-2: UPCRUN STATUS: PASS kern=AO4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-swap-2G-2.log OK memhog W 828 UVM: pid 937 (memhog)  wq_samples=116 old3_max=0 new_max=0 maxswap=1003524K
 08:34:44 O3fix4-AO4-swap-2G-3: UPCRUN STATUS: PASS kern=AO4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-swap-2G-3.log OK memhog W 736 hog: OK memhog H held 1828 MB  wq_samples=106 old3_max=1 new_max=1 maxswap=1048556K
 08:35:46 O3fix4-GU4-fsxmatrix: UPCRUN STATUS: PASS kern=GU4 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-fsxmatrix.log  wq_samples=0 old3_max= new_max= maxswap=
+08:39:51 O3fix4-AO4-fsxmatrix: UPCRUN STATUS: PASS kern=AO4 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-fsxmatrix.log  wq_samples=0 old3_max= new_max= maxswap=
+08:39:51 O3fix4 DONE
