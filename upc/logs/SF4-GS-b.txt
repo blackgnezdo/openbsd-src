@@ -1,0 +1,27 @@
+== phase swapfill
+  UPC 19:32:01 BEGIN swapfill t=120 m=1828 w=0 j=4 z=192 upc=0 sysctl=''
+  UPC 19:32:01 kernel OpenBSD 8.0-current (GS) #0: Sun Dec 13 00:24:45 PST 2026 (GS)
+  UPC 19:32:01 ncpu 4 physmem 2130706432
+  UPC 19:32:01 upc inactive 
+  UPC 19:32:03 sysctl: vm.vnodemin=0 vm.vtextmin=0 vm.anonmin=0 
+  UPC 19:32:03 swap on /dev/sd0b
+  UPC 19:32:03 disks: swap=sd0 test-fs=sd1 (/dev/sd0b, /dev/sd1a on /mnt/t type ffs (local))
+  UPC 19:32:05 vmlog ok: 34 columns: t,free,active,inactive,paging,wired,freemin,freetarg,inactarg,swpages,swpginuse,swpgonly,pgswapout,pdpageouts,pdfreed,pdscans,pdanscan,pdobscan,pdwoke,pdrevs,pdreact,pddeact,bufpages,bufdirty,bufclean,pageins,sd0_rxfer,sd0_wxfer,sd0_rbytes,sd0_wbytes,sd1_rxfer,sd1_
+  UPC 19:32:06 memhog -H pid 57456 started (t0=1797219126), vmlog pid 70324
+  UPC 19:32:36 hog: MEMHOG 1828
+  UPC 19:32:36 # swap 99% full at 1797219155 (+29 s)
+  UPC 19:32:36 sysctl at end: vm.vnodemin=0 vm.vtextmin=0 vm.anonmin=0 
+  UPC 19:32:36 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=GS suite=swapfill fsck=clean log=/home/claude/upc-kasan/upc/logs/SF4-GS-b.log
