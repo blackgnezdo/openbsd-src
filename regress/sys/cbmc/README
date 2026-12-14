@@ -1911,13 +1911,18 @@ sched/ (common/procsched.h)
 		thread's mtx_enter(&pr->ps_mtx) in exit2()); the main
 		thread leaves its "thrdeath" wait only when the counters
 		allow it.  probe() runs exit2() on a spare thread to see
-		whether exit2() counts threads out of ps_exitcnt; if not,
-		the harness does it as the pre-fix exit1() did (a copy of
-		those seven lines).  mutant_prefix/ (kern_exit.c before
-		86dee9de7) and mutant_after/ (exit2() using pr again
-		after the decrement) are VIOLATED on "pr may be freed: T
-		is done with it".  One process, two threads, two reaper
-		iterations.
+		whether exit2() counts threads out of ps_exitcnt (as
+		86dee9de7 did, since reverted) and whether it takes the
+		process's ps_mtx at all; if it does not count, the
+		harness does it as exit1() does (a copy of
+		kern_exit.c:393-401), and if it does not use pr, T is
+		done with pr after that copy rather than after exit2().
+		The order inside exit1() is not covered (the copy).
+		mutant_prefix/ (kern_exit.c before 86dee9de7) and
+		mutant_after/ (the tree, with exit2() taking ps_mtx for
+		tuagg_add_process as before 7d0e7b4dfdc) are VIOLATED on
+		"pr may be freed: T is done with it".  One process, two
+		threads, two reaper iterations.
 	sched/cursig_stop, sched/cursig_trap	cursig() taking a stop
 		signal, untraced and through proc_trap(); at most two
 		signals pending, two threads of the process.  Check 310 s

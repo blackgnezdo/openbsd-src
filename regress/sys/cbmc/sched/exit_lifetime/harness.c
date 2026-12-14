@@ -16,13 +16,13 @@
  *         copied) and calls the real exit2(M).
  *  - T, a second thread of pr, in exit1() after cpu_exit is called,
  *    holding the kernel lock:
- *     T0  nothing if exit2() counts T out of ps_exitcnt (the tree);
- *         if it does not (mutant_prefix/: the file before the fix,
- *         where exit1() did it), the copy below of that file's
- *         kern_exit.c:391-397: ps_exitcnt-- under ps_mtx and the
- *         wakeup of M.  Which of the two is decided by probe() before
- *         any step: the real exit2() on a spare thread of a spare
- *         process, looking at whether its ps_exitcnt went down;
+ *     T0  nothing if exit2() counts T out of ps_exitcnt (86dee9de7,
+ *         reverted); if it does not (the tree, mutant_prefix/), the
+ *         copy below of exit1()'s kern_exit.c:393-401: ps_exitcnt--
+ *         under ps_mtx and the wakeup of M.  Which of the two is
+ *         decided by probe() before any step: the real exit2() on a
+ *         spare thread of a spare process, looking at whether its
+ *         ps_exitcnt went down;
  *     T1  sched_exit(): T onto CPU 1's spc_deadproc and the kernel
  *         lock released (cpu_exit and pmap_deactivate do not use pr);
  *     T2  CPU 1's idle drain and the real exit2(T).  Inside exit2(),
@@ -41,10 +41,13 @@
  * process_zap(pr) (PS_NOZOMBIE) frees pr at once; otherwise the
  * reaper makes pr a zombie and posts SIGCHLD (prsignal), after which
  * the parent's wait4() may call process_zap(pr) (kern_exit.c:797)
- * with nothing to wait for, so both models assert it.  T is done once
- * exit2(T) has returned: exit2() is T's last use of pr (the drain
- * and the reaper's handling of a P_THREAD thread, uvm_uarea_free and
- * proc_free, do not use it).
+ * with nothing to wait for, so both models assert it.  T is done with
+ * pr after its last use of it: once exit2(T) has returned if exit2()
+ * uses pr (probe() sees it take the spare process's ps_mtx), else
+ * after T0, the decrement in exit1() (the tree since 7d0e7b4dfdc:
+ * exit2() only queues the thread).  The drain and the reaper's
+ * handling of a P_THREAD thread, uvm_uarea_free and proc_free, do
+ * not use pr.
  *
  * Models (replace file): mtx_enter, msleep_nsec, proc_free,
  * process_zap, prsignal, wakeup (does nothing: M's progress is by the
@@ -71,6 +74,8 @@ static struct proc *M = &thrM, *T = &thrT;
 static struct process *pr = &ps_pr;
 static int yielding;
 static int uncount_in_exit1;		/* see probe() */
+static int exit2_uses_pr;		/* see probe() */
+static int probing;
 static struct process probe_pr;
 
 static void others(void);
@@ -78,6 +83,8 @@ static void others(void);
 void
 h_mtx_enter(struct mutex *mtx)
 {
+	if (probing && mtx == &probe_pr.ps_mtx)
+		exit2_uses_pr = 1;
 	if (actor == A_T && mtx == &pr->ps_mtx && !yielding)
 		others();
 	if (actor == A_R && mtx == &deadproc_mutex && ++r_entries == 3)
@@ -218,7 +225,7 @@ t_step(void)
 	actor = A_T;
 	switch (tpc) {
 	case 0:
-		/* kern_exit.c:391-397 before the fix, copied */
+		/* kern_exit.c:393-401, copied */
 		if (uncount_in_exit1 && (T->p_flag & P_THREAD)) {
 			mtx_enter(&pr->ps_mtx);
 			pr->ps_exitcnt--;
@@ -226,6 +233,8 @@ t_step(void)
 				wakeup(&pr->ps_threads);
 			mtx_leave(&pr->ps_mtx);
 		}
+		if (!exit2_uses_pr)
+			t_done = 1;
 		break;
 	case 1:
 		T->p_stat = SDEAD;
@@ -243,7 +252,8 @@ t_step(void)
 }
 
 /*
- * Does exit2() count a thread out of ps_exitcnt?  The spare thread is
+ * Does exit2() count a thread out of ps_exitcnt, and does it use the
+ * thread's process at all?  The spare thread is
  * thrP before init() sets it up as the parent's thread; it is taken
  * off deadproc again afterwards (exit2() put it there).
  */
@@ -254,7 +264,9 @@ probe(void)
 	thrP.p_flag = P_THREAD;
 	ps_thr[2] = &thrP;
 	probe_pr.ps_exitcnt = 3;
+	probing = 1;
 	exit2(&thrP);
+	probing = 0;
 	uncount_in_exit1 = probe_pr.ps_exitcnt == 3;
 	TAILQ_REMOVE(&deadproc, &thrP, p_runq);
 }
