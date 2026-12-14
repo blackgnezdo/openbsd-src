@@ -18,8 +18,7 @@
 #define	VM_MAXSLP	10
 #define	VM_USPACE	11
 #define	VM_MALLOC_CONF	12		/* config for userland malloc */
-#define	VM_FILEMAX	13		/* int: file page reclaim preference */
-#define	VM_MAXID	14		/* number of valid vm ids */
+#define	VM_MAXID	13		/* number of valid vm ids */
 
 #define	CTL_VM_NAMES { \
 	{ 0, 0 }, \
@@ -35,7 +34,6 @@
 	{ "maxslp", CTLTYPE_INT }, \
 	{ "uspace", CTLTYPE_INT }, \
 	{ "malloc_conf", CTLTYPE_STRING }, \
-	{ "filemax", CTLTYPE_INT }, \
 }
 
 /*
@@ -175,7 +173,6 @@ struct uvmexp {
 	int pdfilefreed;	/* [ao] clean file pages the daemon reclaimed */
 	int pdpolicyskips;	/* [ao] pages skipped by class minimums */
 	int pdrelaxed;		/* [ao] scan rounds that relaxed the minimums */
-	int filemaxpct;		/* [a] above this % file pages, spare anon */
 };
 
 struct _ps_strings {
