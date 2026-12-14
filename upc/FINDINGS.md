@@ -673,3 +673,43 @@ Reading:
   it changes nothing: 0.302, 12 s.
 - Hog only: file pages stay at 58 MB, below the 20% cap, so filemax
   never engages and the run matches GU-b (23 s against 21 s).
+
+## Swap-fill round 4: normalised by hog work (GENERIC.MP, no KASAN)
+
+memhog -H now counts every page it touches: each page written at mmap,
+and each page verified and rewritten in a pass. A separate thread prints
+"HOGPAGES <epoch> <count>" once a second, so the count keeps ticking
+while the hog is stuck in a fault. The swapfill suite captures these
+lines as logs/swapfill/hogpages4-*.txt, next to rss4-*.csv and
+vmlog4-*.csv. Stats: tests/swapfill/sf4stats.py → logs/swapfill/stats4.txt.
+The hog count is taken at the epoch the sampler stopped (swap 99% full).
+
+GU = ba78f7309e6 with vm.filemax=0; GS = stock. vmlog 1 sd0 sd1, hog
+1828 MB, 1G swap. All 4 runs PASS, and nothing was killed.
+
+The vm.filemax refusal check now ignores sysctl's exit status. On GU it
+reads 0, accepts 20, and for 101 prints "sysctl: vm.filemax: Invalid
+argument" with the value still 20. It is reset to 0 before the run.
+
+| run | hog pages to fill | swap bytes / hog page | Δpageins / hog page | Δpgswapout/Δpdfreed | Δ(pgswapout−pdfreed) / hog page | fill | hog pages/s |
+|---|---|---|---|---|---|---|---|
+| GU-b hog only | 705265 (2755 MB) | 1524 | 0.337 | 1.205 | 0.076 | 22 s | 32 K |
+| GS-b hog only | 681031 (2660 MB) | 1544 | 0.320 | 1.506 | 0.201 | 29 s | 23 K |
+| GU-c -z 48 | 648207 (2532 MB) | 1661 | 0.279 | 0.992 | −0.003 | 29 s | 22 K |
+| GS-c -z 48 | 662961 (2590 MB) | 1613 | 0.295 | 0.949 | −0.021 | 181 s | 3.7 K |
+
+Reading:
+- Per page of hog work, the two kernels are nearly the same. Swap fills
+  after about 650–700 K hog pages (2.5–2.75 GB touched) on both. Swap
+  written per hog page is about 1500–1650 bytes on both, and readback
+  per hog page is about 0.3 on both.
+- So GU's faster fill is the hog getting through its work faster, not
+  more swapping for the same work. With the writers, GS lets the hog
+  touch about 3.7 K pages a second against about 22 K on GU: GS starves
+  the hog while the writers run, and GU does not. Hog only, the rates
+  are closer (32 K against 23 K pages a second).
+- The earlier per-test-disk-byte ratios (rounds 2–3) partly reflect
+  this. On GS the writers get far more done before the hog reaches the
+  point where swap is full.
+- GS swaps out more than its pagedaemon frees when the hog runs alone
+  (1.506 against 1.205 on GU). With the writers both are close to 1.

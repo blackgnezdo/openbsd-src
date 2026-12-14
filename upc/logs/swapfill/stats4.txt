@@ -1,0 +1,16 @@
+GU-b: # swap 99% full at 1797218785 (+22 s); 23 rows (22 s); hog pages touched 705265 (2755 MB) to epoch 1797218785, 705265 at hog exit
+  swap wbytes 1025 MB, test wbytes 0 MB; swap bytes per hog page 1524.2400 (0.3721 per hog byte)
+  dpageins 237384 per hog page 0.3366; dpgswapout/dpdfreed 316382/262493 = 1.2053; d(pgswapout - pdfreed) 53889 per hog page 0.0764
+  peak filepages 58 MB; peak memhog rss 1726 MB; dpdpolicyskips 3377487, dpdrelaxed 2, dpdfilefreed 319
+GS-b: # swap 99% full at 1797219155 (+29 s); 24 rows (30 s); hog pages touched 681031 (2660 MB) to epoch 1797219155, 681031 at hog exit
+  swap wbytes 1003 MB, test wbytes 0 MB; swap bytes per hog page 1543.7608 (0.3769 per hog byte)
+  dpageins 217845 per hog page 0.3199; dpgswapout/dpdfreed 407090/270298 = 1.5061; d(pgswapout - pdfreed) 136792 per hog page 0.2009
+  peak bufpages 98 MB; peak memhog rss 1172 MB
+GU-c: # swap 99% full at 1797218834 (+29 s); 31 rows (31 s); hog pages touched 648207 (2532 MB) to epoch 1797218834, 3435520 at hog exit
+  swap wbytes 1027 MB, test wbytes 11971 MB; swap bytes per hog page 1661.3581 (0.4056 per hog byte)
+  dpageins 180579 per hog page 0.2786; dpgswapout/dpdfreed 268795/270940 = 0.9921; d(pgswapout - pdfreed) -2145 per hog page -0.0033
+  peak filepages 250 MB; peak memhog rss 1529 MB; dpdpolicyskips 802597, dpdrelaxed 3, dpdfilefreed 8801
+GS-c: # swap 99% full at 1797219356 (+181 s); 178 rows (182 s); hog pages touched 662961 (2590 MB) to epoch 1797219356, 776192 at hog exit
+  swap wbytes 1020 MB, test wbytes 49296 MB; swap bytes per hog page 1613.1096 (0.3938 per hog byte)
+  dpageins 195331 per hog page 0.2946; dpgswapout/dpdfreed 260352/274238 = 0.9494; d(pgswapout - pdfreed) -13886 per hog page -0.0209
+  peak bufpages 286 MB; peak memhog rss 1120 MB
