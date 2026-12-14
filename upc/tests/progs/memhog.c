@@ -9,7 +9,11 @@
  *     Every page carries (chunk, page, generation); each pass of the loop
  *     verifies the previous generation and rewrites the next one.  mmap
  *     failure -> free 10% and keep going.  Progress "MEMHOG <MB held>" every
- *     10 s.  -t 0 runs until killed.
+ *     10 s.  -t 0 runs until killed.  A cumulative count of pages touched
+ *     (each page written at mmap, and each page verified and rewritten per
+ *     pass) is printed as "HOGPAGES <epoch> <count>" once a second by a
+ *     separate thread, so it keeps ticking while the hog is stuck in a
+ *     fault, and once more at exit.
  * -W: J threads each rewrite DIR/mh.<j> (-z MB, default 256) in passes with
  *     generation-tagged 4KB blocks (sequential 64KB writes on odd passes,
  *     shuffled on even passes), then verify the whole file with pread; fsync
@@ -86,6 +90,28 @@ static size_t zmb = 256;
 /* ================= -H ================= */
 #define CHUNK (4UL << 20)
 
+/* written only by the hog loop; read by hogpages_thread (64-bit, aligned) */
+static volatile uint64_t hogpages;
+
+static void
+hogpages_print(void)
+{
+	printf("HOGPAGES %lld %llu\n", (long long)time(NULL),
+	    (unsigned long long)hogpages);
+	fflush(stdout);
+}
+
+static void *
+hogpages_thread(void *arg)
+{
+	(void)arg;
+	for (;;) {
+		hogpages_print();
+		sleep(1);
+	}
+	return NULL;
+}
+
 static int
 hog(size_t mb)
 {
@@ -96,10 +122,14 @@ hog(size_t mb)
 	double t0 = now(), end = secs ? t0 + secs : 0, lastp = t0;
 	int backoff = 0;
 
+	pthread_t ht;
+
 	if (c == NULL)
 		failf("H", "calloc");
 	printf("MEMHOG H target %zu MB\n", mb);
 	fflush(stdout);
+	if (pthread_create(&ht, NULL, hogpages_thread, NULL) != 0)
+		failf("H", "pthread_create");
 	for (;;) {
 		double t = now();
 		if (end && t >= end)
@@ -125,6 +155,7 @@ hog(size_t mb)
 			for (p = 0; p < pages; p++) {
 				uint64_t *w = (uint64_t *)(c[nc] + p * pagesz);
 				w[0] = nc; w[1] = p; w[2] = gen;
+				hogpages++;
 			}
 			nc++;
 			if (nc == target)
@@ -147,6 +178,7 @@ hog(size_t mb)
 						    (unsigned long long)w[1],
 						    (unsigned long long)w[2]);
 					w[2] = ng;
+					hogpages++;
 				}
 				if (now() - lastp >= 10) {
 					lastp = now();
@@ -168,6 +200,7 @@ hog(size_t mb)
 			fflush(stdout);
 		}
 	}
+	hogpages_print();
 	printf("OK memhog H held %zu MB gen %llu\n", nc * 4,
 	    (unsigned long long)gen);
 	fflush(stdout);

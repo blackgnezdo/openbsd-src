@@ -49,9 +49,12 @@ if [ "$SF_FMCHECK" = 1 ]; then
 	o=$($SYSCTL vm.filemax=20 2>&1); r=$?; v=$($SYSCTL -n vm.filemax 2>&1)
 	say "filemax check: set 20: rc=$r '$o', now '$v'"
 	[ $r = 0 ] && [ "$v" = 20 ] || fail "vm.filemax=20 not accepted"
+	# sysctl(8) exits 0 after a refused write: check the warning and the
+	# value, not the exit status
 	o=$($SYSCTL vm.filemax=101 2>&1); r=$?; v=$($SYSCTL -n vm.filemax 2>&1)
-	say "filemax check: set 101: rc=$r '$o', now '$v'"
-	[ $r != 0 ] && [ "$v" = 20 ] || fail "vm.filemax=101 not rejected"
+	say "filemax check: set 101: rc=$r (ignored) '$o', now '$v'"
+	echo "$o" | grep -q 'vm.filemax: Invalid argument' || fail "vm.filemax=101: no warning"
+	[ "$v" = 20 ] || fail "vm.filemax=101 changed the value to '$v'"
 	$SYSCTL vm.filemax=0 > /dev/null
 	say "filemax check: reset to $($SYSCTL -n vm.filemax)"
 fi
@@ -99,11 +102,12 @@ rp=$!
 if [ "$SF_W" = 1 ]; then run memhog-W memhog -W -t $PR_T -j $PR_J -z $PR_Z $M; fi
 wait $rp 2>/dev/null
 kill $hp $vp 2>/dev/null; wait $hp 2>/dev/null
-say "hog: $(tail -1 /tmp/hog.out)"
+say "hog: $(grep -v ^HOGPAGES /tmp/hog.out | tail -1)"
 say "$(grep '^#' /tmp/rss.csv)"
 dmesg | grep -iE "killed" | tail -5 | sed 's/^/  /'
 sed 's/^/VMLOG /' /tmp/vmlog.csv
 sed 's/^/RSS /' /tmp/rss.csv
+grep '^HOGPAGES ' /tmp/hog.out | sed 's/^/HOGP /'
 say "sysctl at end: $($SYSCTL $KN 2>&1 | tr '\n' ' ')"
 umnt
 finish
