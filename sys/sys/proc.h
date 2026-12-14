@@ -197,11 +197,7 @@ struct process {
 	struct	proc *ps_single;	/* [m] Thread for single-threading. */
 	struct	proc *ps_trapped;	/* [m] Thread trapped for ptrace. */
 	u_int	ps_suspendcnt;		/* [m] Number of threads to suspend. */
-	/*
-	 * ps_exitcnt counts the threads exit1() has taken off ps_threads:
-	 * another thread until exit2(), the main thread until process_zap().
-	 */
-	u_int	ps_exitcnt;		/* [m] Threads unlinked by exit1(). */
+	u_int	ps_exitcnt;		/* [m] Number of threads in exit1. */
 
 	int	ps_traceflag;		/* Kernel trace points. */
 	struct	vnode *ps_tracevp;	/* Trace to vnode. */
