@@ -17,3 +17,4 @@
 07:30:11 O3fix4-AO4-U3-silly-2: UPCRUN STATUS: PASS kern=AO4 suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-U3-silly-2.log  wq_samples=0 old3_max= new_max= maxswap=
 07:30:32 O3fix4-AO4-U3-silly-3: UPCRUN STATUS: PASS kern=AO4 suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-U3-silly-3.log  wq_samples=0 old3_max= new_max= maxswap=
 07:32:22 O3fix4-AO4-U45-nfsrw: UPCRUN STATUS: PASS kern=AO4 suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-U45-nfsrw.log  wq_samples=0 old3_max= new_max= maxswap=
+07:42:44 O3fix4-AO4-pressure-768M: UPCRUN STATUS: PASS kern=AO4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-pressure-768M.log OK memhog W 1042 UVM: pid 25214 (memhog)  wq_samples=118 old3_max=0 new_max=0 maxswap=
