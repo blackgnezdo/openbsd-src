@@ -8,3 +8,4 @@
 06:27:17 O3fix4-GU4-U45-nfsrw: UPCRUN STATUS: PASS kern=GU4 suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-U45-nfsrw.log  wq_samples=0 old3_max= new_max= maxswap=
 06:37:30 O3fix4-GU4-pressure-768M: UPCRUN STATUS: PASS kern=GU4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-pressure-768M.log OK memhog W 2241 UVM: pid 52433 (memhog)  wq_samples=119 old3_max=0 new_max=0 maxswap=
 06:47:43 O3fix4-GU4-pressure-2G: UPCRUN STATUS: PASS kern=GU4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-pressure-2G.log OK memhog W 1370 UVM: pid 81646 (memhog)  wq_samples=120 old3_max=0 new_max=0 maxswap=
+06:57:56 O3fix4-GU4-swap-768M: UPCRUN STATUS: PASS kern=GU4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-swap-768M.log OK memhog W 1922 hog: OK memhog H held 676 MB  wq_samples=119 old3_max=0 new_max=0 maxswap=703336K
