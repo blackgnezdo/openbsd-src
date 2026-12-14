@@ -33,7 +33,7 @@ buildprogs() {
 	mkdir -p $B
 	for c in $T/progs/*.c; do
 		n=$(basename $c .c)
-		cc -O2 -Wall -pthread -o $B/$n $c > /tmp/cc.$n 2>&1 || { fail "cc $n"; cat /tmp/cc.$n; }
+		cc -O2 -Wall -pthread -o $B/$n $c -lkvm > /tmp/cc.$n 2>&1 || { fail "cc $n"; cat /tmp/cc.$n; }
 	done
 }
 # run NAME cmd...: run with output to /tmp/NAME.out, report the verdict and

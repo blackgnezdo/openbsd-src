@@ -89,6 +89,7 @@ if [ -d {kern}/extra ]; then doas cp -R {kern}/extra /mnt/root/upc/extra; fi
 printf '%s' {shlex.quote(env)} | doas tee /mnt/root/upc/env >/dev/null
 echo 'sh /root/upc/{suite}.sh' | doas tee /mnt/etc/rc.firsttime >/dev/null
 doas grep -q '^ddb.console=1' /mnt/etc/sysctl.conf 2>/dev/null || echo ddb.console=1 | doas tee -a /mnt/etc/sysctl.conf >/dev/null
+doas grep -q '^kern.allowkmem=1' /mnt/etc/sysctl.conf 2>/dev/null || echo kern.allowkmem=1 | doas tee -a /mnt/etc/sysctl.conf >/dev/null
 """
 
 
@@ -97,10 +98,11 @@ HANG_CMDS = ["show panic", "ps", "show all locks", "show uvmexp", "show bcstats"
              "mach ddbcpu 3", "trace"]
 
 
-STALL_CMDS = ["ps", "show uvmexp", "trace", "mach ddbcpu 1", "trace",
+STALL_CMDS = ["ps", "ps /o", "show uvmexp", "trace", "mach ddbcpu 1", "trace",
               "mach ddbcpu 2", "trace", "mach ddbcpu 3", "trace",
               "mach ddbcpu 0"]
 HB_RE = re.compile(r"UPC \d\d:\d\d:\d\d (hb|ps) ")
+WANT_RE = re.compile(r"UPC \d\d:\d\d:\d\d WANTDDB ")
 
 
 def boot_hang(bdir, timeout, markers, cpus=1, stall=0, stall_max=3):
@@ -130,18 +132,26 @@ def boot_hang(bdir, timeout, markers, cpus=1, stall=0, stall_max=3):
             left = deadline - time.time()
             wait = min(left, stall) if (stall and seen_hb) else left
             i = child.expect([re.compile(markers), pexpect.TIMEOUT,
-                              pexpect.EOF, HB_RE],
+                              pexpect.EOF, HB_RE, WANT_RE],
                              searchwindowsize=4096, timeout=max(wait, 1))
             if i == 3:
                 text += [child.before, child.after]
                 seen_hb = True
                 continue
-            if (i == 1 and stall and seen_hb and time.time() < deadline
-                    and stalls < stall_max):
+            if i == 4 and not (stall and stalls < stall_max):
+                text += [child.before, child.after]
+                continue
+            if ((i == 1 and stall and seen_hb and time.time() < deadline
+                    and stalls < stall_max) or i == 4):
                 stalls += 1
                 text.append(child.before)
-                text.append("\n==== UPCRUN STALL %d: no hb/ps line in %ds, "
-                            "ddb then continue ====\n" % (stalls, stall))
+                if i == 4:
+                    text.append(child.after)
+                    drain(3)
+                why = ("guest asked (WANTDDB)" if i == 4 else
+                       "no hb/ps line in %ds" % stall)
+                text.append("\n==== UPCRUN STALL %d: %s, "
+                            "ddb then continue ====\n" % (stalls, why))
                 child.send("\r~~#")
                 drain(10)
                 for c in STALL_CMDS:

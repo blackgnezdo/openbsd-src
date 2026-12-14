@@ -1,0 +1,54 @@
+== phase pressure
+  UPC 21:20:26 BEGIN pressure t=60 j=4 z=192M swap=off
+  UPC 21:20:26 kernel OpenBSD 8.0-current (GU4) #0: Sun Dec 13 21:15:30 PST 2026 (GU4)
+  UPC 21:20:26 ncpu 4 physmem 2130706432
+  UPC 21:20:26 upc active 
+  UPC 21:20:28 swap off /dev/sd0b
+  UPC 21:20:28 hb  3  62   28M   1823M 70725   0   0   0   0   0 5233  10 3104 98272 9379  7  8 85
+  UPC 21:20:28 wmesg probe: 58 sleeping threads: bored=26 kqread=9 piperd=4 sigsusp=3 tmoslp=2 sbwait=2 nanoslp=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 21:20:28 RUN memhog-W: memhog -W -t 60 -j 4 -z 192 /mnt/t
+  UPC 21:20:28 ps  5287 25904 - memhog;43981 1068 kqread ntpd;64765 1216 sigsusp sh;12166 896 sigsusp sh;13455 1668 kqread syslogd;19773 132 nanoslp sleep;
+  UPC 21:20:28 ps wq old3=0 new=0 | | 
+  UPC 21:20:34 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 736 kqread syslogd;19773 72 nanoslp sleep;
+  UPC 21:20:34 ps wq old3=0 new=0 | | 
+  UPC 21:20:34 KILL UVM: pid 5287 (memhog), uid 0 killed: out of swap
+  UPC 21:20:39 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 736 kqread syslogd;19773 72 nanoslp sleep;
+  UPC 21:20:39 ps wq old3=0 new=0 | | 
+  UPC 21:20:44 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 736 kqread syslogd;19773 72 nanoslp sleep;
+  UPC 21:20:44 ps wq old3=0 new=0 | | 
+  UPC 21:20:49 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 816 kqread syslogd;19773 72 nanoslp sleep;
+  UPC 21:20:49 ps wq old3=0 new=0 | | 
+  UPC 21:20:54 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 816 kqread syslogd;19773 72 nanoslp sleep;
+  UPC 21:20:54 ps wq old3=0 new=0 | | 
+  UPC 21:20:58 hb  0  65  829M   1007M 21060 3931   0   7   0 27746 836 1054 5984 27134 32469  9 21 70
+  UPC 21:20:59 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 876 kqread syslogd;25831 132 nanoslp sleep;
+  UPC 21:20:59 ps wq old3=0 new=0 | | 
+  UPC 21:21:04 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 876 kqread syslogd;25831 132 nanoslp sleep;
+  UPC 21:21:04 ps wq old3=0 new=0 | | 
+  UPC 21:21:09 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 876 kqread syslogd;25831 132 nanoslp sleep;
+  UPC 21:21:09 ps wq old3=0 new=0 | | 
+  UPC 21:21:14 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 876 kqread syslogd;25831 132 nanoslp sleep;
+  UPC 21:21:14 ps wq old3=0 new=0 | | 
+  UPC 21:21:19 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 876 kqread syslogd;25831 132 nanoslp sleep;
+  UPC 21:21:19 ps wq old3=0 new=0 | | 
+  UPC 21:21:24 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 876 kqread syslogd;25831 132 nanoslp sleep;
+  UPC 21:21:24 ps wq old3=0 new=0 | | 
+  UPC 21:21:28 hb  1  65  829M   1007M 11624 2117   0   4   0 14940 454 572 5846 21292 32750  9 22 69
+  UPC 21:21:29 ps 76644 1184 nanoslp memhog;43981 56 kqread ntpd;64765 396 sigsusp sh;12166 312 sigsusp sh;13455 876 kqread syslogd;61635 132 nanoslp sleep;
+  UPC 21:21:29 ps wq old3=0 new=0 | | 
+  UPC 21:21:31 PASS memhog-W
+  UPC 21:21:31 hog: HOGPAGES 1797225630 262744
+  UPC 21:21:31 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=GU4 suite=pressure fsck=clean log=../logs/O3fix4-smoke.log
