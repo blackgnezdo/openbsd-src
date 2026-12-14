@@ -17,15 +17,14 @@
  * holds any of the threads of class PSC_SPCDEAD whose p_cpu is CPU 0,
  * in insertion order, or none; the others are in any class on CPU 1
  * or off CPU (deadproc may hold threads already, the reaper is not
- * among the modelled threads).  exit2() takes the dead thread's
- * process's ps_mtx and deadproc_mutex (models of mtx_enter/mtx_leave
- * check owner and recursion) and calls wakeup(&deadproc), and for a
- * thread that is not the main thread, when it was the last one,
- * wakeup(&pr->ps_threads).  wakeup is a model here (replace file): it
- * asserts that the channel is one of those and that no modelled thread
- * sleeps on it (the modelled sleepers are on ps_chan[]; the reaper on
- * &deadproc and the main thread in "thrdeath" on &pr->ps_threads,
- * kern_exit.c:179, are not modelled threads) and wakes nobody.  The
+ * among the modelled threads).  exit2() takes deadproc_mutex (models
+ * of mtx_enter/mtx_leave check owner and recursion) and calls
+ * wakeup(&deadproc).  wakeup is a model here (replace file): it
+ * asserts that the channel is &deadproc or a process's ps_threads
+ * (exit2() woke the latter while 86dee9de7 was in, since reverted)
+ * and that no modelled thread sleeps on it (the modelled sleepers are
+ * on ps_chan[]; the reaper on &deadproc is not a modelled thread) and
+ * wakes nobody.  The
  * real wakeup_n() four times in a row is too large for the solver;
  * sched/wakeup_n checks it.
  *
