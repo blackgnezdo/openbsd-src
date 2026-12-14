@@ -1,0 +1,26 @@
+== phase nfsrw
+  UPC 21:26:03 BEGIN nfsrw
+  UPC 21:26:03 kernel OpenBSD 8.0-current (GU4) #0: Sun Dec 13 21:15:30 PST 2026 (GU4)
+  UPC 21:26:03 ncpu 4 physmem 2130706432
+  UPC 21:26:03 upc active 
+  UPC 21:26:06 MODE 1
+  UPC 21:26:06 mode 1: nfsrw ok
+  UPC 21:26:33 mode 1: warmread rw -j 1: ok 
+  UPC 21:26:38 mode 1: warmread rw -j 8: ok 
+  UPC 21:26:38 MODE 0
+  UPC 21:26:38 mode 0: nfsrw ok
+  UPC 21:27:08 mode 0: warmread rw -j 1: ok 
+  UPC 21:27:13 mode 0: warmread rw -j 8: ok 
+  UPC 21:27:13 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+9 files, 415 used, 1012304 free (32 frags, 126534 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=GU4 suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-U45-nfsrw.log

@@ -115,3 +115,39 @@ UPC 21:26:06 mode 1: nfsrw ok
   size  262144 no-fsync n=50 ok=50
   size  262144 fsync    n=50 ok=50
   size 1048576 no-fsync n=50 ok=50
+  size 1048576 fsync    n=50 ok=50
+  plain                  n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-1st        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  same slot, one fd      reads=1957229 writes=1659820
+  other slot, one fd     reads=2005165 writes=1785624
+  same slot, two fds     reads=2017979 writes=1676851
+  open+fstat vs write    opens=14778 writes=60561
+UPC 21:26:33 mode 1: warmread rw -j 1: ok 
+UPC 21:26:38 mode 1: warmread rw -j 8: ok 
+vfs.nfs.upcenable: 1 -> 0
+UPC 21:26:38 MODE 0
+UPC 21:26:38 mode 0: nfsrw ok
+  size     512 no-fsync n=50 ok=50
+  size     512 fsync    n=50 ok=50
+  size    4096 no-fsync n=50 ok=50
+  size    4096 fsync    n=50 ok=50
+  size   65536 no-fsync n=50 ok=50
+  size   65536 fsync    n=50 ok=50
+  size  262144 no-fsync n=50 ok=50
+  size  262144 fsync    n=50 ok=50
+  size 1048576 no-fsync n=50 ok=50
+  size 1048576 fsync    n=50 ok=50
+  plain                  n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-1st        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  same slot, one fd      reads=177325 writes=278
+  other slot, one fd     reads=176445 writes=242
+  same slot, two fds     reads=176989 writes=255
+  open+fstat vs write    opens=12807 writes=623626
+UPC 21:27:08 mode 0: warmread rw -j 1: ok 
+UPC 21:27:13 mode 0: warmread rw -j 8: ok 
+  dmesg:     greg@rizzy.nest.cx:/home/greg/upck/build/GU4
+UPC 21:27:13 END rc=0
+starting local daemons: cron.
+Sun Dec 13 21:27:13 PST 2026
