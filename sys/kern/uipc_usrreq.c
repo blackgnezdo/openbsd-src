@@ -1,4 +1,4 @@
-/*	$OpenBSD: uipc_usrreq.c,v 1.224 2026/09/19 17:21:52 dv Exp $	*/
+/*	$OpenBSD: uipc_usrreq.c,v 1.225 2026/12/13 07:06:53 gnezdo Exp $	*/
 /*	$NetBSD: uipc_usrreq.c,v 1.18 1996/02/09 19:00:50 christos Exp $	*/
 
 /*

@@ -1,4 +1,4 @@
-/* $OpenBSD: sshconnect2.c,v 1.395 2026/10/11 20:41:20 dtucker Exp $ */
+/* $OpenBSD: sshconnect2.c,v 1.397 2026/12/14 02:24:12 djm Exp $ */
 /*
  * Copyright (c) 2000 Markus Friedl.  All rights reserved.
  * Copyright (c) 2008 Damien Miller.  All rights reserved.
@@ -1093,7 +1093,7 @@ input_userauth_passwd_changereq(int type, uint32_t seqnr, struct ssh *ssh)
 	    (r = sshpkt_get_cstring(ssh, &lang, NULL)) != 0)
 		goto out;
 	if ((len = strlen(info)) > 0) {
-		addnl = info[len] != '\n';
+		addnl = info[len - 1] != '\n';
 		fmprintf(stderr, "%s%s", info, addnl ? "\n" : "");
 	}
 	if ((r = sshpkt_start(ssh, SSH2_MSG_USERAUTH_REQUEST)) != 0 ||
@@ -1841,6 +1841,16 @@ pubkey_prepare(struct ssh *ssh, Authctxt *authctxt)
 			found = 0;
 			TAILQ_FOREACH(id, &files, next) {
 				/*
+				 * PKCS#11 keys are on this list too, but
+				 * only keys from the config file may
+				 * admit an agent key if IdentitiesOnly is
+				 * set; unlisted ones are removed below.
+				 */
+				if (options.identities_only &&
+				    id->key != NULL &&
+				    (id->key->flags & SSHKEY_FLAG_EXT) != 0)
+					continue;
+				/*
 				 * agent keys from the config file are
 				 * preferred
 				 */
@@ -2087,11 +2097,11 @@ input_userauth_info_req(int type, uint32_t seq, struct ssh *ssh)
 	    (r = sshpkt_get_cstring(ssh, &lang, NULL)) != 0)
 		goto out;
 	if ((len = strlen(name)) > 0) {
-		addnl = name[len] != '\n';
+		addnl = name[len - 1] != '\n';
 		fmprintf(stderr, "%s%s", name, addnl ? "\n" : "");
 	}
 	if ((len = strlen(inst)) > 0) {
-		addnl = inst[len] != '\n';
+		addnl = inst[len - 1] != '\n';
 		fmprintf(stderr, "%s%s", inst, addnl ? "\n" : "");
 	}
 

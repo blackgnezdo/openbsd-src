@@ -1,4 +1,4 @@
-/* $OpenBSD: ssh_api.c,v 1.35 2026/07/27 12:28:52 markus Exp $ */
+/* $OpenBSD: ssh_api.c,v 1.37 2026/12/13 04:03:15 djm Exp $ */
 /*
  * Copyright (c) 2012 Markus Friedl.  All rights reserved.
  *
@@ -273,8 +273,7 @@ ssh_packet_next(struct ssh *ssh, u_char *typep)
 	for (;;) {
 		if ((r = ssh_packet_read_poll2(ssh, &type, &seqnr)) != 0)
 			return r;
-		if (type > 0 && type < DISPATCH_MAX &&
-		    type >= SSH2_MSG_KEXINIT && type <= SSH2_MSG_TRANSPORT_MAX &&
+		if (type >= SSH2_MSG_KEXINIT && type <= SSH2_MSG_TRANSPORT_MAX &&
 		    ssh->dispatch[type] != NULL) {
 			if ((r = (*ssh->dispatch[type])(type, seqnr, ssh)) != 0)
 				return r;
@@ -340,27 +339,28 @@ _ssh_read_banner(struct ssh *ssh, struct sshbuf *banner)
 	u_char c;
 	char *cp = NULL, *remote_version = NULL;
 	int r = 0, remote_major, remote_minor, expect_nl;
-	size_t n, j;
+	size_t n, j, linelen;
 
 	for (j = n = 0;;) {
 		sshbuf_reset(banner);
 		expect_nl = 0;
-		for (;;) {
+		for (linelen = 0;;) {
 			if (j >= sshbuf_len(input))
 				return 0; /* insufficient data in input buf */
 			c = s[j++];
+			if (c == '\n')
+				break;
+			/* Limit applies to all characters, inc. discarded CR */
+			if (++linelen > SSH_MAX_BANNER_LEN)
+				goto bad;
 			if (c == '\r') {
 				expect_nl = 1;
 				continue;
 			}
-			if (c == '\n')
-				break;
 			if (expect_nl)
 				goto bad;
 			if ((r = sshbuf_put_u8(banner, c)) != 0)
 				return r;
-			if (sshbuf_len(banner) > SSH_MAX_BANNER_LEN)
-				goto bad;
 		}
 		if (sshbuf_len(banner) >= 4 &&
 		    memcmp(sshbuf_ptr(banner), "SSH-", 4) == 0)

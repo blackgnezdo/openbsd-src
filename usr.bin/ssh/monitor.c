@@ -1,4 +1,4 @@
-/* $OpenBSD: monitor.c,v 1.271 2026/12/01 10:28:04 djm Exp $ */
+/* $OpenBSD: monitor.c,v 1.276 2026/12/12 12:13:17 djm Exp $ */
 /*
  * Copyright 2002 Niels Provos <provos@citi.umich.edu>
  * Copyright 2002 Markus Friedl <markus@openbsd.org>
@@ -659,13 +659,12 @@ mm_answer_setcompat(struct ssh *ssh, int sock, struct sshbuf *m)
 int
 mm_answer_sign(struct ssh *ssh, int sock, struct sshbuf *m)
 {
-	extern int auth_sock;			/* XXX move to state struct? */
 	struct sshkey *pubkey, *key;
 	struct sshbuf *sigbuf = NULL;
 	u_char *p = NULL, *signature = NULL;
 	char *alg = NULL;
 	size_t datlen, siglen;
-	int r, is_proof = 0, keyid;
+	int r, is_proof = 0, keyid, agent_sock = -1;
 	u_int compat;
 	const char proof_req[] = "hostkeys-prove-00@openssh.com";
 	static int nhostkey_proofs_done, *hostkey_proofs_done;
@@ -745,10 +744,13 @@ mm_answer_sign(struct ssh *ssh, int sock, struct sshbuf *m)
 		    options.sk_provider, NULL, compat)) != 0)
 			fatal_fr(r, "sign");
 	} else if ((key = get_hostkey_public_by_index(keyid, ssh)) != NULL &&
-	    auth_sock > 0) {
-		if ((r = ssh_agent_sign(auth_sock, key, &signature, &siglen,
+	    options.host_key_agent != NULL) {
+		if ((r = ssh_get_authentication_socket(&agent_sock)) != 0)
+			fatal_fr(r, "could not get agent socket");
+		if ((r = ssh_agent_sign(agent_sock, key, &signature, &siglen,
 		    p, datlen, alg, compat)) != 0)
 			fatal_fr(r, "agent sign");
+		ssh_close_authentication_socket(agent_sock);
 	} else
 		fatal_f("no hostkey from index %d", keyid);
 
@@ -967,6 +969,10 @@ mm_answer_authpassword(struct ssh *ssh, int sock, struct sshbuf *m)
 		fatal_f("password authentication not enabled");
 	if ((r = sshbuf_get_cstring(m, &passwd, &plen)) != 0)
 		fatal_fr(r, "parse");
+	if (!auth2_method_allowed(authctxt, "password", NULL) &&
+	    !(plen == 0 && call_count == 0 &&
+	    auth2_method_allowed(authctxt, "none", NULL)))
+		fatal_f("password authentication not allowed");
 	/* Only authenticate if the context is valid */
 	authenticated = options.password_authentication &&
 	    auth_password(ssh, passwd);
@@ -999,6 +1005,8 @@ mm_answer_bsdauthquery(struct ssh *ssh, int sock, struct sshbuf *m)
 
 	if (!options.kbd_interactive_authentication)
 		fatal_f("kbd-int authentication not enabled");
+	if (!auth2_method_allowed(authctxt, "keyboard-interactive", "bsdauth"))
+		fatal_f("kbd-int authentication not allowed");
 	success = bsdauth_query(authctxt, &name, &infotxt, &numprompts,
 	    &prompts, &echo_on) < 0 ? 0 : 1;
 
@@ -1097,6 +1105,8 @@ mm_answer_keyallowed(struct ssh *ssh, int sock, struct sshbuf *m)
 			auth_method = "publickey";
 			if (!options.pubkey_authentication)
 				break;
+			if (!auth2_method_allowed(authctxt, auth_method, NULL))
+				break;
 			if (auth2_key_already_used(authctxt, key))
 				break;
 			if (!key_base_type_match(auth_method, key,
@@ -1110,6 +1120,8 @@ mm_answer_keyallowed(struct ssh *ssh, int sock, struct sshbuf *m)
 		case MM_HOSTKEY:
 			auth_method = "hostbased";
 			if (!options.hostbased_authentication)
+				break;
+			if (!auth2_method_allowed(authctxt, auth_method, NULL))
 				break;
 			if (auth2_key_already_used(authctxt, key))
 				break;
@@ -1407,6 +1419,9 @@ mm_answer_keyverify(struct ssh *ssh, int sock, struct sshbuf *m)
 		debug_f("key options inconsistent with existing");
 		ret = SSH_ERR_INVALID_ARGUMENT;
 	}
+	/* The key is proven now; ok to report its options remotely */
+	if (ret == 0 && key_blobtype == MM_USERKEY)
+		auth_log_authopts(fp, key_opts, 1);
 	auth2_record_key(authctxt, ret == 0, key);
 
 	monitor_reset_key_state();
@@ -1715,13 +1730,15 @@ int
 mm_answer_gss_setup_ctx(struct ssh *ssh, int sock, struct sshbuf *m)
 {
 	gss_OID_desc goid;
-	OM_uint32 major;
+	OM_uint32 major, minor;
 	size_t len;
 	u_char *p;
-	int r;
+	int r, present = 0;
 
 	if (!options.gss_authentication)
 		fatal_f("GSSAPI authentication not enabled");
+	if (!auth2_method_allowed(authctxt, "gssapi-with-mic", NULL))
+		fatal_f("GSSAPI authentication not allowed");
 
 	ssh_gssapi_cleanup_global_client();
 
@@ -1729,6 +1746,14 @@ mm_answer_gss_setup_ctx(struct ssh *ssh, int sock, struct sshbuf *m)
 		fatal_fr(r, "parse");
 	goid.elements = p;
 	goid.length = len;
+
+	/*
+	 * The unprivileged child checks the mechanism the client requested
+	 * against the supported set, but we can't rely on it having done so.
+	 */
+	if (GSS_ERROR(ssh_gssapi_test_oid_supported(&minor, &goid,
+	    &present)) || !present)
+		fatal_f("unsupported GSSAPI mechanism requested");
 
 	major = ssh_gssapi_server_ctx(&gsscontext, &goid);
 
@@ -1739,9 +1764,8 @@ mm_answer_gss_setup_ctx(struct ssh *ssh, int sock, struct sshbuf *m)
 		fatal_fr(r, "assemble");
 
 	mm_request_send(sock, MONITOR_ANS_GSSSETUP, m);
-
-	/* Now we have a context, enable the step */
-	monitor_permit(mon_dispatch, MONITOR_REQ_GSSSTEP, 1);
+	/* Enable the step if the request was successful */
+	monitor_permit(mon_dispatch, MONITOR_REQ_GSSSTEP, !GSS_ERROR(major));
 
 	return (0);
 }
