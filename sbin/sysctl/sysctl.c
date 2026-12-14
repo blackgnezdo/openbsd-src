@@ -640,6 +640,7 @@ parse(char *string, int flags)
 		    mib[1] == VM_ANONMIN ||
 		    mib[1] == VM_VTEXTMIN ||
 		    mib[1] == VM_VNODEMIN ||
+		    mib[1] == VM_FILEMAX ||
 		    mib[1] == VM_MALLOC_CONF) {
 			break;
 		}

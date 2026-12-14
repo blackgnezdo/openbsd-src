@@ -109,6 +109,18 @@ uvm_reclaim_allow(struct vm_page *pg, unsigned int reserved)
 	if (uvm_reclaim_pages[type] <= uvm_reclaim_min(pct) +
 	    reserved + uvm_reclaim_pending)
 		return 0;
+	/*
+	 * vm.filemax: while file pages exceed this share of memory, reclaim
+	 * them before anonymous pages, as the buffer cache's bufcachepercent
+	 * and bufbackoff() do on kernels without UPC. A relaxed scan round
+	 * still takes anonymous pages when file pages cannot be freed.
+	 */
+	pct = atomic_load_sint(&uvmexp.filemaxpct);
+	if (type == UVM_PAGE_ANON && pct != 0 &&
+	    uvm_reclaim_pages[UVM_PAGE_VNODE] +
+	    uvm_reclaim_pages[UVM_PAGE_VTEXT] >
+	    uvm_reclaim_min(pct) + uvm_reclaim_pending)
+		return 0;
 	if (type != UVM_PAGE_ANON &&
 	    atomic_load_sint(&uvmexp.refaultbias) &&
 	    uvm_reclaim_pages[UVM_PAGE_ANON] > uvm_reclaim_pending +

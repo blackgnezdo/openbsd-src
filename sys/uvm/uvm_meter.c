@@ -169,6 +169,18 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		uvmexp.vnodemin = t * 256 / 100;
 		return rv;
 
+#ifdef UPC
+	case VM_FILEMAX:
+		t = atomic_load_sint(&uvmexp.filemaxpct);
+		rv = sysctl_int(oldp, oldlenp, newp, newlen, &t);
+		if (rv)
+			return rv;
+		if (t < 0 || t > 100)
+			return EINVAL;
+		atomic_store_int(&uvmexp.filemaxpct, t);
+		return 0;
+#endif
+
 	case VM_MAXSLP:
 		return (sysctl_rdint(oldp, oldlenp, newp, maxslp));
 
