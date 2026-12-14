@@ -1,3 +1,6 @@
+(Superseded by README-fix4.txt; race.c, the mutants and copies_*.c now
+target fix4.diff.  The results below are for commit b0be11c62.)
+
 O3 fault-wait fix (fix3.diff = upc-fault-wait.diff, fix2 + fix3) under CBMC 6.8.0
 
 Files

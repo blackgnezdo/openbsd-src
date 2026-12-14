@@ -1,6 +1,6 @@
---- a/sys/uvm/uvm_fault.c	2026-12-14 04:08:50.000049479 +0000
-+++ b/sys/uvm/uvm_fault.c	2026-12-14 04:08:50.019127816 +0000
-@@ -748,11 +748,6 @@
+--- a/sys/uvm/uvm_fault.c
++++ b/sys/uvm/uvm_fault.c
+@@ -755,11 +755,6 @@
  		amap_drop(amap);
  		return uvm_reclaim_wait(&flt->reclaim, "flt_noamap");
  	}

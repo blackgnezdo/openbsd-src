@@ -1,6 +1,6 @@
---- a/sys/uvm/uvm_pdaemon.c	2026-12-14 04:08:50.051498822 +0000
-+++ b/sys/uvm/uvm_pdaemon.c	2026-12-14 04:08:50.064041433 +0000
-@@ -381,7 +381,7 @@
+--- a/sys/uvm/uvm_pdaemon.c
++++ b/sys/uvm/uvm_pdaemon.c
+@@ -392,7 +392,7 @@
  				state->rounds = 0;
  				state->active = active;
  				state->inactive = inactive;

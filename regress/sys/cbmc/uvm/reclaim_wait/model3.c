@@ -1,6 +1,7 @@
 /*
- * O3 fault-wait fix (fix2 + fix3, upc-fault-wait.diff): bounded liveness,
- * victim choice and swap safety over every memory retry path of a fault.
+ * O3 fault-wait fix (fix4.diff = upc-fault-wait.diff; fix3.diff with
+ * FIX=fix3.diff sh mk-copies.sh): bounded liveness, victim choice and
+ * swap safety over every memory retry path of a fault.
  *
  * The policy functions are copied verbatim by extract.sh into
  * copies_fix.c (patched tree) or copies_tree.c (UPC without the diff,
@@ -116,6 +117,10 @@ static int uvmpd_reclaim_wait(struct uvm_reclaim_state *, const char *,
 static int nowake;
 static unsigned int uvm_wait_counter, uvmpd_reclaim_waiters;
 static unsigned int uvmpd_fault_waiters, uvmpd_wait_generation;
+static unsigned int uvmpd_fault_woken;
+static int uvmpd_fault_woke, ticks, hz = 100;
+#define UVMPD_FAULT_GRACE	MAX(2, hz / 50)	/* race.c checks its use */
+#define MUTEX_ASSERT_LOCKED(m)	do { } while (0)
 
 /* environment */
 static int env_exhaust;
@@ -180,6 +185,7 @@ vm_resident_count(struct vmspace *vm)
 	return r;
 }
 static void uvm_lock_fpageq(void) { }
+static void uvm_unlock_fpageq(void) { }
 static void wakeup(void *p) { }
 static int
 msleep_nsec(void *ident, void *mtx, int prio, const char *wmsg,

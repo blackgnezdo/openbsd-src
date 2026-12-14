@@ -1,11 +1,10 @@
---- a/sys/uvm/uvm_pdaemon.c	2026-12-14 04:08:50.044766233 +0000
-+++ b/sys/uvm/uvm_pdaemon.c	2026-12-14 04:08:50.063886313 +0000
-@@ -401,8 +401,6 @@
- 	/* A short sleep lets other threads and nested I/O run. */
- 	error = msleep_nsec(&uvmexp.free, &uvm.fpageqlock,
+--- a/sys/uvm/uvm_pdaemon.c
++++ b/sys/uvm/uvm_pdaemon.c
+@@ -414,7 +414,6 @@
  	    PVM | PNORELOCK | sleepflags, wmsg, MSEC_TO_NSEC(125));
--	if (fault)
--		atomic_dec_int(&uvmpd_fault_waiters);
- 	atomic_dec_int(&uvmpd_reclaim_waiters);
- 	atomic_dec_int(&uvm_wait_counter);
- 	return error == EWOULDBLOCK ? 0 : error;
+ 	if (fault) {
+ 		uvm_lock_fpageq();
+-		uvmpd_fault_waiters--;
+ 		uvmpd_fault_woken = ticks;
+ 		uvmpd_fault_woke = 1;
+ 		uvm_unlock_fpageq();

@@ -1,0 +1,12 @@
+--- a/sys/uvm/uvm_pdaemon.c
++++ b/sys/uvm/uvm_pdaemon.c
+@@ -436,8 +436,7 @@
+ uvmpd_fault_yield(void)
+ {
+ 	MUTEX_ASSERT_LOCKED(&uvm.fpageqlock);
+-	return uvmpd_fault_waiters != 0 || (uvmpd_fault_woke &&
+-	    (u_int)ticks - uvmpd_fault_woken <= (u_int)UVMPD_FAULT_GRACE);
++	return uvmpd_fault_waiters != 0;
+ }
+ 
+ static int

@@ -1,6 +1,6 @@
---- a/sys/uvm/uvm_fault.c	2026-12-14 04:08:50.037806332 +0000
-+++ b/sys/uvm/uvm_fault.c	2026-12-14 04:08:50.063740627 +0000
-@@ -676,10 +676,6 @@
+--- a/sys/uvm/uvm_fault.c
++++ b/sys/uvm/uvm_fault.c
+@@ -683,10 +683,6 @@
  		return ENOMEM;
  #endif
  

@@ -1,0 +1,275 @@
+--- a/sys/uvm/uvm_extern.h
++++ b/sys/uvm/uvm_extern.h
+@@ -133,6 +133,7 @@
+  */
+ #define UVM_PGA_USERESERVE	0x0001	/* ok to use reserve pages */
+ #define	UVM_PGA_ZERO		0x0002	/* returned page must be zeroed */
++#define UVM_PGA_PCRESERVE	0x0004	/* reserve unless a fault needs it */
+ 
+ /*
+  * flags for uvm_pglistalloc() also used by uvm_pmr_getpages()
+@@ -143,6 +144,7 @@
+ #define UVM_PLA_TRYCONTIG	0x0008	/* try to allocate contig physmem */
+ #define UVM_PLA_NOWAKE		0x0020	/* don't wake page daemon on failure */
+ #define UVM_PLA_USERESERVE	0x0040	/* can allocate from kernel reserve */
++#define UVM_PLA_PCRESERVE	0x0080	/* ... unless a fault needs it */
+ 
+ /*
+  * lockflags that control the locking behavior of various functions.
+@@ -429,6 +431,7 @@
+ };
+ int			uvm_reclaim_wait(struct uvm_reclaim_state *, const char *);
+ int			uvm_reclaim_fault_expired(struct uvm_reclaim_state *);
++int			uvmpd_fault_yield(void);
+ #endif
+ int			uvm_pglistalloc(psize_t, paddr_t, paddr_t,
+ 			    paddr_t, paddr_t, struct pglist *, int, int);
+--- a/sys/uvm/uvm_fault.c
++++ b/sys/uvm/uvm_fault.c
+@@ -234,6 +234,8 @@
+  * => We do not move the page on the queues [gets moved later].  If we
+  *    allocate a new page [we_own], it gets put on the queues.  Either way,
+  *    the result is that the page is on the queues at return time
++ * => With UPC, a fault (ufi != NULL) that finds no free page gets
++ *    UVM_PC_RETRYMEM, unlocked, and waits in uvm_fault_anon_retry().
+  */
+ int
+ uvmfault_anonget(struct uvm_faultinfo *ufi, struct vm_amap *amap,
+@@ -303,6 +305,11 @@
+ 				/* Out of memory.  Wait a little. */
+ 				uvmfault_unlockall(ufi, amap, NULL);
+ 				counters_inc(uvmexp_counters, flt_noram);
++#ifdef UPC
++				/* A fault waits where its waits are counted. */
++				if (ufi != NULL)
++					return UVM_PC_RETRYMEM;
++#endif
+ 				uvm_wait("flt_noram1");
+ 			} else {
+ 				/* PG_BUSY bit is set. */
+@@ -977,8 +984,12 @@
+ 			/* didn't work?  must be out of RAM. */
+ 			if (UVM_ET_ISNEEDSCOPY(ufi->entry)) {
+ 				uvmfault_unlockmaps(ufi, write_locked);
++#ifdef UPC
++				return uvm_fault_anon_retry(flt, 1);
++#else
+ 				uvm_wait("fltamapcopy");
+ 				return ERESTART;
++#endif
+ 			}
+ 
+ 			counters_inc(uvmexp_counters, flt_amcopy);
+@@ -1284,6 +1295,11 @@
+ 	case ERESTART:
+ 		return ERESTART;
+ 
++#ifdef UPC
++	case UVM_PC_RETRYMEM:
++		return uvm_fault_anon_retry(flt, 0);
++#endif
++
+ 	case ENOLCK:
+ 		/* it needs a write lock: retry */
+ 		error = uvm_fault_upper_upgrade(flt, amap);
+@@ -2248,6 +2264,8 @@
+ 		 * concurrent last detach.
+ 		 */
+ 		uobj->pgops->pgo_detach(uobj);
++		if (error == UVM_PC_RETRYMEM)
++			return uvm_fault_anon_retry(flt, 0);
+ 		return error;
+ 	}
+ #endif
+--- a/sys/uvm/uvm_page.c
++++ b/sys/uvm/uvm_page.c
+@@ -1553,6 +1553,10 @@
+ 	if ((flags & UVM_PGA_USERESERVE) ||
+ 	    (obj != NULL && UVM_OBJ_IS_KERN_OBJECT(obj)))
+ 	    	pmr_flags |= UVM_PLA_USERESERVE;
++#ifdef UPC
++	if (flags & UVM_PGA_PCRESERVE)
++		pmr_flags |= UVM_PLA_PCRESERVE;
++#endif
+ 
+ 	if (flags & UVM_PGA_ZERO)
+ 		pmr_flags |= UVM_PLA_ZERO;
+--- a/sys/uvm/uvm_pc.c
++++ b/sys/uvm/uvm_pc.c
+@@ -2626,7 +2626,7 @@
+ 			}
+ 			if ((flags & UVM_PC_READONLY) && w->uw_npages > 1) {
+ 				pg = uvm_pagealloc(NULL, 0, NULL,
+-				    uvm_pc_alloc_reserve_flag());
++				    UVM_PGA_USERESERVE | UVM_PGA_PCRESERVE);
+ 				read_alloc = 1;
+ 			} else if (pg == NULL) {
+ 				/*
+@@ -2641,10 +2641,10 @@
+ 					    (PG_TABLED | PG_BUSY));
+ 					pg = uvm_pagealloc_after(uobj,
+ 					    key.offset, tail,
+-					    uvm_pc_alloc_reserve_flag());
++					    UVM_PGA_USERESERVE | UVM_PGA_PCRESERVE);
+ 				} else
+ 					pg = uvm_pagealloc(uobj, key.offset,
+-					    NULL, uvm_pc_alloc_reserve_flag());
++					    NULL, UVM_PGA_USERESERVE | UVM_PGA_PCRESERVE);
+ 			}
+ 			if (pg == NULL)
+ 				break;
+@@ -2694,6 +2694,12 @@
+ 		else {
+ 			rw_exit(uobj->vmobjlock);
+ 			uvm_pc_cleaner_request();
++			if (flags & UVM_PC_FAULTMEM) {
++				/* The fault's own counted wait follows. */
++				error = UVM_PC_RETRYMEM;
++				*resource_shortage = UPC_RESOURCE_VM;
++				goto failva;
++			}
+ 			uvm_wait("upc_page");
+ 		}
+ 		goto retry;
+@@ -3235,7 +3241,8 @@
+ 	}
+ 
+ 	error = uvm_pc_getrange_cred(vp, off, PAGE_SIZE, UVM_PC_DIRECT |
+-	    (write ? 0 : UVM_PC_READONLY), cred, &w);
++	    (write ? 0 : UVM_PC_READONLY) |
++	    ((flags & UVM_PC_FAULT_WIRE) ? 0 : UVM_PC_FAULTMEM), cred, &w);
+ 	if (error != 0)
+ 		goto unlock;
+ 	KASSERT(w.uw_uobj == uobj);
+--- a/sys/uvm/uvm_pc.h
++++ b/sys/uvm/uvm_pc.h
+@@ -95,6 +95,8 @@
+ #define UVM_PC_ALLOCPAGES	0x800
+ /* Raw append pages keep existing maps while an older image is written. */
+ #define UVM_PC_APPEND		0x1000
++/* A page fault: return UVM_PC_RETRYMEM instead of waiting for free pages. */
++#define UVM_PC_FAULTMEM		0x2000
+ 
+ /* Results used only by the user write retry path. */
+ #define UVM_PC_RETRYMAP		(-3)
+@@ -106,6 +108,8 @@
+ #define UVM_PC_RETRYCOPY	(-6)
+ /* A discarded new page needs a complete source image before retry. */
+ #define UVM_PC_RETRYFULL	(-7)
++/* No free page for a fault; it waits in uvm_reclaim_wait() and retries. */
++#define UVM_PC_RETRYMEM		(-8)
+ /* Fixed lane credits also bound one cleaner object's burst. */
+ #define UVM_PC_WRITEBACK_JOBS	2
+ 
+@@ -455,7 +459,6 @@
+ /* Try reserving recovery storage while retaining the I/O lock. */
+ int uvm_pc_write_tryenter(size_t);
+ void uvm_pc_write_leave(size_t);
+-int uvm_pc_alloc_reserve_flag(void);
+ int uvm_reclaim_wait_alloc(struct uvm_reclaim_state *, const char *,
+     int, int);
+ /* No vnode/object lock or local BUSY pages. Caller selects PCATCH or zero. */
+--- a/sys/uvm/uvm_pdaemon.c
++++ b/sys/uvm/uvm_pdaemon.c
+@@ -164,8 +164,14 @@
+ static uint64_t uvmpd_reclaim_inactive_nodes;
+ /* Atomic readers can observe fault demand without taking fpageq. */
+ static unsigned int uvmpd_reclaim_waiters;
+-/* The subset of those waiters that are page faults. */
+-static unsigned int uvmpd_fault_waiters;
++/*
++ * Page faults sleeping in uvmpd_reclaim_wait(), and when the last one
++ * woke.  While either says a fault needs memory, page cache allocations
++ * leave the kernel reserve alone (uvmpd_fault_yield()).
++ */
++static unsigned int uvmpd_fault_waiters;	/* [F] */
++static unsigned int uvmpd_fault_woken;		/* [F] ticks at last wakeup */
++static int uvmpd_fault_woke;			/* [F] uvmpd_fault_woken set */
+ 
+ /*
+  * With swap full, a fault waits at most UVMPD_FAULT_WAITS times (about
+@@ -179,6 +185,11 @@
+ #define UVMPD_FAULT_WAITS	40
+ #define UVMPD_FAULT_SMALL	8
+ #define UVMPD_FAULT_SMALLX	4
++/*
++ * A fault that wakes still needs its page until its retry allocates:
++ * the time to fault again, well under this many ticks unless it blocks.
++ */
++#define UVMPD_FAULT_GRACE	MAX(2, hz / 50)
+ static int uvmpd_reclaim_wait(struct uvm_reclaim_state *, const char *,
+ 	    int, int, int);
+ #endif
+@@ -394,15 +405,20 @@
+ 	atomic_inc_int(&uvm_wait_counter);
+ 	atomic_inc_int(&uvmpd_reclaim_waiters);
+ 	if (fault)
+-		atomic_inc_int(&uvmpd_fault_waiters);
++		uvmpd_fault_waiters++;
+ 	uvmpd_wait_generation++;
+ 	wakeup(&uvm.pagedaemon);
+ 
+ 	/* A short sleep lets other threads and nested I/O run. */
+ 	error = msleep_nsec(&uvmexp.free, &uvm.fpageqlock,
+ 	    PVM | PNORELOCK | sleepflags, wmsg, MSEC_TO_NSEC(125));
+-	if (fault)
+-		atomic_dec_int(&uvmpd_fault_waiters);
++	if (fault) {
++		uvm_lock_fpageq();
++		uvmpd_fault_waiters--;
++		uvmpd_fault_woken = ticks;
++		uvmpd_fault_woke = 1;
++		uvm_unlock_fpageq();
++	}
+ 	atomic_dec_int(&uvmpd_reclaim_waiters);
+ 	atomic_dec_int(&uvm_wait_counter);
+ 	return error == EWOULDBLOCK ? 0 : error;
+@@ -410,17 +426,18 @@
+ 
+ /*
+  * Page cache reads and writes may take the kernel reserve, which page
+- * faults may not.  While a fault waits for memory with the free list at
+- * the reserve, they must not, or file I/O takes every page that reclaim
+- * frees and the faulting process starves.
++ * faults may not.  While a fault sleeps for memory, or until its retry
++ * has had time to allocate after it woke, they must not, or file I/O
++ * takes every page that reclaim frees and the faulting process starves.
++ * The page allocator asks with the free page queue locked, which orders
++ * this against the fault's sleep.
+  */
+ int
+-uvm_pc_alloc_reserve_flag(void)
++uvmpd_fault_yield(void)
+ {
+-	if (atomic_load_int(&uvmpd_fault_waiters) != 0 &&
+-	    atomic_load_sint(&uvmexp.free) <= uvmexp.reserve_kernel + 1)
+-		return 0;
+-	return UVM_PGA_USERESERVE;
++	MUTEX_ASSERT_LOCKED(&uvm.fpageqlock);
++	return uvmpd_fault_waiters != 0 || (uvmpd_fault_woke &&
++	    (u_int)ticks - uvmpd_fault_woken <= (u_int)UVMPD_FAULT_GRACE);
+ }
+ 
+ static int
+--- a/sys/uvm/uvm_pmemrange.c
++++ b/sys/uvm/uvm_pmemrange.c
+@@ -970,12 +970,17 @@
+ 	 * fail if any of these conditions is true:
+ 	 * [1]  there really are no free pages, or
+ 	 * [2]  only kernel "reserved" pages remain and
+-	 *        the UVM_PLA_USERESERVE flag wasn't used.
++	 *        the UVM_PLA_USERESERVE flag wasn't used, or
++	 *        UVM_PLA_PCRESERVE was and a page fault needs them.
+ 	 * [3]  only pagedaemon "reserved" pages remain and
+ 	 *        the requestor isn't the pagedaemon nor the syncer.
+ 	 */
+ 	if ((atomic_load_sint(&uvmexp.free) <= uvmexp.reserve_kernel + count) &&
+-	    !(flags & UVM_PLA_USERESERVE)) {
++	    (!(flags & UVM_PLA_USERESERVE)
++#ifdef UPC
++	    || ((flags & UVM_PLA_PCRESERVE) && uvmpd_fault_yield())
++#endif
++	    )) {
+ 		uvm_unlock_fpageq();
+ 		return ENOMEM;
+ 	}
