@@ -1,0 +1,14 @@
+--- a/sys/uvm/uvm_fault.c	2026-12-14 04:08:50.000049479 +0000
++++ b/sys/uvm/uvm_fault.c	2026-12-14 04:08:50.019127816 +0000
+@@ -748,11 +748,6 @@
+ 		amap_drop(amap);
+ 		return uvm_reclaim_wait(&flt->reclaim, "flt_noamap");
+ 	}
+-	if (uvm_reclaim_fault_expired(&flt->reclaim)) {
+-		amap_lock(amap, RW_WRITE);
+-		amap_drop(amap);
+-		return ENOMEM;
+-	}
+ #endif
+ 	amap_populate(&aref, offset);
+ 	amap_lock(amap, RW_WRITE);

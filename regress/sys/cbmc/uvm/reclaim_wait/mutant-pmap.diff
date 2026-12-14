@@ -1,0 +1,11 @@
+--- a/sys/uvm/uvm_fault.c	2026-12-14 04:08:50.031184349 +0000
++++ b/sys/uvm/uvm_fault.c	2026-12-14 04:08:50.063313466 +0000
+@@ -705,8 +705,6 @@
+ #ifdef UPC
+ 	if (atomic_load_sint(&uvmexp.free) <= uvmexp.reserve_kernel + 1)
+ 		return uvm_reclaim_wait(&flt->reclaim, wmsg);
+-	if (uvm_reclaim_fault_expired(&flt->reclaim))
+-		return ENOMEM;
+ #endif
+ 
+ #ifdef __HAVE_PMAP_POPULATE
