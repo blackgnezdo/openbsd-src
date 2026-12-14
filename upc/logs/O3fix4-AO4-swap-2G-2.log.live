@@ -137,3 +137,407 @@ uvm_mapent_alloc: out of static map entries
 UPC 23:14:44 swap 10292K used of 1048560K  bias=0 filerefaults=22958 fileevictions=46911 swpginuse=2573 swpages=262140 
 UPC 23:14:44 ps wq old3=0 new=0 | | 
 UPC 23:14:44 KILL UVM: pid 937 (memhog), uid 0 killed: out of swap
+UPC 23:14:49 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;78347 136 nanoslp sleep;
+UPC 23:14:49 swap 10292K used of 1048560K  bias=0 filerefaults=22962 fileevictions=46911 swpginuse=2573 swpages=262140 
+UPC 23:14:49 ps wq old3=0 new=0 | | 
+UPC 23:14:54 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;78347 136 nanoslp sleep;
+UPC 23:14:54 swap 10292K used of 1048560K  bias=0 filerefaults=22962 fileevictions=46911 swpginuse=2573 swpages=262140 
+UPC 23:14:54 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:14:59 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;78347 136 nanoslp sleep;
+UPC 23:14:59 swap 10292K used of 1048560K  bias=0 filerefaults=22962 fileevictions=46911 swpginuse=2573 swpages=262140 
+UPC 23:14:59 ps wq old3=0 new=0 | | 
+UPC 23:15:04 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;78347 136 nanoslp sleep;
+UPC 23:15:04 swap 10292K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2573 swpages=262140 
+uvm_mapent_alloc: out of static map entries
+UPC 23:15:04 ps wq old3=0 new=0 | | 
+UPC 23:15:09 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;78347 136 nanoslp sleep;
+UPC 23:15:10 swap 10292K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2573 swpages=262140 
+UPC 23:15:10 ps wq old3=0 new=0 | | 
+UPC 23:15:11 hb  3  65  782M    811M 12148 848   5 452   0 10251 425 123 4354 13385 9319  5 64 31
+UPC 23:15:15 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;17951 140 nanoslp sleep;
+UPC 23:15:15 swap 10272K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2568 swpages=262140 
+UPC 23:15:15 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:15:20 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;17951 140 nanoslp sleep;
+UPC 23:15:20 swap 10272K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2568 swpages=262140 
+UPC 23:15:20 ps wq old3=0 new=0 | | 
+UPC 23:15:25 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;17951 140 nanoslp sleep;
+UPC 23:15:25 swap 10272K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2568 swpages=262140 
+UPC 23:15:25 ps wq old3=0 new=0 | | 
+UPC 23:15:30 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;17951 140 nanoslp sleep;
+UPC 23:15:30 swap 10272K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2568 swpages=262140 
+UPC 23:15:30 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:15:35 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;17951 140 nanoslp sleep;
+UPC 23:15:35 swap 10272K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2568 swpages=262140 
+UPC 23:15:36 ps wq old3=0 new=0 | | 
+UPC 23:15:41 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;17951 140 nanoslp sleep;
+UPC 23:15:41 swap 10272K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2568 swpages=262140 
+UPC 23:15:41 ps wq old3=0 new=0 | | 
+UPC 23:15:41 hb  1  65  782M    812M 8833 599   3 319   0 7236 301  87 4639 12147 10124  5 63 32
+uvm_mapent_alloc: out of static map entries
+UPC 23:15:46 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;69938 136 nanoslp sleep;
+UPC 23:15:46 swap 10268K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2567 swpages=262140 
+UPC 23:15:46 ps wq old3=0 new=0 | | 
+UPC 23:15:51 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;69938 136 nanoslp sleep;
+UPC 23:15:51 swap 10268K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2567 swpages=262140 
+UPC 23:15:51 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:15:56 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 4 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;69938 136 nanoslp sleep;
+UPC 23:15:56 swap 10268K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2567 swpages=262140 
+UPC 23:15:56 ps wq old3=0 new=0 | | 
+UPC 23:16:01 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 684 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;69938 136 nanoslp sleep;
+UPC 23:16:01 swap 10268K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2567 swpages=262140 
+UPC 23:16:01 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:16:07 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 684 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;69938 136 nanoslp sleep;
+UPC 23:16:07 swap 10268K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2567 swpages=262140 
+UPC 23:16:07 ps wq old3=0 new=0 | | 
+UPC 23:16:11 hb  2  65  783M    812M 6941 459   3 245   0 5549 234  67 4831 11407 10527  5 63 32
+UPC 23:16:12 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 684 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;65940 132 nanoslp sleep;
+UPC 23:16:12 swap 10248K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2562 swpages=262140 
+UPC 23:16:12 ps wq old3=0 new=0 | | 
+UPC 23:16:17 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 684 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;65940 132 nanoslp sleep;
+UPC 23:16:17 swap 10248K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2562 swpages=262140 
+UPC 23:16:17 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:16:22 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 684 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;65940 132 nanoslp sleep;
+UPC 23:16:22 swap 10248K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2562 swpages=262140 
+UPC 23:16:22 ps wq old3=0 new=0 | | 
+UPC 23:16:27 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 684 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;65940 132 nanoslp sleep;
+UPC 23:16:27 swap 10248K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2562 swpages=262140 
+UPC 23:16:27 ps wq old3=0 new=0 | | 
+UPC 23:16:32 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 684 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;65940 132 nanoslp sleep;
+UPC 23:16:32 swap 10248K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2562 swpages=262140 
+UPC 23:16:33 ps wq old3=0 new=0 | | 
+UPC 23:16:38 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;65940 132 nanoslp sleep;
+UPC 23:16:38 swap 10028K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2507 swpages=262140 
+UPC 23:16:38 ps wq old3=0 new=0 | | 
+UPC 23:16:41 hb  1  65  785M    808M 5908 375   4 200   0 4528 199  55 4953 11077 10880  6 62 33
+UPC 23:16:43 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 2093 136 nanoslp sleep;
+UPC 23:16:43 swap 10024K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2506 swpages=262140 
+UPC 23:16:43 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:16:48 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 2093 136 nanoslp sleep;
+UPC 23:16:48 swap 10024K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2506 swpages=262140 
+UPC 23:16:48 ps wq old3=0 new=0 | | 
+UPC 23:16:53 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 2093 136 nanoslp sleep;
+UPC 23:16:53 swap 10024K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2506 swpages=262140 
+UPC 23:16:53 ps wq old3=0 new=0 | | 
+UPC 23:16:58 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 2093 136 nanoslp sleep;
+UPC 23:16:58 swap 10024K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2506 swpages=262140 
+UPC 23:16:58 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:17:04 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 2093 136 nanoslp sleep;
+UPC 23:17:04 swap 10024K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2506 swpages=262140 
+UPC 23:17:04 ps wq old3=0 new=0 | | 
+UPC 23:17:09 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 2093 136 nanoslp sleep;
+UPC 23:17:09 swap 10024K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2506 swpages=262140 
+UPC 23:17:09 ps wq old3=0 new=0 | | 
+UPC 23:17:11 hb  0  65  785M    809M 5127 316   3 169   0 3824 168  46 4993 10752 11017  6 61 33
+uvm_mapent_alloc: out of static map entries
+UPC 23:17:14 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;51415 136 nanoslp sleep;
+UPC 23:17:14 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:14 ps wq old3=0 new=0 | | 
+UPC 23:17:19 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;51415 136 nanoslp sleep;
+UPC 23:17:19 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:19 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:17:24 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;51415 136 nanoslp sleep;
+UPC 23:17:24 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:24 ps wq old3=0 new=0 | | 
+UPC 23:17:30 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;51415 136 nanoslp sleep;
+UPC 23:17:30 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:30 ps wq old3=0 new=0 | | 
+UPC 23:17:35 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;51415 136 nanoslp sleep;
+UPC 23:17:35 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:35 ps wq old3=0 new=0 | | 
+UPC 23:17:40 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;51415 136 nanoslp sleep;
+UPC 23:17:40 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:40 ps wq old3=0 new=0 | | 
+UPC 23:17:41 hb  2  65  785M    809M 4555 274   3 146   0 3310 146  40 5030 10552 11148  6 61 33
+UPC 23:17:45 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;15155 136 nanoslp sleep;
+UPC 23:17:45 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:45 ps wq old3=0 new=0 | | 
+UPC 23:17:50 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;15155 136 nanoslp sleep;
+UPC 23:17:50 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:50 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:17:56 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;15155 136 nanoslp sleep;
+UPC 23:17:56 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:17:56 ps wq old3=0 new=0 | | 
+UPC 23:18:01 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;15155 136 nanoslp sleep;
+UPC 23:18:01 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:01 ps wq old3=0 new=0 | | 
+UPC 23:18:06 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;15155 136 nanoslp sleep;
+UPC 23:18:06 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:06 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:18:11 hb  4  64  785M    809M 4103 241   2 129   0 2917 128  35 5062 10379 11258  6 61 33
+UPC 23:18:11 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;75458 132 nanoslp sleep;
+UPC 23:18:11 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:11 ps wq old3=0 new=0 | | 
+UPC 23:18:16 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;75458 132 nanoslp sleep;
+UPC 23:18:16 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:17 ps wq old3=0 new=0 | | 
+UPC 23:18:22 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;75458 132 nanoslp sleep;
+UPC 23:18:22 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:22 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:18:27 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;75458 132 nanoslp sleep;
+UPC 23:18:27 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:27 ps wq old3=0 new=0 | | 
+UPC 23:18:32 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;75458 132 nanoslp sleep;
+UPC 23:18:32 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:32 ps wq old3=0 new=0 | | 
+UPC 23:18:37 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;75458 132 nanoslp sleep;
+UPC 23:18:37 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:37 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:18:41 hb  2  65  785M    809M 3761 216   2 115   0 2608 115  32 5090 10272 11375  6 61 33
+UPC 23:18:42 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;32631 136 nanoslp sleep;
+UPC 23:18:42 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:42 ps wq old3=0 new=0 | | 
+UPC 23:18:48 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;32631 136 nanoslp sleep;
+UPC 23:18:48 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:48 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:18:53 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;32631 136 nanoslp sleep;
+UPC 23:18:53 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:53 ps wq old3=0 new=0 | | 
+UPC 23:18:58 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;32631 136 nanoslp sleep;
+UPC 23:18:58 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:18:58 ps wq old3=0 new=0 | | 
+UPC 23:19:03 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;32631 136 nanoslp sleep;
+UPC 23:19:03 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:19:03 ps wq old3=0 new=0 | | 
+UPC 23:19:08 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;32631 136 nanoslp sleep;
+UPC 23:19:08 swap 10016K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2504 swpages=262140 
+UPC 23:19:09 ps wq old3=0 new=0 | | 
+UPC 23:19:11 hb  4  64  785M    810M 3484 195   2 104   0 2358 104  29 5101 10174 11415  6 61 33
+uvm_mapent_alloc: out of static map entries
+UPC 23:19:14 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 5084 132 nanoslp sleep;
+UPC 23:19:14 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:14 ps wq old3=0 new=0 | | 
+UPC 23:19:19 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 5084 132 nanoslp sleep;
+UPC 23:19:19 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:19 ps wq old3=0 new=0 | | 
+UPC 23:19:24 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 5084 132 nanoslp sleep;
+UPC 23:19:24 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:24 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:19:29 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 5084 132 nanoslp sleep;
+UPC 23:19:29 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:29 ps wq old3=0 new=0 | | 
+UPC 23:19:34 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 5084 132 nanoslp sleep;
+UPC 23:19:34 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:35 ps wq old3=0 new=0 | | 
+UPC 23:19:40 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 5084 132 nanoslp sleep;
+UPC 23:19:40 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:40 ps wq old3=0 new=0 | | 
+UPC 23:19:41 hb  7  61  785M    810M 3256 178   2  95   0 2152  95  26 5115 10079 11469  6 61 33
+uvm_mapent_alloc: out of static map entries
+UPC 23:19:45 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;12224 136 nanoslp sleep;
+UPC 23:19:45 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:45 ps wq old3=0 new=0 | | 
+UPC 23:19:50 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;12224 136 nanoslp sleep;
+UPC 23:19:50 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:50 ps wq old3=0 new=0 | | 
+UPC 23:19:55 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;12224 136 nanoslp sleep;
+UPC 23:19:55 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:19:55 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:20:00 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;12224 136 nanoslp sleep;
+UPC 23:20:00 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:01 ps wq old3=0 new=0 | | 
+UPC 23:20:06 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;12224 136 nanoslp sleep;
+UPC 23:20:06 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:06 ps wq old3=0 new=0 | | 
+UPC 23:20:11 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;12224 136 nanoslp sleep;
+UPC 23:20:11 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:11 ps wq old3=0 new=0 | | 
+UPC 23:20:11 hb  6  62  784M    810M 3065 164   2  87   0 1979  87  24 5125 10012 11538  6 61 33
+UPC 23:20:16 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;53215 132 nanoslp sleep;
+UPC 23:20:16 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:16 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:20:21 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;53215 132 nanoslp sleep;
+UPC 23:20:21 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:21 ps wq old3=0 new=0 | | 
+UPC 23:20:26 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;53215 132 nanoslp sleep;
+UPC 23:20:26 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:26 ps wq old3=0 new=0 | | 
+UPC 23:20:32 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;53215 132 nanoslp sleep;
+UPC 23:20:32 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:32 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:20:37 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;53215 132 nanoslp sleep;
+UPC 23:20:37 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:37 ps wq old3=0 new=0 | | 
+UPC 23:20:41 hb  1  65  785M    810M 2892 152   1  81   0 1831  81  22 5135  9933 11597  6 61 33
+UPC 23:20:42 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;42614 140 nanoslp sleep;
+UPC 23:20:42 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:42 ps wq old3=0 new=0 | | 
+UPC 23:20:47 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;42614 140 nanoslp sleep;
+UPC 23:20:47 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:47 ps wq old3=0 new=0 | | 
+UPC 23:20:52 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;42614 140 nanoslp sleep;
+UPC 23:20:52 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:52 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:20:58 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;42614 140 nanoslp sleep;
+UPC 23:20:58 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:20:58 ps wq old3=0 new=0 | | 
+UPC 23:21:03 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;42614 140 nanoslp sleep;
+UPC 23:21:03 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:21:03 ps wq old3=0 new=0 | | 
+UPC 23:21:08 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;42614 140 nanoslp sleep;
+UPC 23:21:08 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:21:08 ps wq old3=0 new=0 | | 
+UPC 23:21:11 hb  1  64  785M    810M 2752 141   1  75   0 1704  75  21 5147  9889 11650  6 61 33
+uvm_mapent_alloc: out of static map entries
+UPC 23:21:13 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;46657 136 nanoslp sleep;
+UPC 23:21:13 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:21:13 ps wq old3=0 new=0 | | 
+UPC 23:21:18 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;46657 136 nanoslp sleep;
+UPC 23:21:18 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:21:19 ps wq old3=0 new=0 | | 
+UPC 23:21:24 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;46657 136 nanoslp sleep;
+UPC 23:21:24 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:21:24 ps wq old3=0 new=0 | | 
+UPC 23:21:29 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;46657 136 nanoslp sleep;
+UPC 23:21:29 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:21:29 ps wq old3=0 new=0 | | 
+UPC 23:21:34 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;46657 136 nanoslp sleep;
+UPC 23:21:34 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:21:34 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:21:39 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;46657 136 nanoslp sleep;
+UPC 23:21:39 swap 10008K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2502 swpages=262140 
+UPC 23:21:39 ps wq old3=0 new=0 | | 
+UPC 23:21:41 hb  5  63  785M    811M 2631 132   1  70   0 1594  70  19 5157  9857 11689  6 61 33
+UPC 23:21:44 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;35678 136 nanoslp sleep;
+UPC 23:21:44 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:21:45 ps wq old3=0 new=0 | | 
+UPC 23:21:50 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;35678 136 nanoslp sleep;
+UPC 23:21:50 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:21:50 ps wq old3=0 new=0 | | 
+UPC 23:21:55 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;35678 136 nanoslp sleep;
+UPC 23:21:55 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:21:55 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:22:00 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;35678 136 nanoslp sleep;
+UPC 23:22:00 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:00 ps wq old3=0 new=0 | | 
+UPC 23:22:05 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;35678 136 nanoslp sleep;
+UPC 23:22:05 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:05 ps wq old3=0 new=0 | | 
+UPC 23:22:10 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;35678 136 nanoslp sleep;
+UPC 23:22:10 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:11 ps wq old3=0 new=0 | | 
+UPC 23:22:11 hb  0  65  785M    811M 2524 124   1  66   0 1497  66  18 5169  9825 11728  6 61 33
+UPC 23:22:16 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;49751 136 nanoslp sleep;
+UPC 23:22:16 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:16 ps wq old3=0 new=0 | | 
+UPC 23:22:21 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;49751 136 nanoslp sleep;
+UPC 23:22:21 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:21 ps wq old3=0 new=0 | | 
+UPC 23:22:26 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;49751 136 nanoslp sleep;
+UPC 23:22:26 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:26 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:22:31 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;49751 136 nanoslp sleep;
+UPC 23:22:31 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:31 ps wq old3=0 new=0 | | 
+UPC 23:22:36 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;49751 136 nanoslp sleep;
+UPC 23:22:37 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:37 ps wq old3=0 new=0 | | 
+UPC 23:22:41 hb  6  62  785M    811M 2421 117   1  62   0 1411  62  17 5173  9775 11725  6 61 33
+UPC 23:22:42 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23656 132 nanoslp sleep;
+UPC 23:22:42 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:42 ps wq old3=0 new=0 | | 
+UPC 23:22:47 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23656 132 nanoslp sleep;
+UPC 23:22:47 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:47 ps wq old3=0 new=0 | | 
+UPC 23:22:52 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23656 132 nanoslp sleep;
+UPC 23:22:52 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:52 ps wq old3=0 new=0 | | 
+UPC 23:22:57 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 912 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23656 132 nanoslp sleep;
+UPC 23:22:57 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:22:57 ps wq old3=0 new=0 | | 
+UPC 23:23:02 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23656 132 nanoslp sleep;
+UPC 23:23:03 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:23:03 ps wq old3=0 new=0 | | 
+UPC 23:23:08 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23656 132 nanoslp sleep;
+UPC 23:23:08 swap 10004K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2501 swpages=262140 
+UPC 23:23:08 ps wq old3=0 new=0 | | 
+UPC 23:23:12 hb  1  65  785M    811M 2337 110   1  59   0 1335  59  16 5178  9747 11744  6 61 33
+uvm_mapent_alloc: out of static map entries
+UPC 23:23:13 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23006 136 nanoslp sleep;
+UPC 23:23:13 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:13 ps wq old3=0 new=0 | | 
+UPC 23:23:18 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23006 136 nanoslp sleep;
+UPC 23:23:18 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:18 ps wq old3=0 new=0 | | 
+UPC 23:23:23 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23006 136 nanoslp sleep;
+UPC 23:23:23 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:23 ps wq old3=0 new=0 | | 
+UPC 23:23:29 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23006 136 nanoslp sleep;
+UPC 23:23:29 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:29 ps wq old3=0 new=0 | | 
+UPC 23:23:34 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23006 136 nanoslp sleep;
+UPC 23:23:34 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:34 ps wq old3=0 new=0 | | 
+UPC 23:23:39 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh;23006 136 nanoslp sleep;
+UPC 23:23:39 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:39 ps wq old3=0 new=0 | | 
+UPC 23:23:42 hb  3  65  785M    811M 2263 105   1  56   0 1266  56  15 5181  9723 11747  6 61 33
+UPC 23:23:44 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 1887 140 nanoslp sleep;
+UPC 23:23:44 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:44 ps wq old3=0 new=0 | | 
+UPC 23:23:50 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 1887 140 nanoslp sleep;
+UPC 23:23:50 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:50 ps wq old3=0 new=0 | | 
+UPC 23:23:55 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 1887 140 nanoslp sleep;
+UPC 23:23:55 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:23:55 ps wq old3=0 new=0 | | 
+UPC 23:24:00 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 1887 140 nanoslp sleep;
+UPC 23:24:00 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:24:00 ps wq old3=0 new=0 | | 
+UPC 23:24:05 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 1887 140 nanoslp sleep;
+UPC 23:24:05 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:24:05 ps wq old3=0 new=0 | | 
+uvm_mapent_alloc: out of static map entries
+UPC 23:24:11 ps 23679 1020 nanoslp memhog; 9670 708 kqread syslogd;97511 916 kqread ntpd;44310 20 sigsusp sh;34474 4 sigsusp sh; 1887 140 nanoslp sleep;
+UPC 23:24:11 swap 10000K used of 1048560K  bias=0 filerefaults=22970 fileevictions=46911 swpginuse=2500 swpages=262140 
+UPC 23:24:11 ps wq old3=0 new=0 | | 
+UPC 23:24:12 hb  5  63  619M    977M 2195 100   1  53   0 1204  53  15 5185  9687 11760  6 61 33
+  OK memhog W 828 passes
+UPC 23:24:13 PASS memhog-W
+Killed 
+UPC 23:24:13 hog: HOGPAGES 1797232478 457859
+  UVM: pid 937 (memhog), uid 0 killed: out of swap
+  vmstat <      402863 pages free
+  vmstat >      404775 pages free
+  vmstat <       14714 resident file cache pages
+  vmstat <          10 file pages charged to dirty budget
+  vmstat >        1292 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12564 resident executable file pages
+  vmstat <        2150 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >    15577782 waits for file dirty budget
+  vmstat >       46911 clean file pages reclaimed
+  vmstat >         394 resident executable file pages
+  vmstat >         898 resident other file pages
+  vmstat >       22970 file pages read back within 30 seconds
+  vmstat >       46911 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >         709 number of times the pagedaemon scanned for free pages
+  vmstat >      307471 pages freed by pagedaemon
+UPC 23:24:13 END rc=0
