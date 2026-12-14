@@ -1,0 +1,183 @@
+Connected to /dev/ttyp5 (speed 115200)
+[ using 5082024 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (GU4) #0: Sun Dec 13 21:15:30 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/GU4
+real mem = 2130706432 (2032MB)
+avail mem = 2030211072 (1936MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:79:71
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 2048MB, 512 bytes/sector, 4194304 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+kern.allowkmem: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 13 22:18:33 kasan syslogd[19845]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 22:18:34 BEGIN pressure t=600 j=4 z=192M swap=1
+UPC 22:18:34 kernel OpenBSD 8.0-current (GU4) #0: Sun Dec 13 21:15:30 PST 2026 (GU4)
+UPC 22:18:34 ncpu 4 physmem 2130706432
+UPC 22:18:34 upc active 
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+    b:          2097152         18454880    swap                    # none
+UPC 22:18:37 swap on /dev/sd0b
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+UPC 22:18:37 hb  2  61   28M   1823M 70876   0   0   0   0   0 5583  10 3096 98337 9383  6  7 87
+UPC 22:18:37 wmesg probe: 59 sleeping threads: bored=27 kqread=9 piperd=4 sigsusp=3 tmoslp=2 sbwait=2 nanoslp=2 wait=1 upcfault=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 pageio=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+UPC 22:18:37 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+UPC 22:18:37 ps 36000 29504 - memhog;46855 1068 kqread ntpd;91393 1232 sigsusp sh; 5756 912 sigsusp sh;19845 1644 kqread syslogd;12763 136 nanoslp sleep;
+UPC 22:18:37 swap 0K used of 1048560K  bias=0 filerefaults=0 fileevictions=0 swpginuse=0 swpages=262140 
+UPC 22:18:37 ps wq old3=0 new=0 | | 
+UPC 22:18:42 ps 36000 584492 - memhog;65375 1108 nanoslp memhog;46855 84 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;12763 72 nanoslp sleep;
+UPC 22:18:42 swap 489084K used of 1048560K  bias=0 filerefaults=15284 fileevictions=72064 swpginuse=122473 swpages=262140 
+UPC 22:18:42 ps wq old3=0 new=0 | | 
+UPC 22:18:48 ps 36000 661100 biowait memhog;65375 1156 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;12763 72 nanoslp sleep;
+UPC 22:18:48 swap 1017208K used of 1048560K  bias=0 filerefaults=53400 fileevictions=118067 swpginuse=254296 swpages=262140 
+UPC 22:18:48 ps wq old3=0 new=0 | | 
+UPC 22:18:53 ps 36000 167060 biowait memhog;65375 992 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;12763 72 nanoslp sleep;
+UPC 22:18:53 swap 1048556K used of 1048560K  bias=0 filerefaults=55929 fileevictions=120672 swpginuse=262139 swpages=262140 
+UPC 22:18:53 ps wq old3=0 new=0 | | 
+UPC 22:18:58 ps 36000 107684 biowait memhog;65375 1096 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;12763 72 nanoslp sleep;
+UPC 22:18:58 swap 1048136K used of 1048560K  bias=0 filerefaults=55960 fileevictions=120677 swpginuse=262121 swpages=262140 
+UPC 22:18:58 ps wq old3=0 new=0 | | 
+UPC 22:19:03 ps 36000 140036 biowait memhog;65375 1048 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;12763 72 nanoslp sleep;
+UPC 22:19:03 swap 1048556K used of 1048560K  bias=0 filerefaults=56135 fileevictions=122917 swpginuse=262139 swpages=262140 
+UPC 22:19:03 ps wq old3=0 new=0 | | 
+UPC 22:19:07 hb  1  67 2205M     56M 28161 3956 3855 2410   0 90233 8493 1486 9238 23585 28285  7 35 59
+UPC 22:19:08 ps 36000 122904 biowait memhog;65375 1196 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;17392 136 nanoslp sleep;
+UPC 22:19:08 swap 1048556K used of 1048560K  bias=0 filerefaults=72559 fileevictions=148885 swpginuse=262139 swpages=262140 
+UPC 22:19:08 ps wq old3=0 new=0 | | 
+UPC 22:19:13 ps 36000 126248 - memhog;65375 988 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;17392 72 nanoslp sleep;
+UPC 22:19:13 swap 1048556K used of 1048560K  bias=0 filerefaults=72806 fileevictions=149026 swpginuse=262139 swpages=262140 
+UPC 22:19:13 ps wq old3=0 new=0 | | 
+UPC 22:19:18 ps 36000 115008 biowait memhog;65375 1128 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;17392 72 nanoslp sleep;
+UPC 22:19:18 swap 1048556K used of 1048560K  bias=0 filerefaults=74042 fileevictions=150655 swpginuse=262139 swpages=262140 
+UPC 22:19:18 ps wq old3=0 new=0 | | 
+UPC 22:19:23 ps 36000 120500 biowait memhog;65375 1068 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;17392 72 nanoslp sleep;
+UPC 22:19:23 swap 1048556K used of 1048560K  bias=0 filerefaults=75258 fileevictions=151884 swpginuse=262139 swpages=262140 
+UPC 22:19:23 ps wq old3=0 new=0 | | 
+UPC 22:19:28 ps 36000 130848 biowait memhog;65375 912 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;17392 72 nanoslp sleep;
+UPC 22:19:28 swap 1048556K used of 1048560K  bias=0 filerefaults=79454 fileevictions=156195 swpginuse=262139 swpages=262140 
+UPC 22:19:28 ps wq old3=0 new=0 | | 
+UPC 22:19:33 ps 36000 215136 biowait memhog;65375 1180 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;17392 72 nanoslp sleep;
+UPC 22:19:33 swap 1048556K used of 1048560K  bias=0 filerefaults=90261 fileevictions=172734 swpginuse=262015 swpages=262140 
+UPC 22:19:33 ps wq old3=0 new=0 | | 
+UPC 22:19:37 hb  1  67 2198M     65M 18624 4313 5012 3305   0 106982 10449 973 10734 18167 31938  7 30 63
+UPC 22:19:38 ps 36000 297660 biowait memhog;65375 984 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh; 1541 132 nanoslp sleep;
+UPC 22:19:38 swap 1048556K used of 1048560K  bias=0 filerefaults=102685 fileevictions=241882 swpginuse=262139 swpages=262140 
+UPC 22:19:38 ps wq old3=0 new=0 | | 
+UPC 22:19:44 ps 36000 107292 biowait memhog;65375 1088 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh; 1541 72 nanoslp sleep;
+UPC 22:19:44 swap 1048556K used of 1048560K  bias=0 filerefaults=143748 fileevictions=271322 swpginuse=262139 swpages=262140 
+UPC 22:19:44 ps wq old3=0 new=0 | | 
+UPC 22:19:49 ps 36000 130676 biowait memhog;65375 1044 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh; 1541 72 nanoslp sleep;
+UPC 22:19:49 swap 1048556K used of 1048560K  bias=0 filerefaults=153869 fileevictions=286500 swpginuse=262139 swpages=262140 
+UPC 22:19:49 ps wq old3=0 new=0 | | 
+UPC 22:19:54 ps 36000 151608 biowait memhog;65375 1000 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh; 1541 72 nanoslp sleep;
+UPC 22:19:54 swap 1048556K used of 1048560K  bias=0 filerefaults=158580 fileevictions=292141 swpginuse=262139 swpages=262140 
+UPC 22:19:54 ps wq old3=0 new=0 | | 
+UPC 22:19:59 ps 36000 175748 biowait memhog;65375 1156 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh; 1541 72 nanoslp sleep;
+UPC 22:19:59 swap 1048504K used of 1048560K  bias=0 filerefaults=183083 fileevictions=331604 swpginuse=262139 swpages=262140 
+UPC 22:19:59 ps wq old3=0 new=0 | | 
+UPC 22:20:04 ps 36000 162300 biowait memhog;65375 1016 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh; 1541 72 nanoslp sleep;
+UPC 22:20:04 swap 1048012K used of 1048560K  bias=0 filerefaults=185602 fileevictions=340899 swpginuse=262139 swpages=262140 
+UPC 22:20:04 ps wq old3=0 new=0 | | 
+UPC 22:20:07 hb  0  67 2187M     83M 15286 5119 5595 5974   0 120967 11471 1372 11994 16368 34692  7 29 64
+UPC 22:20:10 ps 36000 150284 biowait memhog;65375 996 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;35428 132 nanoslp sleep;
+UPC 22:20:10 swap 1048556K used of 1048560K  bias=0 filerefaults=196730 fileevictions=346613 swpginuse=262139 swpages=262140 
+UPC 22:20:10 ps wq old3=0 new=0 | | 
+UPC 22:20:15 ps 36000 349888 biowait memhog;65375 992 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;35428 72 nanoslp sleep;
+UPC 22:20:15 swap 1048556K used of 1048560K  bias=0 filerefaults=199825 fileevictions=414236 swpginuse=262139 swpages=262140 
+UPC 22:20:15 ps wq old3=0 new=0 | | 
+UPC 22:20:20 ps 36000 151752 biowait memhog;65375 924 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;35428 72 nanoslp sleep;
+UPC 22:20:20 swap 1048556K used of 1048560K  bias=0 filerefaults=239927 fileevictions=485195 swpginuse=261950 swpages=262140 
+UPC 22:20:20 ps wq old3=0 new=0 | | 
+UPC 22:20:25 ps 36000 134444 biowait memhog;65375 1084 nanoslp memhog;46855 56 kqread ntpd;91393 400 sigsusp sh; 5756 316 sigsusp sh;35428 72 nanoslp sleep;
+UPC 22:20:25 swap 1048472K used of 1048560K  bias=0 filerefaults=239979 fileevictions=485232 swpginuse=262139 swpages=262140 
+UPC 22:20:25 ps wq old3=0 new=0 | | 

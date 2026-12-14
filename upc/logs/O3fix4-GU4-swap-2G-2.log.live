@@ -115,3 +115,395 @@ UPC 22:08:20 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
 UPC 22:08:20 ps 92223 26428 - memhog;57911 1116 kqread ntpd;63092 1228 sigsusp sh; 5777 888 sigsusp sh;87036 1620 kqread syslogd;35504 132 nanoslp sleep;
 UPC 22:08:20 swap 0K used of 1048560K  bias=0 filerefaults=0 fileevictions=0 swpginuse=0 swpages=262140 
 UPC 22:08:20 ps wq old3=0 new=0 | | 
+UPC 22:08:25 ps 92223 791308 - memhog;28675 1180 nanoslp memhog;57911 240 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;35504 72 nanoslp sleep;
+UPC 22:08:26 swap 363996K used of 1048560K  bias=0 filerefaults=22943 fileevictions=108364 swpginuse=92517 swpages=262140 
+UPC 22:08:26 ps wq old3=0 new=0 | | 
+UPC 22:08:31 ps 92223 529200 - memhog;28675 1240 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;35504 72 nanoslp sleep;
+UPC 22:08:31 swap 981852K used of 1048560K  bias=1 filerefaults=35573 fileevictions=127063 swpginuse=246526 swpages=262140 
+UPC 22:08:31 ps wq old3=0 new=0 | | 
+UPC 22:08:36 ps 92223 253292 - memhog;28675 1136 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;35504 72 nanoslp sleep;
+UPC 22:08:36 swap 1048556K used of 1048560K  bias=0 filerefaults=35636 fileevictions=128549 swpginuse=262139 swpages=262140 
+UPC 22:08:36 ps wq old3=0 new=0 | | 
+UPC 22:08:41 ps 92223 103992 - memhog;28675 1176 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;35504 72 nanoslp sleep;
+UPC 22:08:41 swap 1048556K used of 1048560K  bias=0 filerefaults=37642 fileevictions=132319 swpginuse=262039 swpages=262140 
+UPC 22:08:41 ps wq old3=0 new=0 | | 
+UPC 22:08:46 ps 92223 199924 biowait memhog;28675 1192 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;35504 72 nanoslp sleep;
+UPC 22:08:46 swap 1048536K used of 1048560K  bias=0 filerefaults=44832 fileevictions=179586 swpginuse=262134 swpages=262140 
+UPC 22:08:46 ps wq old3=0 new=0 | | 
+UPC 22:08:50 hb  3  67 2190M     87M 28156 3042 3866 2715   0 86765 8493 1158 8941 24000 29133  7 41 52
+UPC 22:08:51 ps 92223 105020 biowait memhog;28675 1108 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;34041 136 nanoslp sleep;
+UPC 22:08:51 swap 1048556K used of 1048560K  bias=0 filerefaults=61820 fileevictions=187200 swpginuse=262139 swpages=262140 
+UPC 22:08:51 ps wq old3=0 new=0 | | 
+UPC 22:08:56 ps 92223 114896 biowait memhog;28675 1100 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;34041 72 nanoslp sleep;
+UPC 22:08:56 swap 1048556K used of 1048560K  bias=0 filerefaults=61860 fileevictions=187226 swpginuse=262139 swpages=262140 
+UPC 22:08:56 ps wq old3=0 new=0 | | 
+UPC 22:09:01 ps 92223 124268 - memhog;28675 960 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;34041 72 nanoslp sleep;
+UPC 22:09:01 swap 1048556K used of 1048560K  bias=0 filerefaults=61886 fileevictions=187258 swpginuse=262058 swpages=262140 
+UPC 22:09:02 ps wq old3=0 new=0 | | 
+UPC 22:09:07 ps 92223 147080 - memhog;28675 1200 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;34041 72 nanoslp sleep;
+UPC 22:09:07 swap 1048556K used of 1048560K  bias=0 filerefaults=73225 fileevictions=203895 swpginuse=262139 swpages=262140 
+UPC 22:09:07 ps wq old3=0 new=0 | | 
+UPC 22:09:12 ps 92223 149056 - memhog;28675 1024 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;34041 72 nanoslp sleep;
+UPC 22:09:12 swap 1048556K used of 1048560K  bias=0 filerefaults=73789 fileevictions=204379 swpginuse=262139 swpages=262140 
+UPC 22:09:12 ps wq old3=0 new=0 | | 
+UPC 22:09:17 ps 92223 172912 biowait memhog;28675 1112 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;34041 72 nanoslp sleep;
+UPC 22:09:17 swap 1048556K used of 1048560K  bias=0 filerefaults=74939 fileevictions=205215 swpginuse=262139 swpages=262140 
+UPC 22:09:17 ps wq old3=0 new=0 | | 
+UPC 22:09:20 hb  2  66 2193M     74M 18662 3500 5045 3927   0 107028 10487 727 10778 19543 34376  7 37 56
+UPC 22:09:22 ps 92223 154300 - memhog;28675 1136 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;46259 132 nanoslp sleep;
+UPC 22:09:22 swap 1048556K used of 1048560K  bias=0 filerefaults=75125 fileevictions=205410 swpginuse=262122 swpages=262140 
+UPC 22:09:22 ps wq old3=0 new=0 | | 
+UPC 22:09:27 ps 92223 141668 biowait memhog;28675 1060 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;46259 72 nanoslp sleep;
+UPC 22:09:27 swap 1048556K used of 1048560K  bias=0 filerefaults=75188 fileevictions=205463 swpginuse=262139 swpages=262140 
+UPC 22:09:27 ps wq old3=0 new=0 | | 
+UPC 22:09:32 ps 92223 125680 biowait memhog;28675 948 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;46259 72 nanoslp sleep;
+UPC 22:09:32 swap 1048556K used of 1048560K  bias=0 filerefaults=83695 fileevictions=217046 swpginuse=262128 swpages=262140 
+UPC 22:09:32 ps wq old3=0 new=0 | | 
+UPC 22:09:37 ps 92223 137772 biowait memhog;28675 1116 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;46259 72 nanoslp sleep;
+UPC 22:09:37 swap 1048556K used of 1048560K  bias=0 filerefaults=87330 fileevictions=220039 swpginuse=262139 swpages=262140 
+UPC 22:09:37 ps wq old3=0 new=0 | | 
+UPC 22:09:42 ps 92223 168036 biowait memhog;28675 1108 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;46259 72 nanoslp sleep;
+UPC 22:09:42 swap 1048556K used of 1048560K  bias=0 filerefaults=87347 fileevictions=223360 swpginuse=262101 swpages=262140 
+UPC 22:09:42 ps wq old3=0 new=0 | | 
+UPC 22:09:48 ps 92223 310004 biowait memhog;28675 1000 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;46259 72 nanoslp sleep;
+UPC 22:09:48 swap 1048556K used of 1048560K  bias=0 filerefaults=110250 fileevictions=298030 swpginuse=262139 swpages=262140 
+UPC 22:09:48 ps wq old3=0 new=0 | | 
+UPC 22:09:50 hb  6  64 2231M     16M 15123 3558 5453 5189   0 110748 11182 874 11199 16737 34456  7 33 60
+UPC 22:09:54 ps 92223 154060 biowait memhog;28675 1144 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;16122 132 nanoslp sleep;
+UPC 22:09:54 swap 1048300K used of 1048560K  bias=1 filerefaults=138418 fileevictions=377205 swpginuse=261954 swpages=262140 
+UPC 22:09:54 ps wq old3=0 new=0 | | 
+UPC 22:09:59 ps 92223 157960 - memhog;28675 1112 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;16122 72 nanoslp sleep;
+UPC 22:09:59 swap 1048556K used of 1048560K  bias=0 filerefaults=155841 fileevictions=394407 swpginuse=262139 swpages=262140 
+UPC 22:09:59 ps wq old3=0 new=0 | | 
+UPC 22:10:04 ps 92223 168236 biowait memhog;28675 1040 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;16122 72 nanoslp sleep;
+UPC 22:10:04 swap 1048388K used of 1048560K  bias=0 filerefaults=160882 fileevictions=412171 swpginuse=262139 swpages=262140 
+UPC 22:10:04 ps wq old3=0 new=0 | | 
+UPC 22:10:09 ps 92223 155204 - memhog;28675 1136 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;16122 72 nanoslp sleep;
+UPC 22:10:09 swap 1048556K used of 1048560K  bias=0 filerefaults=188887 fileevictions=457901 swpginuse=262139 swpages=262140 
+UPC 22:10:09 ps wq old3=0 new=0 | | 
+UPC 22:10:14 ps 92223 162472 biowait memhog;28675 1128 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;16122 72 nanoslp sleep;
+UPC 22:10:14 swap 1048556K used of 1048560K  bias=0 filerefaults=205629 fileevictions=487289 swpginuse=262139 swpages=262140 
+UPC 22:10:14 ps wq old3=0 new=0 | | 
+UPC 22:10:19 ps 92223 145684 biowait memhog;28675 1092 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;16122 72 nanoslp sleep;
+UPC 22:10:19 swap 1048412K used of 1048560K  bias=1 filerefaults=210996 fileevictions=493070 swpginuse=262139 swpages=262140 
+UPC 22:10:19 ps wq old3=0 new=0 | | 
+UPC 22:10:20 hb  0  67 2193M     73M 13366 3988 5735 7196   0 118673 11681 1054 11843 15587 35555  7 31 62
+UPC 22:10:24 ps 92223 144104 biowait memhog;28675 920 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;19991 72 nanoslp sleep;
+UPC 22:10:24 swap 1048496K used of 1048560K  bias=0 filerefaults=211098 fileevictions=493812 swpginuse=262124 swpages=262140 
+UPC 22:10:24 ps wq old3=0 new=0 | | 
+UPC 22:10:29 ps 92223 144524 biowait memhog;28675 1052 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;19991 72 nanoslp sleep;
+UPC 22:10:29 swap 1048556K used of 1048560K  bias=0 filerefaults=211840 fileevictions=498139 swpginuse=262139 swpages=262140 
+UPC 22:10:29 ps wq old3=0 new=0 | | 
+UPC 22:10:35 ps 92223 146204 biowait memhog;28675 1056 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;19991 72 nanoslp sleep;
+UPC 22:10:35 swap 1048556K used of 1048560K  bias=0 filerefaults=227328 fileevictions=520474 swpginuse=262139 swpages=262140 
+UPC 22:10:35 ps wq old3=0 new=0 | | 
+UPC 22:10:40 ps 92223 144528 biowait memhog;28675 1108 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;19991 72 nanoslp sleep;
+UPC 22:10:40 swap 1048556K used of 1048560K  bias=0 filerefaults=232412 fileevictions=525706 swpginuse=262139 swpages=262140 
+UPC 22:10:40 ps wq old3=0 new=0 | | 
+UPC 22:10:45 ps 92223 135552 biowait memhog;28675 984 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;19991 72 nanoslp sleep;
+UPC 22:10:45 swap 1048556K used of 1048560K  bias=0 filerefaults=236944 fileevictions=530331 swpginuse=262139 swpages=262140 
+UPC 22:10:45 ps wq old3=0 new=0 | | 
+UPC 22:10:50 ps 92223 140560 biowait memhog;28675 1224 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;19991 72 nanoslp sleep;
+UPC 22:10:50 swap 1048556K used of 1048560K  bias=0 filerefaults=239595 fileevictions=539384 swpginuse=262139 swpages=262140 
+UPC 22:10:50 ps wq old3=0 new=0 | | 
+UPC 22:10:50 hb  3  67 2199M     65M 12145 4102 5777 7969   0 118466 11727 959 11955 14874 35751  7 30 63
+UPC 22:10:55 ps 92223 143344 biowait memhog;28675 828 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;82680 72 nanoslp sleep;
+UPC 22:10:55 swap 1048556K used of 1048560K  bias=0 filerefaults=244863 fileevictions=540034 swpginuse=262139 swpages=262140 
+UPC 22:10:55 ps wq old3=0 new=0 | | 
+UPC 22:11:00 ps 92223 135436 - memhog;28675 1072 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;82680 72 nanoslp sleep;
+UPC 22:11:00 swap 1048472K used of 1048560K  bias=0 filerefaults=245249 fileevictions=540449 swpginuse=262139 swpages=262140 
+UPC 22:11:00 ps wq old3=0 new=0 | | 
+UPC 22:11:06 ps 92223 159916 biowait memhog;28675 1112 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;82680 72 nanoslp sleep;
+UPC 22:11:06 swap 1048556K used of 1048560K  bias=0 filerefaults=246061 fileevictions=545475 swpginuse=262139 swpages=262140 
+UPC 22:11:06 ps wq old3=0 new=0 | | 
+UPC 22:11:12 ps 92223 159692 biowait memhog;28675 1000 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;82680 72 nanoslp sleep;
+UPC 22:11:12 swap 1048556K used of 1048560K  bias=0 filerefaults=259637 fileevictions=560202 swpginuse=262139 swpages=262140 
+UPC 22:11:12 ps wq old3=0 new=0 | | 
+UPC 22:11:17 ps 92223 153348 biowait memhog;28675 976 nanoslp memhog;57911 80 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;82680 72 nanoslp sleep;
+UPC 22:11:17 swap 1048556K used of 1048560K  bias=0 filerefaults=266863 fileevictions=566953 swpginuse=262139 swpages=262140 
+UPC 22:11:17 ps wq old3=0 new=0 | | 
+UPC 22:11:20 hb  1  67 2190M     80M 11334 4364 5838 8702   0 119479 11821 855 12143 14549 36306  7 29 64
+UPC 22:11:22 ps 92223 150712 biowait memhog;28675 944 nanoslp memhog;57911 444 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;38702 136 nanoslp sleep;
+UPC 22:11:22 swap 1048556K used of 1048560K  bias=0 filerefaults=267083 fileevictions=567771 swpginuse=262139 swpages=262140 
+UPC 22:11:22 ps wq old3=0 new=0 | | 
+UPC 22:11:27 ps 92223 157192 biowait memhog;28675 1192 nanoslp memhog;57911 136 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;38702 72 nanoslp sleep;
+UPC 22:11:27 swap 1048556K used of 1048560K  bias=0 filerefaults=282086 fileevictions=583574 swpginuse=262139 swpages=262140 
+UPC 22:11:27 ps wq old3=0 new=0 | | 
+UPC 22:11:32 ps 92223 137488 biowait memhog;28675 1120 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;38702 72 nanoslp sleep;
+UPC 22:11:32 swap 1048556K used of 1048560K  bias=0 filerefaults=289514 fileevictions=592788 swpginuse=262139 swpages=262140 
+UPC 22:11:32 ps wq old3=0 new=0 | | 
+UPC 22:11:37 ps 92223 143844 - memhog;28675 1068 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;38702 72 nanoslp sleep;
+UPC 22:11:37 swap 1048536K used of 1048560K  bias=0 filerefaults=289934 fileevictions=593210 swpginuse=262139 swpages=262140 
+UPC 22:11:37 ps wq old3=0 new=0 | | 
+UPC 22:11:42 ps 92223 148276 - memhog;28675 988 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;38702 72 nanoslp sleep;
+UPC 22:11:42 swap 1048244K used of 1048560K  bias=0 filerefaults=289979 fileevictions=593223 swpginuse=262134 swpages=262140 
+UPC 22:11:42 ps wq old3=0 new=0 | | 
+UPC 22:11:47 ps 92223 142912 biowait memhog;28675 1096 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;38702 72 nanoslp sleep;
+UPC 22:11:47 swap 1048556K used of 1048560K  bias=0 filerefaults=303336 fileevictions=613626 swpginuse=262139 swpages=262140 
+UPC 22:11:47 ps wq old3=0 new=0 | | 
+UPC 22:11:50 hb  1  67 2193M     73M 10696 4416 5813 9042   0 119141 11754 811 12132 14222 36379  7 28 64
+UPC 22:11:52 ps 92223 151740 biowait memhog;28675 1040 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;83816 132 nanoslp sleep;
+UPC 22:11:52 swap 1048556K used of 1048560K  bias=0 filerefaults=303395 fileevictions=613642 swpginuse=262087 swpages=262140 
+UPC 22:11:52 ps wq old3=0 new=0 | | 
+UPC 22:11:58 ps 92223 146096 biowait memhog;28675 1044 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;83816 72 nanoslp sleep;
+UPC 22:11:58 swap 1048556K used of 1048560K  bias=0 filerefaults=303562 fileevictions=613870 swpginuse=262139 swpages=262140 
+UPC 22:11:58 ps wq old3=0 new=0 | | 
+UPC 22:12:03 ps 92223 159948 biowait memhog;28675 1152 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;83816 72 nanoslp sleep;
+UPC 22:12:03 swap 1048556K used of 1048560K  bias=0 filerefaults=310194 fileevictions=620934 swpginuse=262139 swpages=262140 
+UPC 22:12:03 ps wq old3=0 new=0 | | 
+UPC 22:12:08 ps 92223 133836 biowait memhog;28675 1148 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;83816 72 nanoslp sleep;
+UPC 22:12:08 swap 1048556K used of 1048560K  bias=0 filerefaults=312214 fileevictions=622972 swpginuse=262139 swpages=262140 
+UPC 22:12:08 ps wq old3=0 new=0 | | 
+UPC 22:12:13 ps 92223 146416 biowait memhog;28675 1108 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;83816 72 nanoslp sleep;
+UPC 22:12:13 swap 1048556K used of 1048560K  bias=0 filerefaults=312367 fileevictions=623139 swpginuse=262138 swpages=262140 
+UPC 22:12:13 ps wq old3=0 new=0 | | 
+UPC 22:12:18 ps 92223 148352 biowait memhog;28675 1152 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;83816 72 nanoslp sleep;
+UPC 22:12:18 swap 1048556K used of 1048560K  bias=0 filerefaults=319782 fileevictions=631012 swpginuse=262100 swpages=262140 
+UPC 22:12:18 ps wq old3=0 new=0 | | 
+UPC 22:12:20 hb  6  64 2191M     77M 10183 4272 5765 9260   0 118133 11642 739 12058 13912 36276  7 28 65
+UPC 22:12:23 ps 92223 158204 biowait memhog;28675 1104 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;14274 136 nanoslp sleep;
+UPC 22:12:23 swap 1048444K used of 1048560K  bias=0 filerefaults=321908 fileevictions=637654 swpginuse=262111 swpages=262140 
+UPC 22:12:23 ps wq old3=0 new=0 | | 
+UPC 22:12:28 ps 92223 137292 biowait memhog;28675 1096 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;14274 72 nanoslp sleep;
+UPC 22:12:28 swap 1048556K used of 1048560K  bias=0 filerefaults=330046 fileevictions=641749 swpginuse=262139 swpages=262140 
+UPC 22:12:28 ps wq old3=0 new=0 | | 
+UPC 22:12:33 ps 92223 151616 biowait memhog;28675 1076 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;14274 72 nanoslp sleep;
+UPC 22:12:33 swap 1048556K used of 1048560K  bias=0 filerefaults=330134 fileevictions=641805 swpginuse=262139 swpages=262140 
+UPC 22:12:33 ps wq old3=0 new=0 | | 
+UPC 22:12:38 ps 92223 134828 biowait memhog;28675 1084 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;14274 72 nanoslp sleep;
+UPC 22:12:38 swap 1048556K used of 1048560K  bias=0 filerefaults=336229 fileevictions=648158 swpginuse=262137 swpages=262140 
+UPC 22:12:38 ps wq old3=0 new=0 | | 
+UPC 22:12:43 ps 92223 146640 biowait memhog;28675 936 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;14274 72 nanoslp sleep;
+UPC 22:12:43 swap 1048480K used of 1048560K  bias=0 filerefaults=336287 fileevictions=648878 swpginuse=262093 swpages=262140 
+UPC 22:12:44 ps wq old3=0 new=0 | | 
+UPC 22:12:49 ps 92223 123740 biowait memhog;28675 916 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;14274 72 nanoslp sleep;
+UPC 22:12:49 swap 1048380K used of 1048560K  bias=0 filerefaults=340535 fileevictions=652885 swpginuse=262139 swpages=262140 
+UPC 22:12:49 ps wq old3=0 new=0 | | 
+UPC 22:12:50 hb  9  61 2194M     72M 9834 4191 5777 9531   0 118169 11655 686 12140 13884 36660  8 27 65
+UPC 22:12:54 ps 92223 153488 biowait memhog;28675 1200 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;58395 136 nanoslp sleep;
+UPC 22:12:54 swap 1048556K used of 1048560K  bias=0 filerefaults=340559 fileevictions=653072 swpginuse=262139 swpages=262140 
+UPC 22:12:55 ps wq old3=0 new=0 | | 
+UPC 22:13:00 ps 92223 138432 biowait memhog;28675 1008 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;58395 72 nanoslp sleep;
+UPC 22:13:00 swap 1048556K used of 1048560K  bias=0 filerefaults=348939 fileevictions=661698 swpginuse=262139 swpages=262140 
+UPC 22:13:00 ps wq old3=0 new=0 | | 
+UPC 22:13:05 ps 92223 134800 - memhog;28675 864 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;58395 72 nanoslp sleep;
+UPC 22:13:05 swap 1048556K used of 1048560K  bias=0 filerefaults=350209 fileevictions=662959 swpginuse=262139 swpages=262140 
+UPC 22:13:05 ps wq old3=0 new=0 | | 
+UPC 22:13:10 ps 92223 150424 biowait memhog;28675 1056 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;58395 72 nanoslp sleep;
+UPC 22:13:11 swap 1048556K used of 1048560K  bias=0 filerefaults=350234 fileevictions=664327 swpginuse=262087 swpages=262140 
+UPC 22:13:11 ps wq old3=0 new=0 | | 
+UPC 22:13:17 ps 92223 137640 biowait memhog;28675 1108 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;58395 72 nanoslp sleep;
+UPC 22:13:17 swap 1048556K used of 1048560K  bias=0 filerefaults=353013 fileevictions=665815 swpginuse=262139 swpages=262140 
+UPC 22:13:17 ps wq old3=0 new=0 | | 
+UPC 22:13:20 hb  2  67 2193M     73M 9463 4090 5714 9607   0 116767 11524 634 12038 13670 36479  7 27 66
+UPC 22:13:22 ps 92223 131016 - memhog;28675 1032 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;78801 132 nanoslp sleep;
+UPC 22:13:22 swap 1048556K used of 1048560K  bias=0 filerefaults=356268 fileevictions=669486 swpginuse=262139 swpages=262140 
+UPC 22:13:22 ps wq old3=0 new=0 | | 
+UPC 22:13:27 ps 92223 132672 biowait memhog;28675 1148 nanoslp memhog;57911 876 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;78801 72 nanoslp sleep;
+UPC 22:13:27 swap 1048556K used of 1048560K  bias=0 filerefaults=359742 fileevictions=673006 swpginuse=262139 swpages=262140 
+UPC 22:13:27 ps wq old3=0 new=0 | | 
+UPC 22:13:32 ps 92223 147384 biowait memhog;28675 1040 nanoslp memhog;57911 224 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;78801 72 nanoslp sleep;
+UPC 22:13:32 swap 1048556K used of 1048560K  bias=0 filerefaults=360017 fileevictions=673403 swpginuse=262139 swpages=262140 
+UPC 22:13:33 ps wq old3=0 new=0 | | 
+UPC 22:13:38 ps 92223 142720 biowait memhog;28675 1020 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;78801 72 nanoslp sleep;
+UPC 22:13:38 swap 1048288K used of 1048560K  bias=0 filerefaults=361319 fileevictions=677210 swpginuse=262139 swpages=262140 
+UPC 22:13:38 ps wq old3=0 new=0 | | 
+UPC 22:13:43 ps 92223 138872 biowait memhog;28675 1012 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;78801 72 nanoslp sleep;
+UPC 22:13:43 swap 1048508K used of 1048560K  bias=0 filerefaults=361479 fileevictions=677349 swpginuse=262110 swpages=262140 
+UPC 22:13:43 ps wq old3=0 new=0 | | 
+UPC 22:13:48 ps 92223 156220 biowait memhog;28675 1000 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;78801 72 nanoslp sleep;
+UPC 22:13:48 swap 1048528K used of 1048560K  bias=0 filerefaults=362126 fileevictions=678013 swpginuse=262133 swpages=262140 
+UPC 22:13:48 ps wq old3=0 new=0 | | 
+UPC 22:13:51 hb  3  67 2225M     69M 9276 3970 5725 9788   0 116995 11532 585 12082 13649 36725  8 27 66
+UPC 22:13:54 ps 92223 140672 biowait memhog;28675 1036 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;43992 132 nanoslp sleep;
+UPC 22:13:54 swap 1048556K used of 1048560K  bias=0 filerefaults=367941 fileevictions=683994 swpginuse=262063 swpages=262140 
+UPC 22:13:54 ps wq old3=0 new=0 | | 
+UPC 22:13:59 ps 92223 128312 - memhog;28675 1196 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;43992 76 nanoslp sleep;
+UPC 22:13:59 swap 1048556K used of 1048560K  bias=0 filerefaults=372375 fileevictions=688505 swpginuse=262139 swpages=262140 
+UPC 22:13:59 ps wq old3=0 new=0 | | 
+UPC 22:14:04 ps 92223 148036 biowait memhog;28675 1080 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;43992 76 nanoslp sleep;
+UPC 22:14:04 swap 1048556K used of 1048560K  bias=0 filerefaults=372526 fileevictions=688693 swpginuse=262139 swpages=262140 
+UPC 22:14:04 ps wq old3=0 new=0 | | 
+UPC 22:14:09 ps 92223 145620 - memhog;28675 896 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;43992 76 nanoslp sleep;
+UPC 22:14:09 swap 1048556K used of 1048560K  bias=0 filerefaults=373347 fileevictions=689501 swpginuse=262083 swpages=262140 
+UPC 22:14:09 ps wq old3=0 new=0 | | 
+UPC 22:14:14 ps 92223 132516 biowait memhog;28675 1092 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;43992 76 nanoslp sleep;
+UPC 22:14:14 swap 1048556K used of 1048560K  bias=0 filerefaults=375239 fileevictions=691452 swpginuse=262139 swpages=262140 
+UPC 22:14:14 ps wq old3=0 new=0 | | 
+UPC 22:14:19 ps 92223 138952 biowait memhog;28675 972 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;43992 76 nanoslp sleep;
+UPC 22:14:19 swap 1048556K used of 1048560K  bias=0 filerefaults=375382 fileevictions=691561 swpginuse=262139 swpages=262140 
+UPC 22:14:19 ps wq old3=0 new=0 | | 
+UPC 22:14:21 hb  3  66 2189M     79M 9073 3847 5724 9927   0 116990 11525 549 12109 13615 36950  8 27 66
+UPC 22:14:24 ps 92223 135264 biowait memhog;28675 1072 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;65048 132 nanoslp sleep;
+UPC 22:14:24 swap 1048556K used of 1048560K  bias=0 filerefaults=381237 fileevictions=698396 swpginuse=262139 swpages=262140 
+UPC 22:14:24 ps wq old3=0 new=0 | | 
+UPC 22:14:29 ps 92223 125320 biowait memhog;28675 1104 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;65048 72 nanoslp sleep;
+UPC 22:14:29 swap 1048556K used of 1048560K  bias=0 filerefaults=381994 fileevictions=698419 swpginuse=262139 swpages=262140 
+UPC 22:14:29 ps wq old3=0 new=0 | | 
+UPC 22:14:34 ps 92223 147168 biowait memhog;28675 1044 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;65048 72 nanoslp sleep;
+UPC 22:14:34 swap 1048556K used of 1048560K  bias=0 filerefaults=385686 fileevictions=702561 swpginuse=262139 swpages=262140 
+UPC 22:14:34 ps wq old3=0 new=0 | | 
+UPC 22:14:40 ps 92223 145108 biowait memhog;28675 1128 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;65048 72 nanoslp sleep;
+UPC 22:14:40 swap 1048556K used of 1048560K  bias=0 filerefaults=389733 fileevictions=706395 swpginuse=262139 swpages=262140 
+UPC 22:14:40 ps wq old3=0 new=0 | | 
+UPC 22:14:45 ps 92223 151268 biowait memhog;28675 908 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;65048 72 nanoslp sleep;
+UPC 22:14:45 swap 1048556K used of 1048560K  bias=0 filerefaults=417872 fileevictions=744180 swpginuse=262139 swpages=262140 
+UPC 22:14:45 ps wq old3=0 new=0 | | 
+UPC 22:14:50 ps 92223 157084 - memhog;28675 1036 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;65048 72 nanoslp sleep;
+UPC 22:14:50 swap 1048556K used of 1048560K  bias=0 filerefaults=426003 fileevictions=749005 swpginuse=262139 swpages=262140 
+UPC 22:14:50 ps wq old3=0 new=0 | | 
+UPC 22:14:51 hb  2  67 2196M     67M 8955 3913 5775 10136   0 118396 11622 558 12226 13608 37271  8 27 66
+UPC 22:14:55 ps 92223 160952 - memhog;28675 1020 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;39514 72 nanoslp sleep;
+UPC 22:14:55 swap 1048556K used of 1048560K  bias=0 filerefaults=436855 fileevictions=762381 swpginuse=262139 swpages=262140 
+UPC 22:14:55 ps wq old3=0 new=0 | | 
+UPC 22:15:02 ps 92223 167728 - memhog;28675 1088 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;39514 72 nanoslp sleep;
+UPC 22:15:02 swap 1048532K used of 1048560K  bias=0 filerefaults=439060 fileevictions=780504 swpginuse=262133 swpages=262140 
+UPC 22:15:02 ps wq old3=0 new=0 | | 
+UPC 22:15:07 ps 92223 155064 biowait memhog;28675 1064 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;39514 72 nanoslp sleep;
+UPC 22:15:07 swap 1048556K used of 1048560K  bias=0 filerefaults=479003 fileevictions=822662 swpginuse=262139 swpages=262140 
+UPC 22:15:07 ps wq old3=0 new=0 | | 
+UPC 22:15:12 ps 92223 166952 biowait memhog;28675 1144 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;39514 72 nanoslp sleep;
+UPC 22:15:12 swap 1048464K used of 1048560K  bias=1 filerefaults=480039 fileevictions=823696 swpginuse=262119 swpages=262140 
+UPC 22:15:12 ps wq old3=0 new=0 | | 
+UPC 22:15:17 ps 92223 156212 biowait memhog;28675 1032 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;39514 72 nanoslp sleep;
+UPC 22:15:17 swap 1048340K used of 1048560K  bias=0 filerefaults=481301 fileevictions=826798 swpginuse=262139 swpages=262140 
+UPC 22:15:17 ps wq old3=0 new=0 | | 
+UPC 22:15:21 hb  0  67 2205M     54M 8805 4084 5786 10237   0 118595 11666 587 12225 13410 37125  8 26 66
+UPC 22:15:22 ps 92223 152980 biowait memhog;28675 988 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;57050 132 nanoslp sleep;
+UPC 22:15:22 swap 1048556K used of 1048560K  bias=0 filerefaults=506200 fileevictions=860360 swpginuse=262139 swpages=262140 
+UPC 22:15:22 ps wq old3=0 new=0 | | 
+UPC 22:15:27 ps 92223 162508 biowait memhog;28675 1100 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;57050 72 nanoslp sleep;
+UPC 22:15:27 swap 1048556K used of 1048560K  bias=0 filerefaults=516403 fileevictions=868481 swpginuse=262139 swpages=262140 
+UPC 22:15:27 ps wq old3=0 new=0 | | 
+UPC 22:15:32 ps 92223 166856 biowait memhog;28675 1004 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;57050 72 nanoslp sleep;
+UPC 22:15:32 swap 1048556K used of 1048560K  bias=0 filerefaults=517983 fileevictions=870817 swpginuse=262133 swpages=262140 
+UPC 22:15:32 ps wq old3=0 new=0 | | 
+UPC 22:15:38 ps 92223 165788 biowait memhog;28675 1076 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;57050 72 nanoslp sleep;
+UPC 22:15:38 swap 1048524K used of 1048560K  bias=0 filerefaults=517997 fileevictions=870830 swpginuse=262138 swpages=262140 
+UPC 22:15:38 ps wq old3=0 new=0 | | 
+UPC 22:15:43 ps 92223 166988 biowait memhog;28675 976 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;57050 72 nanoslp sleep;
+UPC 22:15:43 swap 1048556K used of 1048560K  bias=0 filerefaults=520030 fileevictions=872970 swpginuse=262139 swpages=262140 
+UPC 22:15:43 ps wq old3=0 new=0 | | 
+UPC 22:15:48 ps 92223 159500 biowait memhog;28675 1156 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;57050 72 nanoslp sleep;
+UPC 22:15:48 swap 1048556K used of 1048560K  bias=0 filerefaults=520580 fileevictions=873528 swpginuse=262139 swpages=262140 
+UPC 22:15:48 ps wq old3=0 new=0 | | 
+UPC 22:15:51 hb  2  67 2207M     73M 8717 4230 5823 10427   0 119234 11733 572 12292 13338 37258  8 26 66
+UPC 22:15:53 ps 92223 162336 biowait memhog;28675 864 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;13930 136 nanoslp sleep;
+UPC 22:15:53 swap 1048556K used of 1048560K  bias=0 filerefaults=520856 fileevictions=880779 swpginuse=262139 swpages=262140 
+UPC 22:15:53 ps wq old3=0 new=0 | | 
+UPC 22:15:58 ps 92223 184304 - memhog;28675 1056 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;13930 76 nanoslp sleep;
+UPC 22:15:58 swap 1048556K used of 1048560K  bias=1 filerefaults=542277 fileevictions=911665 swpginuse=262097 swpages=262140 
+UPC 22:15:58 ps wq old3=0 new=0 | | 
+UPC 22:16:03 ps 92223 156988 - memhog;28675 1076 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;13930 76 nanoslp sleep;
+UPC 22:16:03 swap 1048520K used of 1048560K  bias=0 filerefaults=559671 fileevictions=924441 swpginuse=262139 swpages=262140 
+UPC 22:16:04 ps wq old3=0 new=0 | | 
+UPC 22:16:09 ps 92223 147960 biowait memhog;28675 1116 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;13930 76 nanoslp sleep;
+UPC 22:16:09 swap 1048556K used of 1048560K  bias=0 filerefaults=562127 fileevictions=929363 swpginuse=262139 swpages=262140 
+UPC 22:16:09 ps wq old3=0 new=0 | | 
+UPC 22:16:14 ps 92223 148728 biowait memhog;28675 916 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;13930 76 nanoslp sleep;
+UPC 22:16:14 swap 1048556K used of 1048560K  bias=0 filerefaults=563074 fileevictions=930306 swpginuse=262130 swpages=262140 
+UPC 22:16:14 ps wq old3=0 new=0 | | 
+UPC 22:16:19 ps 92223 147396 - memhog;28675 1104 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;13930 76 nanoslp sleep;
+UPC 22:16:19 swap 1048556K used of 1048560K  bias=0 filerefaults=573034 fileevictions=940439 swpginuse=262139 swpages=262140 
+UPC 22:16:19 ps wq old3=0 new=0 | | 
+UPC 22:16:21 hb  0  67 2198M     66M 8620 4436 5837 10524   0 119642 11756 582 12308 13212 37225  8 26 66
+UPC 22:16:24 ps 92223 154044 biowait memhog;28675 1064 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;88145 140 nanoslp sleep;
+UPC 22:16:24 swap 1048556K used of 1048560K  bias=0 filerefaults=573102 fileevictions=940494 swpginuse=262139 swpages=262140 
+UPC 22:16:24 ps wq old3=0 new=0 | | 
+UPC 22:16:29 ps 92223 153176 biowait memhog;28675 1108 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;88145 76 nanoslp sleep;
+UPC 22:16:29 swap 1048388K used of 1048560K  bias=0 filerefaults=573712 fileevictions=942761 swpginuse=262139 swpages=262140 
+UPC 22:16:29 ps wq old3=0 new=0 | | 
+UPC 22:16:34 ps 92223 179388 biowait memhog;28675 1220 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;88145 76 nanoslp sleep;
+UPC 22:16:34 swap 1048480K used of 1048560K  bias=1 filerefaults=603952 fileevictions=991851 swpginuse=262139 swpages=262140 
+UPC 22:16:34 ps wq old3=0 new=0 | | 
+UPC 22:16:39 ps 92223 149696 biowait memhog;28675 964 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;88145 76 nanoslp sleep;
+UPC 22:16:39 swap 1048556K used of 1048560K  bias=0 filerefaults=605020 fileevictions=993545 swpginuse=262139 swpages=262140 
+UPC 22:16:39 ps wq old3=0 new=0 | | 
+UPC 22:16:44 ps 92223 154528 biowait memhog;28675 1052 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;88145 76 nanoslp sleep;
+UPC 22:16:44 swap 1047772K used of 1048560K  bias=0 filerefaults=616667 fileevictions=1011338 swpginuse=262139 swpages=262140 
+UPC 22:16:46 ps wq old3=0 new=0 | | 
+UPC 22:16:51 hb  5  64 2192M     75M 8545 4458 5866 10657   0 120071 11809 597 12367 13152 37294  8 26 67
+UPC 22:16:51 ps 92223 143672 biowait memhog;28675 1076 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;66219 132 nanoslp sleep;
+UPC 22:16:51 swap 1048556K used of 1048560K  bias=0 filerefaults=619066 fileevictions=1015441 swpginuse=262139 swpages=262140 
+UPC 22:16:51 ps wq old3=0 new=0 | | 
+UPC 22:16:56 ps 92223 140076 - memhog;28675 1092 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;66219 72 nanoslp sleep;
+UPC 22:16:56 swap 1048556K used of 1048560K  bias=0 filerefaults=619705 fileevictions=1016111 swpginuse=262074 swpages=262140 
+UPC 22:16:56 ps wq old3=0 new=0 | | 
+UPC 22:17:01 ps 92223 136136 biowait memhog;28675 1132 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;66219 72 nanoslp sleep;
+UPC 22:17:01 swap 1048556K used of 1048560K  bias=0 filerefaults=620644 fileevictions=1017044 swpginuse=262139 swpages=262140 
+UPC 22:17:01 ps wq old3=0 new=0 | | 
+UPC 22:17:06 ps 92223 156428 biowait memhog;28675 1092 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;66219 72 nanoslp sleep;
+UPC 22:17:06 swap 1048556K used of 1048560K  bias=0 filerefaults=623563 fileevictions=1020091 swpginuse=262139 swpages=262140 
+UPC 22:17:06 ps wq old3=0 new=0 | | 
+UPC 22:17:12 ps 92223 136468 - memhog;28675 1036 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;66219 72 nanoslp sleep;
+UPC 22:17:12 swap 1048556K used of 1048560K  bias=0 filerefaults=625032 fileevictions=1021597 swpginuse=262116 swpages=262140 
+UPC 22:17:12 ps wq old3=0 new=0 | | 
+UPC 22:17:17 ps 92223 148740 biowait memhog;28675 1160 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;66219 72 nanoslp sleep;
+UPC 22:17:17 swap 1048556K used of 1048560K  bias=0 filerefaults=626697 fileevictions=1023670 swpginuse=262139 swpages=262140 
+UPC 22:17:17 ps wq old3=0 new=0 | | 
+UPC 22:17:22 hb  2  67 2199M     63M 8450 4356 5858 10690   0 119794 11777 570 12365 13164 37403  8 26 67
+UPC 22:17:22 ps 92223 158880 biowait memhog;28675 1116 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;96459 128 nanoslp sleep;
+UPC 22:17:22 swap 1048556K used of 1048560K  bias=0 filerefaults=626726 fileevictions=1023684 swpginuse=262139 swpages=262140 
+UPC 22:17:23 ps wq old3=0 new=0 | | 
+UPC 22:17:28 ps 92223 138260 biowait memhog;28675 1108 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;96459 72 nanoslp sleep;
+UPC 22:17:28 swap 1048556K used of 1048560K  bias=0 filerefaults=626727 fileevictions=1024575 swpginuse=262123 swpages=262140 
+UPC 22:17:28 ps wq old3=0 new=0 | | 
+UPC 22:17:33 ps 92223 128396 - memhog;28675 1000 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;96459 72 nanoslp sleep;
+UPC 22:17:33 swap 1048556K used of 1048560K  bias=0 filerefaults=626815 fileevictions=1024687 swpginuse=262139 swpages=262140 
+UPC 22:17:33 ps wq old3=0 new=0 | | 
+UPC 22:17:38 ps 92223 146200 biowait memhog;28675 1016 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;96459 72 nanoslp sleep;
+UPC 22:17:38 swap 1048556K used of 1048560K  bias=0 filerefaults=628745 fileevictions=1028922 swpginuse=262139 swpages=262140 
+UPC 22:17:38 ps wq old3=0 new=0 | | 
+UPC 22:17:43 ps 92223 142280 - memhog;28675 1172 nanoslp memhog;57911 512 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;96459 72 nanoslp sleep;
+UPC 22:17:43 swap 1048556K used of 1048560K  bias=0 filerefaults=647453 fileevictions=1046530 swpginuse=262139 swpages=262140 
+UPC 22:17:43 ps wq old3=0 new=0 | | 
+UPC 22:17:48 ps 92223 154684 - memhog;28675 1100 nanoslp memhog;57911 140 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;96459 72 nanoslp sleep;
+UPC 22:17:48 swap 1048556K used of 1048560K  bias=0 filerefaults=647522 fileevictions=1046595 swpginuse=262139 swpages=262140 
+UPC 22:17:48 ps wq old3=0 new=0 | | 
+UPC 22:17:53 hb  0  67 2191M     77M 8356 4263 5847 10736   0 119544 11750 554 12368 13178 37533  8 26 67
+UPC 22:17:53 ps 92223 146416 biowait memhog;28675 1204 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;84075 132 nanoslp sleep;
+UPC 22:17:53 swap 1048556K used of 1048560K  bias=0 filerefaults=647566 fileevictions=1046625 swpginuse=262139 swpages=262140 
+UPC 22:17:53 ps wq old3=0 new=0 | | 
+UPC 22:17:58 ps 92223 152064 biowait memhog;28675 1072 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;84075 132 nanoslp sleep;
+UPC 22:17:58 swap 1048556K used of 1048560K  bias=0 filerefaults=651186 fileevictions=1050318 swpginuse=262139 swpages=262140 
+UPC 22:17:58 ps wq old3=0 new=0 | | 
+UPC 22:18:04 ps 92223 133076 biowait memhog;28675 1056 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;84075 72 nanoslp sleep;
+UPC 22:18:04 swap 1048556K used of 1048560K  bias=0 filerefaults=663853 fileevictions=1063579 swpginuse=262139 swpages=262140 
+UPC 22:18:04 ps wq old3=0 new=0 | | 
+UPC 22:18:09 ps 92223 133512 - memhog;28675 1080 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;84075 72 nanoslp sleep;
+UPC 22:18:09 swap 1048556K used of 1048560K  bias=0 filerefaults=666315 fileevictions=1066069 swpginuse=262139 swpages=262140 
+UPC 22:18:09 ps wq old3=0 new=0 | | 
+UPC 22:18:14 ps 92223 142528 - memhog;28675 1116 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;84075 72 nanoslp sleep;
+UPC 22:18:14 swap 1048328K used of 1048560K  bias=0 filerefaults=666391 fileevictions=1066146 swpginuse=262070 swpages=262140 
+UPC 22:18:14 ps wq old3=0 new=0 | | 
+UPC 22:18:19 ps 92223 133092 - memhog;28675 1096 nanoslp memhog;57911 108 kqread ntpd;63092 396 sigsusp sh; 5777 312 sigsusp sh;84075 72 nanoslp sleep;
+UPC 22:18:19 swap 1048540K used of 1048560K  bias=0 filerefaults=667976 fileevictions=1067769 swpginuse=262139 swpages=262140 
+UPC 22:18:19 ps wq old3=0 new=0 | | 
+  OK memhog W 1159 passes
+UPC 22:18:21 PASS memhog-W
+UPC 22:18:21 hog: OK memhog H held 1828 MB gen 10
+  vmstat <      467361 pages free
+  vmstat >      454871 pages free
+  vmstat <       14709 resident file cache pages
+  vmstat <          29 file pages charged to dirty budget
+  vmstat >       12733 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12560 resident executable file pages
+  vmstat <        2149 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >     5113064 waits for file dirty budget
+  vmstat >     1073587 clean file pages reclaimed
+  vmstat >       12521 resident executable file pages
+  vmstat >         212 resident other file pages
+  vmstat >      669694 file pages read back within 30 seconds
+  vmstat >     1073581 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >      659447 number of times the pagedaemon scanned for free pages
+  vmstat >     4824170 pages freed by pagedaemon
+UPC 22:18:21 END rc=0
+starting local daemons: cron.
+Sun Dec 13 22:18:24 PST 2026
