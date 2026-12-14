@@ -11,3 +11,7 @@
 06:57:56 O3fix4-GU4-swap-768M: UPCRUN STATUS: PASS kern=GU4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-swap-768M.log OK memhog W 1922 hog: OK memhog H held 676 MB  wq_samples=119 old3_max=0 new_max=0 maxswap=703336K
 07:08:11 O3fix4-GU4-swap-2G-1: UPCRUN STATUS: PASS kern=GU4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-swap-2G-1.log OK memhog W 1082 hog: OK memhog H held 1828 MB  wq_samples=116 old3_max=0 new_max=0 maxswap=1048556K
 07:18:28 O3fix4-GU4-swap-2G-2: UPCRUN STATUS: PASS kern=GU4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-swap-2G-2.log OK memhog W 1159 hog: OK memhog H held 1828 MB  wq_samples=116 old3_max=0 new_max=0 maxswap=1048556K
+07:28:46 O3fix4-GU4-swap-2G-3: UPCRUN STATUS: PASS kern=GU4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-GU4-swap-2G-3.log OK memhog W 1121 hog: OK memhog H held 1828 MB  wq_samples=116 old3_max=0 new_max=0 maxswap=1048556K
+07:29:31 O3fix4-AO4-U2-repro: UPCRUN STATUS: PASS kern=AO4 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-U2-repro.log  wq_samples=0 old3_max= new_max= maxswap=
+07:29:51 O3fix4-AO4-U3-silly-1: UPCRUN STATUS: PASS kern=AO4 suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-U3-silly-1.log  wq_samples=0 old3_max= new_max= maxswap=
+07:30:11 O3fix4-AO4-U3-silly-2: UPCRUN STATUS: PASS kern=AO4 suite=nfssilly fsck=clean log=/home/claude/upc-kasan/upc/logs/O3fix4-AO4-U3-silly-2.log  wq_samples=0 old3_max= new_max= maxswap=
