@@ -1,0 +1,173 @@
+
+==== phase swapfill ====
+Connected to /dev/ttyp5 (speed 115200)
+[ using 5051880 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (GU) #0: Sun Dec 13 18:14:17 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/GU
+real mem = 2130706432 (2032MB)
+avail mem = 2030235648 (1936MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:48:d9
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 2048MB, 512 bytes/sector, 4194304 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 13 18:20:21 kasan syslogd[24162]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 18:20:22 BEGIN swapfill t=300 m=1828 w=1 j=4 z=192 upc=1 sysctl='vm.filemax=40'
+UPC 18:20:22 kernel OpenBSD 8.0-current (GU) #0: Sun Dec 13 18:14:17 PST 2026 (GU)
+UPC 18:20:22 ncpu 4 physmem 2130706432
+UPC 18:20:22 upc active 
+UPC 18:20:25 vmstat -s (kernel tree's vmstat), new lines:
+            0 clean file pages reclaimed by pagedaemon
+            0 pages skipped by pagedaemon class minimums
+            0 pagedaemon rounds that relaxed class minimums
+UPC 18:20:25 vmstat -s shows the 3 new lines
+UPC 18:20:25 sysctl before: vm.vnodemin=10 vm.vtextmin=5 vm.anonmin=10 vm.filemax=0 
+  vm.filemax: 0 -> 40
+UPC 18:20:25 sysctl: vm.vnodemin=10 vm.vtextmin=5 vm.anonmin=10 vm.filemax=40 
+UPC 18:20:25 swap on /dev/sd0b
+  Device      1K-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b     1048560        0  1048560     0%    0
+UPC 18:20:25 disks: swap=sd0 test-fs=sd1 (/dev/sd0b, /dev/sd1a on /mnt/t type ffs (local))
+UPC 18:20:27 vmlog ok: 45 columns: t,free,active,inactive,paging,wired,freemin,freetarg,inactarg,swpages,swpginuse,swpgonly,pgswapout,pdpageouts,pdfreed,pdscans,pdanscan,pdobscan,pdwoke,pdrevs,pdreact,pddeact,bufpages,bufdirty,bufclean,filepages,filedirty,filewriteback,filereclaimed,anonpages,vnodepages,vtextpages,refaultbias,pdfilefreed,pdpolicyskips,pdrelaxed,pageins,sd0_rxfer,sd0_wxfer,sd0_rbytes,sd0_wbytes,sd1_rxfer,sd1_wxfer,sd1_rbytes,sd1_wbytes
+UPC 18:20:28 memhog -H pid 1503 started (t0=1797214828), vmlog pid 17236
+UPC 18:20:28 RUN memhog-W: memhog -W -t 300 -j 4 -z 192 /mnt/t
+  OK memhog W 530 passes
+UPC 18:25:29 PASS memhog-W
+UPC 18:25:29 hog: OK memhog H held 1828 MB gen 5
+UPC 18:25:29 # swap 99% full at 1797214840 (+12 s)
+VMLOG t,free,active,inactive,paging,wired,freemin,freetarg,inactarg,swpages,swpginuse,swpgonly,pgswapout,pdpageouts,pdfreed,pdscans,pdanscan,pdobscan,pdwoke,pdrevs,pdreact,pddeact,bufpages,bufdirty,bufclean,filepages,filedirty,filewriteback,filereclaimed,anonpages,vnodepages,vtextpages,refaultbias,pdfilefreed,pdpolicyskips,pdrelaxed,pageins,sd0_rxfer,sd0_wxfer,sd0_rbytes,sd0_wbytes,sd1_rxfer,sd1_wxfer,sd1_rbytes,sd1_wbytes
+VMLOG 7.466,467260,6855,10440,0,5,16647,22196,0,262140,0,0,0,0,0,0,0,0,0,0,0,0,808,192,616,14777,31,0,0,2497,2130,12647,0,0,0,0,0,14714,741,63307776,6807552,27,23,84480,796160
+VMLOG 8.476,467263,6860,10443,0,1,16647,22196,0,262140,0,0,0,0,0,0,0,0,0,0,0,0,808,192,616,14777,31,0,0,2501,2130,12647,0,0,0,0,0,14714,742,63307776,6823936,27,23,84480,796160
+VMLOG 9.495,120614,166798,185598,256,29,16647,22196,0,262140,0,0,0,0,0,0,0,0,0,0,0,0,928,304,620,189982,64092,20,0,162421,177328,12654,0,0,0,0,0,14717,772,63318016,7022592,36,18076,231936,457180672
+VMLOG 10.515,1226,331531,137182,128,13,16647,22196,156259,262140,0,0,0,0,60981,125319,0,61116,116,116,41145,86919,932,308,620,162073,57360,16,68556,306615,149419,12654,0,61116,20357,0,0,14717,777,63318016,7047168,3549,36769,79047168,889538048
+VMLOG 11.544,136,312199,157250,256,1,16647,22196,156510,262140,32010,32010,32055,4035,107978,232014,64040,76062,157,219,50630,157628,928,308,620,158650,66160,52,83408,310764,146102,12548,0,75968,52957,1,0,14727,2804,63358976,138168320,5466,43780,125803008,1049183744
+VMLOG 12.556,68,314777,154363,144,1,16647,22196,156388,262140,65128,65056,65161,8175,146458,304972,130275,81500,165,291,50634,183219,928,308,620,163426,65248,16,88842,305703,150868,12558,0,81402,88610,1,40,14786,4908,63600640,273758208,6501,49802,167545344,1196803584
+VMLOG 13.577,65,313944,154931,32,1,16647,22196,156199,262140,103587,103515,103634,12989,196001,394542,207255,92799,186,378,50646,224550,928,116,812,165728,45540,32,100141,303112,153170,12558,0,92701,127840,1,40,14786,7401,63600640,432011264,8239,56320,223222272,1338017280
+VMLOG 14.597,108,313606,154736,16,1,16647,22196,156147,262140,142970,142914,143017,17914,238615,491874,286048,95759,201,468,51140,260648,928,140,788,172852,16504,12,103101,295471,160294,12558,1,95661,181855,1,40,14790,9896,63617024,593524736,9596,61528,264542720,1457079808
+VMLOG 15.617,155,323227,144687,336,1,16647,22196,156000,262140,183452,183187,183499,22971,278905,596093,367030,95759,223,564,51140,303791,928,108,820,183396,43476,48,103101,284499,170838,12558,1,95661,251576,1,57,14807,12448,63686656,758708224,11066,65778,307698176,1547929088
+VMLOG 16.637,20559,304524,143262,320,1,16647,22196,149351,262140,216556,214754,216600,27112,320930,748855,433255,104552,359,706,51230,345622,928,80,848,191663,55408,48,111894,256105,179105,12558,1,104454,419731,2,1723,16473,14567,70510592,894904320,13691,72888,377608704,1710376448
+VMLOG 17.655,21080,301837,145579,256,1,16647,22196,149136,262140,230857,223747,230904,28896,339464,1286886,461872,108705,860,1207,51612,380528,928,80,848,200289,63276,20,116011,247113,187733,12556,1,108571,1306954,4,7110,21860,15478,92575744,953493504,14345,88486,396089856,2092418560
+VMLOG 18.675,21844,309699,136087,256,1,16647,22196,148594,262140,247704,235812,247751,31000,364304,1967940,495570,116698,1492,1839,51612,393887,928,80,848,210735,60032,60,123992,235049,198177,12558,1,116552,2345615,8,11893,26646,16542,112177152,1022513152,14345,103987,396089856,2475460096
+VMLOG 19.696,19920,303349,144403,288,1,16647,22196,149423,262140,253713,233842,253760,31750,370286,2303327,507589,116703,1803,2150,51612,459614,928,80,848,210735,63732,96,123993,237019,198177,12558,0,116553,2850842,12,19840,34594,16920,144732160,1047068672,14345,123697,396089856,2968864256
+VMLOG 20.716,17038,301319,149302,256,1,16647,22196,149294,262140,256476,229516,256523,32095,376114,2452169,513114,119736,1941,2288,51637,486834,928,24,904,209277,57248,20,127026,241346,196719,12558,0,119586,2982235,12,26961,41714,17102,173895680,1058469888,14654,144752,402557440,3482928640
+RSS epoch,rss_kb,swap_used_kb,swap_total_kb
+RSS 1797214828,10560,0,1048560
+RSS 1797214829,656204,0,1048560
+RSS 1797214830,876992,0,1048560
+RSS 1797214831,748940,135384,1048560
+RSS 1797214832,767056,273808,1048560
+RSS 1797214833,826896,437408,1048560
+RSS 1797214834,833308,608640,1048560
+RSS 1797214835,786728,767176,1048560
+RSS 1797214836,628200,886588,1048560
+RSS 1797214837,486288,925472,1048560
+RSS 1797214838,490924,997452,1048560
+RSS 1797214839,523916,1025904,1048560
+RSS 1797214840,549056,1046284,1048560
+RSS # swap 99% full at 1797214840 (+12 s)
+UPC 18:25:29 sysctl at end: vm.vnodemin=10 vm.vtextmin=5 vm.anonmin=10 vm.filemax=40 
+UPC 18:25:29 END rc=0
+starting local daemons: cron.
+Sun Dec 13 18:25:29 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 
+==== host fsck_ffs -fn ====
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)

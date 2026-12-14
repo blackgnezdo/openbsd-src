@@ -626,3 +626,50 @@ Reading:
   so clustering is not the difference.
 - The 768 MB point arrives before swapping starts in (c), so the
   whole-run ratios are the useful ones there.
+
+## Swap-fill round 3: vm.filemax (GENERIC.MP, no KASAN)
+
+GU rebuilt from ba78f7309e6 = 29aec6ccea6 + a86b61303 + 2bb417f99, on
+branch upck/kasan-upc-o3c-fm. The kernel builds clean. The static
+sysctl(8) and vmstat from that tree build clean too (sysctl.c has one
+-Wvisibility warning for `struct netstack` in in_pcb.h, from the tree's
+headers). a86b61303 needed one resolution: upc-swapfill/vmlog.c did not
+exist on AO3 (its parent 0875b28abbf is not there), so the commit's full
+file was kept. The previous GU is kept as kern/GU-obs.
+
+sysctl check, made with the tree's sysctl. `vm.filemax` reads 0 and
+accepts 20. 101 is refused with "sysctl: vm.filemax: Invalid argument"
+and the value stays 20. sysctl(8) still exits 0 after that refusal, and
+my check also required a non-zero exit, so SF3-GU-fm20-a is marked FAIL
+for that reason only. The kernel did refuse 101.
+
+Runs use vmlog 1 sd0 sd1 (swap on /dev/sd0b, test filesystem on
+/dev/sd1a), hog 1828 MB and 1G swap. No process was killed. CSVs:
+logs/swapfill/vmlog3-*.csv and rss3-*.csv; stats: logs/swapfill/stats3.txt.
+
+| run | swap/test MB written | Δpgswapout/Δpdfreed | Δpageins/Δpgswapout | peak filepages | memhog RSS peak/last | Δpdpolicyskips | Δpdrelaxed | fill |
+|---|---|---|---|---|---|---|---|---|
+| GS-a (r2) | 1017/23688 = 0.043 | 0.949 | 0.558 | (bufpages 390 MB) | 1140/928 MB | — | — | 131 s |
+| GU-a (r2) | 1023/3226 = 0.317 | 0.459 | 0.096 | 823 MB | 1153/342 MB | 561001 | 6 | 14 s |
+| GU filemax=20 | 956/5649 = 0.169 | 0.128 | 0.397 | 700 MB | 1254/953 MB | 37594448 | 12 | 22 s |
+| GU filemax=40 | 1003/3321 = 0.302 | 0.682 | 0.105 | 823 MB | 856/536 MB | 2982235 | 12 | 12 s |
+| GS-b (r2) hog only | 1002/0 | 0.949 | 0.853 | (bufpages 94 MB) | 1156/1130 MB | — | — | 41 s |
+| GU-b (r2) hog only | 1025/0 | 1.207 | 0.752 | 58 MB | 1716/925 MB | 3393355 | 2 | 21 s |
+| GU filemax=20 hog only | 1025/0 | 1.090 | 0.816 | 58 MB | 1712/1028 MB | 1568262 | 2 | 23 s |
+
+Reading:
+- filemax=20 bounds the file cache after the first fill. It peaks at
+  700 MB at +2 s, before memory runs short, then holds at 400–500 MB
+  (vnode+vtext; 20% of 2 GB is about 406 MB). Without it (GU-a) the
+  file cache climbs back to 823 MB. Swap per byte written to the test
+  disk halves (0.317 → 0.169), most freed pages are now file pages
+  (Δpgswapout/Δpdfreed 0.128), memhog keeps 953 MB, and swap fills in
+  22 s instead of 14 s. That is still 4× GS's ratio, and the fill is
+  still 6× faster than GS.
+- The cost is scanning. pdpolicyskips grows from 0.56 M to 37.6 M,
+  about 1.7 M a second once the cache is at the cap. The pagedaemon
+  walks anon pages it is not allowed to take.
+- filemax=40 (about 812 MB) is above where the cache settles anyway, so
+  it changes nothing: 0.302, 12 s.
+- Hog only: file pages stay at 58 MB, below the 20% cap, so filemax
+  never engages and the run matches GU-b (23 s against 21 s).
