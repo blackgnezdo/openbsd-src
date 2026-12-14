@@ -1,4 +1,4 @@
-/*	$OpenBSD: filemode.c,v 1.101 2026/12/07 06:10:11 tb Exp $ */
+/*	$OpenBSD: filemode.c,v 1.103 2026/12/10 08:37:54 job Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -353,6 +353,9 @@ rtype_from_der(const char *fn, const unsigned char *der, size_t len)
 	if ((rtype = cms_rtype_from_der(fn, der, len)) != RTYPE_INVALID)
 		goto out;
 
+	if (len > INT_MAX)
+		goto out;
+
 	/* Does der parse as a certificate? */
 	p = der;
 	if ((x509 = d2i_X509(NULL, &p, len)) != NULL) {
@@ -641,6 +644,9 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 		json_do_finish();
 	else {
 		printf("\n");
+
+		if (verbose)
+			print_visualhash(filehash, sizeof(filehash), type);
 
 		if (aia != NULL && status) {
 			print_signature_path(cert->crldp, aia, a);

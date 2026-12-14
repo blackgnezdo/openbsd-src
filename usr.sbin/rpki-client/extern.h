@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.342 2026/12/07 13:03:59 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.348 2026/12/13 08:22:44 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -788,18 +788,11 @@ int		 ip_addr_parse(const ASN1_BIT_STRING *,
 void		 ip_addr_print(const struct ip_addr *, enum afi, char *,
 		    size_t);
 int		 ip_addr_check_overlap(const struct cert_ip *,
-		    const char *, const struct cert_ip *, size_t, int);
+		    const char *, const struct cert_ip *, size_t);
 int		 ip_addr_check_covered(enum afi, const unsigned char *,
 		    const unsigned char *, const struct cert_ip *, size_t);
-int		 ip_cert_compose_ranges(struct cert_ip *);
 void		 ip_warn(const char *, const char *, const struct cert_ip *);
-
-int		 sbgp_addr(const char *, struct cert_ip *, size_t *,
-		    enum afi, const ASN1_BIT_STRING *);
-int		 sbgp_addr_range(const char *, struct cert_ip *, size_t *,
-		    enum afi, const IPAddressRange *);
-
-int		 sbgp_parse_ipaddrblocks(const char *, const IPAddrBlocks *,
+int		 ip_addrblocks_parse(const char *, const uint8_t *, size_t,
 		    struct cert_ip **, size_t *);
 
 /* Work with RFC 3779 AS numbers, ranges. */
@@ -812,11 +805,6 @@ int		 as_check_covered(uint32_t, uint32_t,
 void		 as_warn(const char *, const char *, const struct cert_as *);
 int		 as_identifiers_parse(const char *, const uint8_t *, size_t,
 		    struct cert_as **, size_t *);
-
-int		 sbgp_as_id(const char *, struct cert_as *, size_t *,
-		    const ASN1_INTEGER *);
-int		 sbgp_as_range(const char *, struct cert_as *, size_t *,
-		    const ASRange *);
 
 /* Constraints-specific */
 void		 constraints_load(void);
@@ -951,6 +939,7 @@ void		 mft_print(const struct cert *, const struct mft *);
 void		 roa_print(const struct cert *, const struct roa *);
 void		 rsc_print(const struct cert *, const struct rsc *);
 void		 aspa_print(const struct cert *, const struct aspa *);
+void		 print_visualhash(unsigned char *, size_t, enum rtype);
 
 /* RTRx */
 
@@ -990,9 +979,6 @@ void ccr_insert_roa(struct ccr_vrp_tree *, const struct roa *);
 void ccr_insert_tas(struct ccr_tas_tree *, const struct cert *);
 void ccr_insert_mft_sub(struct ccr_mft_tree *, const struct cert *);
 void serialize_ccr_content(struct validation_data *);
-
-/* ASN.1 helpers */
-int	copy_asn1_string(const ASN1_STRING *,  unsigned char *, size_t);
 
 void		 logx(const char *fmt, ...)
 		    __attribute__((format(printf, 1, 2)));

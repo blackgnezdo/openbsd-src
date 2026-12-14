@@ -33,8 +33,8 @@
 .\" (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 .\" THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 .\"
-.\" $OpenBSD: ssh_config.5,v 1.439 2026/12/06 00:23:40 djm Exp $
-.Dd $Mdocdate: December 6 2026 $
+.\" $OpenBSD: ssh_config.5,v 1.442 2026/12/12 11:51:27 djm Exp $
+.Dd $Mdocdate: December 12 2026 $
 .Dt SSH_CONFIG 5
 .Os
 .Sh NAME
@@ -176,7 +176,9 @@ The
 keyword matches only when the configuration file is being re-parsed
 after hostname canonicalization (see the
 .Cm CanonicalizeHostname
-option).
+option) or if a second configuration pass is forced by the presence of a
+.Cm final
+directive.
 This may be useful to specify conditions that work with canonical host
 names only.
 .Pp
@@ -1104,6 +1106,14 @@ The argument must be
 or
 .Cm no
 (the default).
+.Pp
+When using host-based authentication, configure the client system's
+resolver to prefer
+.Pa /etc/hosts
+to DNS for reverse lookups.
+List the client's hostname in
+.Pa /etc/hosts
+for each local interface address that SSH may use as a source address.
 .It Cm HostKeyAlgorithms
 Specifies the host key signature algorithms
 that the client wants to use in order of preference.
@@ -2196,6 +2206,9 @@ authenticated via
 (i.e. not
 .Cm GlobalKnownHostsFile )
 and the host was authenticated using a plain key and not a certificate.
+A
+.Cm UserKnownHostsFile
+that is a symbolic link will not be updated.
 .Pp
 .Cm UpdateHostKeys
 is enabled by default if the user has not overridden the default

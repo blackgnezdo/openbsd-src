@@ -1,4 +1,4 @@
-/* $OpenBSD: channels.c,v 1.494 2026/11/29 09:52:34 djm Exp $ */
+/* $OpenBSD: channels.c,v 1.496 2026/12/12 09:27:38 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1995 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -3832,6 +3832,7 @@ channel_input_data(int type, uint32_t seq, struct ssh *ssh)
 {
 	const u_char *data;
 	size_t data_len, win_len;
+	u_int debit;
 	Channel *c = channel_from_packet_id(ssh, __func__, "data");
 	int r;
 
@@ -3854,43 +3855,45 @@ channel_input_data(int type, uint32_t seq, struct ssh *ssh)
 	if (c->datagram)
 		win_len += 4;  /* string length header */
 
-	/*
-	 * The sending side reduces its window as it sends data, so we
-	 * must 'fake' consumption of the data in order to ensure that window
-	 * updates are sent back. Otherwise the connection might deadlock.
-	 */
-	if (c->ostate != CHAN_OUTPUT_OPEN) {
-		if (win_len > c->local_window)
-			c->local_window = 0;
-		else
-			c->local_window -= win_len;
-		c->local_consumed += win_len;
-		return 0;
-	}
-
 	if (win_len > c->local_maxpacket) {
 		logit("channel %d: rcvd big packet %zu, maxpack %u",
 		    c->self, win_len, c->local_maxpacket);
 		return 0;
 	}
-	if (win_len > c->local_window) {
-		u_int delta = win_len - c->local_window;
+	debit = MINIMUM(win_len, c->local_window);
+	c->local_window -= debit;
+
+	/*
+	 * Treat discarded data within the window as consumed so the peer
+	 * gets window updates and does not stall.
+	 */
+	if (c->ostate != CHAN_OUTPUT_OPEN) {
+		if (win_len > debit)
+			logit("channel %d: rcvd too much data %zu, win %u/%u",
+			    c->self, win_len, debit, c->local_window_max);
+		if (c->local_consumed > UINT_MAX - debit)
+			ssh_packet_disconnect(ssh, "channel %d: "
+			    "window accounting overflow", c->self);
+		c->local_consumed += debit;
+		return 0;
+	}
+
+	if (win_len > debit) {
+		u_int delta = win_len - debit;
 
 		if (c->local_window_exceeded > UINT_MAX - delta)
 			c->local_window_exceeded = UINT_MAX;
 		else
 			c->local_window_exceeded += delta;
 		logit("channel %d: rcvd too much data %zu, win %u/%u "
-		    "(excess %u)", c->self, win_len, c->local_window,
+		    "(excess %u)", c->self, win_len, debit,
 		    c->local_window_max, c->local_window_exceeded);
-		c->local_window = 0;
 		/* Allow 10% grace before bringing the hammer down */
 		if (c->local_window_exceeded > (c->local_window_max / 10)) {
 			ssh_packet_disconnect(ssh, "channel %d: peer ignored "
 			    "channel window", c->self);
 		}
-	} else
-		c->local_window -= win_len;
+	}
 
 	if (c->datagram) {
 		if ((r = sshbuf_put_string(c->output, data, data_len)) != 0)
@@ -4166,7 +4169,6 @@ channel_set_af(struct ssh *ssh, int af)
  *
  * Special-case listen_addrs are:
  *
- * "0.0.0.0"               -> wildcard v4/v6 if SSH_OLD_FORWARD_ADDR
  * "" (empty string), "*"  -> wildcard v4/v6
  * "localhost"             -> loopback v4/v6
  * "127.0.0.1" / "::1"     -> accepted even if gateway_ports isn't set
@@ -4183,9 +4185,7 @@ channel_fwd_bind_addr(struct ssh *ssh, const char *listen_addr, int *wildcardp,
 		if (fwd_opts->gateway_ports)
 			wildcard = 1;
 	} else if (fwd_opts->gateway_ports || is_client) {
-		if (((ssh->compat & SSH_OLD_FORWARD_ADDR) &&
-		    strcmp(listen_addr, "0.0.0.0") == 0 && is_client == 0) ||
-		    *listen_addr == '\0' || strcmp(listen_addr, "*") == 0 ||
+		if (*listen_addr == '\0' || strcmp(listen_addr, "*") == 0 ||
 		    (!is_client && fwd_opts->gateway_ports == 1)) {
 			wildcard = 1;
 			/*

@@ -1,4 +1,4 @@
-/* $OpenBSD: server-client.c,v 1.550 2026/12/07 11:04:05 nicm Exp $ */
+/* $OpenBSD: server-client.c,v 1.553 2026/12/11 08:56:41 nicm Exp $ */
 
 /*
  * Copyright (c) 2009 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -482,6 +482,7 @@ server_client_lost(struct client *c)
 
 	if (c->session != NULL && c->session->curw != NULL)
 		window_update_focus(c->session->curw->window);
+	redraw_free_scene(c);
 
 	cmd_wait_for_client_lost(c);
 	cmdq_next(c);
@@ -571,7 +572,7 @@ server_client_free(__unused int fd, __unused short events, void *arg)
 	log_debug("free client %p (%d references)", c, c->references);
 
 	TAILQ_REMOVE(&dead_clients, c, entry);
-	redraw_free_scene(c->redraw_scene);
+	redraw_free_scene(c);
 	cmdq_free(c->queue);
 
 	if (c->references == 0) {
@@ -856,6 +857,7 @@ server_client_pane_border_side(struct window_pane *wp,
 {
 	struct window	*w = wp->window;
 	int		 sb_w, sb_pad, bdr_top, bdr_bottom, bdr_left, bdr_right;
+	int		 right_limit;
 
 	if (!window_pane_is_visible(fwp))
 		return (NULL);
@@ -886,12 +888,20 @@ server_client_pane_border_side(struct window_pane *wp,
 		if ((window_pane_is_floating(wp) || separate) && px == bdr_left)
 			return ("Left");
 	}
-	if (px >= bdr_left && px <= fwp->xoff + (int)fwp->sx) {
-		/* Cell next to a floating left corner also resizes. */
-		if (px == bdr_left + 1 &&
-		    (py == bdr_top || py == bdr_bottom) &&
-		    window_pane_is_floating(fwp))
-			return ("Left");
+
+	/* Include the scrollbar in floating pane borders. */
+	if (window_pane_is_floating(fwp))
+		right_limit = bdr_right;
+	else
+		right_limit = fwp->xoff + fwp->sx;
+	if (px >= bdr_left && px <= right_limit) {
+		/* Cells beside floating bottom corners also resize. */
+		if (py == bdr_bottom && window_pane_is_floating(fwp)) {
+			if (px == bdr_left + 1)
+				return ("Left");
+			if (px == bdr_right - 1)
+				return ("Right");
+		}
 		if (py == bdr_bottom)
 			return ("Bottom");
 		if (py == bdr_top)
@@ -997,8 +1007,7 @@ server_client_check_mouse_in_pane(struct window_pane *wp, int px, int py,
 		    py == wp->yoff - 1 ||
 		    py == wp->yoff + (int)wp->sy)) {
 			/* Floating or separate left, bottom or top border. */
-			if (px == bdr_left ||
-			    (px == bdr_left + 1 && window_pane_is_floating(wp)))
+			if (px == bdr_left)
 				*side = "Left";
 			else if (py == wp->yoff - 1)
 				*side = "Top";
@@ -2248,6 +2257,7 @@ server_client_handle_key0(struct client *c, struct key_event *event,
 	if (after != NULL) {
 		event->client = c;
 		c->references++;
+
 		item = cmdq_insert_after(after, item);
 		if (next != NULL)
 			*next = item;
@@ -2298,13 +2308,14 @@ server_client_handle_key_after(struct client *c, struct key_event *event,
 }
 
 /* Client functions that need to happen every loop. */
-void
+int
 server_client_loop(void)
 {
 	struct client			*c;
 	struct window			*w;
 	struct window_pane		*wp;
 	struct window_mode_entry	*wme;
+	int				 changed = 0;
 
 	/* Check for window resize. This is done before redrawing. */
 	RB_FOREACH(w, windows, &windows)
@@ -2330,6 +2341,7 @@ server_client_loop(void)
 			server_client_check_redraw(c);
 			server_client_reset_state(c);
 		}
+		redraw_check_scene(c);
 	}
 
 	/*
@@ -2351,11 +2363,15 @@ server_client_loop(void)
 		check_window_name(w);
 	}
 
-	/* Send theme updates. */
+	/* Send theme updates and check pane visibility. */
 	RB_FOREACH(w, windows, &windows) {
-		TAILQ_FOREACH(wp, &w->panes, entry)
+		TAILQ_FOREACH(wp, &w->panes, entry) {
 			window_pane_send_theme_update(wp);
+			if (window_pane_update_visible(wp))
+				changed = 1;
+		}
 	}
+	return (changed);
 }
 
 /* Check if window needs to be resized. */
@@ -3305,7 +3321,7 @@ server_client_dispatch_command(struct client *c, struct imsg *imsg)
 	char			**argv, *cause;
 	struct cmd_parse_result	 *pr;
 	struct args_value	 *values;
-	struct cmdq_item	 *new_item;
+	struct cmdq_item	 *new_item, *item;
 
 	if (c->flags & CLIENT_EXIT)
 		return (0);
@@ -3325,14 +3341,14 @@ server_client_dispatch_command(struct client *c, struct imsg *imsg)
 	}
 
 	argc = data.argc;
-	if (argc == 0) {
-		new_item = cmdq_get_callback(server_client_default_command,
-		    NULL);
-	} else {
+	if (argc == 0)
+		item = cmdq_get_callback(server_client_default_command, NULL);
+	else {
 		values = args_from_vector(argc, argv);
 		pr = cmd_parse_from_arguments(values, argc, NULL);
 		args_free_values(values, argc);
 		free(values);
+
 		switch (pr->status) {
 		case CMD_PARSE_ERROR:
 			cause = pr->error;
@@ -3341,16 +3357,18 @@ server_client_dispatch_command(struct client *c, struct imsg *imsg)
 			break;
 		}
 		cmd_free_argv(argc, argv);
+
 		if ((c->flags & CLIENT_READONLY) &&
-		    !cmd_list_all_have(pr->cmdlist, CMD_READONLY)) {
-			new_item = cmdq_get_callback(server_client_read_only,
-			    NULL);
-		} else
-			new_item = cmdq_get_command(pr->cmdlist, NULL);
+		    !cmd_list_all_have(pr->cmdlist, CMD_READONLY))
+			item = cmdq_get_callback(server_client_read_only, NULL);
+		else
+			item = cmdq_get_command(pr->cmdlist, NULL);
 		cmd_list_free(pr->cmdlist);
 	}
-	cmdq_append(c, new_item);
-	cmdq_append(c, cmdq_get_callback(server_client_command_done, NULL));
+
+	item = cmdq_append(c, item);
+	new_item = cmdq_get_callback(server_client_command_done, NULL);
+	cmdq_insert_after(item, new_item);
 
 	return (0);
 

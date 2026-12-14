@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.56 2026/12/07 08:16:16 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.60 2026/12/10 22:02:07 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -494,48 +494,12 @@ rtr_parse_header(struct rtr_session *rs, struct ibuf *msg,
 	struct ibuf hdr;
 	size_t len;
 	uint16_t errcode;
-	int neg_done = 0;
 
 	len = ibuf_size(msg);
 
 	ibuf_from_ibuf(&hdr, msg);
 	if (ibuf_get(&hdr, &rh, sizeof(rh)) == -1)
 		fatal("%s: ibuf_get", __func__);
-
-	if (rs->state == RTR_STATE_NEGOTIATION) {
-		switch (rh.type) {
-		case CACHE_RESPONSE:
-		case CACHE_RESET:
-			/* implicit downgrade if allowed */
-			if (rh.version < rs->version) {
-				if (rh.version < rs->min_version)
-					goto badversion;
-				rs->prev_version = rs->version;
-				rs->version = rh.version;
-			}
-			neg_done = 1;
-			break;
-		case ERROR_REPORT:
-			errcode = ntohs(rh.session_id);
-			if (errcode == UNSUPP_PROTOCOL_VERS ||
-			    errcode == NO_DATA_AVAILABLE) {
-				if (rh.version < rs->version) {
-					rs->prev_version = rs->version;
-					rs->version = rh.version;
-				}
-			}
-			break;
-		case SERIAL_NOTIFY:
-			/* ignore SERIAL_NOTIFY */
-			break;
-		default:
-			rtr_send_error(rs, msg, CORRUPT_DATA,
-			    "%s: out of context", log_rtr_type(rh.type));
-			return -1;
-		}
-	} else if (rh.version != rs->version && rh.type != ERROR_REPORT) {
-		goto badversion;
-	}
 
 	switch (rh.type) {
 	case SERIAL_NOTIFY:
@@ -589,8 +553,41 @@ rtr_parse_header(struct rtr_session *rs, struct ibuf *msg,
 		return -1;
 	}
 
-	if (neg_done)
-		rtr_fsm(rs, RTR_EVNT_NEGOTIATION_DONE);
+	if (rs->state == RTR_STATE_NEGOTIATION) {
+		switch (rh.type) {
+		case CACHE_RESPONSE:
+		case CACHE_RESET:
+			/* implicit downgrade if allowed */
+			if (rh.version < rs->version) {
+				if (rh.version < rs->min_version)
+					goto badversion;
+				rs->prev_version = rs->version;
+				rs->version = rh.version;
+			}
+			rtr_fsm(rs, RTR_EVNT_NEGOTIATION_DONE);
+			break;
+		case ERROR_REPORT:
+			errcode = ntohs(rh.session_id);
+			if (errcode == UNSUPP_PROTOCOL_VERS ||
+			    errcode == NO_DATA_AVAILABLE) {
+				if (rh.version < rs->version) {
+					rs->prev_version = rs->version;
+					rs->version = rh.version;
+				}
+			}
+			break;
+		case SERIAL_NOTIFY:
+			/* ignore SERIAL_NOTIFY */
+			break;
+		default:
+			rtr_send_error(rs, msg, CORRUPT_DATA,
+			    "%s: out of context", log_rtr_type(rh.type));
+			return -1;
+		}
+	} else {
+		if (rh.version != rs->version && rh.type != ERROR_REPORT)
+			goto badversion;
+	}
 
 	*msgtype = rh.type;
 	return 0;
@@ -611,19 +608,12 @@ rtr_parse_notify(struct rtr_session *rs, struct ibuf *pdu)
 {
 	struct rtr_notify notify;
 
-	/* ignore SERIAL_NOTIFY during startup */
-	if (rs->state == RTR_STATE_NEGOTIATION)
-		return 0;
-
 	if (ibuf_get(pdu, &notify, sizeof(notify)) == -1)
 		goto badlen;
 
-	/* set session_id if not yet happened */
-	if (rs->session_id == -1)
-		rs->session_id = ntohs(notify.hdr.session_id);
-
-	if (rtr_check_session_id(rs, rs->session_id, &notify.hdr, pdu) == -1)
-		return -1;
+	/* ignore SERIAL_NOTIFY during startup */
+	if (rs->state == RTR_STATE_NEGOTIATION)
+		return 0;
 
 	if (rs->state != RTR_STATE_ESTABLISHED) {
 		log_warnx("rtr %s: received %s: while in state %s (ignored)",
@@ -631,6 +621,9 @@ rtr_parse_notify(struct rtr_session *rs, struct ibuf *pdu)
 		    rtr_statenames[rs->state]);
 		return 0;
 	}
+
+	if (rtr_check_session_id(rs, rs->session_id, &notify.hdr, pdu) == -1)
+		return -1;
 
 	rtr_fsm(rs, RTR_EVNT_SERIAL_NOTIFY);
 	return 0;
@@ -649,18 +642,18 @@ rtr_parse_cache_response(struct rtr_session *rs, struct ibuf *pdu)
 	if (ibuf_get(pdu, &resp, sizeof(resp)) == -1)
 		goto badlen;
 
+	if (rs->state != RTR_STATE_ESTABLISHED) {
+		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: out of context",
+		    log_rtr_type(CACHE_RESPONSE));
+		return -1;
+	}
+
 	/* set session_id if not yet happened */
 	if (rs->session_id == -1)
 		rs->session_id = ntohs(resp.hdr.session_id);
 
 	if (rtr_check_session_id(rs, rs->session_id, &resp.hdr, pdu) == -1)
 		return -1;
-
-	if (rs->state != RTR_STATE_ESTABLISHED) {
-		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: out of context",
-		    log_rtr_type(CACHE_RESPONSE));
-		return -1;
-	}
 
 	rtr_fsm(rs, RTR_EVNT_CACHE_RESPONSE);
 	return 0;
@@ -811,9 +804,20 @@ rtr_parse_aspa(struct rtr_session *rs, struct ibuf *pdu)
 	if (ibuf_get(pdu, &rtr_aspa, sizeof(rtr_aspa)) == -1)
 		goto badlen;
 
+	if (rs->state != RTR_STATE_EXCHANGE) {
+		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: out of context",
+		    log_rtr_type(ASPA));
+		return -1;
+	}
+
 	flags = rtr_aspa.hdr.flags;
 	cnt = ibuf_size(pdu) / sizeof(uint32_t);
 
+	if (rtr_aspa.hdr.zero != 0) {
+		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: "
+		    "bad zero header field", log_rtr_type(ASPA));
+		return -1;
+	}
 	if ((flags & FLAG_ANNOUNCE) && cnt == 0) {
 		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: "
 		    "announce with empty SPAS", log_rtr_type(ASPA));
@@ -822,12 +826,6 @@ rtr_parse_aspa(struct rtr_session *rs, struct ibuf *pdu)
 	if ((flags & FLAG_ANNOUNCE) == 0 && cnt != 0) {
 		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: "
 		    "withdraw with non-empty SPAS", log_rtr_type(ASPA));
-		return -1;
-	}
-
-	if (rs->state != RTR_STATE_EXCHANGE) {
-		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: out of context",
-		    log_rtr_type(ASPA));
 		return -1;
 	}
 
@@ -868,7 +866,7 @@ rtr_parse_aspa(struct rtr_session *rs, struct ibuf *pdu)
 			}
 			if (i > 0 && aspa->tas[i] <= aspa->tas[i - 1]) {
 				rtr_send_error(rs, NULL, ASPA_LIST_ERR,
-				    "incorrect ASPA providers list");
+				    "unsorted ASPA providers list");
 				free_aspa(aspa);
 				return -1;
 			}
@@ -1241,6 +1239,7 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		}
 		break;
 	case RTR_EVNT_CON_OPEN:
+		msgbuf_clear(rs->w);
 		timer_stop(&rs->timers, Timer_Rtr_Retry);
 		rs->state = RTR_STATE_NEGOTIATION;
 		if (rs->session_id == -1)
@@ -1254,7 +1253,8 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		    arc4random_uniform(10));
 		break;
 	case RTR_EVNT_TIMER_REFRESH:
-		rtr_send_serial_query(rs);
+		if (rs->state == RTR_STATE_ESTABLISHED)
+			rtr_send_serial_query(rs);
 		break;
 	case RTR_EVNT_TIMER_EXPIRE:
 		rtr_reset_cache(rs);
@@ -1594,7 +1594,7 @@ rtr_aspa_merge(struct aspa_tree *at)
 
 	TAILQ_FOREACH(rs, &rtrs, entry) {
 		RB_FOREACH(aspa, aspa_tree, &rs->aspa)
-			rtr_aspa_insert(at, aspa);
+			rtr_aspa_insert(at, aspa, log_rtr(rs));
 	}
 }
 

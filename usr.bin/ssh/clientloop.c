@@ -1,4 +1,4 @@
-/* $OpenBSD: clientloop.c,v 1.436 2026/12/06 04:48:42 sthen Exp $ */
+/* $OpenBSD: clientloop.c,v 1.439 2026/12/12 11:51:27 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1995 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -2148,20 +2148,9 @@ hostkeys_find(struct hostkey_foreach_line *l, void *_ctx)
 
 	if (l->key == NULL)
 		return 0;
-	if (l->status != HKF_STATUS_MATCHED) {
-		/* Record if one of the keys appears on a non-matching line */
-		for (i = 0; i < ctx->nkeys; i++) {
-			if (sshkey_equal(l->key, ctx->keys[i])) {
-				ctx->other_name_seen = 1;
-				debug_f("found %s key under different "
-				    "name/addr at %s:%ld",
-				    sshkey_ssh_name(ctx->keys[i]),
-				    l->path, l->linenum);
-				return 0;
-			}
-		}
+	if (l->status != HKF_STATUS_MATCHED)
 		return 0;
-	}
+
 	/* Don't proceed if revocation or CA markers are present */
 	/* XXX relax this */
 	if (l->marker != MRK_NONE) {
@@ -2361,7 +2350,7 @@ update_known_hosts(struct hostkeys_update_ctx *ctx)
 		 * untouched, otherwise the host's existing entries there
 		 * would be deleted without being recorded anywhere.
 		 */
-		if (stat(options.user_hostfiles[i], &sb) != 0) {
+		if (lstat(options.user_hostfiles[i], &sb) != 0) {
 			if (errno == ENOENT) {
 				debug_f("known hosts file %s does not "
 				    "exist", options.user_hostfiles[i]);
@@ -2370,6 +2359,13 @@ update_known_hosts(struct hostkeys_update_ctx *ctx)
 				    "inaccessible: %s",
 				    options.user_hostfiles[i], strerror(errno));
 			}
+			if (i == 0)
+				break;
+			continue;
+		}
+		if (S_ISLNK(sb.st_mode)) {
+			debug_f("known hosts file %s is a symbolic link, "
+			    "skipping update", options.user_hostfiles[i]);
 			if (i == 0)
 				break;
 			continue;
@@ -2607,7 +2603,7 @@ client_input_hostkeys(struct ssh *ssh)
 
 	debug3_f("%zu server keys: %zu new, %zu retained, "
 	    "%zu incomplete match. %zu to remove", ctx->nkeys, ctx->nnew,
-	    ctx->nkeys - ctx->nnew - ctx->nincomplete,
+	    ctx->nkeys - (ctx->nnew - ctx->nincomplete),
 	    ctx->nincomplete, ctx->nold);
 
 	if (ctx->nnew == 0 && ctx->nold == 0) {
