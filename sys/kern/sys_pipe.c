@@ -39,7 +39,6 @@
 #include <sys/mount.h>
 #include <sys/syscallargs.h>
 #include <sys/event.h>
-#include <sys/refcnt.h>
 #ifdef KTRACE
 #include <sys/ktrace.h>
 #endif
@@ -52,7 +51,6 @@ struct pipe_pair {
 	struct pipe pp_wpipe;
 	struct pipe pp_rpipe;
 	struct rwlock pp_lock;
-	struct refcnt pp_refcnt;	/* one per pipe not yet destroyed */
 };
 
 /*
@@ -776,7 +774,6 @@ pipe_buffer_free(struct pipe *cpipe)
 void
 pipe_destroy(struct pipe *cpipe)
 {
-	struct pipe_pair *pp;
 	struct pipe *ppipe;
 
 	if (cpipe == NULL)
@@ -811,15 +808,8 @@ pipe_destroy(struct pipe *cpipe)
 
 	rw_exit_write(cpipe->pipe_lock);
 
-	/*
-	 * The peer may take the lock and get here as soon as it is
-	 * released, and rw_exit_write() still reads the lock after
-	 * releasing it.  So the pair is freed by whichever side drops the
-	 * last reference, never on the strength of `pipe_peer' alone.
-	 */
-	pp = cpipe->pipe_pair;
-	if (refcnt_rele(&pp->pp_refcnt))
-		pipe_pair_destroy(pp);
+	if (ppipe == NULL)
+		pipe_pair_destroy(cpipe->pipe_pair);
 }
 
 /*
@@ -1011,8 +1001,6 @@ pipe_pair_create(void)
 	 * the pipe pair.
 	 */
 	rw_init(&pp->pp_lock, "pipelk");
-	refcnt_init(&pp->pp_refcnt);
-	refcnt_take(&pp->pp_refcnt);
 	pp->pp_wpipe.pipe_lock = &pp->pp_lock;
 	pp->pp_rpipe.pipe_lock = &pp->pp_lock;
 
