@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Round-2 swap-fill metrics from vmlog2-<run>.csv + rss2-<run>.csv.
-usage: sf2stats.py DIR RUN... (pages are 4 KB; deltas are from the first row)."""
+usage: sf2stats.py [-r N] DIR RUN...  (-r 3 reads vmlog3-/rss3-; default 2) (pages are 4 KB; deltas are from the first row)."""
 import csv, sys, re
 MB = 1 << 20
+R = "2"
 def load(d, run):
-    v = list(csv.DictReader(open(f"{d}/vmlog2-{run}.csv")))
-    rl = open(f"{d}/rss2-{run}.csv").read().splitlines()
+    v = list(csv.DictReader(open(f"{d}/vmlog{R}-{run}.csv")))
+    rl = open(f"{d}/rss{R}-{run}.csv").read().splitlines()
     rows = [l.split(",") for l in rl[1:] if l and not l.startswith("#")]
     note = [l for l in rl if l.startswith("#")]
     return v, rows, note
 def main():
-    d = sys.argv[1]
-    for run in sys.argv[2:]:
+    global R
+    a = sys.argv[1:]
+    if a[0] == "-r":
+        R, a = a[1], a[2:]
+    d = a[0]
+    for run in a[1:]:
         v, rows, note = load(d, run)
         if not v:
             print(f"{run}: no data"); continue
@@ -37,6 +42,11 @@ def main():
         peak = max(int(r["swpginuse"]) for r in v) * 4096 / MB
         print(f"{run}: disks swap={sd} test={td}; {' '.join(note) or 'no fill/end mark'}; "
               f"peak swpginuse {peak:.0f} MB; peak {fc} {max(int(r[fc]) for r in v)*4096/MB:.0f} MB; rows {len(v)} ({float(l['t'])-float(f['t']):.0f} s)")
+        prss = max((int(kb) for e, kb, *_ in rows if kb), default=0)
+        extra = ""
+        if "pdpolicyskips" in cols:
+            extra = f"; dpdpolicyskips {D(l,'pdpolicyskips')}, dpdrelaxed {D(l,'pdrelaxed')}, dpdfilefreed {D(l,'pdfilefreed')}"
+        print(f"  peak memhog rss {prss/1024:.0f} MB, last {int(rows[-1][1] or 0)/1024 if rows else 0:.0f} MB{extra}")
         print(f"  whole run: swap wbytes {D(l, sd+'_wbytes')/MB:.0f} MB / test wbytes "
               f"{D(l, td+'_wbytes')/MB:.0f} MB = {q(D(l, sd+'_wbytes'), D(l, td+'_wbytes'))}")
         print(f"  whole run: dpgswapout {D(l,'pgswapout')} / dpdfreed {D(l,'pdfreed')} = "

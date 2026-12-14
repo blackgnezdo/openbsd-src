@@ -1,0 +1,37 @@
+== phase swapfill
+  UPC 18:15:04 BEGIN swapfill t=300 m=1828 w=1 j=4 z=192 upc=1 sysctl='vm.filemax=20'
+  UPC 18:15:04 kernel OpenBSD 8.0-current (GU) #0: Sun Dec 13 18:14:17 PST 2026 (GU)
+  UPC 18:15:04 ncpu 4 physmem 2130706432
+  UPC 18:15:04 upc active 
+  UPC 18:15:07 vmstat -s (kernel tree's vmstat), new lines:
+  UPC 18:15:07 vmstat -s shows the 3 new lines
+  UPC 18:15:07 filemax check: read '0'
+  UPC 18:15:07 filemax check: set 20: rc=0 'vm.filemax: 0 -> 20', now '20'
+  UPC 18:15:07 filemax check: set 101: rc=0 'sysctl: vm.filemax: Invalid argument', now '20'
+  UPC 18:15:07 FAIL vm.filemax=101 not rejected
+  UPC 18:15:07 filemax check: reset to 0
+  UPC 18:15:07 sysctl before: vm.vnodemin=10 vm.vtextmin=5 vm.anonmin=10 vm.filemax=0 
+  UPC 18:15:07 sysctl: vm.vnodemin=10 vm.vtextmin=5 vm.anonmin=10 vm.filemax=20 
+  UPC 18:15:07 swap on /dev/sd0b
+  UPC 18:15:07 disks: swap=sd0 test-fs=sd1 (/dev/sd0b, /dev/sd1a on /mnt/t type ffs (local))
+  UPC 18:15:09 vmlog ok: 45 columns: t,free,active,inactive,paging,wired,freemin,freetarg,inactarg,swpages,swpginuse,swpgonly,pgswapout,pdpageouts,pdfreed,pdscans,pdanscan,pdobscan,pdwoke,pdrevs,pdreact,pddeact,bufpages,bufdirty,bufclean,filepages,filedirty,filewriteback,filereclaimed,anonpages,vnodep
+  UPC 18:15:10 memhog -H pid 11794 started (t0=1797214510), vmlog pid 72885
+  UPC 18:15:10 RUN memhog-W: memhog -W -t 300 -j 4 -z 192 /mnt/t
+  UPC 18:20:11 PASS memhog-W
+  UPC 18:20:11 hog: OK memhog H held 1828 MB gen 5
+  UPC 18:20:11 # swap 99% full at 1797214532 (+22 s)
+  UPC 18:20:11 sysctl at end: vm.vnodemin=10 vm.vtextmin=5 vm.anonmin=10 vm.filemax=20 
+  UPC 18:20:11 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=GU suite=swapfill fsck=clean log=/home/claude/upc-kasan/upc/logs/SF3-GU-fm20-a.log

@@ -39,11 +39,27 @@ cd /
 # The knobs are vm.vnodemin / vm.vtextmin / vm.anonmin (MIB names; the
 # kernel stores them in uvmexp.*minpct, in percent).
 SF_SYSCTL=$(echo "$SF_SYSCTL" | sed 's/minpct=/min=/g')
-if [ -n "$SF_SYSCTL" ]; then
-	say "sysctl before: $(sysctl vm.vnodemin vm.vtextmin vm.anonmin 2>&1 | tr '\n' ' ')"
-	sysctl $SF_SYSCTL | sed 's/^/  /'
+# the kernel tree's sysctl(8) when staged (knows vm.filemax)
+SYSCTL=sysctl; [ -x $X/sysctl ] && SYSCTL=$X/sysctl
+KN="vm.vnodemin vm.vtextmin vm.anonmin"
+[ -x $X/sysctl ] && KN="$KN vm.filemax"
+if [ "$SF_FMCHECK" = 1 ]; then
+	v=$($SYSCTL -n vm.filemax 2>&1); say "filemax check: read '$v'"
+	[ "$v" = 0 ] || fail "vm.filemax reads '$v', not 0"
+	o=$($SYSCTL vm.filemax=20 2>&1); r=$?; v=$($SYSCTL -n vm.filemax 2>&1)
+	say "filemax check: set 20: rc=$r '$o', now '$v'"
+	[ $r = 0 ] && [ "$v" = 20 ] || fail "vm.filemax=20 not accepted"
+	o=$($SYSCTL vm.filemax=101 2>&1); r=$?; v=$($SYSCTL -n vm.filemax 2>&1)
+	say "filemax check: set 101: rc=$r '$o', now '$v'"
+	[ $r != 0 ] && [ "$v" = 20 ] || fail "vm.filemax=101 not rejected"
+	$SYSCTL vm.filemax=0 > /dev/null
+	say "filemax check: reset to $($SYSCTL -n vm.filemax)"
 fi
-say "sysctl: $(sysctl vm.vnodemin vm.vtextmin vm.anonmin 2>&1 | tr '\n' ' ')"
+if [ -n "$SF_SYSCTL" ]; then
+	say "sysctl before: $($SYSCTL $KN 2>&1 | tr '\n' ' ')"
+	$SYSCTL $SF_SYSCTL | sed 's/^/  /'
+fi
+say "sysctl: $($SYSCTL $KN 2>&1 | tr '\n' ' ')"
 for d in $(swapctl -l | awk 'NR>1 && $1 ~ /^\/dev/ {print $1}'); do swapctl -d $d; done
 swapctl -a /dev/sd0b && say "swap on /dev/sd0b" || fail "swapctl -a /dev/sd0b"
 swapctl -lk | sed 's/^/  /'
@@ -88,5 +104,6 @@ say "$(grep '^#' /tmp/rss.csv)"
 dmesg | grep -iE "killed" | tail -5 | sed 's/^/  /'
 sed 's/^/VMLOG /' /tmp/vmlog.csv
 sed 's/^/RSS /' /tmp/rss.csv
+say "sysctl at end: $($SYSCTL $KN 2>&1 | tr '\n' ' ')"
 umnt
 finish
