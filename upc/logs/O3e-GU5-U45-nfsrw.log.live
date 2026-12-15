@@ -124,3 +124,30 @@ UPC 09:14:24 mode 1: nfsrw ok
   same slot, two fds     reads=2117662 writes=1677146
   open+fstat vs write    opens=15973 writes=67723
 UPC 09:14:51 mode 1: warmread rw -j 1: ok 
+UPC 09:14:56 mode 1: warmread rw -j 8: ok 
+vfs.nfs.upcenable: 1 -> 0
+UPC 09:14:57 MODE 0
+UPC 09:14:57 mode 0: nfsrw ok
+  size     512 no-fsync n=50 ok=50
+  size     512 fsync    n=50 ok=50
+  size    4096 no-fsync n=50 ok=50
+  size    4096 fsync    n=50 ok=50
+  size   65536 no-fsync n=50 ok=50
+  size   65536 fsync    n=50 ok=50
+  size  262144 no-fsync n=50 ok=50
+  size  262144 fsync    n=50 ok=50
+  size 1048576 no-fsync n=50 ok=50
+  size 1048576 fsync    n=50 ok=50
+  plain                  n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-1st        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  fsync-after-2nd        n=100 ok=100 EIO=0 other-errno=0 wrong-data=0 (first errno 0)
+  same slot, one fd      reads=187430 writes=206
+  other slot, one fd     reads=187448 writes=157
+  same slot, two fds     reads=188297 writes=203
+  open+fstat vs write    opens=14021 writes=723782
+UPC 09:15:26 mode 0: warmread rw -j 1: ok 
+UPC 09:15:31 mode 0: warmread rw -j 8: ok 
+  dmesg:     greg@rizzy.nest.cx:/home/greg/upck/build/GU5
+UPC 09:15:31 END rc=0
+starting local daemons: cron.
+Tue Dec 15 09:15:31 PST 2026

@@ -6,3 +6,5 @@
 18:03:41 O3e-GU5-swap-2G-2: UPCRUN STATUS: PASS kern=GU5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-swap-2G-2.log OK memhog W 1177 hog: OK memhog H held 1828 MB  victim=none killtime= old3_max=0 new_max=0 maxswap=1048556K
 18:13:57 O3e-GU5-swap-2G-3: UPCRUN STATUS: PASS kern=GU5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-swap-2G-3.log OK memhog W 1246 hog: OK memhog H held 1828 MB  victim=none killtime= old3_max=0 new_max=0 maxswap=1048556K
 18:14:15 O3e-GU5-U2-repro: UPCRUN STATUS: PASS kern=GU5 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-U2-repro.log  victim=none killtime= old3_max= new_max= maxswap=
+18:15:34 O3e-GU5-U45-nfsrw: UPCRUN STATUS: PASS kern=GU5 suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-U45-nfsrw.log  victim=none killtime= old3_max= new_max= maxswap=
+18:15:34 kernel AO5: 
