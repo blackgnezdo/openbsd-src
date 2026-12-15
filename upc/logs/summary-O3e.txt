@@ -8,3 +8,4 @@
 18:14:15 O3e-GU5-U2-repro: UPCRUN STATUS: PASS kern=GU5 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-U2-repro.log  victim=none killtime= old3_max= new_max= maxswap=
 18:15:34 O3e-GU5-U45-nfsrw: UPCRUN STATUS: PASS kern=GU5 suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-U45-nfsrw.log  victim=none killtime= old3_max= new_max= maxswap=
 18:15:34 kernel AO5: 
+18:25:56 O3e-AO5-pressure-768M: UPCRUN STATUS: PASS kern=AO5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-AO5-pressure-768M.log OK memhog W 1168 UVM: pid 20344 (memhog)  victim=hog  killtime=KILL UVM: pid 20344 (memhog), uid 0 killed: out of swap old3_max=0 new_max=0 maxswap=
