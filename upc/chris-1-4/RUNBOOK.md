@@ -5,6 +5,7 @@ Files here:
   (UPC-complete.diff applied with `patch -p0`).
 - `upc-fault-wait-2-over-1+4.diff`: #2 on top of that.
 - `upc-fault-wait-1+2+4.diff`: #1+#2+#4 cumulative (same base as 1+4).
+- `upc-fault-wait-fix4.diff`: full fix4 (#1-#4), for the reverse patch in step 1.
 - `fixtest-O3e.sh`: the email's load, same harness as fixtest-O3d.sh.
 
 Checked here (no KVM in this container, so no guest runs):
@@ -21,8 +22,8 @@ Checked here (no KVM in this container, so no guest runs):
 1. Trees, in ~/s/kasan-triage/.work/src, from the fix4 tree c671ed9f11e:
 
        git checkout -b o3e c671ed9f11e
-       patch -R -p1 --dry-run < upc-fault-wait.diff   # must be clean
-       patch -R -p1 < upc-fault-wait.diff
+       patch -R -p1 --dry-run < upc-fault-wait-fix4.diff   # must be clean
+       patch -R -p1 < upc-fault-wait-fix4.diff
        patch -p1 < upc-fault-wait-1+4.diff
        git commit -am 'O3e: #1+#4'          # -> T14
        patch -p1 < upc-fault-wait-2-over-1+4.diff
