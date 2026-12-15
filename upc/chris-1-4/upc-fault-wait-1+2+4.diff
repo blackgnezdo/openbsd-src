@@ -1,0 +1,240 @@
+diff --git a/sys/uvm/uvm_extern.h b/sys/uvm/uvm_extern.h
+index 3be0010fb..224037c12 100644
+--- a/sys/uvm/uvm_extern.h
++++ b/sys/uvm/uvm_extern.h
+@@ -425,8 +425,10 @@ struct uvm_reclaim_state {
+ 	u_int freed, completion;	/* [p] pageout progress */
+ 	int free;			/* [p] last free-page count */
+ 	u_int phase, rounds;		/* [p] unsuccessful scan pairs */
++	u_int waits;			/* [p] waits with swap full */
+ };
+ int			uvm_reclaim_wait(struct uvm_reclaim_state *, const char *);
++int			uvm_reclaim_fault_expired(struct uvm_reclaim_state *);
+ #endif
+ int			uvm_pglistalloc(psize_t, paddr_t, paddr_t,
+ 			    paddr_t, paddr_t, struct pglist *, int, int);
+diff --git a/sys/uvm/uvm_fault.c b/sys/uvm/uvm_fault.c
+index b0f971e06..ec17b5c0c 100644
+--- a/sys/uvm/uvm_fault.c
++++ b/sys/uvm/uvm_fault.c
+@@ -234,6 +234,8 @@ uvmfault_init(void)
+  * => We do not move the page on the queues [gets moved later].  If we
+  *    allocate a new page [we_own], it gets put on the queues.  Either way,
+  *    the result is that the page is on the queues at return time
++ * => With UPC, a fault (ufi != NULL) that finds no free page gets
++ *    UVM_PC_RETRYMEM, unlocked, and waits in uvm_fault_anon_retry().
+  */
+ int
+ uvmfault_anonget(struct uvm_faultinfo *ufi, struct vm_amap *amap,
+@@ -303,6 +305,11 @@ uvmfault_anonget(struct uvm_faultinfo *ufi, struct vm_amap *amap,
+ 				/* Out of memory.  Wait a little. */
+ 				uvmfault_unlockall(ufi, amap, NULL);
+ 				counters_inc(uvmexp_counters, flt_noram);
++#ifdef UPC
++				/* A fault waits where its waits are counted. */
++				if (ufi != NULL)
++					return UVM_PC_RETRYMEM;
++#endif
+ 				uvm_wait("flt_noram1");
+ 			} else {
+ 				/* PG_BUSY bit is set. */
+@@ -676,6 +683,10 @@ uvm_fault_anon_retry(struct uvm_faultctx *flt, int metadata)
+ 		return ENOMEM;
+ #endif
+ 
++#ifdef UPC
++	if (uvm_reclaim_fault_expired(&flt->reclaim))
++		return ENOMEM;
++#endif
+ 	/* The free-page count is a hint. Allocation may still wait. */
+ 	if (metadata)
+ 		uvm_anwait();
+@@ -701,6 +712,8 @@ uvm_fault_pmap_retry(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
+ #ifdef UPC
+ 	if (atomic_load_sint(&uvmexp.free) <= uvmexp.reserve_kernel + 1)
+ 		return uvm_reclaim_wait(&flt->reclaim, wmsg);
++	if (uvm_reclaim_fault_expired(&flt->reclaim))
++		return ENOMEM;
+ #endif
+ 
+ #ifdef __HAVE_PMAP_POPULATE
+@@ -742,6 +755,11 @@ uvm_fault_amap_retry(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
+ 		amap_drop(amap);
+ 		return uvm_reclaim_wait(&flt->reclaim, "flt_noamap");
+ 	}
++	if (uvm_reclaim_fault_expired(&flt->reclaim)) {
++		amap_lock(amap, RW_WRITE);
++		amap_drop(amap);
++		return ENOMEM;
++	}
+ #endif
+ 	amap_populate(&aref, offset);
+ 	amap_lock(amap, RW_WRITE);
+@@ -966,8 +984,12 @@ lookup:
+ 			/* didn't work?  must be out of RAM. */
+ 			if (UVM_ET_ISNEEDSCOPY(ufi->entry)) {
+ 				uvmfault_unlockmaps(ufi, write_locked);
++#ifdef UPC
++				return uvm_fault_anon_retry(flt, 1);
++#else
+ 				uvm_wait("fltamapcopy");
+ 				return ERESTART;
++#endif
+ 			}
+ 
+ 			counters_inc(uvmexp_counters, flt_amcopy);
+@@ -1273,6 +1295,11 @@ retry:
+ 	case ERESTART:
+ 		return ERESTART;
+ 
++#ifdef UPC
++	case UVM_PC_RETRYMEM:
++		return uvm_fault_anon_retry(flt, 0);
++#endif
++
+ 	case ENOLCK:
+ 		/* it needs a write lock: retry */
+ 		error = uvm_fault_upper_upgrade(flt, amap);
+@@ -2237,6 +2264,8 @@ uvm_fault_lower_io(
+ 		 * concurrent last detach.
+ 		 */
+ 		uobj->pgops->pgo_detach(uobj);
++		if (error == UVM_PC_RETRYMEM)
++			return uvm_fault_anon_retry(flt, 0);
+ 		return error;
+ 	}
+ #endif
+diff --git a/sys/uvm/uvm_pc.c b/sys/uvm/uvm_pc.c
+index a346d8589..880675973 100644
+--- a/sys/uvm/uvm_pc.c
++++ b/sys/uvm/uvm_pc.c
+@@ -2694,6 +2694,12 @@ retry:
+ 		else {
+ 			rw_exit(uobj->vmobjlock);
+ 			uvm_pc_cleaner_request();
++			if (flags & UVM_PC_FAULTMEM) {
++				/* The fault's own counted wait follows. */
++				error = UVM_PC_RETRYMEM;
++				*resource_shortage = UPC_RESOURCE_VM;
++				goto failva;
++			}
+ 			uvm_wait("upc_page");
+ 		}
+ 		goto retry;
+@@ -3235,7 +3241,8 @@ again:
+ 	}
+ 
+ 	error = uvm_pc_getrange_cred(vp, off, PAGE_SIZE, UVM_PC_DIRECT |
+-	    (write ? 0 : UVM_PC_READONLY), cred, &w);
++	    (write ? 0 : UVM_PC_READONLY) |
++	    ((flags & UVM_PC_FAULT_WIRE) ? 0 : UVM_PC_FAULTMEM), cred, &w);
+ 	if (error != 0)
+ 		goto unlock;
+ 	KASSERT(w.uw_uobj == uobj);
+diff --git a/sys/uvm/uvm_pc.h b/sys/uvm/uvm_pc.h
+index 2a8d2a5d3..731500147 100644
+--- a/sys/uvm/uvm_pc.h
++++ b/sys/uvm/uvm_pc.h
+@@ -95,6 +95,8 @@ uvm_pc_write_mpsafe(void)
+ #define UVM_PC_ALLOCPAGES	0x800
+ /* Raw append pages keep existing maps while an older image is written. */
+ #define UVM_PC_APPEND		0x1000
++/* A page fault: return UVM_PC_RETRYMEM instead of waiting for free pages. */
++#define UVM_PC_FAULTMEM		0x2000
+ 
+ /* Results used only by the user write retry path. */
+ #define UVM_PC_RETRYMAP		(-3)
+@@ -106,6 +108,8 @@ uvm_pc_write_mpsafe(void)
+ #define UVM_PC_RETRYCOPY	(-6)
+ /* A discarded new page needs a complete source image before retry. */
+ #define UVM_PC_RETRYFULL	(-7)
++/* No free page for a fault; it waits in uvm_reclaim_wait() and retries. */
++#define UVM_PC_RETRYMEM		(-8)
+ /* Fixed lane credits also bound one cleaner object's burst. */
+ #define UVM_PC_WRITEBACK_JOBS	2
+ 
+diff --git a/sys/uvm/uvm_pdaemon.c b/sys/uvm/uvm_pdaemon.c
+index f92938361..aa6e9ff15 100644
+--- a/sys/uvm/uvm_pdaemon.c
++++ b/sys/uvm/uvm_pdaemon.c
+@@ -164,6 +164,18 @@ static uint64_t uvmpd_reclaim_active_nodes;
+ static uint64_t uvmpd_reclaim_inactive_nodes;
+ /* Atomic readers can observe fault demand without taking fpageq. */
+ static unsigned int uvmpd_reclaim_waiters;
++/*
++ * With swap full, a fault waits at most UVMPD_FAULT_WAITS times (about
++ * 5 s at 125 ms) before ENOMEM kills its process, however much pageout
++ * progress other threads make: file writers can keep freeing and
++ * consuming clean pages forever.  A process resident in less than
++ * 1/UVMPD_FAULT_SMALL of memory waits UVMPD_FAULT_SMALLX times as long
++ * and is not given the early verdict, so that the process holding the
++ * memory runs out first and its exit relieves the others.
++ */
++#define UVMPD_FAULT_WAITS	40
++#define UVMPD_FAULT_SMALL	8
++#define UVMPD_FAULT_SMALLX	4
+ static int uvmpd_reclaim_wait(struct uvm_reclaim_state *, const char *,
+ 	    int, int, int);
+ #endif
+@@ -232,6 +244,31 @@ uvmpd_reclaim_snapshot(u_int *active, u_int *inactive, u_int *freed)
+ 	mtx_leave(&uvmpd_reclaim_lock);
+ }
+ 
++static int
++uvmpd_fault_small(void)
++{
++	struct vmspace *vm = curproc->p_vmspace;
++
++	return vm == NULL ||
++	    vm_resident_count(vm) < uvmexp.npages / UVMPD_FAULT_SMALL;
++}
++
++/*
++ * Count one wait of a fault.  True once the fault has waited its limit
++ * with swap full; the caller then fails the fault with ENOMEM.
++ */
++int
++uvm_reclaim_fault_expired(struct uvm_reclaim_state *state)
++{
++	u_int limit = UVMPD_FAULT_WAITS;
++
++	if (!uvm_swapisfull())
++		return 0;
++	if (uvmpd_fault_small())
++		limit *= UVMPD_FAULT_SMALLX;
++	return ++state->waits > limit;
++}
++
+ /*
+  * A physical allocation gets two unproductive active-to-inactive pairs.
+  * Each phase waits for three rounds over all nodes. This excludes a node
+@@ -272,7 +309,7 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+     int minfree, int sleepflags, int fault)
+ {
+ 	u_int active, inactive, freed, completion, pending;
+-	int error, free, paging, progress;
++	int error, free, paging, progress, small = 0;
+ 
+ #ifdef DIAGNOSTIC
+ 	if (curproc == &proc0)
+@@ -284,6 +321,11 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+ 		uvm_wait(wmsg);
+ 		return 0;
+ 	}
++	if (fault) {
++		if (uvm_reclaim_fault_expired(state))
++			return ENOMEM;
++		small = uvmpd_fault_small();
++	}
+ 
+ 	/*
+ 	 * Inactive scan completion follows the update to the freed-page count.
+@@ -336,7 +378,7 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+ 				state->rounds = 0;
+ 				state->active = active;
+ 				state->inactive = inactive;
+-			} else if (pending == 0 && paging == 0)
++			} else if (pending == 0 && paging == 0 && !small)
+ 				return ENOMEM;
+ 		}
+ 	}

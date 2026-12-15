@@ -1,0 +1,83 @@
+diff --git a/sys/uvm/uvm_pdaemon.c b/sys/uvm/uvm_pdaemon.c
+index e925f4f42..aa6e9ff15 100644
+--- a/sys/uvm/uvm_pdaemon.c
++++ b/sys/uvm/uvm_pdaemon.c
+@@ -168,9 +168,14 @@ static unsigned int uvmpd_reclaim_waiters;
+  * With swap full, a fault waits at most UVMPD_FAULT_WAITS times (about
+  * 5 s at 125 ms) before ENOMEM kills its process, however much pageout
+  * progress other threads make: file writers can keep freeing and
+- * consuming clean pages forever.
++ * consuming clean pages forever.  A process resident in less than
++ * 1/UVMPD_FAULT_SMALL of memory waits UVMPD_FAULT_SMALLX times as long
++ * and is not given the early verdict, so that the process holding the
++ * memory runs out first and its exit relieves the others.
+  */
+ #define UVMPD_FAULT_WAITS	40
++#define UVMPD_FAULT_SMALL	8
++#define UVMPD_FAULT_SMALLX	4
+ static int uvmpd_reclaim_wait(struct uvm_reclaim_state *, const char *,
+ 	    int, int, int);
+ #endif
+@@ -239,6 +244,15 @@ uvmpd_reclaim_snapshot(u_int *active, u_int *inactive, u_int *freed)
+ 	mtx_leave(&uvmpd_reclaim_lock);
+ }
+ 
++static int
++uvmpd_fault_small(void)
++{
++	struct vmspace *vm = curproc->p_vmspace;
++
++	return vm == NULL ||
++	    vm_resident_count(vm) < uvmexp.npages / UVMPD_FAULT_SMALL;
++}
++
+ /*
+  * Count one wait of a fault.  True once the fault has waited its limit
+  * with swap full; the caller then fails the fault with ENOMEM.
+@@ -246,9 +260,13 @@ uvmpd_reclaim_snapshot(u_int *active, u_int *inactive, u_int *freed)
+ int
+ uvm_reclaim_fault_expired(struct uvm_reclaim_state *state)
+ {
++	u_int limit = UVMPD_FAULT_WAITS;
++
+ 	if (!uvm_swapisfull())
+ 		return 0;
+-	return ++state->waits > UVMPD_FAULT_WAITS;
++	if (uvmpd_fault_small())
++		limit *= UVMPD_FAULT_SMALLX;
++	return ++state->waits > limit;
+ }
+ 
+ /*
+@@ -291,7 +309,7 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+     int minfree, int sleepflags, int fault)
+ {
+ 	u_int active, inactive, freed, completion, pending;
+-	int error, free, paging, progress;
++	int error, free, paging, progress, small = 0;
+ 
+ #ifdef DIAGNOSTIC
+ 	if (curproc == &proc0)
+@@ -303,8 +321,11 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+ 		uvm_wait(wmsg);
+ 		return 0;
+ 	}
+-	if (fault && uvm_reclaim_fault_expired(state))
+-		return ENOMEM;
++	if (fault) {
++		if (uvm_reclaim_fault_expired(state))
++			return ENOMEM;
++		small = uvmpd_fault_small();
++	}
+ 
+ 	/*
+ 	 * Inactive scan completion follows the update to the freed-page count.
+@@ -357,7 +378,7 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
+ 				state->rounds = 0;
+ 				state->active = active;
+ 				state->inactive = inactive;
+-			} else if (pending == 0 && paging == 0)
++			} else if (pending == 0 && paging == 0 && !small)
+ 				return ENOMEM;
+ 		}
+ 	}
