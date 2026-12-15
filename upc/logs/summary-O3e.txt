@@ -1,3 +1,4 @@
 17:12:29 kernel GU5: 
 17:22:44 O3e-GU5-pressure-768M: UPCRUN STATUS: PASS kern=GU5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-pressure-768M.log OK memhog W 2355 UVM: pid 84620 (memhog)  victim=hog  killtime=KILL UVM: pid 84620 (memhog), uid 0 killed: out of swap old3_max=0 new_max=0 maxswap=
 17:32:58 O3e-GU5-pressure-2G: UPCRUN STATUS: PASS kern=GU5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-pressure-2G.log OK memhog W 1348 UVM: pid 89230 (memhog)  victim=hog  killtime=KILL UVM: pid 89230 (memhog), uid 0 killed: out of swap old3_max=0 new_max=0 maxswap=
+17:43:11 O3e-GU5-swap-768M: UPCRUN STATUS: PASS kern=GU5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-swap-768M.log OK memhog W 2018 hog: OK memhog H held 676 MB  victim=none killtime= old3_max=0 new_max=0 maxswap=703476K
