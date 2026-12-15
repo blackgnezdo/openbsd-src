@@ -1,0 +1,286 @@
+== phase pressure
+  UPC 08:22:51 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 08:22:51 kernel OpenBSD 8.0-current (GU5) #0: Tue Dec 15 08:10:03 PST 2026 (GU5)
+  UPC 08:22:51 ncpu 4 physmem 2130706432
+  UPC 08:22:51 upc active 
+  UPC 08:22:53 swap off /dev/sd0b
+  UPC 08:22:53 hb  2  62   29M   1821M 70861   0   0   0   0   0 5478  10 3106 98280 9416  5  8 87
+  UPC 08:22:53 wmesg probe: 57 sleeping threads: bored=27 kqread=9 sigsusp=3 piperd=3 tmoslp=2 sbwait=2 nanoslp=2 wait=1 upcfault=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 08:22:53 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 08:22:53 ps 89230 31180 - memhog;45427 1060 kqread ntpd;58865 1232 sigsusp sh; 9482 916 sigsusp sh;90075 1608 kqread syslogd;33344 136 nanoslp sleep;
+  UPC 08:22:53 ps wq old3=0 new=0 | | 
+  UPC 08:22:58 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1016 kqread syslogd;33344 72 nanoslp sleep;
+  UPC 08:22:58 ps wq old3=0 new=0 | | 
+  UPC 08:22:58 KILL UVM: pid 89230 (memhog), uid 0 killed: out of swap
+  UPC 08:23:03 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1016 kqread syslogd;33344 72 nanoslp sleep;
+  UPC 08:23:03 ps wq old3=0 new=0 | | 
+  UPC 08:23:08 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1016 kqread syslogd;33344 72 nanoslp sleep;
+  UPC 08:23:08 ps wq old3=0 new=0 | | 
+  UPC 08:23:13 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1068 kqread syslogd;33344 72 nanoslp sleep;
+  UPC 08:23:13 ps wq old3=0 new=0 | | 
+  UPC 08:23:19 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1068 kqread syslogd;33344 72 nanoslp sleep;
+  UPC 08:23:19 ps wq old3=0 new=0 | | 
+  UPC 08:23:23 hb  1  64  800M   1001M 20603 920   0   4   0 6659 837 1204 4601 23129 21760  5 16 79
+  UPC 08:23:24 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 7190 136 nanoslp sleep;
+  UPC 08:23:24 ps wq old3=0 new=0 | | 
+  UPC 08:23:29 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 7190 136 nanoslp sleep;
+  UPC 08:23:29 ps wq old3=0 new=0 | | 
+  UPC 08:23:34 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 7190 136 nanoslp sleep;
+  UPC 08:23:34 ps wq old3=0 new=0 | | 
+  UPC 08:23:39 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 7190 136 nanoslp sleep;
+  UPC 08:23:39 ps wq old3=0 new=0 | | 
+  UPC 08:23:44 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 7190 136 nanoslp sleep;
+  UPC 08:23:44 ps wq old3=0 new=0 | | 
+  UPC 08:23:49 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 7190 136 nanoslp sleep;
+  UPC 08:23:49 ps wq old3=0 new=0 | | 
+  UPC 08:23:53 hb  1  65  800M   1001M 11380 495   0   2   0 3586 453 651 5809 20204 31105  7 19 74
+  UPC 08:23:54 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41735 132 nanoslp sleep;
+  UPC 08:23:54 ps wq old3=0 new=0 | | 
+  UPC 08:23:59 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41735 132 nanoslp sleep;
+  UPC 08:23:59 ps wq old3=0 new=0 | | 
+  UPC 08:24:04 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41735 132 nanoslp sleep;
+  UPC 08:24:04 ps wq old3=0 new=0 | | 
+  UPC 08:24:09 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41735 132 nanoslp sleep;
+  UPC 08:24:09 ps wq old3=0 new=0 | | 
+  UPC 08:24:14 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41735 132 nanoslp sleep;
+  UPC 08:24:14 ps wq old3=0 new=0 | | 
+  UPC 08:24:19 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41735 132 nanoslp sleep;
+  UPC 08:24:19 ps wq old3=0 new=0 | | 
+  UPC 08:24:23 hb  0  65  800M   1001M 7981 339   0   1   0 2453 311 447 6082 18800 33761  7 21 72
+  UPC 08:24:24 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;37683 136 nanoslp sleep;
+  UPC 08:24:24 ps wq old3=0 new=0 | | 
+  UPC 08:24:29 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;37683 136 nanoslp sleep;
+  UPC 08:24:29 ps wq old3=0 new=0 | | 
+  UPC 08:24:34 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;37683 136 nanoslp sleep;
+  UPC 08:24:34 ps wq old3=0 new=0 | | 
+  UPC 08:24:39 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;37683 136 nanoslp sleep;
+  UPC 08:24:39 ps wq old3=0 new=0 | | 
+  UPC 08:24:44 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;37683 136 nanoslp sleep;
+  UPC 08:24:44 ps wq old3=0 new=0 | | 
+  UPC 08:24:49 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;37683 136 nanoslp sleep;
+  UPC 08:24:49 ps wq old3=0 new=0 | | 
+  UPC 08:24:53 hb  7  61  800M   1002M 6213 258   0   1   0 1865 236 340 6320 18286 35723  8 21 71
+  UPC 08:24:54 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;45580 136 nanoslp sleep;
+  UPC 08:24:54 ps wq old3=0 new=0 | | 
+  UPC 08:24:59 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;45580 136 nanoslp sleep;
+  UPC 08:24:59 ps wq old3=0 new=0 | | 
+  UPC 08:25:04 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;45580 136 nanoslp sleep;
+  UPC 08:25:04 ps wq old3=0 new=0 | | 
+  UPC 08:25:09 ps 65132 1456 nanoslp memhog;45427 208 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;45580 136 nanoslp sleep;
+  UPC 08:25:09 ps wq old3=0 new=0 | | 
+  UPC 08:25:14 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;45580 136 nanoslp sleep;
+  UPC 08:25:14 ps wq old3=0 new=0 | | 
+  UPC 08:25:19 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;45580 136 nanoslp sleep;
+  UPC 08:25:19 ps wq old3=0 new=0 | | 
+  UPC 08:25:23 hb  2  66  800M   1002M 5130 208   0   1   0 1504 191 274 6251 17359 34997  8 20 73
+  UPC 08:25:24 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;21396 136 nanoslp sleep;
+  UPC 08:25:24 ps wq old3=0 new=0 | | 
+  UPC 08:25:29 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;21396 136 nanoslp sleep;
+  UPC 08:25:29 ps wq old3=0 new=0 | | 
+  UPC 08:25:34 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;21396 136 nanoslp sleep;
+  UPC 08:25:34 ps wq old3=0 new=0 | | 
+  UPC 08:25:39 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;21396 136 nanoslp sleep;
+  UPC 08:25:39 ps wq old3=0 new=0 | | 
+  UPC 08:25:45 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;21396 136 nanoslp sleep;
+  UPC 08:25:45 ps wq old3=0 new=0 | | 
+  UPC 08:25:50 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;21396 136 nanoslp sleep;
+  UPC 08:25:50 ps wq old3=0 new=0 | | 
+  UPC 08:25:53 hb  5  63  800M   1002M 4399 174   0   1   0 1260 160 230 6314 16964 34934  8 20 73
+  UPC 08:25:55 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;39910 132 nanoslp sleep;
+  UPC 08:25:55 ps wq old3=0 new=0 | | 
+  UPC 08:26:00 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;39910 132 nanoslp sleep;
+  UPC 08:26:00 ps wq old3=0 new=0 | | 
+  UPC 08:26:05 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;39910 132 nanoslp sleep;
+  UPC 08:26:05 ps wq old3=0 new=0 | | 
+  UPC 08:26:10 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;39910 132 nanoslp sleep;
+  UPC 08:26:10 ps wq old3=0 new=0 | | 
+  UPC 08:26:15 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;39910 132 nanoslp sleep;
+  UPC 08:26:15 ps wq old3=0 new=0 | | 
+  UPC 08:26:20 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;39910 132 nanoslp sleep;
+  UPC 08:26:20 ps wq old3=0 new=0 | | 
+  UPC 08:26:23 hb  0  65  800M   1003M 3871 150   0   1   0 1084 137 198 6301 16602 34779  8 19 73
+  UPC 08:26:25 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;59540 136 nanoslp sleep;
+  UPC 08:26:25 ps wq old3=0 new=0 | | 
+  UPC 08:26:30 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;59540 136 nanoslp sleep;
+  UPC 08:26:30 ps wq old3=0 new=0 | | 
+  UPC 08:26:35 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;59540 136 nanoslp sleep;
+  UPC 08:26:35 ps wq old3=0 new=0 | | 
+  UPC 08:26:40 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;59540 136 nanoslp sleep;
+  UPC 08:26:40 ps wq old3=0 new=0 | | 
+  UPC 08:26:45 ps 65132 1456 nanoslp memhog;45427 936 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;59540 136 nanoslp sleep;
+  UPC 08:26:45 ps wq old3=0 new=0 | | 
+  UPC 08:26:50 ps 65132 1456 nanoslp memhog;45427 1628 kqread ntpd;55253 3932 netcon ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;59540 136 nanoslp sleep;
+  UPC 08:26:50 ps wq old3=0 new=0 | | 
+  UPC 08:26:53 hb  1  65  801M   1001M 3522 131   0   1   0 951 123 173 6334 16442 34721  8 19 73
+  UPC 08:26:55 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41041 136 nanoslp sleep;
+  UPC 08:26:55 ps wq old3=0 new=0 | | 
+  UPC 08:27:00 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41041 136 nanoslp sleep;
+  UPC 08:27:00 ps wq old3=0 new=0 | | 
+  UPC 08:27:05 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41041 136 nanoslp sleep;
+  UPC 08:27:05 ps wq old3=0 new=0 | | 
+  UPC 08:27:10 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41041 136 nanoslp sleep;
+  UPC 08:27:10 ps wq old3=0 new=0 | | 
+  UPC 08:27:15 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41041 136 nanoslp sleep;
+  UPC 08:27:15 ps wq old3=0 new=0 | | 
+  UPC 08:27:20 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;41041 136 nanoslp sleep;
+  UPC 08:27:20 ps wq old3=0 new=0 | | 
+  UPC 08:27:23 hb  1  65  801M   1001M 3205 117   0   0   0 848 109 155 6322 16201 34491  8 19 73
+  UPC 08:27:25 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;60913 128 nanoslp sleep;
+  UPC 08:27:25 ps wq old3=0 new=0 | | 
+  UPC 08:27:30 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;60913 128 nanoslp sleep;
+  UPC 08:27:30 ps wq old3=0 new=0 | | 
+  UPC 08:27:35 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;60913 128 nanoslp sleep;
+  UPC 08:27:35 ps wq old3=0 new=0 | | 
+  UPC 08:27:40 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;60913 128 nanoslp sleep;
+  UPC 08:27:40 ps wq old3=0 new=0 | | 
+  UPC 08:27:45 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;60913 128 nanoslp sleep;
+  UPC 08:27:45 ps wq old3=0 new=0 | | 
+  UPC 08:27:51 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;60913 128 nanoslp sleep;
+  UPC 08:27:51 ps wq old3=0 new=0 | | 
+  UPC 08:27:53 hb  0  65  801M   1001M 2951 106   0   0   0 764  99 139 6368 16156 34702  8 19 73
+  UPC 08:27:56 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;77677 132 nanoslp sleep;
+  UPC 08:27:56 ps wq old3=0 new=0 | | 
+  UPC 08:28:01 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;77677 132 nanoslp sleep;
+  UPC 08:28:01 ps wq old3=0 new=0 | | 
+  UPC 08:28:06 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;77677 132 nanoslp sleep;
+  UPC 08:28:06 ps wq old3=0 new=0 | | 
+  UPC 08:28:11 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;77677 132 nanoslp sleep;
+  UPC 08:28:11 ps wq old3=0 new=0 | | 
+  UPC 08:28:16 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;77677 132 nanoslp sleep;
+  UPC 08:28:16 ps wq old3=0 new=0 | | 
+  UPC 08:28:21 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;77677 132 nanoslp sleep;
+  UPC 08:28:21 ps wq old3=0 new=0 | | 
+  UPC 08:28:23 hb  1  64  801M   1002M 2742  96   0   0   0 696  90 127 6354 16000 34513  8 19 74
+  UPC 08:28:26 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;48712 136 nanoslp sleep;
+  UPC 08:28:26 ps wq old3=0 new=0 | | 
+  UPC 08:28:31 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;48712 136 nanoslp sleep;
+  UPC 08:28:31 ps wq old3=0 new=0 | | 
+  UPC 08:28:36 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;48712 136 nanoslp sleep;
+  UPC 08:28:36 ps wq old3=0 new=0 | | 
+  UPC 08:28:41 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;48712 136 nanoslp sleep;
+  UPC 08:28:41 ps wq old3=0 new=0 | | 
+  UPC 08:28:46 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;48712 136 nanoslp sleep;
+  UPC 08:28:46 ps wq old3=0 new=0 | | 
+  UPC 08:28:51 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;48712 136 nanoslp sleep;
+  UPC 08:28:51 ps wq old3=0 new=0 | | 
+  UPC 08:28:53 hb  2  65  801M   1002M 2567  88   0   0   0 639  83 117 6392 15972 34684  8 19 74
+  UPC 08:28:56 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;66724 132 nanoslp sleep;
+  UPC 08:28:56 ps wq old3=0 new=0 | | 
+  UPC 08:29:01 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;66724 132 nanoslp sleep;
+  UPC 08:29:01 ps wq old3=0 new=0 | | 
+  UPC 08:29:06 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;66724 132 nanoslp sleep;
+  UPC 08:29:06 ps wq old3=0 new=0 | | 
+  UPC 08:29:11 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;66724 132 nanoslp sleep;
+  UPC 08:29:11 ps wq old3=0 new=0 | | 
+  UPC 08:29:16 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;66724 132 nanoslp sleep;
+  UPC 08:29:16 ps wq old3=0 new=0 | | 
+  UPC 08:29:21 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;66724 132 nanoslp sleep;
+  UPC 08:29:21 ps wq old3=0 new=0 | | 
+  UPC 08:29:23 hb  2  65  801M   1002M 2419  82   0   0   0 590  76 108 6380 15855 34609  8 18 74
+  UPC 08:29:26 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;67433 132 nanoslp sleep;
+  UPC 08:29:26 ps wq old3=0 new=0 | | 
+  UPC 08:29:31 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;67433 132 nanoslp sleep;
+  UPC 08:29:31 ps wq old3=0 new=0 | | 
+  UPC 08:29:36 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;67433 132 nanoslp sleep;
+  UPC 08:29:36 ps wq old3=0 new=0 | | 
+  UPC 08:29:41 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;67433 132 nanoslp sleep;
+  UPC 08:29:41 ps wq old3=0 new=0 | | 
+  UPC 08:29:46 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;67433 132 nanoslp sleep;
+  UPC 08:29:46 ps wq old3=0 new=0 | | 
+  UPC 08:29:51 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;67433 132 nanoslp sleep;
+  UPC 08:29:51 ps wq old3=0 new=0 | | 
+  UPC 08:29:53 hb  0  65  801M   1002M 2292  76   0   0   0 548  71 100 6387 15792 34720  8 19 74
+  UPC 08:29:56 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;29409 132 nanoslp sleep;
+  UPC 08:29:56 ps wq old3=0 new=0 | | 
+  UPC 08:30:01 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;29409 132 nanoslp sleep;
+  UPC 08:30:01 ps wq old3=0 new=0 | | 
+  UPC 08:30:06 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;29409 132 nanoslp sleep;
+  UPC 08:30:06 ps wq old3=0 new=0 | | 
+  UPC 08:30:12 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;29409 132 nanoslp sleep;
+  UPC 08:30:12 ps wq old3=0 new=0 | | 
+  UPC 08:30:17 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;29409 132 nanoslp sleep;
+  UPC 08:30:17 ps wq old3=0 new=0 | | 
+  UPC 08:30:22 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;29409 132 nanoslp sleep;
+  UPC 08:30:22 ps wq old3=0 new=0 | | 
+  UPC 08:30:23 hb  6  62  801M   1002M 2181  71   0   0   0 512  66  93 6315 15502 34066  8 18 74
+  UPC 08:30:27 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;61652 136 nanoslp sleep;
+  UPC 08:30:27 ps wq old3=0 new=0 | | 
+  UPC 08:30:32 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;61652 136 nanoslp sleep;
+  UPC 08:30:32 ps wq old3=0 new=0 | | 
+  UPC 08:30:37 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;61652 136 nanoslp sleep;
+  UPC 08:30:37 ps wq old3=0 new=0 | | 
+  UPC 08:30:42 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;61652 136 nanoslp sleep;
+  UPC 08:30:42 ps wq old3=0 new=0 | | 
+  UPC 08:30:47 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;61652 136 nanoslp sleep;
+  UPC 08:30:47 ps wq old3=0 new=0 | | 
+  UPC 08:30:52 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;61652 136 nanoslp sleep;
+  UPC 08:30:52 ps wq old3=0 new=0 | | 
+  UPC 08:30:54 hb  0  65  801M   1003M 2085  66   0   0   0 481  62  88 6259 15254 33511  8 18 75
+  UPC 08:30:57 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 4012 132 nanoslp sleep;
+  UPC 08:30:57 ps wq old3=0 new=0 | | 
+  UPC 08:31:02 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 4012 132 nanoslp sleep;
+  UPC 08:31:02 ps wq old3=0 new=0 | | 
+  UPC 08:31:07 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 4012 132 nanoslp sleep;
+  UPC 08:31:07 ps wq old3=0 new=0 | | 
+  UPC 08:31:12 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 4012 132 nanoslp sleep;
+  UPC 08:31:12 ps wq old3=0 new=0 | | 
+  UPC 08:31:17 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 4012 132 nanoslp sleep;
+  UPC 08:31:17 ps wq old3=0 new=0 | | 
+  UPC 08:31:22 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd; 4012 132 nanoslp sleep;
+  UPC 08:31:22 ps wq old3=0 new=0 | | 
+  UPC 08:31:24 hb  0  65  801M   1003M 1999  63   0   0   0 453  59  83 6265 15161 33301  8 18 75
+  UPC 08:31:27 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;74378 136 nanoslp sleep;
+  UPC 08:31:27 ps wq old3=0 new=0 | | 
+  UPC 08:31:32 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;74378 136 nanoslp sleep;
+  UPC 08:31:32 ps wq old3=0 new=0 | | 
+  UPC 08:31:37 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;74378 136 nanoslp sleep;
+  UPC 08:31:37 ps wq old3=0 new=0 | | 
+  UPC 08:31:42 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;74378 136 nanoslp sleep;
+  UPC 08:31:42 ps wq old3=0 new=0 | | 
+  UPC 08:31:47 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;74378 136 nanoslp sleep;
+  UPC 08:31:47 ps wq old3=0 new=0 | | 
+  UPC 08:31:52 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;74378 136 nanoslp sleep;
+  UPC 08:31:52 ps wq old3=0 new=0 | | 
+  UPC 08:31:54 hb  1  64  801M   1003M 1923  59   0   0   0 428  55  78 6248 15043 33011  8 18 75
+  UPC 08:31:57 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;46708 136 nanoslp sleep;
+  UPC 08:31:57 ps wq old3=0 new=0 | | 
+  UPC 08:32:02 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;46708 136 nanoslp sleep;
+  UPC 08:32:02 ps wq old3=0 new=0 | | 
+  UPC 08:32:07 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;46708 136 nanoslp sleep;
+  UPC 08:32:07 ps wq old3=0 new=0 | | 
+  UPC 08:32:12 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;46708 136 nanoslp sleep;
+  UPC 08:32:12 ps wq old3=0 new=0 | | 
+  UPC 08:32:17 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;46708 136 nanoslp sleep;
+  UPC 08:32:17 ps wq old3=0 new=0 | | 
+  UPC 08:32:22 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;46708 136 nanoslp sleep;
+  UPC 08:32:22 ps wq old3=0 new=0 | | 
+  UPC 08:32:24 hb  0  65  801M   1003M 1855  56   0   0   0 405  52  74 6251 14989 32929  8 17 75
+  UPC 08:32:28 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;34459 128 nanoslp sleep;
+  UPC 08:32:28 ps wq old3=0 new=0 | | 
+  UPC 08:32:33 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;34459 128 nanoslp sleep;
+  UPC 08:32:33 ps wq old3=0 new=0 | | 
+  UPC 08:32:38 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;34459 128 nanoslp sleep;
+  UPC 08:32:38 ps wq old3=0 new=0 | | 
+  UPC 08:32:43 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;34459 128 nanoslp sleep;
+  UPC 08:32:43 ps wq old3=0 new=0 | | 
+  UPC 08:32:48 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;34459 128 nanoslp sleep;
+  UPC 08:32:48 ps wq old3=0 new=0 | | 
+  UPC 08:32:53 ps 65132 1456 nanoslp memhog;45427 1636 kqread ntpd;58865 396 sigsusp sh; 9482 312 sigsusp sh;90075 1124 kqread syslogd;34459 128 nanoslp sleep;
+  UPC 08:32:53 ps wq old3=0 new=0 | | 
+  UPC 08:32:54 hb  2  65  753M   1051M 1793  53   0   0   0 385  50  70 6263 14963 32940  8 17 75
+  UPC 08:32:54 PASS memhog-W
+  UPC 08:32:54 hog: HOGPAGES 1797351775 340039
+  UPC 08:32:54 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+1 files, 1 used, 1012718 free (14 frags, 126588 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=GU5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-GU5-pressure-2G.log
