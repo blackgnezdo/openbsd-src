@@ -15,3 +15,10 @@
 19:07:24 O3e-AO5-swap-2G-2: UPCRUN STATUS: PASS kern=AO5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-AO5-swap-2G-2.log OK memhog W 900 UVM: pid 43117 (memhog)  victim=hog  killtime=KILL UVM: pid 43117 (memhog), uid 0 killed: out of swap old3_max=0 new_max=0 maxswap=937780K
 19:17:47 O3e-AO5-swap-2G-3: UPCRUN STATUS: PASS kern=AO5 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-AO5-swap-2G-3.log OK memhog W 870 UVM: pid 85581 (memhog)  victim=hog  killtime=KILL UVM: pid 85581 (memhog), uid 0 killed: out of swap old3_max=0 new_max=0 maxswap=944064K
 19:18:31 O3e-AO5-U2-repro: UPCRUN STATUS: PASS kern=AO5 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-AO5-U2-repro.log  victim=none killtime= old3_max= new_max= maxswap=
+19:20:22 O3e-AO5-U45-nfsrw: UPCRUN STATUS: PASS kern=AO5 suite=nfsrw fsck=clean log=/home/claude/upc-kasan/upc/logs/O3e-AO5-U45-nfsrw.log  victim=none killtime= old3_max= new_max= maxswap=
+19:20:22 O3e DONE GU5 AO5
+# note: the "kernel K:" lines above are empty because fixtest-O3e.sh reads ~/upck/kern/K/COMMIT on the driver box; on home:
+#   GU5 586588753903c5e25558e7e3fddc949e014ebaa0 GENERIC.MP + option UPC (T14 = c671ed9f11e - fix4 + upc-fault-wait-1+4.diff)
+#   AO5 586588753903c5e25558e7e3fddc949e014ebaa0 KASAN_SYZKALLER (T14); T124 = e4b66dc0fbe83998d958a84b77c1ab22019b4ab3, GU6 not built (GU5 met the fixed criteria)
+#   swap-off kill times (writers start -> KILL line, 5 s sampler): GU5 768M +5 s, 2G +5 s; AO5 768M +6 s, 2G +10 s
+#   AO5 swap-on 2G kills at +27-28 s (swap 869/938/944 MB at the last sample before), as AO3 (3/3); AO4 (fix4) 1/3
