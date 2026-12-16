@@ -118,6 +118,9 @@ hammer2_io_alloc(hammer2_dev_t *hmp, hammer2_off_t data_off, uint8_t btype,
 
 	psize = HAMMER2_PBUFSIZE;
 	pmask = ~(hammer2_off_t)(psize - 1);
+	/* The radix is on-disk data: reject it before using it as a shift count. */
+	if ((int)(data_off & HAMMER2_OFF_MASK_RADIX) > HAMMER2_PBUFRADIX)
+		hpanic("illegal radix: %016llx", (long long)data_off);
 	if ((int)(data_off & HAMMER2_OFF_MASK_RADIX))
 		lsize = 1 << (int)(data_off & HAMMER2_OFF_MASK_RADIX);
 	else
