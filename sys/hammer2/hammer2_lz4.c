@@ -444,6 +444,9 @@ int LZ4_decompress_generic(
         }
 
         // copy literals
+        // Reject a run longer than the remaining input or output before
+        // forming op+length / ip+length (pointer arithmetic could wrap).
+        if (endOnInput && (length > (size_t)(oend-op) || length > (size_t)(iend-ip))) goto _output_error;
         cpy = op+length;
         if (((endOnInput) && ((cpy>(partialDecoding?oexit:oend-MFLIMIT)) 
 			|| (ip+length>iend-(2+1+LASTLITERALS))) )
@@ -507,6 +510,7 @@ int LZ4_decompress_generic(
             A32(op) = A32(ref); 
             op += STEPSIZE-4; ref -= dec64;
         } else { LZ4_COPYSTEP(ref,op); }
+        if (endOnInput && length > (size_t)(oend-op)) goto _output_error;
         cpy = op + length - (STEPSIZE-4);
 
         if unlikely(cpy>oend-(COPYLENGTH)-(STEPSIZE-4))
