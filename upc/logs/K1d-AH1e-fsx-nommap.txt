@@ -1,0 +1,27 @@
+== phase fsxmatrix
+  UPC 22:46:48 BEGIN fsxmatrix fs='h2' cells='nommap' N=20000 P=4
+  UPC 22:46:48 kernel OpenBSD 8.0-current (AH1e) #0: Tue Dec 15 22:44:25 PST 2026 (AH1e)
+  UPC 22:46:48 ncpu 4 physmem 2130706432
+  UPC 22:46:49 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 22:46:50 PASS fsck_hammer2 after newfs sd1
+  UPC 22:46:50 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:47:00 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=19 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 22:47:05 PASS fsx h2/nommap ops: 20000 20000 20000 20000 
+  UPC 22:47:10 h2 ctr vfs.hammer2.chain_allocated=500 vfs.hammer2.chain_modified=42 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=437 
+  UPC 22:47:20 h2 ctr vfs.hammer2.chain_allocated=1116 vfs.hammer2.chain_modified=95 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=975 
+  UPC 22:47:30 h2 ctr vfs.hammer2.chain_allocated=1487 vfs.hammer2.chain_modified=29 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=1369 
+  UPC 22:47:40 h2 ctr vfs.hammer2.chain_allocated=1882 vfs.hammer2.chain_modified=16 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=1752 
+  UPC 22:47:50 h2 ctr vfs.hammer2.chain_allocated=2279 vfs.hammer2.chain_modified=35 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=2099 
+  UPC 22:47:52 h2 bulkfree rc=0  df 1311232K used 2661888K avail
+  UPC 22:48:00 h2 ctr vfs.hammer2.chain_allocated=2613 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=2435 
+  UPC 22:48:10 h2 ctr vfs.hammer2.chain_allocated=3076 vfs.hammer2.chain_modified=141 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=2790 
+  UPC 22:48:19 PASS fsstress h2
+  UPC 22:49:03 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:49:13 h2 ctr vfs.hammer2.chain_allocated=2742 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=2126 
+  UPC 22:49:21 read-back h2     4039 entries
+  UPC 22:50:06 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=AH1e suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1d-AH1e-fsx-nommap.log
