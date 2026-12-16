@@ -1,4 +1,4 @@
-# K3: fix B for the writeback page shortage, and the growfs v2 mount failure
+# K3: fix B for the writeback page shortage, the RB_SCAN use-after-free, the indirect harness hang
 
 Design and reasoning: `K3-ENOMEM-fixB.md`. Base: h2k2 (h2k1e + K2 diffs).
 
@@ -16,6 +16,11 @@ Design and reasoning: `K3-ENOMEM-fixB.md`. Base: h2k2 (h2k1e + K2 diffs).
    `-DUPC_BACKING_INJECT=N` it fails every Nth PAGERESERVE allocation made
    by the page daemon or a reclaim worker (reported as "inject failed").
 4. `k3-newfs-stalehdr.diff` (userland, newfs_hammer2): see "growfs" below.
+5. `k3-rbscan-inprog.diff` (HAMMER2): fix for the K2-AH2-fsx2big KASAN
+   use-after-free in `hammer2_chain_tree_RB_SCAN`. See "RB_SCAN" below.
+   Applies with or without 2.
+6. `k3-harness-h2stop.diff` (harness, `upc/tests/suites/fs-hammer2.sh` as
+   of eefcff771): fixes the K2 indirect hang. Apply in the upc checkout.
 
 h2k2's `sys/uvm/uvm_pc_backing.c` carries the K1c diagnostic, whose
 hunks overlap 1 and 3. Remove it first (`patch -R -p1 <
@@ -32,7 +37,8 @@ A), then apply 1, 2, 3 in that order.
        patch -p1 < upc/hammer2/k3-backing-pagereserve.diff
        patch -p1 < upc/hammer2/k3-h2-enomem-retry.diff
        patch -p1 < upc/hammer2/k3-backing-diag.diff
-       git commit -am 'K3: fix B (writeback reserve + ENOMEM retry) + diag'
+       patch -p1 < upc/hammer2/k3-rbscan-inprog.diff
+       git commit -am 'K3: fix B (writeback reserve + ENOMEM retry) + diag + RB_SCAN inprog'
        tests/buildk.sh AH3 <h2k3> $(awk '{print $2}' ~/upck/kern/AO5/COMMIT)
        tests/buildk.sh GH3 <h2k3> $(awk '{print $2}' ~/upck/kern/GU5/COMMIT)
        git checkout -b h2k3i h2k3
@@ -55,6 +61,8 @@ A), then apply 1, 2, 3 in that order.
 | fsx | AH3 | nommap + sync/reopen/big regression vs K1d |
 | growfs | AH3 + fixed newfs | v1 and v2 both pass |
 | growfs-dd | AH3, stock newfs | v2 passes when the stale header at 2 GB is zeroed before newfs (confirms the cause) |
+| fsx2big | AH3 | the K2-AH2-fsx2big rerun (sync during fsstress): no KASAN in `hammer2_chain_tree_RB_SCAN`. K2 hit it once, so one pass is weak evidence |
+| indirect | AH3 | completes with `END rc=` instead of UPCRUN HANG; an `h2stop:` line means a loop ignored the kill (the ps lines after it say why) |
 
 Push at once on a panic, KASAN report, testcheck message, or content FAIL.
 
@@ -73,3 +81,36 @@ overwrote. On the first v1 mount the log shows "#1: bad magic"; on the
 v2 mount it does not, so slot 1 was valid. DragonFly upstream has the same
 newfs loop and the same kernel scan. The newfs diff zeroes every header
 slot between the new fs size and the end of the media.
+
+## RB_SCAN use-after-free (K2-AH2-fsx2big)
+
+`hammer2_flush_core` scans a parent's children with RB_SCAN while holding
+`parent->core.spin`. The port's RB_SCAN (hammer2_rb.h) saves
+`RB_NEXT(best)` before calling `hammer2_flush_recurse`, which refs only
+the current child and drops the spinlock. A concurrent
+`hammer2_inode_repoint -> hammer2_chain_drop` removes the saved next chain
+from the tree and frees it; the scan then reads its RB link (KASAN at
+`hammer2_chain_tree_RB_SCAN+0x26b`, freed by `hammer2_chain_drop`).
+
+DragonFly avoids this in sys/tree.h: RB_HEAD carries `rbh_inprog`, every
+RB_SCAN links its `scan_info` there, and `RB_REMOVE` advances any scan
+whose saved next node is the one being removed. The port kept the comment
+("Any item may be deleted while the scan is in progress") but OpenBSD's
+RB_HEAD has no such list.
+
+The diff adds the list to `hammer2_chain_core` (`rbinprog`, protected by
+`core.spin`) and `_INPROG` variants of RB_SCAN/RB_REMOVE in hammer2_rb.h.
+All three `RB_REMOVE`s of the chain tree (`hammer2_chain_lastdrop` path and
+the two delete paths) already run under the parent's `core.spin`, and both
+RB_SCAN callers (flush, `hammer2_chain_find`) hold it while the scan steps,
+so the list needs no new lock. Inserts during a scan can still be skipped,
+as in DragonFly.
+
+## indirect harness hang (K2, both kernels)
+
+The suite shell sat in `wait` inside `umnt` for an hour while the sampler
+loop kept printing `h2 ctr`; the kernel was idle with no locks held. The
+`( while sleep ...; done ) &` loop outlived its `kill`. Why it ignored the
+TERM is not known. The diff makes the loops exit when `umnt` removes a run
+file, bounds the wait with a 60 s watchdog that prints the process group
+and then sends SIGKILL, so a repeat shows the cause instead of hanging.

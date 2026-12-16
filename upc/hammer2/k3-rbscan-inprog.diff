@@ -1,0 +1,207 @@
+diff -ru a/sys/hammer2/hammer2.h b/sys/hammer2/hammer2.h
+--- a/sys/hammer2/hammer2.h	2026-12-16 15:34:05.244642895 +0000
++++ b/sys/hammer2/hammer2.h	2026-12-16 15:34:05.251967301 +0000
+@@ -228,6 +228,8 @@
+ struct hammer2_chain_core {
+ 	hammer2_reptrack_t	*reptrack;
+ 	hammer2_chain_tree_t	rbtree;		/* sub-chains */
++	/* RB scans in progress on rbtree, protected by spin */
++	struct hammer2_chain_tree_scan_info *rbinprog;
+ 	hammer2_spin_t		spin;
+ 	int			live_zero;	/* blockref array opt */
+ 	unsigned int		live_count;	/* live (not deleted) chains in tree */
+diff -ru a/sys/hammer2/hammer2_chain.c b/sys/hammer2/hammer2_chain.c
+--- a/sys/hammer2/hammer2_chain.c	2026-12-16 15:34:05.246416747 +0000
++++ b/sys/hammer2/hammer2_chain.c	2026-12-16 15:34:05.254031085 +0000
+@@ -198,6 +198,7 @@
+ hammer2_chain_init(hammer2_chain_t *chain)
+ {
+ 	RB_INIT(&chain->core.rbtree);
++	chain->core.rbinprog = NULL;
+ 	hammer2_mtx_init_recurse(&chain->lock, "h2ch");
+ 	hammer2_mtx_init(&chain->diolk, "h2ch_dio");
+ 	hammer2_lk_init(&chain->inp_lock, "h2ch_inp");
+@@ -560,7 +561,8 @@
+ 			if ((parent->flags & HAMMER2_CHAIN_COUNTEDBREFS) &&
+ 			    (chain->flags & HAMMER2_CHAIN_BLKMAPPED) == 0)
+ 				atomic_add_int(&parent->core.live_count, -1);
+-			RB_REMOVE(hammer2_chain_tree, &parent->core.rbtree,
++			RB_REMOVE_INPROG(hammer2_chain_tree,
++			    &parent->core.rbtree, &parent->core.rbinprog,
+ 			    chain);
+ 			atomic_clear_int(&chain->flags, HAMMER2_CHAIN_ONRBTREE);
+ 			--parent->core.chain_count;
+@@ -1655,8 +1657,9 @@
+ 	info.key_end = key_end;
+ 	info.key_next = *key_nextp;
+ 
+-	RB_SCAN(hammer2_chain_tree, &parent->core.rbtree,
+-	    hammer2_chain_find_cmp, hammer2_chain_find_callback, &info);
++	RB_SCAN_INPROG(hammer2_chain_tree, &parent->core.rbtree,
++	    &parent->core.rbinprog, hammer2_chain_find_cmp,
++	    hammer2_chain_find_callback, &info);
+ 	*key_nextp = info.key_next;
+ 
+ 	return (info.best);
+@@ -3040,7 +3043,8 @@
+ 		atomic_set_int(&chain->flags, HAMMER2_CHAIN_DELETED);
+ 		atomic_add_int(&parent->core.live_count, -1);
+ 		++parent->core.generation;
+-		RB_REMOVE(hammer2_chain_tree, &parent->core.rbtree, chain);
++		RB_REMOVE_INPROG(hammer2_chain_tree, &parent->core.rbtree,
++		    &parent->core.rbinprog, chain);
+ 		atomic_clear_int(&chain->flags, HAMMER2_CHAIN_ONRBTREE);
+ 		--parent->core.chain_count;
+ 		chain->parent = NULL;
+@@ -3098,7 +3102,8 @@
+ 		atomic_set_int(&chain->flags, HAMMER2_CHAIN_DELETED);
+ 		atomic_add_int(&parent->core.live_count, -1);
+ 		++parent->core.generation;
+-		RB_REMOVE(hammer2_chain_tree, &parent->core.rbtree, chain);
++		RB_REMOVE_INPROG(hammer2_chain_tree, &parent->core.rbtree,
++		    &parent->core.rbinprog, chain);
+ 		atomic_clear_int(&chain->flags, HAMMER2_CHAIN_ONRBTREE);
+ 		--parent->core.chain_count;
+ 		chain->parent = NULL;
+diff -ru a/sys/hammer2/hammer2_flush.c b/sys/hammer2/hammer2_flush.c
+--- a/sys/hammer2/hammer2_flush.c	2026-12-16 15:34:05.243070619 +0000
++++ b/sys/hammer2/hammer2_flush.c	2026-12-16 15:34:05.250374049 +0000
+@@ -462,12 +462,18 @@
+ 		 * block maintenance that occurs.
+ 		 */
+ 		hammer2_spin_ex(&chain->core.spin);
+-		RB_SCAN(hammer2_chain_tree, &chain->core.rbtree, NULL,
+-		    hammer2_flush_recurse, info);
++		/*
++		 * hammer2_flush_recurse() drops the spinlock. A concurrent
++		 * hammer2_chain_drop() can then remove and free the next
++		 * child; RB_REMOVE_INPROG moves this scan past it.
++		 */
++		RB_SCAN_INPROG(hammer2_chain_tree, &chain->core.rbtree,
++		    &chain->core.rbinprog, NULL, hammer2_flush_recurse, info);
+ 		if (chain->flags & HAMMER2_CHAIN_ONFLUSH) {
+ 			atomic_clear_int(&chain->flags, HAMMER2_CHAIN_ONFLUSH);
+-			RB_SCAN(hammer2_chain_tree, &chain->core.rbtree, NULL,
+-			    hammer2_flush_recurse, info);
++			RB_SCAN_INPROG(hammer2_chain_tree, &chain->core.rbtree,
++			    &chain->core.rbinprog, NULL, hammer2_flush_recurse,
++			    info);
+ 		}
+ 		hammer2_spin_unex(&chain->core.spin);
+ 		info->parent = parent;
+diff -ru a/sys/hammer2/hammer2_rb.h b/sys/hammer2/hammer2_rb.h
+--- a/sys/hammer2/hammer2_rb.h	2026-12-16 15:34:05.243044835 +0000
++++ b/sys/hammer2/hammer2_rb.h	2026-12-16 15:34:05.248634161 +0000
+@@ -52,9 +52,15 @@
+ 	_RB_PROTOTYPE_SCAN(name, type, field, __unused static)
+ 
+ #define _RB_PROTOTYPE_SCAN(name, type, field, STORQUAL)			\
++RB_SCAN_INFO(name, type);						\
+ STORQUAL int name##_RB_SCAN(struct name *, int (*)(struct type *, void *),\
+ 			int (*)(struct type *, void *), void *);	\
+-RB_SCAN_INFO(name, type)
++STORQUAL int name##_RB_SCAN_INPROG(struct name *,			\
++			struct name##_scan_info **,			\
++			int (*)(struct type *, void *),			\
++			int (*)(struct type *, void *), void *);	\
++STORQUAL struct type *name##_RB_REMOVE_INPROG(struct name *,		\
++			struct name##_scan_info **, struct type *)
+ 
+ /* generate */
+ #define RB_GENERATE_SCAN(name, type, field)				\
+@@ -67,8 +73,15 @@
+ /*									\
+  * Issue a callback for all matching items.  The scan function must	\
+  * return < 0 for items below the desired range, 0 for items within	\
+- * the range, and > 0 for items beyond the range.   Any item may be	\
+- * deleted while the scan is in progress.				\
++ * the range, and > 0 for items beyond the range.			\
++ *									\
++ * OpenBSD's RB_HEAD has no list of scans in progress (DragonFly's	\
++ * rbh_inprog), so the caller supplies one.  With the _INPROG		\
++ * variants, any item may be removed while the scan is in progress,	\
++ * including while the callback has dropped the tree's lock, provided	\
++ * every removal uses name##_RB_REMOVE_INPROG with the same list and	\
++ * the list, the scan's steps and the removals are serialized by the	\
++ * same lock.  Plain name##_RB_SCAN does not allow that.		\
+  */									\
+ static int								\
+ name##_SCANCMP_ALL(struct type *type __unused, void *data __unused)	\
+@@ -78,11 +91,12 @@
+ 									\
+ static __inline int							\
+ _##name##_RB_SCAN(struct name *head,					\
++		struct name##_scan_info **inprog,			\
+ 		int (*scancmp)(struct type *, void *),			\
+ 		int (*callback)(struct type *, void *),			\
+ 		void *data)						\
+ {									\
+-	struct name##_scan_info info;					\
++	struct name##_scan_info info, **infopp;				\
+ 	struct type *best;						\
+ 	struct type *tmp;						\
+ 	int count;							\
+@@ -112,6 +126,10 @@
+ 	count = 0;							\
+ 	if (best) {							\
+ 		info.node = RB_NEXT(name, head, best);			\
++		if (inprog != NULL) {					\
++			info.link = *inprog;				\
++			*inprog = &info;				\
++		}							\
+ 		while ((comp = callback(best, data)) >= 0) {		\
+ 			count += comp;					\
+ 			best = info.node;				\
+@@ -119,6 +137,12 @@
+ 				break;					\
+ 			info.node = RB_NEXT(name, head, best);		\
+ 		}							\
++		if (inprog != NULL) {					\
++			for (infopp = inprog; *infopp != &info;		\
++			    infopp = &(*infopp)->link)			\
++				;					\
++			*infopp = info.link;				\
++		}							\
+ 		if (comp < 0)	/* error or termination */		\
+ 			count = comp;					\
+ 	}								\
+@@ -131,10 +155,38 @@
+ 		int (*callback)(struct type *, void *),			\
+ 		void *data)						\
+ {									\
+-	return _##name##_RB_SCAN(head, scancmp, callback, data);	\
++	return _##name##_RB_SCAN(head, NULL, scancmp, callback, data);	\
++}									\
++									\
++STORQUAL int								\
++name##_RB_SCAN_INPROG(struct name *head,				\
++		struct name##_scan_info **inprog,			\
++		int (*scancmp)(struct type *, void *),			\
++		int (*callback)(struct type *, void *),			\
++		void *data)						\
++{									\
++	return _##name##_RB_SCAN(head, inprog, scancmp, callback, data); \
++}									\
++									\
++/* Advance every scan in progress that would resume at elm. */		\
++STORQUAL struct type *							\
++name##_RB_REMOVE_INPROG(struct name *head,				\
++		struct name##_scan_info **inprog, struct type *elm)	\
++{									\
++	struct name##_scan_info *info;					\
++									\
++	for (info = *inprog; info != NULL; info = info->link) {		\
++		if (info->node == elm)					\
++			info->node = RB_NEXT(name, head, elm);		\
++	}								\
++	return (RB_REMOVE(name, head, elm));				\
+ }
+ 
+ #define RB_SCAN(name, root, cmp, callback, data) 			\
+ 				name##_RB_SCAN(root, cmp, callback, data)
++#define RB_SCAN_INPROG(name, root, inprog, cmp, callback, data)		\
++			name##_RB_SCAN_INPROG(root, inprog, cmp, callback, data)
++#define RB_REMOVE_INPROG(name, root, inprog, elm)			\
++				name##_RB_REMOVE_INPROG(root, inprog, elm)
+ 
+ #endif /* !_FS_HAMMER2_RB_H_ */
