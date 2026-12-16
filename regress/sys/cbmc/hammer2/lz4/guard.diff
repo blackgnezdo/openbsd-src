@@ -1,0 +1,18 @@
+--- lz4/orig/hammer2_lz4.c	2026-12-16 05:29:01.432938956 +0000
++++ lz4/fixed/hammer2_lz4.c	2026-12-16 05:28:29.717953607 +0000
+@@ -444,6 +444,7 @@
+         }
+ 
+         // copy literals
++        if (length > (size_t)(oend-op) || length > (size_t)(iend-ip)) goto _output_error;
+         cpy = op+length;
+         if (((endOnInput) && ((cpy>(partialDecoding?oexit:oend-MFLIMIT)) 
+ 			|| (ip+length>iend-(2+1+LASTLITERALS))) )
+@@ -507,6 +508,7 @@
+             A32(op) = A32(ref); 
+             op += STEPSIZE-4; ref -= dec64;
+         } else { LZ4_COPYSTEP(ref,op); }
++        if (length > (size_t)(oend-op)) goto _output_error;
+         cpy = op + length - (STEPSIZE-4);
+ 
+         if unlikely(cpy>oend-(COPYLENGTH)-(STEPSIZE-4))
