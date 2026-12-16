@@ -82,4 +82,62 @@ Connected to /dev/ttyp5 (speed 115200)
 softraid0 at root
 scsibus4 at softraid0: 256 targets
 root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
-
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+kern.allowkmem: 0 -> 1
+clearing /tmp
+upc_backing_alloc: km_alloc(kd_trylock) failed (n=1) size 16384 free 421203 freemin 15813 reserve_kernel 64
+starting network
+starting early daemons: syslogdDec 15 23:24:55 kasan syslogd[75098]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+kern.witness.watch: 3 -> 2
+UPC 23:24:58 BEGIN h2indirect rounds=6 files=6000 sparse=3000
+UPC 23:24:58 kernel OpenBSD 8.0-current (AH1e) #0: Tue Dec 15 22:44:25 PST 2026 (AH1e)
+UPC 23:24:58 ncpu 4 physmem 2130706432
+UPC 23:24:58 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  label   a:         16775168             2048  4.2BSD   2048 16384     1 
+  label   c:         16777216                0  unused                    
+  newfs_hammer2     clid 71cbf245-389c-4d25-9842-fac1c66cbfee
+  newfs_hammer2     fsid 0b64d022-7d8a-4805-8bf1-55ccb1608168
+  newfs_hammer2 PFS "DATA"
+  newfs_hammer2     clid 7fa2579d-ef92-478d-ba9c-c872ae4eb4fb
+  newfs_hammer2     fsid b1b23101-918a-42ef-b96f-62cb7c7281ab
+UPC 23:25:01 PASS fsck_hammer2 after newfs sd1
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 23:25:01 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+witness: lock order reversal:
+ 1st 0xffff80002afde120 h2vn_lk (&nip->vnlock)
+ 2nd 0xffff80002bece470 h2ip (&p->lock)
+ 3rd 0xffff80002b139cb8 h2vn_lk (&nip->vnlock)
+lock order [1] h2ip (&p->lock) -> [2] h2vn_lk (&nip->vnlock)
+lock order data 0xffffffff851bc380 -> 0xffffffff851bbdc0 is missing
+lock order [2] h2vn_lk (&nip->vnlock) -> [1] h2ip (&p->lock)
+#0  rw_do_enter_write+0xb6
+#1  rrw_enter+0xf5
+#2  hammer2_inode_lock+0x8a
+#3  hammer2_inactive+0xfc
+#4  VOP_INACTIVE+0x4fc
+#5  vrele+0x6fd
+#6  domkdirat+0x38d
+#7  syscall+0x118e
+#8  Xsyscall+0x128
+UPC 23:25:11 h2 ctr vfs.hammer2.chain_allocated=5661 vfs.hammer2.chain_modified=4555 vfs.hammer2.dio_allocated=131 vfs.hammer2.inode_allocated=5639 
+UPC 23:25:21 h2 ctr vfs.hammer2.chain_allocated=5147 vfs.hammer2.chain_modified=66 vfs.hammer2.dio_allocated=166 vfs.hammer2.inode_allocated=5038 
+UPC 23:25:31 h2 ctr vfs.hammer2.chain_allocated=5590 vfs.hammer2.chain_modified=66 vfs.hammer2.dio_allocated=166 vfs.hammer2.inode_allocated=5480 
+UPC 23:25:41 h2 ctr vfs.hammer2.chain_allocated=7408 vfs.hammer2.chain_modified=494 vfs.hammer2.dio_allocated=273 vfs.hammer2.inode_allocated=5584 
+UPC 23:25:51 h2 ctr vfs.hammer2.chain_allocated=7294 vfs.hammer2.chain_modified=469 vfs.hammer2.dio_allocated=321 vfs.hammer2.inode_allocated=3782 
+UPC 23:25:54 round 0: 2000 files, 29120K used
+UPC 23:26:01 h2 ctr vfs.hammer2.chain_allocated=11681 vfs.hammer2.chain_modified=10510 vfs.hammer2.dio_allocated=563 vfs.hammer2.inode_allocated=6354 
+UPC 23:26:11 h2 ctr vfs.hammer2.chain_allocated=3537 vfs.hammer2.chain_modified=89 vfs.hammer2.dio_allocated=644 vfs.hammer2.inode_allocated=3389 
