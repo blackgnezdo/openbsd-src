@@ -1,0 +1,49 @@
+== phase pressure
+  UPC 21:54:02 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 21:54:02 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
+  UPC 21:54:02 ncpu 4 physmem 2130706432
+  UPC 21:54:02 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 21:54:10 swap off /dev/sd0b
+  UPC 21:54:12 PASS fsck_hammer2 after newfs sd1
+  UPC 21:54:12 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 21:54:12 hb  4  68   28M   1562M 29387   0   0   0   0   0 1916   8 1419 33257 4340  3 20 78
+  UPC 21:54:12 wmesg probe: 65 sleeping threads: bored=29 kqread=9 piperd=8 sigsusp=5 nanoslp=4 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 pause=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 21:54:12 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 21:54:12 ps 71803 20444 - memhog;90266 1624 kqread syslogd;33242 1080 kqread ntpd; 4371 1220 sigsusp sh;92500 896 sigsusp sh;25439 136 nanoslp sleep;32733 136 nanoslp sleep;62698 132 nanoslp sleep;
+  UPC 21:54:12 ps wq old3=0 new=0 | | 
+  UPC 21:54:18 ps 71803 695664 - memhog;13402 1844 nanoslp memhog;90266 1624 kqread syslogd;33242 1080 kqread ntpd; 4371 1220 sigsusp sh;25439 136 nanoslp sleep;hammer2_compress_and_write: block I/O error 12
+    FAIL memhog W: pwrite:hammer2_compress_and_write: block I/O error 12
+  UPC 21:54:18 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: Input/output error
+  UPC 21:54:18 ps wq old3=0 new=0 | | 
+  UPC 21:54:19 hog: HOGPAGES 1797400457 168569
+  UPC 21:54:19 hog: HOGPAGES 1797400457 168569
+  UPC 21:55:12 FAIL umount /mnt/t
+  UPC 21:55:12 END rc=mountfail
+  FAULT: Stopped at
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x17                /home/greg/upck/tree/AH1/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x812                /home/greg/upck/tree/AH1/sys/dev/ic/com.c:1086
+  intr_handler+0x1ac           /home/greg/upck/tree/AH1/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH1/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH1/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH1 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K1-AH1-pressure-2G.log

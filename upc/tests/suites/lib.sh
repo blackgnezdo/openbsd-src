@@ -5,6 +5,9 @@ M=/mnt/t
 DEV=/dev/sd1a
 export PATH=$PATH:/usr/local/bin:$B
 . $T/env
+# WITNESS_WATCH=2: witness reports a lock order reversal with a stack and
+# carries on (3, the KASAN_SYZKALLER default, stops in ddb)
+[ -n "${WITNESS_WATCH:-}" ] && sysctl kern.witness.watch=$WITNESS_WATCH
 rc=0
 say() { echo "UPC $(date +%T) $*"; }
 fail() { say "FAIL $*"; rc=1; }

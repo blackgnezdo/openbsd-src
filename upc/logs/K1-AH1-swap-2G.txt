@@ -1,0 +1,29 @@
+Traceback (most recent call last):
+  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 306, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 262, in main
+    out = boot_hang(kern, a.timeout, markers, cpus=a.cpus, stall=a.stall_ddb)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 134, in boot_hang
+    i = child.expect([re.compile(markers), pexpect.TIMEOUT,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/pexpect/spawnbase.py", line 354, in expect
+    return self.expect_list(compiled_pattern_list,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/pexpect/spawnbase.py", line 383, in expect_list
+    return exp.expect_loop(timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/pexpect/expect.py", line 169, in expect_loop
+    incoming = spawn.read_nonblocking(spawn.maxread, timeout)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/pexpect/pty_spawn.py", line 500, in read_nonblocking
+    if (timeout != 0) and select(timeout):
+                          ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/pexpect/pty_spawn.py", line 450, in select
+    return select_ignore_interrupts([self.child_fd], [], [], timeout)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/site-packages/pexpect/utils.py", line 143, in select_ignore_interrupts
+    return select.select(iwtd, owtd, ewtd, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt

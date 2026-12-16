@@ -275,4 +275,19 @@ Stopped at      db_enter+0x17:  popq    %rbp
 end trace frame: 0x0, count: -4
 ddb{3}> mach ddbcpu 0
 Stopped at      db_enter+0x17:  popq    %rbp
-ddb{0}> 
+ddb{0}> c
+umount: /mnt/t: Input/output error
+UPC 21:55:12 FAIL umount /mnt/t
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+mount_hammer2: /dev/sd1a@DATA on /mnt/t: Input/output error
+  label boundend: 16777216
+  label 
+  label 16 partitions:
+  label #                size           offset  fstype [fsize bsize   cpg]
+  label   a:         16775168             2048  4.2BSD   2048 16384     1 
+  label   c:         16777216                0  unused                    
+UPC 21:55:12 END rc=mountfail
+starting local daemons: cron.
+Tue Dec 15 21:55:12 PST 2026

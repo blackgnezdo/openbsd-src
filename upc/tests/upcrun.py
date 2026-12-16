@@ -47,6 +47,8 @@ DISK2 = HOME_DIR + "/disks/test2.raw"
 END = re.compile(r"UPC (?:\S+ )?END rc=(\S+)")
 MARKERS = r"UPC \S* ?END rc=\S+|panic:|Stopped at|ddb\{?\d*\}?>|login:"
 FAULT_RE = re.compile(r"UPCRUN HANG|Stopped at|ddb\{|uvm_fault\(|KASAN: |panic:|witness:|lock order reversal")
+# --lor-ok: a witness report alone does not fail the run (with WITNESS_WATCH=2)
+FAULT_NOLOR_RE = re.compile(r"UPCRUN HANG|Stopped at|ddb\{|uvm_fault\(|KASAN: |panic:")
 
 
 def sync_tree():
@@ -214,6 +216,7 @@ def main():
     ap.add_argument("--phase2")
     ap.add_argument("--no-fsck", action="store_true")
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--lor-ok", action="store_true")
     a = ap.parse_args()
 
     kern = a.kern if "/" in a.kern else f"{HOME_DIR}/kern/{a.kern}"
@@ -278,7 +281,7 @@ def main():
         killed = i == 0 and a.kill_on
         m = END.search(text)
         rc = m.group(1) if m else None
-        fault = FAULT_RE.search(text)
+        fault = (FAULT_NOLOR_RE if a.lor_ok else FAULT_RE).search(text)
         print(f"== phase {suite}")
         for line in text.splitlines():
             if line.startswith("UPC ") or "FAIL" in line or "KASAN" in line:
