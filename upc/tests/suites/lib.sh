@@ -47,3 +47,9 @@ run() {
 	if [ $_r = 0 ]; then say "PASS $_n"; else fail "$_n exit $_r"; tail -25 /tmp/$_n.out; fi
 	return $_r
 }
+# UPC_FS=hammer2 (or another fs-*.sh): the test filesystem's mkfs1, mnt,
+# umnt and remount come from suites/fs-$UPC_FS.sh instead of FFS.
+if [ -n "${UPC_FS:-}" ]; then
+	[ -f $T/fs-$UPC_FS.sh ] || { say "END rc=no-fs-$UPC_FS"; exit 1; }
+	. $T/fs-$UPC_FS.sh
+fi

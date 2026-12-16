@@ -24,6 +24,9 @@ for fs in $FSX_FS; do
 	case $fs in
 	ffs16k) FFS_NEWFS="" ; mkfs1; mnt ;;
 	ffs4k) FFS_NEWFS="-b 4096 -f 512"; mkfs1; mnt ;;
+	# HAMMER2 (needs UPC_FS=hammer2): h2 plain, h2c always_compress=1
+	h2) H2_COMP=; h2ctl always_compress 0 >/dev/null; mkfs1; mnt ;;
+	h2c) H2_COMP=1; mkfs1; mnt ;;
 	mfs) mkdir -p $M; mount_mfs -s 1g swap $M || { fail "mount_mfs"; continue; } ;;
 	esac
 	for c in $FSX_CELLS; do

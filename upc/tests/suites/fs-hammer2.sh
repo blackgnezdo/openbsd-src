@@ -1,0 +1,51 @@
+# Sourced by lib.sh when UPC_FS=hammer2.  HAMMER2 on sd1a (sd2a with DEV2)
+# in place of FFS.  Tools come from h2setup.sh (installed in /sbin).
+#   H2_BULKFREE=S   run "hammer2 bulkfree $M" every S seconds while mounted
+#                   (default 60, 0 = never).  HAMMER2 is copy-on-write and
+#                   reuses freed blocks only after a bulkfree, so rewrite
+#                   loads hit ENOSPC without it.
+#   H2_COMP=1       sysctl vfs.hammer2.always_compress=1 (LZ4 every block)
+#   H2_DIOLIMIT=N   sysctl vfs.hammer2.dio_limit=N (idle device blocks kept;
+#                   small N means constant uvm_pc_backing free/realloc)
+#   H2_SAMPLE=S     every S seconds log HAMMER2 counters and the count of
+#                   threads sleeping on HAMMER2/UPC wait channels (default 10)
+: ${H2_BULKFREE:=60} ${H2_SAMPLE:=10}
+h2pids=
+h2ctl() { sysctl vfs.hammer2.$1${2:+=$2} 2>/dev/null; }
+mkfs1() {
+	d=${1:-sd1}
+	printf 'a a\n\n\n\nw\nq\n' | disklabel -E $d >/dev/null 2>&1
+	newfs_hammer2 /dev/r${d}a > /tmp/newfs_h2.out 2>&1 || { fail "newfs_hammer2 $d"; cat /tmp/newfs_h2.out; }
+}
+mnt() {
+	mkdir -p $M
+	[ -n "${H2_COMP:-}" ] && h2ctl always_compress 1 >/dev/null
+	[ -n "${H2_DIOLIMIT:-}" ] && h2ctl dio_limit $H2_DIOLIMIT >/dev/null
+	mount_hammer2 "$@" $DEV $M || { say "END rc=mountfail"; exit 1; }
+	say "h2 mounted $DEV: $(h2ctl always_compress) $(h2ctl dio_limit)"
+	if [ "$H2_BULKFREE" != 0 ]; then
+		( while sleep $H2_BULKFREE; do
+			o=$(hammer2 bulkfree $M 2>&1); r=$?
+			say "h2 bulkfree rc=$r $(echo "$o" | tail -1) df $(df -k $M | awk 'NR==2 {print $3"K used "$4"K avail"}')"
+		done ) &
+		h2pids="$h2pids $!"
+	fi
+	if [ "$H2_SAMPLE" != 0 ]; then
+		( while sleep $H2_SAMPLE; do
+			say "h2 ctr $(for c in chain_allocated chain_modified dio_allocated inode_allocated; do h2ctl $c; done | tr '\n' ' ')"
+			[ -x $B/wmesg ] && say "h2 wq $($B/wmesg 2>/dev/null | awk '$4 ~ /^(h2|upc|flt|uvm_wait|pdaemon|getblk|biowait)/ {c[$4]++} END {for (k in c) printf "%s=%d ", k, c[k]}')"
+		done ) &
+		h2pids="$h2pids $!"
+	fi
+}
+umnt() {
+	[ -n "$h2pids" ] && { kill $h2pids 2>/dev/null; wait $h2pids 2>/dev/null; h2pids=; }
+	umount $M || fail "umount $M"
+}
+# Remount for a cold cache: umount, fsck_hammer2 (read-only check), mount.
+remount() {
+	umnt
+	fsck_hammer2 -n /dev/r${DEV#/dev/} > /tmp/fsck.out 2>&1 || { fail "guest fsck_hammer2 after umount"; tail -30 /tmp/fsck.out; }
+	tail -3 /tmp/fsck.out | sed 's/^/  fsck_hammer2 /'
+	mnt
+}
