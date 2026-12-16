@@ -31,3 +31,4 @@
 07:41:43 K1c-GH1d-fsx-nommap: UPCRUN STATUS: PASS kern=GH1d suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1c-GH1d-fsx-nommap.log fails=0 passes=3  victim=none h2wq_max=[]
 07:41:43 K1c-GH1d-fsx-nommap diag:  1 fsck_hammer2 0 blockref (0 inode, 0 indirect, 0 data, 0 dirent), 0.00B 100 blockref (16 inode, 7 indirect, 42 data, 35 dirent), 0.52MB 200 blockref (24 inode, 17 indirect, 57 data, 102 dirent), 0.59MB 300 blockref (31 inode, 23 indirect, 104 data, 142 dirent), 0.69MB 400 blockref (37 inode, 28 in umount_f: 
 07:41:43 K1c DONE AH1d GH1d AH1d-nommap GH1d-nommap
+07:46:39 K1d start: nommap fsx2 stress pressure-AH1e pressure-GH1e
