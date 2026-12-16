@@ -109,3 +109,332 @@ UPC 01:46:25 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1
 UPC 01:46:32 swap off /dev/sd0b
   label   a:         16775168             2048  4.2BSD   2048 16384     1 
   label   c:         16777216                0  unused                    
+  newfs_hammer2     clid 3ad4a613-24f7-4952-ae67-568470b2570a
+  newfs_hammer2     fsid 91a038ff-bb44-48ea-939b-db628242e881
+  newfs_hammer2 PFS "DATA"
+  newfs_hammer2     clid 5b9ce577-297f-4924-a4d7-7c020d3496df
+  newfs_hammer2     fsid 945459a6-d315-404f-a30e-79bd6eb74f93
+UPC 01:46:34 PASS fsck_hammer2 after newfs sd1
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 01:46:34 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 01:46:34 hb  5  68   30M   1559M 31523   0   0   0   0   0 2061   9 1531 35632 4749  2 20 78
+UPC 01:46:34 wmesg probe: 64 sleeping threads: bored=30 kqread=9 sigsusp=5 piperd=3 nanoslp=3 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+UPC 01:46:35 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+UPC 01:46:35 ps 51291 22792 - memhog; 4148 1648 kqread syslogd; 5728 1080 kqread ntpd; 2926 1224 sigsusp sh;27559 868 sigsusp sh;70727 132 nanoslp sleep;34961 136 nanoslp sleep;81286 132 nanoslp sleep;
+UPC 01:46:35 ps wq old3=0 new=0 | | 
+UPC 01:46:40 ps 51291 777384 - memhog;13590 1856 nanoslp memhog; 4148 1648 kqread syslogd; 5728 1080 kqread ntpd; 2926 1224 sigsusp sh;70727 132 nanoslp sleep;34961 136 nanoslp sleep;81286 132 nanoslp sleep;
+UPC 01:46:40 ps wq old3=0 new=0 | | 
+UPC 01:46:44 h2 ctr vfs.hammer2.chain_allocated=10054 vfs.hammer2.chain_modified=10057 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+UPC 01:46:45 h2 wq h2ch=1 h2block=4 
+UPC 01:46:45 ps 51291 977960 - memhog;13590 1080 nanoslp memhog; 4148 1144 kqread syslogd; 5728 208 kqread ntpd; 2926 400 sigsusp sh;70727 72 nanoslp sleep;79444 136 nanoslp sleep;81286 72 nanoslp sleep;
+UPC 01:46:45 ps wq old3=0 new=0 | | 
+upc_backing_alloc: uvm_pagealloc failed (n=1) size 65536 free 67 freemin 15813 reserve_kernel 64
+hammer2_compress_and_write: block I/O error 12
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 178716672: writeback error 5
+hammer2_compress_and_write: block I/O error 12
+upc: /dev/sd1a@DATA dev -1,-1 inode 1027 offset 170196992: writeback error 5
+  FAIL memhog W: pwrite: Input/output error
+  FAIL memhog W: pwrite: Input/output error
+hammer2_chain_modify: data blockref I/O error 12 at 000000003f170010
+hammer2_compress_and_write: block I/O error 12
+UPC 01:46:45 FAIL memhog-W exit 1
+FAIL memhog W: pwrite: Input/output error
+FAIL memhog W: pwrite: Input/output error
+Terminated 
+UPC 01:46:48 hog: HOGPAGES 1797414405 352028
+  vmstat <      400579 pages free
+  vmstat >      370855 pages free
+  vmstat <       14910 resident file cache pages
+  vmstat <          31 file pages charged to dirty budget
+  vmstat >       19119 resident file cache pages
+  vmstat >           0 file pages charged to dirty budget
+  vmstat <           0 file writeback errors
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12748 resident executable file pages
+  vmstat <        2162 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >           4 file writeback errors
+  vmstat >        9418 waits for file dirty budget
+  vmstat >      169532 clean file pages reclaimed
+  vmstat >       12783 resident executable file pages
+  vmstat >        6336 resident other file pages
+  vmstat >           7 file pages read back within 30 seconds
+  vmstat >      169532 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >        2002 number of times the pagedaemon scanned for free pages
+  vmstat >       48461 pages freed by pagedaemon
+umount: /mnt/t: Input/output error
+UPC 01:47:04 FAIL umount /mnt/t
+hammer2_unmount: forced unmount after sync error 5; uncommitted data may be lost
+uvm_mapent_alloc: out of static map entries
+UPC 01:47:07 umount -f /mnt/t ok
+UPC 01:47:07 fsck_hammer2 after umount -f: rc=0
+  fsck_hammer2 -f checkvolu header 0 00000001ff800000/00000001fff00000
+  fsck_hammer2 -f volume header
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f freemap
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f volume
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 01:47:07 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> 
+ddb{0}> ps
+   PID     TID   PPID   UID  S      PRLAGS     PFLAGS WAIT      COMMAND
+ 86853  129795  25993     0  3    0x100003       0x80 nanoslp   sleep
+ 69052  419484   5002     0  3    0x100003       0x80 nanoslp   sleep
+ 25993  243237  80665     0  3    0x100001       0x88 sigsusp   sh
+  5002  285617  80665     0  3    0x100001       0x88 sigsusp   sh
+ 69400  349934      0     0  3     0x14000      0x200 bored     upclogical
+  7077  357780      0     0  3     0x14000      0x200 bored     upclogical
+ 63968  490586      0     0  3     0x14000      0x200 bored     upclogical
+ 96168  393622      0     0  3     0x14000      0x200 bored     upclogical
+ 80665  102910  27559     0  3    0x100003       0x88 sigsusp   sh
+ 32143   84225   2926     0  3    0x100003       0x80 piperd    mail
+ 29963  258166   2926     0  3    0x100003       0x80 piperd    tee
+ 27559  412793   2926     0  3    0x100001       0x88 sigsusp   sh
+ 51391  110852      1     0  3           0       0x88 kqread    sshd
+  5728  343738      1     0  3    0x100000       0x80 kqread    ntpd
+ 49976  514058  89752    83  3    0x100012       0x80 kqread    ntpd
+ 89752  209431      1    83  3   0x1100012       0x80 kqread    ntpd
+ 50296  332916  97582    74  3   0x1100012       0x80 bpf       pflogd
+ 97582   51297      1     0  3           0       0x80 sbwait    pflogd
+  4148   35864  74005    73  3   0x1100010       0x80 kqread    syslogd
+ 74005  255196      1     0  3    0x100002       0x80 sbwait    syslogd-parent
+ 87047  376759      1     0  3    0x100000       0x80 kqread    resolvd
+  5575   46025  37160    77  3    0x100012       0x80 kqread    dhcpleased
+ 13608  249921  37160    77  3    0x100012       0x80 kqread    dhcpleased
+ 37160  441476      1     0  3           0       0x80 kqread    dhcpleased
+  2926  302850      1     0  3    0x100003       0x88 sigsusp   sh
+  2119  136989      0     0  3     0x14000      0x200 bored     smr
+ 96108  288379      0     0  3     0x14000      0x200 pgzero    zerothread
+ 57861  441360      0     0  3     0x14000      0x200 aiodoned  aiodoned
+ 79733  383252      0     0  3     0x14000      0x200 syncer    update
+ 96679  501248      0     0  3     0x14000      0x200 cleaner   cleaner
+ 53873  324078      0     0  3     0x14000      0x200 reaper    reaper
+ 17419  207949      0     0  3     0x14000      0x200 pgdaemon  pagedaemon
+ 88165  380865      0     0  3     0x14000      0x200 bored     ffscg
+ 84970   67762      0     0  3     0x14000      0x200 bored     bioreqmp
+ 99494  165846      0     0  3     0x14000      0x200 bored     bioreq
+ 55526  122526      0     0  3     0x14000 0x40000200 acpi0     acpi0
+ 33133  345751      0     0  7     0x14000 0x40000200           idle3
+ 66671  463215      0     0  7     0x14000 0x40000200           idle2
+ 38468  204145      0     0  7     0x14000 0x40000200           idle1
+ 54174   46075      0     0  3     0x14000      0x200 bored     softnet3
+   866  234441      0     0  3     0x14000      0x200 bored     softnet2
+ 55420  417700      0     0  3     0x14000      0x200 bored     softnet1
+ 74123  357505      0     0  3     0x14000      0x200 bored     softnet0
+ 48609  221922      0     0  3     0x14000      0x200 bored     systqmp
+ 80175  389142      0     0  3     0x14000      0x200 bored     systq
+ 37733  302507      0     0  3     0x14000      0x200 tmoslp    softclockmp
+ 59387   22311      0     0  3     0x14000 0x40000200 tmoslp    softclock
+* 2605  443237      0     0  7     0x14000 0x40000200           idle0
+  6084   81596      0     0  3     0x14000      0x200 bored     upcread
+ 85767  392758      0     0  3     0x14000      0x200 bored     upcread
+ 61983   18504      0     0  3     0x14000      0x200 bored     upcclean
+ 81223  255692      0     0  3     0x14000      0x200 bored     upcfree
+ 61190  347080      0     0  3     0x14000      0x200 bored     upclogw
+ 99523  153859      0     0  3     0x14000      0x200 bored     upclogp
+ 22524  363274      0     0  3     0x14000      0x200 bored     upcvnd2w
+ 49988  220821      0     0  3     0x14000      0x200 bored     upcvnd2p
+ 47460  352571      0     0  3     0x14000      0x200 bored     upcvnd1w
+ 83035  277307      0     0  3     0x14000      0x200 bored     upcvnd1p
+ 99784  334229      0     0  3     0x14000      0x200 bored     upcmfsw
+ 46702  218190      0     0  3     0x14000      0x200 bored     upcmfsp
+ 75981  492415      0     0  3     0x14000      0x200 bored     upcphysw
+ 46495   50993      0     0  3     0x14000      0x200 bored     upcphysw
+ 37150   68592      0     0  3     0x14000      0x200 bored     upcphysp
+ 49327  149688      0     0  3     0x14000      0x200 bored     upcphysp
+     1  475955      0     0  3         0x2       0x80 wait      init
+     0       0     -1     0  3  0x10010000      0x200 scheduler swapper
+ddb{0}> ps /o
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  474401 VM pages: 8050 active, 9276 inactive, 113 wired, 391775 free (49082 zero)
+  freemin=15813, free-target=21084, inactive-target=132240, wired-max=158133
+  faults=833755, traps=789092, intrs=60481, ctxswitch=234191 fpuswitch=0
+  softint=41624, syscalls=524927, kmapent=1379
+  fault counts:
+    noram=47, noanon=0, noamap=0, pgwait=0, pgrele=0
+    relocks=589(5), upgrades=19924(28) anget(retries)=292875(0), amapcopy=42712
+    neighbor anon/obj pg=35347/224721, gets(lock/unlock)=113294/594
+    cases: anon=280393, anoncow=12482, obj=92224, prcopy=6702, przero=441969
+  daemon and swap counts:
+    woke=1986, revs=2002, scans=412020, obscans=48464, anscans=25275
+    busy=0, freed=48461, reactivate=1424, deactivate=134340
+    pageouts=0, pending=0, nswget=0
+    nswapdev=0, swpskip=0
+    swpages=0, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff86241000
+ddb{0}> trace
+db_enter() at db_enter+0x17
+comintr(ffff80000016f000) at comintr+0x812
+intr_handler(ffff80002abbbfc0,ffff80000016ce80) at intr_handler+0x1ac
+Xintr_ioapic_edge16_untramp() at Xintr_ioapic_edge16_untramp+0x18f
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -5
+ddb{0}> mach ddbcpu 1
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{1}> trace
+x86_ipi_db(ffff800029ab4ff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{1}> mach ddbcpu 2
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{2}> trace
+x86_ipi_db(ffff800029ac3ff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{3}> trace
+x86_ipi_db(ffff800029ad2ff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{3}> mach ddbcpu 0
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> c
+uvm_mapent_alloc: out of static map entries
+UPC 01:47:35 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:47:35 h2 wq 
+UPC 01:47:45 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:47:45 h2 wq 
+uvm_mapent_alloc: out of static map entries
+UPC 01:47:55 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:47:55 h2 wq 
+uvm_mapent_alloc: out of static map entries
+UPC 01:48:05 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:48:05 h2 wq 
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> 
+ps
+uvm_mapent_alloc: out of static map entries
+UPC 01:48:15 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:48:15 h2 wq 
+ps /o
+show uvmexp
+trace
+UPC 01:48:25 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:48:25 h2 wq 
+uvm_mapent_alloc: out of static map entries
+mach ddbcpu 1
+trace
+UPC 01:48:35 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:48:35 h2 wq 
+mach ddbcpu 2
+uvm_mapent_alloc: out of static map entries
+trace
+UPC 01:48:45 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:48:45 h2 wq 
+mach ddbcpu 3
+trace
+mach ddbcpu 0
+UPC 01:48:55 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:48:56 h2 wq 
+uvm_mapent_alloc: out of static map entries
+c
+UPC 01:49:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:49:06 h2 wq 
+UPC 01:49:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:49:16 h2 wq 
+uvm_mapent_alloc: out of static map entries
+UPC 01:49:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:49:26 h2 wq 
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> 
+UPC 01:49:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:49:36 h2 wq 
+ps
+uvm_mapent_alloc: out of static map entries
+ps /o
+UPC 01:49:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:49:46 h2 wq 
+show uvmexp
+trace
+uvm_mapent_alloc: out of static map entries
+mach ddbcpu 1
+UPC 01:49:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:49:56 h2 wq 
+trace
+mach ddbcpu 2
+trace
+UPC 01:50:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:50:06 h2 wq 
+mach ddbcpu 3
+uvm_mapent_alloc: out of static map entries
+trace
+UPC 01:50:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:50:16 h2 wq 
+mach ddbcpu 0
+c
+UPC 01:50:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:50:26 h2 wq 
+uvm_mapent_alloc: out of static map entries
+UPC 01:50:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:50:36 h2 wq 
+uvm_mapent_alloc: out of static map entries
+UPC 01:50:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:50:46 h2 wq 
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> 
+UPC 01:50:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:50:56 h2 wq 
+show panic
+uvm_mapent_alloc: out of static map entries
+ps
+UPC 01:51:07 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:51:07 h2 wq 
+show all locks
+show uvmexp
+uvm_mapent_alloc: out of static map entries
+UPC 01:51:17 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:51:17 h2 wq 
+show bcstats
+trace
+mach ddbcpu 1
+UPC 01:51:27 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:51:27 h2 wq 
+trace
+mach ddbcpu 2
+uvm_mapent_alloc: out of static map entries
+UPC 01:51:37 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:51:37 h2 wq 
+trace
+mach ddbcpu 3
+trace
+UPC 01:51:47 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=1 vfs.hammer2.inode_allocated=3 
+UPC 01:51:47 h2 wq 
