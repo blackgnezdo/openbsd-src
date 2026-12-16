@@ -1,0 +1,15 @@
+== phase h2smoke
+  UPC 21:59:30 BEGIN h2smoke
+  UPC 21:59:30 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
+  UPC 21:59:30 ncpu 4 physmem 2130706432
+  UPC 21:59:30 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 21:59:32 PASS fsck_hammer2 after newfs sd1
+  UPC 21:59:32 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:00:32 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:00:33 df /dev/sd1a@DATA   2928640      1600   2927040     1%    /mnt/t
+  UPC 22:01:32 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=AH1 suite=h2smoke fsck=clean log=/home/claude/upc-kasan/upc/logs/K1b-AH1-smoke-3G.log

@@ -92,3 +92,35 @@ starting network
 starting early daemons: syslogdDec 15 21:59:28 kasan syslogd[88012]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+kern.witness.watch: 3 -> 2
+UPC 21:59:30 BEGIN h2smoke
+UPC 21:59:30 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
+UPC 21:59:30 ncpu 4 physmem 2130706432
+UPC 21:59:30 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  label   a:          6289408             2048  4.2BSD   2048 16384     1 
+  label   c:          6291456                0  unused                    
+  newfs_hammer2     clid a8e112c7-501e-4537-90dd-58403e7cbd96
+  newfs_hammer2     fsid 01b9eb65-2adf-41e3-b910-7ffaf8222074
+  newfs_hammer2 PFS "DATA"
+  newfs_hammer2     clid 7fbc0ba7-3133-498f-ab9d-49bf5028e9cf
+  newfs_hammer2     fsid 238817a1-ed2b-46a9-b7f2-fcf9bb78101e
+UPC 21:59:32 PASS fsck_hammer2 after newfs sd1
+  fsck_hammer2 zone.1 0000000080000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.2 exceeds volume size
+  fsck_hammer2         3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 21:59:32 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.2 exceeds volume size
+  fsck_hammer2         85 blockref (19 inode, 5 indirect, 45 data, 16 dirent),   2.52MB
+UPC 22:00:32 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 22:00:33 df /dev/sd1a@DATA   2928640      1600   2927040     1%    /mnt/t
+UPC 22:01:32 END rc=0
+starting local daemons: cron.
+Tue Dec 15 22:01:32 PST 2026
