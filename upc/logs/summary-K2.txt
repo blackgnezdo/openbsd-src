@@ -19,3 +19,6 @@
 11:22:04 K2b-AH1e-hdr: UPCRUN STATUS: PASS kern=AH1e suite=h2hdr fsck=clean log=/home/claude/upc-kasan/upc/logs/K2b-AH1e-hdr.log fails=0 bulkfree_ok=0 bulkfree_busy=0 END rc=0;PASS full mount;PASS zeroed mount;mount failures: stale ;stale mount failed: mount_hammer2: /dev/sd1a@DATA on /mnt/t: specified device do;
 11:22:04 K2b DONE hdr-AH2 hdr-AH1e
 11:22:13 K2b start: bulkfree10
+11:24:56 K2b-AH2-bulkfree10: UPCRUN STATUS: FAIL kern=AH2 suite=h2bulkfree fsck=clean log=/home/claude/upc-kasan/upc/logs/K2b-AH2-bulkfree10.log fails=5 bulkfree_ok=3 bulkfree_busy=0 END rc=1;FAIL growwrite append: cannot read model /var/tmp/upcmodel/growwr;FAIL growwrite append: open /mnt/t/v/growwrite.append.dat: No suc;FAIL growwrite exit 1;FAIL growwrite-R exit 1;FAIL memhog W: pwrite: No space left on device;FAIL memhog-W exit 1;FAIL redirty exit 1;FAIL redirty run: open: No such file or directory;FAIL redirty verify: open model: No such file or directory;FAIL redirty-R exit 1;bulkfree passes completed (kernel log): 3;
+11:24:56 K2b DONE bulkfree10
+11:25:06 K2b start: bulkfree16g

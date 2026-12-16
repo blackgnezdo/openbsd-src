@@ -18,6 +18,7 @@ echo "$(date +%T) K2b start: $steps" >> $S
 for s in $steps; do case $s in
 hdr-*)	k=${s#hdr-}; r K2b-$k-hdr $k h2hdr $H $W --disk 4096 --timeout 1200 ;;
 bulkfree10) r K2b-AH2-bulkfree10 AH2 h2bulkfree $H $W --disk 4096 --env H2_BULKFREE=10 --timeout 3600 ;;
+bulkfree16g) r K2b-AH2-bulkfree16g AH2 h2bulkfree $H $W --disk 16384 --env H2_BULKFREE=10 --timeout 3600 ;;
 *)	echo "unknown step $s" >> $S ;;
 esac; done
 echo "$(date +%T) K2b DONE $steps" >> $S

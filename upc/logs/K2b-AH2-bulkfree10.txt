@@ -1,0 +1,60 @@
+== phase h2bulkfree
+  UPC 02:22:23 BEGIN h2bulkfree t=600 every=10s
+  UPC 02:22:23 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
+  UPC 02:22:23 ncpu 4 physmem 2130706432
+  UPC 02:22:23 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 02:22:32 PASS fsck_hammer2 after newfs sd1
+  UPC 02:22:32 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 02:22:32 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 02:22:42 h2 ctr vfs.hammer2.chain_allocated=12194 vfs.hammer2.chain_modified=12196 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=7 
+  UPC 02:22:42 h2 wq upcdirt=1 h2block=3 
+  UPC 02:22:49 h2 bulkfree rc=0  df 1055232K used 2917888K avail
+  UPC 02:22:52 h2 ctr vfs.hammer2.chain_allocated=1241 vfs.hammer2.chain_modified=1138 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
+  UPC 02:22:52 h2 wq upcdirt=1 h2ch=1 h2block=1 
+  UPC 02:23:02 h2 ctr vfs.hammer2.chain_allocated=7937 vfs.hammer2.chain_modified=7836 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+  UPC 02:23:02 h2 wq upcdirt=1 h2block=1 h2vn_lk=1 
+  UPC 02:23:12 h2 ctr vfs.hammer2.chain_allocated=10307 vfs.hammer2.chain_modified=10201 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+  UPC 02:23:12 h2 wq h2block=2 h2vn_lk=1 
+  UPC 02:23:23 h2 ctr vfs.hammer2.chain_allocated=11833 vfs.hammer2.chain_modified=11727 vfs.hammer2.dio_allocated=960 vfs.hammer2.inode_allocated=7 
+  UPC 02:23:23 h2 wq upcdirt=1 h2ch=1 h2block=1 h2vn_lk=1 
+  UPC 02:23:29 h2 bulkfree rc=0  df 2886016K used 1087104K avail
+  UPC 02:23:33 h2 ctr vfs.hammer2.chain_allocated=430 vfs.hammer2.chain_modified=331 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+  UPC 02:23:33 h2 wq h2block=1 
+  UPC 02:23:43 h2 ctr vfs.hammer2.chain_allocated=5850 vfs.hammer2.chain_modified=5738 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=7 
+  UPC 02:23:43 h2 wq h2sync=2 upcdirty=1 h2block=2 h2vn_lk=1 
+  UPC 02:23:45 h2 bulkfree rc=0  df 1596480K used 2376640K avail
+  UPC 02:23:53 h2 ctr vfs.hammer2.chain_allocated=5099 vfs.hammer2.chain_modified=5007 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=7 
+  UPC 02:23:53 h2 wq upcdirt=1 h2block=2 
+  UPC 02:24:03 h2 ctr vfs.hammer2.chain_allocated=10198 vfs.hammer2.chain_modified=10096 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=7 
+  UPC 02:24:03 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 02:24:13 h2 ctr vfs.hammer2.chain_allocated=12285 vfs.hammer2.chain_modified=12178 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+  UPC 02:24:13 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 02:24:23 h2 ctr vfs.hammer2.chain_allocated=12398 vfs.hammer2.chain_modified=12291 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+  UPC 02:24:23 h2 wq h2block=2 h2vn_lk=1 
+    FAIL memhog W: pwrite: No space left on device
+  UPC 02:24:25 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: No space left on device
+  UPC 02:24:25 bulkfree passes completed (kernel log): 3
+  UPC 02:24:25 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/v
+    FAIL growwrite append: open /mnt/t/v/growwrite.append.dat: No such file or directory
+  UPC 02:24:25 FAIL growwrite exit 1
+  FAIL growwrite append: open /mnt/t/v/growwrite.append.dat: No such file or directory
+  UPC 02:24:25 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/v
+    FAIL redirty run: open: No such file or directory
+  UPC 02:24:25 FAIL redirty exit 1
+  FAIL redirty run: open: No such file or directory
+  UPC 02:24:42 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 02:24:42 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/v
+    FAIL growwrite append: cannot read model /var/tmp/upcmodel/growwrite.append.model: No such file or directory
+  UPC 02:24:42 FAIL growwrite-R exit 1
+  FAIL growwrite append: cannot read model /var/tmp/upcmodel/growwrite.append.model: No such file or directory
+  UPC 02:24:42 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/v
+    FAIL redirty verify: open model: No such file or directory
+  UPC 02:24:42 FAIL redirty-R exit 1
+  FAIL redirty verify: open model: No such file or directory
+  UPC 02:24:52 END rc=1
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH2 suite=h2bulkfree fsck=clean log=/home/claude/upc-kasan/upc/logs/K2b-AH2-bulkfree10.log
