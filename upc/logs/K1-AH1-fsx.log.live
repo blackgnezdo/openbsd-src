@@ -88,3 +88,113 @@ pf enabled
 ddb.console: 0 -> 1
 kern.allowkmem: 0 -> 1
 clearing /tmp
+starting network
+starting early daemons: syslogdDec 15 21:47:18 kasan syslogd[1474]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 21:47:21 BEGIN fsxmatrix fs='h2 h2c' cells='default flush nommap' N=20000 P=4
+UPC 21:47:21 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
+UPC 21:47:21 ncpu 4 physmem 2130706432
+UPC 21:47:21 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  label   a:          8386560             2048  4.2BSD   2048 16384     1 
+  label   c:          8388608                0  unused                    
+  newfs_hammer2     clid 08b7fe3e-021c-4ad0-99e1-dfdb6e78b556
+  newfs_hammer2     fsid f0ba9d31-9ab8-48f5-b930-ed541765850d
+  newfs_hammer2 PFS "DATA"
+  newfs_hammer2     clid d45549aa-9012-4eb1-b879-9995413bf189
+  newfs_hammer2     fsid 8de62e24-033f-46f9-9e5b-31a06f13ad7b
+UPC 21:47:22 PASS fsck_hammer2 after newfs sd1
+  fsck_hammer2 zone.1 0000000080000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.2 exceeds volume size
+  fsck_hammer2         3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 21:47:22 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 21:47:32 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+UPC 21:47:42 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=1 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+UPC 21:47:52 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=7 
+UPC 21:48:02 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+UPC 21:48:12 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+UPC 21:48:22 h2 bulkfree rc=1 ioctl: Device busy df 990336K used 2982784K avail
+UPC 21:48:22 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+UPC 21:48:32 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=7 
+UPC 21:48:37 PASS fsx h2/default ops: 20000 20000 20000 20000 
+UPC 21:48:42 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=11 
+UPC 21:48:52 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=11 
+UPC 21:49:02 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=11 
+UPC 21:49:12 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=11 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   0
+hammer2_bulkfree_pass:     transition->staged 101613
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  0
+hammer2_bulkfree_pass:     linear adjusts     3
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 21:49:22 h2 bulkfree rc=0  df 1627328K used 2345792K avail
+UPC 21:49:23 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=11 
+UPC 21:49:33 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=11 
+UPC 21:49:43 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=11 
+UPC 21:49:53 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=11 
+UPC 21:50:03 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=11 
+UPC 21:50:13 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=11 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   101613
+hammer2_bulkfree_pass:     transition->staged 34118
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  389
+hammer2_bulkfree_pass:     linear adjusts     7
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 21:50:23 h2 bulkfree rc=0  df 547456K used 3425664K avail
+UPC 21:50:23 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=11 
+UPC 21:50:33 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=11 
+UPC 21:50:43 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=11 
+UPC 21:50:53 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=11 
+UPC 21:51:03 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=11 
+UPC 21:51:05 PASS fsx h2/flush ops: 20000 20000 20000 20000 
+UPC 21:51:13 h2 ctr vfs.hammer2.chain_allocated=32 vfs.hammer2.chain_modified=18 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=15 
+UPC 21:51:19 PASS fsx h2/nommap ops: 20000 20000 20000 20000 
+witness: lock order reversal:
+ 1st 0xffff80002b400900 h2vn_lk (&nip->vnlock)
+ 2nd 0xffff80002d113040 h2ip (&p->lock)
+ 3rd 0xffff80002d112908 h2vn_lk (&nip->vnlock)
+lock order [1] h2ip (&p->lock) -> [2] h2vn_lk (&nip->vnlock)
+lock order data 0xffffffff84fb3ca0 -> 0xffffffff84fb36e0 is missing
+lock order [2] h2vn_lk (&nip->vnlock) -> [1] h2ip (&p->lock)
+#0  rw_do_enter_read+0x83
+#1  rrw_enter+0xf5
+#2  hammer2_inode_lock+0x108
+#3  hammer2_resolve+0x53
+#4  hammer2_lookup+0x1209
+#5  VOP_LOOKUP+0x2d7
+#6  vfs_lookup_internal+0x1110
+#7  namei+0xe3d
+#8  vn_open+0x385
+#9  doopenat+0x562
+#10 sys_open+0x86
+#11 syscall+0x118e
+#12 Xsyscall+0x128
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{1}> 
