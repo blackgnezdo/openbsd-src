@@ -48,7 +48,13 @@ mnt() {
 }
 umnt() {
 	[ -n "$h2pids" ] && { kill $h2pids 2>/dev/null; wait $h2pids 2>/dev/null; h2pids=; }
-	umount $M || fail "umount $M"
+	umount $M && return
+	fail "umount $M"
+	# K1c: force it off, then check what reached the disk
+	umount -f $M && say "umount -f $M ok" || say "umount -f $M failed"
+	fsck_hammer2 -n /dev/r${DEV#/dev/} > /tmp/fsck-f.out 2>&1
+	say "fsck_hammer2 after umount -f: rc=$?"
+	sed 's/^/  fsck_hammer2 -f /' /tmp/fsck-f.out | tail -60
 }
 # Remount for a cold cache: umount, fsck_hammer2 (read-only check), mount.
 remount() {
