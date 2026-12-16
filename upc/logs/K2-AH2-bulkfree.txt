@@ -1,0 +1,51 @@
+== phase h2bulkfree
+  UPC 01:35:13 BEGIN h2bulkfree t=600 every=60s
+  UPC 01:35:13 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
+  UPC 01:35:13 ncpu 4 physmem 2130706432
+  UPC 01:35:13 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 01:35:22 PASS fsck_hammer2 after newfs sd1
+  UPC 01:35:22 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 01:35:22 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 01:35:32 h2 ctr vfs.hammer2.chain_allocated=12400 vfs.hammer2.chain_modified=12398 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 01:35:32 h2 wq h2block=1 
+  UPC 01:35:42 h2 ctr vfs.hammer2.chain_allocated=12401 vfs.hammer2.chain_modified=12399 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+  UPC 01:35:42 h2 wq upcdirt=1 h2block=1 
+  UPC 01:35:52 h2 ctr vfs.hammer2.chain_allocated=12402 vfs.hammer2.chain_modified=12400 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 01:35:52 h2 wq upcdirt=1 h2block=2 
+  UPC 01:36:02 h2 ctr vfs.hammer2.chain_allocated=12402 vfs.hammer2.chain_modified=12400 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+  UPC 01:36:02 h2 wq h2block=1 
+  UPC 01:36:12 h2 ctr vfs.hammer2.chain_allocated=1408 vfs.hammer2.chain_modified=1304 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+  UPC 01:36:12 h2 wq upcdirt=1 h2block=2 
+  UPC 01:36:22 h2 ctr vfs.hammer2.chain_allocated=7295 vfs.hammer2.chain_modified=7203 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+    FAIL memhog W: pwrite: No space left on device
+    FAIL memhog W: pwrite: No space left on device
+    FAIL memhog W: pwrite: No space left on device
+  UPC 01:36:22 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: No space left on device
+  FAIL memhog W: pwrite: No space left on device
+  FAIL memhog W: pwrite: No space left on device
+  UPC 01:36:22 h2 wq upcdom=1 h2block=2 
+  UPC 01:36:22 bulkfree passes completed (kernel log): 0
+  UPC 01:36:22 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/v
+    FAIL growwrite append: open /mnt/t/v/growwrite.append.dat: No such file or directory
+  UPC 01:36:23 FAIL growwrite exit 1
+  FAIL growwrite append: open /mnt/t/v/growwrite.append.dat: No such file or directory
+  UPC 01:36:23 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/v
+    FAIL redirty run: open: No such file or directory
+  UPC 01:36:23 FAIL redirty exit 1
+  FAIL redirty run: open: No such file or directory
+  UPC 01:36:41 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 01:36:41 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/v
+    FAIL growwrite append: cannot read model /var/tmp/upcmodel/growwrite.append.model: No such file or directory
+  UPC 01:36:41 FAIL growwrite-R exit 1
+  FAIL growwrite append: cannot read model /var/tmp/upcmodel/growwrite.append.model: No such file or directory
+  UPC 01:36:41 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/v
+    FAIL redirty verify: open model: No such file or directory
+  UPC 01:36:42 FAIL redirty-R exit 1
+  FAIL redirty verify: open model: No such file or directory
+  UPC 01:37:41 END rc=1
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH2 suite=h2bulkfree fsck=clean log=/home/claude/upc-kasan/upc/logs/K2-AH2-bulkfree.log
