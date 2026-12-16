@@ -1,0 +1,37 @@
+diff -ru a/sys/uvm/uvm_pc_backing.c b/sys/uvm/uvm_pc_backing.c
+--- a/sys/uvm/uvm_pc_backing.c	2026-12-16 15:58:59.484440544 +0000
++++ b/sys/uvm/uvm_pc_backing.c	2026-12-16 15:58:59.506913620 +0000
+@@ -101,7 +101,7 @@
+ }
+ 
+ /* K3 diagnostic: which step of uvm_pc_backing_alloc() failed, in which thread. */
+-static unsigned int upc_backing_fail[6];
++static unsigned int upc_backing_fail[6], upc_backing_printed;
+ static void
+ upc_backing_diag(int why, size_t size, int pgaflags)
+ {
+@@ -111,7 +111,9 @@
+ 	static const struct timeval gap = { 1, 0 };
+ 	unsigned int n = atomic_inc_int_nv(&upc_backing_fail[why]);
+ 
+-	if (ratecheck(&last, &gap))
++	/* The first 32 failures always print, then one per second. */
++	if (atomic_inc_int_nv(&upc_backing_printed) <= 32 ||
++	    ratecheck(&last, &gap))
+ 		printf("upc_backing_alloc: %s failed (n=%u) size %zu free %d "
+ 		    "freemin %d reserve_kernel %d reserve_pd %d thread %s "
+ 		    "reserve %d\n", what[why], n, size, uvmexp.free,
+@@ -169,9 +171,11 @@
+ #ifdef UPC_BACKING_INJECT
+ 	/*
+ 	 * K3 fault injection: fail every Nth writeback allocation made by
+-	 * a page daemon or reclaim worker, as if the reserve were empty.
++	 * a page daemon, reclaim worker or any UPC writeback worker
++	 * (write-behind too), as if the reserve were empty.
+ 	 */
+-	if ((flags & UVM_PC_BACKING_PAGERESERVE) && paging) {
++	if ((flags & UVM_PC_BACKING_PAGERESERVE) &&
++	    (paging || READ_ONCE(curproc->p_pageio_worker) != 0)) {
+ 		static unsigned int upc_backing_injectn;
+ 
+ 		if (atomic_inc_int_nv(&upc_backing_injectn) %

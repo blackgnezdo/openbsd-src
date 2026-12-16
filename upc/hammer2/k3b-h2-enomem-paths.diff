@@ -1,0 +1,112 @@
+diff -ru a/sys/hammer2/hammer2.h b/sys/hammer2/hammer2.h
+--- a/sys/hammer2/hammer2.h	2026-12-16 15:58:27.431530739 +0000
++++ b/sys/hammer2/hammer2.h	2026-12-16 15:59:02.993438117 +0000
+@@ -1278,6 +1278,17 @@
+ 		return (EDOM);
+ }
+ 
++/*
++ * True if the only failure recorded in a HAMMER2 error is a memory
++ * shortage.  Such an error is transient: the data stays dirty and the
++ * operation is retried, so it must not be turned into EIO or latched.
++ */
++static __inline int
++hammer2_error_nomem(int error)
++{
++	return (error != 0 && (error & ~HAMMER2_ERROR_ENOMEM) == 0);
++}
++
+ static __inline int
+ hammer2_errno_to_error(int error)
+ {
+diff -ru a/sys/hammer2/hammer2_chain.c b/sys/hammer2/hammer2_chain.c
+--- a/sys/hammer2/hammer2_chain.c	2026-12-16 15:58:27.440778966 +0000
++++ b/sys/hammer2/hammer2_chain.c	2026-12-16 15:59:03.003120709 +0000
+@@ -759,6 +759,13 @@
+ 	case HAMMER2_RESOLVE_NEVER:
+ 		return (0);
+ 	case HAMMER2_RESOLVE_MAYBE:
++		/*
++		 * A load that failed for lack of memory left chain->error
++		 * set. Retry it, or callers that never resolve this chain
++		 * (data chains) would see the error forever.
++		 */
++		if (READ_ONCE(chain->error) == HAMMER2_ERROR_ENOMEM)
++			break;
+ 		if (chain->flags & HAMMER2_CHAIN_INITIAL)
+ 			return (0);
+ 		if (chain->bref.type == HAMMER2_BREF_TYPE_DATA)
+diff -ru a/sys/hammer2/hammer2_cluster.c b/sys/hammer2/hammer2_cluster.c
+--- a/sys/hammer2/hammer2_cluster.c	2026-12-16 15:58:27.435753462 +0000
++++ b/sys/hammer2/hammer2_cluster.c	2026-12-16 15:59:02.997313911 +0000
+@@ -171,7 +171,8 @@
+ 	}
+ 
+ 	if (cluster->focus == NULL)
+-		return (HAMMER2_ERROR_EIO);
++		return (hammer2_error_nomem(cluster->error) ? cluster->error :
++		    HAMMER2_ERROR_EIO);
+ 
+ 	for (i = 0; i < cluster->nchains; ++i) {
+ 		chain = cluster->array[i].chain;
+diff -ru a/sys/hammer2/hammer2_freemap.c b/sys/hammer2/hammer2_freemap.c
+--- a/sys/hammer2/hammer2_freemap.c	2026-12-16 15:58:27.437496748 +0000
++++ b/sys/hammer2/hammer2_freemap.c	2026-12-16 15:59:02.999175120 +0000
+@@ -312,7 +312,8 @@
+ 		/* Error during lookup. */
+ 		hprintf("error %d at data_off %016llx\n",
+ 		    chain->error, (long long)bref->data_off);
+-		error = HAMMER2_ERROR_EIO;
++		error = hammer2_error_nomem(chain->error) ? chain->error :
++		    HAMMER2_ERROR_EIO;
+ 	} else if ((chain->bref.check.freemap.bigmask &
+ 	    ((size_t)1 << radix)) == 0) {
+ 		/* Already flagged as not having enough space. */
+diff -ru a/sys/hammer2/hammer2_strategy.c b/sys/hammer2/hammer2_strategy.c
+--- a/sys/hammer2/hammer2_strategy.c	2026-12-16 15:58:27.433409073 +0000
++++ b/sys/hammer2/hammer2_strategy.c	2026-12-16 15:59:02.995630425 +0000
+@@ -225,7 +225,8 @@
+ 		xop->error = 0;
+ 		break;
+ 	default:
+-		xop->error = EIO;
++		/* An RMW read that ran out of memory is retried, not failed. */
++		xop->error = hammer2_error_nomem(error) ? ENOMEM : EIO;
+ 		break;
+ 	}
+ }
+diff -ru a/sys/hammer2/hammer2_vfsops.c b/sys/hammer2/hammer2_vfsops.c
+--- a/sys/hammer2/hammer2_vfsops.c	2026-12-16 15:58:27.439014197 +0000
++++ b/sys/hammer2/hammer2_vfsops.c	2026-12-16 15:59:03.001466393 +0000
+@@ -1182,6 +1182,9 @@
+ 		}
+ 		for (i = 0; i < 3; ++i) {
+ 			sync_error = hammer2_sync(mp, MNT_WAIT, 0, NULL, NULL);
++			/* A later pass retries what a memory shortage left. */
++			if (error == ENOMEM)
++				error = 0;
+ 			if (sync_error && error == 0)
+ 				error = sync_error;
+ 		}
+@@ -1264,14 +1267,19 @@
+ 	vfs_mount_read_leave(mp);
+ }
+ 
+-/* Never clear a failed backend transaction just because a later flush succeeds. */
++/*
++ * Never clear a failed backend transaction just because a later flush
++ * succeeds.  A memory shortage is not a failed transaction: the flush
++ * leaves the chains flagged and the volume header unwritten, and UPC
++ * keeps the pages dirty, so the next sync retries.
++ */
+ void
+ hammer2_pfs_record_error(hammer2_pfs_t *pmp, int error)
+ {
+ 	hammer2_dev_t *hmp;
+ 	int i;
+ 
+-	if (error == 0)
++	if (error == 0 || error == ENOMEM)
+ 		return;
+ 	(void)atomic_cas_uint(&pmp->write_error, 0, error);
+ 	/* PFSs share a volume root: another PFS must not publish failed state. */
