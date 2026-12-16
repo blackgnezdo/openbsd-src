@@ -116,3 +116,386 @@ UPC 22:03:22 PASS fsck_hammer2 after newfs sd1
   fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.2 exceeds volume size
   fsck_hammer2         3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
 UPC 22:03:22 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 22:03:33 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+UPC 22:03:43 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=7 
+UPC 22:03:53 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=899 vfs.hammer2.inode_allocated=7 
+UPC 22:04:03 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=7 
+UPC 22:04:13 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+UPC 22:04:23 h2 bulkfree rc=1 ioctl: Device busy df 950464K used 3022656K avail
+UPC 22:04:23 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+UPC 22:04:33 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=7 
+UPC 22:04:41 PASS fsx h2/default ops: 20000 20000 20000 20000 
+UPC 22:04:43 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=11 
+UPC 22:04:53 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=11 
+UPC 22:05:03 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=11 
+UPC 22:05:13 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=11 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   0
+hammer2_bulkfree_pass:     transition->staged 100109
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  0
+hammer2_bulkfree_pass:     linear adjusts     3
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 22:05:23 h2 bulkfree rc=0  df 1603648K used 2369472K avail
+UPC 22:05:23 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=11 
+UPC 22:05:33 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=11 
+UPC 22:05:43 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=11 
+UPC 22:05:53 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=11 
+UPC 22:06:03 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=11 
+UPC 22:06:13 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=11 
+UPC 22:06:23 h2 bulkfree rc=1 ioctl: Device busy df 2149632K used 1823488K avail
+UPC 22:06:23 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=11 
+UPC 22:06:33 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=11 
+UPC 22:06:43 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=901 vfs.hammer2.inode_allocated=11 
+UPC 22:06:53 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=11 
+UPC 22:07:03 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=11 
+UPC 22:07:09 PASS fsx h2/flush ops: 20000 20000 20000 20000 
+UPC 22:07:14 h2 ctr vfs.hammer2.chain_allocated=35 vfs.hammer2.chain_modified=22 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=15 
+hammer2_compress_and_write: block I/O error 12
+hammer2_compress_and_write: block I/O error 12
+upc: /dev/sd1a@DATA dev -1,-1 inode 1035 offset 196608: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1033 offset 155648: writeback error 5
+UPC 22:07:23 h2 bulkfree rc=1 ioctl: Device busy df 3639680K used 333440K avail
+UPC 22:07:23 FAIL fsx h2/nommap.0 (args '-R -W')
+17837(173 mod 256): SKIPPED (no operation)
+17838(174 mod 256): SKIPPED (no operation)
+17839(175 mod 256): WRITE    0x3be97 thru 0x3ffff	(0x4169 bytes) HOLE
+17840(176 mod 256): WRITE    0x3dde1 thru 0x3ffff	(0x221f bytes)
+17841(177 mod 256): SKIPPED (no operation)
+17842(178 mod 256): SKIPPED (no operation)
+17843(179 mod 256): SKIPPED (no operation)
+17844(180 mod 256): SKIPPED (no operation)
+17845(181 mod 256): WRITE    0x321e0 thru 0x37e01	(0x5c22 bytes)
+17846(182 mod 256): READ     0x2e5d2 thru 0x38095	(0x9ac4 bytes)
+17847(183 mod 256): SKIPPED (no operation)
+17848(184 mod 256): READ     0x1e44 thru 0x482a	(0x29e7 bytes)
+17849(185 mod 256): READ     0xa0d7 thru 0x19fa2	(0xfecc bytes)
+17850(186 mod 256): READ     0x1aefd thru 0x22438	(0x753c bytes)
+17851(187 mod 256): WRITE    0x2994e thru 0x314ff	(0x7bb2 bytes)
+17852(188 mod 256): SKIPPED (no operation)
+17853(189 mod 256): WRITE    0x1ebd6 thru 0x25848	(0x6c73 bytes)
+17854(190 mod 256): WRITE    0x3a747 thru 0x3ffff	(0x58b9 bytes)
+17855(191 mod 256): SKIPPED (no operation)
+17856(192 mod 256): SKIPPED (no operation)
+17857(193 mod 256): SKIPPED (no operation)
+17858(194 mod 256): SKIPPED (no operation)
+17859(195 mod 256): READ     0x38a08 thru 0x3ffff	(0x75f8 bytes)
+17860(196 mod 256): SKIPPED (no operation)
+17861(197 mod 256): WRITE    0x1c9ce thru 0x235a1	(0x6bd4 bytes)
+17862(198 mod 256): TRUNCATE DOWN	from 0x40000 to 0x24330
+17863(199 mod 256): WRITE    0x2aad0 thru 0x387b9	(0xdcea bytes) HOLE
+Log of operations saved to "/tmp/fsx.0/fsx.nommap.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.nommap.0" vs "/tmp/fsx.0/fsx.nommap.0.fsxgood")
+==> /tmp/fsx.0/fsx.default.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.flush.0.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.0/fsx.nommap.0.fsxlog <==
+17827(163 mod 256): READ     0x6450 thru 0x147da	(0xe38b bytes)
+17828(164 mod 256): SKIPPED (no operation)
+17829(165 mod 256): SKIPPED (no operation)
+17830(166 mod 256): SKIPPED (no operation)
+17831(167 mod 256): READ     0xda5c thru 0x13171	(0x5716 bytes)
+17832(168 mod 256): READ     0x7fb9 thru 0x17b4f	(0xfb97 bytes)
+17833(169 mod 256): SKIPPED (no operation)
+17834(170 mod 256): SKIPPED (no operation)
+17835(171 mod 256): SKIPPED (no operation)
+17836(172 mod 256): WRITE    0x2aae3 thru 0x2f7db	(0x4cf9 bytes)
+17837(173 mod 256): SKIPPED (no operation)
+17838(174 mod 256): SKIPPED (no operation)
+17839(175 mod 256): WRITE    0x3be97 thru 0x3ffff	(0x4169 bytes) HOLE
+17840(176 mod 256): WRITE    0x3dde1 thru 0x3ffff	(0x221f bytes)
+17841(177 mod 256): SKIPPED (no operation)
+17842(178 mod 256): SKIPPED (no operation)
+17843(179 mod 256): SKIPPED (no operation)
+17844(180 mod 256): SKIPPED (no operation)
+17845(181 mod 256): WRITE    0x321e0 thru 0x37e01	(0x5c22 bytes)
+17846(182 mod 256): READ     0x2e5d2 thru 0x38095	(0x9ac4 bytes)
+17847(183 mod 256): SKIPPED (no operation)
+17848(184 mod 256): READ     0x1e44 thru 0x482a	(0x29e7 bytes)
+17849(185 mod 256): READ     0xa0d7 thru 0x19fa2	(0xfecc bytes)
+17850(186 mod 256): READ     0x1aefd thru 0x22438	(0x753c bytes)
+17851(187 mod 256): WRITE    0x2994e thru 0x314ff	(0x7bb2 bytes)
+17852(188 mod 256): SKIPPED (no operation)
+17853(189 mod 256): WRITE    0x1ebd6 thru 0x25848	(0x6c73 bytes)
+17854(190 mod 256): WRITE    0x3a747 thru 0x3ffff	(0x58b9 bytes)
+17855(191 mod 256): SKIPPED (no operation)
+17856(192 mod 256): SKIPPED (no operation)
+17857(193 mod 256): SKIPPED (no operation)
+17858(194 mod 256): SKIPPED (no operation)
+17859(195 mod 256): READ     0x38a08 thru 0x3ffff	(0x75f8 bytes)
+17860(196 mod 256): SKIPPED (no operation)
+17861(197 mod 256): WRITE    0x1c9ce thru 0x235a1	(0x6bd4 bytes)
+17862(198 mod 256): TRUNCATE DOWN	from 0x40000 to 0x24330
+17863(199 mod 256): WRITE    0x2aad0 thru 0x387b9	(0xdcea bytes) HOLE
+Log of operations saved to "/tmp/fsx.0/fsx.nommap.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.nommap.0" vs "/tmp/fsx.0/fsx.nommap.0.fsxgood")
+UPC 22:07:23 FAIL fsx h2/nommap.1 (args '-R -W')
+17969( 49 mod 256): WRITE    0x1be98 thru 0x2a0cc	(0xe235 bytes)
+17970( 50 mod 256): SKIPPED (no operation)
+17971( 51 mod 256): WRITE    0x35e83 thru 0x3ffff	(0xa17d bytes) HOLE
+17972( 52 mod 256): WRITE    0x10f24 thru 0x1e6bf	(0xd79c bytes)
+17973( 53 mod 256): READ     0x20942 thru 0x2989d	(0x8f5c bytes)
+17974( 54 mod 256): READ     0xbb5 thru 0x6f08	(0x6354 bytes)
+17975( 55 mod 256): WRITE    0x3d215 thru 0x3db45	(0x931 bytes)
+17976( 56 mod 256): SKIPPED (no operation)
+17977( 57 mod 256): SKIPPED (no operation)
+17978( 58 mod 256): SKIPPED (no operation)
+17979( 59 mod 256): READ     0x4eb8 thru 0xeb05	(0x9c4e bytes)
+17980( 60 mod 256): SKIPPED (no operation)
+17981( 61 mod 256): SKIPPED (no operation)
+17982( 62 mod 256): READ     0x48db thru 0xb6e6	(0x6e0c bytes)
+17983( 63 mod 256): READ     0x28f81 thru 0x349ad	(0xba2d bytes)
+17984( 64 mod 256): WRITE    0x33254 thru 0x3ffff	(0xcdac bytes)
+17985( 65 mod 256): SKIPPED (no operation)
+17986( 66 mod 256): SKIPPED (no operation)
+17987( 67 mod 256): SKIPPED (no operation)
+17988( 68 mod 256): SKIPPED (no operation)
+17989( 69 mod 256): SKIPPED (no operation)
+17990( 70 mod 256): WRITE    0x26394 thru 0x352e2	(0xef4f bytes)
+17991( 71 mod 256): SKIPPED (no operation)
+17992( 72 mod 256): SKIPPED (no operation)
+17993( 73 mod 256): SKIPPED (no operation)
+17994( 74 mod 256): WRITE    0x3c60c thru 0x3f09e	(0x2a93 bytes)
+17995( 75 mod 256): TRUNCATE DOWN	from 0x40000 to 0xf6e8
+Log of operations saved to "/tmp/fsx.1/fsx.nommap.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.nommap.1" vs "/tmp/fsx.1/fsx.nommap.1.fsxgood")
+==> /tmp/fsx.1/fsx.default.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.flush.1.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.1/fsx.nommap.1.fsxlog <==
+17959( 39 mod 256): SKIPPED (no operation)
+17960( 40 mod 256): READ     0x2c4dd thru 0x2e67d	(0x21a1 bytes)
+17961( 41 mod 256): READ     0x10653 thru 0x15cb0	(0x565e bytes)
+17962( 42 mod 256): SKIPPED (no operation)
+17963( 43 mod 256): TRUNCATE UP	from 0x2e67e to 0x36868
+17964( 44 mod 256): SKIPPED (no operation)
+17965( 45 mod 256): TRUNCATE DOWN	from 0x36868 to 0x3466f
+17966( 46 mod 256): SKIPPED (no operation)
+17967( 47 mod 256): SKIPPED (no operation)
+17968( 48 mod 256): READ     0x20d3a thru 0x24038	(0x32ff bytes)
+17969( 49 mod 256): WRITE    0x1be98 thru 0x2a0cc	(0xe235 bytes)
+17970( 50 mod 256): SKIPPED (no operation)
+17971( 51 mod 256): WRITE    0x35e83 thru 0x3ffff	(0xa17d bytes) HOLE
+17972( 52 mod 256): WRITE    0x10f24 thru 0x1e6bf	(0xd79c bytes)
+17973( 53 mod 256): READ     0x20942 thru 0x2989d	(0x8f5c bytes)
+17974( 54 mod 256): READ     0xbb5 thru 0x6f08	(0x6354 bytes)
+17975( 55 mod 256): WRITE    0x3d215 thru 0x3db45	(0x931 bytes)
+17976( 56 mod 256): SKIPPED (no operation)
+17977( 57 mod 256): SKIPPED (no operation)
+17978( 58 mod 256): SKIPPED (no operation)
+17979( 59 mod 256): READ     0x4eb8 thru 0xeb05	(0x9c4e bytes)
+17980( 60 mod 256): SKIPPED (no operation)
+17981( 61 mod 256): SKIPPED (no operation)
+17982( 62 mod 256): READ     0x48db thru 0xb6e6	(0x6e0c bytes)
+17983( 63 mod 256): READ     0x28f81 thru 0x349ad	(0xba2d bytes)
+17984( 64 mod 256): WRITE    0x33254 thru 0x3ffff	(0xcdac bytes)
+17985( 65 mod 256): SKIPPED (no operation)
+17986( 66 mod 256): SKIPPED (no operation)
+17987( 67 mod 256): SKIPPED (no operation)
+17988( 68 mod 256): SKIPPED (no operation)
+17989( 69 mod 256): SKIPPED (no operation)
+17990( 70 mod 256): WRITE    0x26394 thru 0x352e2	(0xef4f bytes)
+17991( 71 mod 256): SKIPPED (no operation)
+17992( 72 mod 256): SKIPPED (no operation)
+17993( 73 mod 256): SKIPPED (no operation)
+17994( 74 mod 256): WRITE    0x3c60c thru 0x3f09e	(0x2a93 bytes)
+17995( 75 mod 256): TRUNCATE DOWN	from 0x40000 to 0xf6e8
+Log of operations saved to "/tmp/fsx.1/fsx.nommap.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.nommap.1" vs "/tmp/fsx.1/fsx.nommap.1.fsxgood")
+UPC 22:07:23 FAIL fsx h2/nommap.2 (args '-R -W')
+18037(117 mod 256): SKIPPED (no operation)
+18038(118 mod 256): READ     0x16548 thru 0x1a9e0	(0x4499 bytes)
+18039(119 mod 256): SKIPPED (no operation)
+18040(120 mod 256): TRUNCATE DOWN	from 0x1c115 to 0x3ec2
+18041(121 mod 256): SKIPPED (no operation)
+18042(122 mod 256): WRITE    0x1de9f thru 0x2288e	(0x49f0 bytes) HOLE
+18043(123 mod 256): SKIPPED (no operation)
+18044(124 mod 256): SKIPPED (no operation)
+18045(125 mod 256): READ     0x188dd thru 0x2288e	(0x9fb2 bytes)
+18046(126 mod 256): READ     0x2a34 thru 0x4830	(0x1dfd bytes)
+18047(127 mod 256): READ     0xd0fb thru 0x19be1	(0xcae7 bytes)
+18048(128 mod 256): SKIPPED (no operation)
+18049(129 mod 256): SKIPPED (no operation)
+18050(130 mod 256): SKIPPED (no operation)
+18051(131 mod 256): SKIPPED (no operation)
+18052(132 mod 256): WRITE    0x11608 thru 0x12122	(0xb1b bytes)
+18053(133 mod 256): SKIPPED (no operation)
+18054(134 mod 256): READ     0x150ef thru 0x1f152	(0xa064 bytes)
+18055(135 mod 256): SKIPPED (no operation)
+18056(136 mod 256): WRITE    0x20449 thru 0x2e761	(0xe319 bytes) EXTEND
+18057(137 mod 256): READ     0x268e7 thru 0x2e761	(0x7e7b bytes)
+18058(138 mod 256): SKIPPED (no operation)
+18059(139 mod 256): SKIPPED (no operation)
+18060(140 mod 256): READ     0x950c thru 0xca30	(0x3525 bytes)
+18061(141 mod 256): SKIPPED (no operation)
+18062(142 mod 256): SKIPPED (no operation)
+18063(143 mod 256): WRITE    0x1c169 thru 0x25384	(0x921c bytes)
+Log of operations saved to "/tmp/fsx.2/fsx.nommap.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.nommap.2" vs "/tmp/fsx.2/fsx.nommap.2.fsxgood")
+==> /tmp/fsx.2/fsx.default.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.flush.2.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.2/fsx.nommap.2.fsxlog <==
+18027(107 mod 256): SKIPPED (no operation)
+18028(108 mod 256): SKIPPED (no operation)
+18029(109 mod 256): SKIPPED (no operation)
+18030(110 mod 256): SKIPPED (no operation)
+18031(111 mod 256): SKIPPED (no operation)
+18032(112 mod 256): READ     0xb545 thru 0xc476	(0xf32 bytes)
+18033(113 mod 256): SKIPPED (no operation)
+18034(114 mod 256): WRITE    0xf586 thru 0x1c114	(0xcb8f bytes) EXTEND
+18035(115 mod 256): READ     0x1d5d thru 0xfcf7	(0xdf9b bytes)
+18036(116 mod 256): WRITE    0x19a79 thru 0x1b0ab	(0x1633 bytes)
+18037(117 mod 256): SKIPPED (no operation)
+18038(118 mod 256): READ     0x16548 thru 0x1a9e0	(0x4499 bytes)
+18039(119 mod 256): SKIPPED (no operation)
+18040(120 mod 256): TRUNCATE DOWN	from 0x1c115 to 0x3ec2
+18041(121 mod 256): SKIPPED (no operation)
+18042(122 mod 256): WRITE    0x1de9f thru 0x2288e	(0x49f0 bytes) HOLE
+18043(123 mod 256): SKIPPED (no operation)
+18044(124 mod 256): SKIPPED (no operation)
+18045(125 mod 256): READ     0x188dd thru 0x2288e	(0x9fb2 bytes)
+18046(126 mod 256): READ     0x2a34 thru 0x4830	(0x1dfd bytes)
+18047(127 mod 256): READ     0xd0fb thru 0x19be1	(0xcae7 bytes)
+18048(128 mod 256): SKIPPED (no operation)
+18049(129 mod 256): SKIPPED (no operation)
+18050(130 mod 256): SKIPPED (no operation)
+18051(131 mod 256): SKIPPED (no operation)
+18052(132 mod 256): WRITE    0x11608 thru 0x12122	(0xb1b bytes)
+18053(133 mod 256): SKIPPED (no operation)
+18054(134 mod 256): READ     0x150ef thru 0x1f152	(0xa064 bytes)
+18055(135 mod 256): SKIPPED (no operation)
+18056(136 mod 256): WRITE    0x20449 thru 0x2e761	(0xe319 bytes) EXTEND
+18057(137 mod 256): READ     0x268e7 thru 0x2e761	(0x7e7b bytes)
+18058(138 mod 256): SKIPPED (no operation)
+18059(139 mod 256): SKIPPED (no operation)
+18060(140 mod 256): READ     0x950c thru 0xca30	(0x3525 bytes)
+18061(141 mod 256): SKIPPED (no operation)
+18062(142 mod 256): SKIPPED (no operation)
+18063(143 mod 256): WRITE    0x1c169 thru 0x25384	(0x921c bytes)
+Log of operations saved to "/tmp/fsx.2/fsx.nommap.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.nommap.2" vs "/tmp/fsx.2/fsx.nommap.2.fsxgood")
+UPC 22:07:23 FAIL fsx h2/nommap.3 (args '-R -W')
+17765(101 mod 256): SKIPPED (no operation)
+17766(102 mod 256): SKIPPED (no operation)
+17767(103 mod 256): SKIPPED (no operation)
+17768(104 mod 256): READ     0x4154 thru 0xb511	(0x73be bytes)
+17769(105 mod 256): SKIPPED (no operation)
+17770(106 mod 256): WRITE    0x39a62 thru 0x3ffff	(0x659e bytes)
+17771(107 mod 256): TRUNCATE DOWN	from 0x40000 to 0x25f6a
+17772(108 mod 256): WRITE    0x3d796 thru 0x3ffff	(0x286a bytes) HOLE
+17773(109 mod 256): SKIPPED (no operation)
+17774(110 mod 256): SKIPPED (no operation)
+17775(111 mod 256): READ     0x3441b thru 0x35e21	(0x1a07 bytes)
+17776(112 mod 256): WRITE    0x1c289 thru 0x2c266	(0xffde bytes)
+17777(113 mod 256): SKIPPED (no operation)
+17778(114 mod 256): WRITE    0x1f741 thru 0x2ed1c	(0xf5dc bytes)
+17779(115 mod 256): SKIPPED (no operation)
+17780(116 mod 256): SKIPPED (no operation)
+17781(117 mod 256): SKIPPED (no operation)
+17782(118 mod 256): SKIPPED (no operation)
+17783(119 mod 256): SKIPPED (no operation)
+17784(120 mod 256): WRITE    0x30a02 thru 0x3d552	(0xcb51 bytes)
+17785(121 mod 256): SKIPPED (no operation)
+17786(122 mod 256): SKIPPED (no operation)
+17787(123 mod 256): SKIPPED (no operation)
+17788(124 mod 256): WRITE    0x297e5 thru 0x2a6d2	(0xeee bytes)
+17789(125 mod 256): SKIPPED (no operation)
+17790(126 mod 256): SKIPPED (no operation)
+17791(127 mod 256): WRITE    0x103f2 thru 0x1406c	(0x3c7b bytes)
+Log of operations saved to "/tmp/fsx.3/fsx.nommap.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.nommap.3" vs "/tmp/fsx.3/fsx.nommap.3.fsxgood")
+==> /tmp/fsx.3/fsx.default.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.flush.3.fsxlog <==
+All 20000 operations completed A-OK!
+
+==> /tmp/fsx.3/fsx.nommap.3.fsxlog <==
+17755( 91 mod 256): SKIPPED (no operation)
+17756( 92 mod 256): SKIPPED (no operation)
+17757( 93 mod 256): SKIPPED (no operation)
+17758( 94 mod 256): SKIPPED (no operation)
+17759( 95 mod 256): SKIPPED (no operation)
+17760( 96 mod 256): SKIPPED (no operation)
+17761( 97 mod 256): SKIPPED (no operation)
+17762( 98 mod 256): SKIPPED (no operation)
+17763( 99 mod 256): SKIPPED (no operation)
+17764(100 mod 256): SKIPPED (no operation)
+17765(101 mod 256): SKIPPED (no operation)
+17766(102 mod 256): SKIPPED (no operation)
+17767(103 mod 256): SKIPPED (no operation)
+17768(104 mod 256): READ     0x4154 thru 0xb511	(0x73be bytes)
+17769(105 mod 256): SKIPPED (no operation)
+17770(106 mod 256): WRITE    0x39a62 thru 0x3ffff	(0x659e bytes)
+17771(107 mod 256): TRUNCATE DOWN	from 0x40000 to 0x25f6a
+17772(108 mod 256): WRITE    0x3d796 thru 0x3ffff	(0x286a bytes) HOLE
+17773(109 mod 256): SKIPPED (no operation)
+17774(110 mod 256): SKIPPED (no operation)
+17775(111 mod 256): READ     0x3441b thru 0x35e21	(0x1a07 bytes)
+17776(112 mod 256): WRITE    0x1c289 thru 0x2c266	(0xffde bytes)
+17777(113 mod 256): SKIPPED (no operation)
+17778(114 mod 256): WRITE    0x1f741 thru 0x2ed1c	(0xf5dc bytes)
+17779(115 mod 256): SKIPPED (no operation)
+17780(116 mod 256): SKIPPED (no operation)
+17781(117 mod 256): SKIPPED (no operation)
+17782(118 mod 256): SKIPPED (no operation)
+17783(119 mod 256): SKIPPED (no operation)
+17784(120 mod 256): WRITE    0x30a02 thru 0x3d552	(0xcb51 bytes)
+17785(121 mod 256): SKIPPED (no operation)
+17786(122 mod 256): SKIPPED (no operation)
+17787(123 mod 256): SKIPPED (no operation)
+17788(124 mod 256): WRITE    0x297e5 thru 0x2a6d2	(0xeee bytes)
+17789(125 mod 256): SKIPPED (no operation)
+17790(126 mod 256): SKIPPED (no operation)
+17791(127 mod 256): WRITE    0x103f2 thru 0x1406c	(0x3c7b bytes)
+Log of operations saved to "/tmp/fsx.3/fsx.nommap.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.nommap.3" vs "/tmp/fsx.3/fsx.nommap.3.fsxgood")
+mkdir: /mnt/t/fss: Input/output error
+UPC 22:07:23 FAIL fsstress h2
+/mnt/t/fss: No such file or directory
+upc: /dev/sd1a@DATA dev -1,-1 inode 1035 offset 196608: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1035 offset 196608: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1035 offset 196608: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1035 offset 196608: writeback error 5
+umount: /mnt/t: Input/output error
+UPC 22:08:23 FAIL umount /mnt/t
+  fsck_hammer2 zone.1 0000000080000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.2 exceeds volume size
+  fsck_hammer2         43 blockref (11 inode, 2 indirect, 22 data, 8 dirent),   1.27MB
+mount_hammer2: /dev/sd1a@DATA on /mnt/t: Input/output error
+  label boundend: 8388608
+  label 
+  label 16 partitions:
+  label #                size           offset  fstype [fsize bsize   cpg]
+  label   a:          8386560             2048  4.2BSD   2048 16384     1 
+  label   c:          8388608                0  unused                    
+UPC 22:08:23 END rc=mountfail
+starting local daemons: cron.
+Tue Dec 15 22:08:23 PST 2026

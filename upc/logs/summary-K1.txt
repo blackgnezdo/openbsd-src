@@ -17,3 +17,4 @@
 07:01:35 K1b-AH1-smoke-3G: UPCRUN STATUS: PASS kern=AH1 suite=h2smoke fsck=clean log=/home/claude/upc-kasan/upc/logs/K1b-AH1-smoke-3G.log fails=0 passes=1  victim=none h2wq_max=[]
 07:01:35 K1b DONE smoke8g smoke3g
 07:03:12 K1b start: fsx stress fsx2
+07:08:26 K1b-AH1-fsx: UPCRUN STATUS: FAIL kern=AH1 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1b-AH1-fsx.log fails=6 passes=3 END rc=mountfail FAIL fsstress h2 FAIL fsx h2/nommap.0 (args '-R -W') FAIL fsx h2/nommap.1 (args '-R -W') FAIL fsx h2/nommap.2 (args '-R -W') FAIL fsx h2/nommap.3 (args '-R -W') FAIL umount /mnt/t h2 bulkfree rc=1 ioctl: Device busy df 2149632K used 182 h2 bulkfree rc=1 ioctl: Device busy df 3639680K used 333 h2 bulkfree rc=1 ioctl: Device busy df 950464K used 3022  victim=none h2wq_max=[]
