@@ -1,7 +1,7 @@
 #!/bin/sh
 # K1c: which step of uvm_pc_backing_alloc fails in the HAMMER2 pressure runs
 # (k1c-backing-diag.diff on TH = h2k1c).  AH1d = KASAN_SYZKALLER, GH1d =
-# GENERIC.MP + option UPC.  Usage: batch-K1c.sh [KERNEL...]
+# GENERIC.MP + option UPC.  Usage: batch-K1c.sh [KERNEL[-nommap]...]
 T=/home/claude/upc-kasan/upc/tests
 L=/home/claude/upc-kasan/upc/logs
 S=$L/summary-K1.txt
@@ -28,8 +28,13 @@ P="--env PR_PS=1 --env PR_WCHAN=1 --stall-ddb 30 --timeout 2400"
 diag() { echo "$(date +%T) $1 diag: $(tr -d '\r' < $L/$1.log | grep -a 'upc_backing_alloc:' | sed 's/ (n=[0-9]*)//; s/ free [0-9].*//' | sort | uniq -c | tr -s ' ' | tr '\n' ';' | cut -c1-300) umount_f: $(tr -d '\r' < $L/$1.log | grep -aE 'umount -f|fsck_hammer2 after umount -f' | head -3 | tr '\n' ' ' | cut -c1-200)" >> $S; }
 steps=${*:-AH1d GH1d}
 echo "$(date +%T) K1c start: $steps" >> $S
-for k in $steps; do
-	r K1c-$k-pressure-2G $k pressure $H $W --disk 8192 $P
-	diag K1c-$k-pressure-2G
-done
+# KERNEL-nommap: fsx h2/nommap, which hit the same ENOMEM with no memory
+# pressure in K1b (2G, no hog)
+for k in $steps; do case $k in
+*-nommap) k=${k%-nommap}
+	r K1c-$k-fsx-nommap $k fsxmatrix $H $W --disk 4096 --env FSX_FS=h2 --env FSX_CELLS=nommap --timeout 1800
+	diag K1c-$k-fsx-nommap ;;
+*)	r K1c-$k-pressure-2G $k pressure $H $W --disk 8192 $P
+	diag K1c-$k-pressure-2G ;;
+esac; done
 echo "$(date +%T) K1c DONE $steps" >> $S
