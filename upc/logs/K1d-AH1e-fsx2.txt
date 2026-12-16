@@ -1,0 +1,107 @@
+== phase fsxmatrix
+  UPC 22:50:34 BEGIN fsxmatrix fs='h2 h2c' cells='sync reopen big' N=20000 P=4
+  UPC 22:50:35 kernel OpenBSD 8.0-current (AH1e) #0: Tue Dec 15 22:44:25 PST 2026 (AH1e)
+  UPC 22:50:35 ncpu 4 physmem 2130706432
+  UPC 22:50:36 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 22:51:00 PASS fsck_hammer2 after newfs sd1
+  UPC 22:51:00 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:51:12 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=67 vfs.hammer2.inode_allocated=7 
+  UPC 22:51:25 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=164 vfs.hammer2.inode_allocated=7 
+  UPC 22:51:38 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=302 vfs.hammer2.inode_allocated=7 
+  UPC 22:51:51 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=435 vfs.hammer2.inode_allocated=7 
+  UPC 22:52:04 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=563 vfs.hammer2.inode_allocated=7 
+  UPC 22:52:05 h2 bulkfree rc=0  df 35968K used 3937152K avail
+  UPC 22:52:15 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=669 vfs.hammer2.inode_allocated=7 
+  UPC 22:52:25 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=7 
+  UPC 22:52:35 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=7 
+  UPC 22:52:45 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+  UPC 22:52:55 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+  UPC 22:53:05 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=7 
+  UPC 22:53:05 h2 bulkfree rc=0  df 460672K used 3512448K avail
+  UPC 22:53:15 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 22:53:25 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=7 
+  UPC 22:53:35 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=7 
+  UPC 22:53:45 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 22:53:55 h2 ctr vfs.hammer2.chain_allocated=8 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=7 
+  UPC 22:54:05 h2 bulkfree rc=0  df 545152K used 3427968K avail
+  UPC 22:54:05 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 22:54:15 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=7 
+  UPC 22:54:25 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 22:54:35 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+  UPC 22:54:37 PASS fsx h2/sync ops: 20000 20000 20000 20000 
+  UPC 22:54:46 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=11 
+  UPC 22:54:56 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=11 
+  UPC 22:55:05 h2 bulkfree rc=1 ioctl: Device busy df 1303232K used 2669888K avail
+  UPC 22:55:06 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=11 
+  UPC 22:55:16 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=11 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=11 
+  UPC 22:55:26 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=11 
+  UPC 22:55:36 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=11 
+  UPC 22:55:46 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=11 
+  UPC 22:55:50 PASS fsx h2/reopen ops: 20000 20000 20000 20000 
+  UPC 22:55:56 h2 ctr vfs.hammer2.chain_allocated=31 vfs.hammer2.chain_modified=20 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=15 
+  UPC 22:56:05 h2 bulkfree rc=1 ioctl: Device busy df 2382848K used 1590272K avail
+  UPC 22:56:06 h2 ctr vfs.hammer2.chain_allocated=27 vfs.hammer2.chain_modified=18 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=15 
+  UPC 22:56:16 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=15 
+  UPC 22:56:26 h2 ctr vfs.hammer2.chain_allocated=19 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=15 
+  UPC 22:56:36 h2 ctr vfs.hammer2.chain_allocated=23 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=15 
+  UPC 22:56:46 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=15 
+  UPC 22:56:56 h2 ctr vfs.hammer2.chain_allocated=35 vfs.hammer2.chain_modified=20 vfs.hammer2.dio_allocated=933 vfs.hammer2.inode_allocated=15 
+  UPC 22:57:05 h2 bulkfree rc=1 ioctl: Device busy df 3732928K used 240192K avail
+  UPC 22:57:06 h2 ctr vfs.hammer2.chain_allocated=27 vfs.hammer2.chain_modified=13 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=15 
+  UPC 22:57:13 FAIL fsx h2/big.0 (args '-l 8388608 -o 262144')
+  UPC 22:57:13 FAIL fsx h2/big.1 (args '-l 8388608 -o 262144')
+  UPC 22:57:13 FAIL fsx h2/big.2 (args '-l 8388608 -o 262144')
+  UPC 22:57:13 FAIL fsx h2/big.3 (args '-l 8388608 -o 262144')
+  UPC 22:57:13 FAIL fsstress h2
+  UPC 22:58:06 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:58:06 read-back h2       13 entries
+  UPC 22:59:07 PASS fsck_hammer2 after newfs sd1
+  UPC 22:59:07 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=1 vfs.hammer2.dio_limit=956
+  UPC 22:59:17 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+  UPC 22:59:27 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+  UPC 22:59:37 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 22:59:47 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=7 
+  UPC 22:59:57 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=7 
+  UPC 23:00:07 h2 bulkfree rc=1 ioctl: Device busy df 508928K used 3464192K avail
+  UPC 23:00:07 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=7 
+  UPC 23:00:18 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 23:00:28 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=7 
+  UPC 23:00:38 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=7 
+  UPC 23:00:48 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=7 
+  UPC 23:00:58 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+  UPC 23:01:07 h2 bulkfree rc=0  df 1013888K used 2959232K avail
+  UPC 23:01:08 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=7 
+  UPC 23:01:18 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=7 
+  UPC 23:01:28 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+  UPC 23:01:38 PASS fsx h2c/sync ops: 20000 20000 20000 20000 
+  UPC 23:01:38 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=11 
+  UPC 23:01:48 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=926 vfs.hammer2.inode_allocated=11 
+  UPC 23:01:58 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=11 
+  UPC 23:02:08 h2 bulkfree rc=1 ioctl: Device busy df 1736448K used 2236672K avail
+  UPC 23:02:08 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=11 
+  UPC 23:02:18 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=11 
+  UPC 23:02:28 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=11 
+  UPC 23:02:38 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=11 
+  UPC 23:02:48 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=11 
+  UPC 23:02:51 PASS fsx h2c/reopen ops: 20000 20000 20000 20000 
+  UPC 23:02:58 h2 ctr vfs.hammer2.chain_allocated=23 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=15 
+  UPC 23:03:08 h2 bulkfree rc=1 ioctl: Device busy df 2752064K used 1221056K avail
+  UPC 23:03:08 h2 ctr vfs.hammer2.chain_allocated=36 vfs.hammer2.chain_modified=25 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=15 
+  UPC 23:03:18 h2 ctr vfs.hammer2.chain_allocated=28 vfs.hammer2.chain_modified=11 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=15 
+  UPC 23:03:28 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=15 
+  UPC 23:03:38 h2 ctr vfs.hammer2.chain_allocated=29 vfs.hammer2.chain_modified=13 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=15 
+  UPC 23:03:48 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=15 
+  UPC 23:03:58 h2 ctr vfs.hammer2.chain_allocated=27 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=15 
+  UPC 23:04:02 FAIL fsx h2c/big.0 (args '-l 8388608 -o 262144')
+  UPC 23:04:02 FAIL fsx h2c/big.1 (args '-l 8388608 -o 262144')
+  UPC 23:04:03 FAIL fsx h2c/big.2 (args '-l 8388608 -o 262144')
+  UPC 23:04:03 FAIL fsx h2c/big.3 (args '-l 8388608 -o 262144')
+  UPC 23:04:03 FAIL fsstress h2c
+  UPC 23:04:09 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=1 vfs.hammer2.dio_limit=956
+  UPC 23:04:09 read-back h2c       13 entries
+  UPC 23:05:09 END rc=1
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH1e suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1d-AH1e-fsx2.log

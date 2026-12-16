@@ -34,3 +34,5 @@
 07:46:39 K1d start: nommap fsx2 stress pressure-AH1e pressure-GH1e
 07:50:09 K1d-AH1e-fsx-nommap: UPCRUN STATUS: PASS kern=AH1e suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1d-AH1e-fsx-nommap.log fails=0 passes=3 witness: lock order reversal:  victim=none h2wq_max=[]
 07:50:09 K1d-AH1e-fsx-nommap diag: km_alloc(kd_trylock) size 16384 lines=1; km_alloc(kd_trylock) max_n=1;  umount_f: 
+08:05:12 K1d-AH1e-fsx2: UPCRUN STATUS: FAIL kern=AH1e suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1d-AH1e-fsx2.log fails=10 passes=6 FAIL fsstress h2 FAIL fsstress h2c FAIL fsx h2/big.0 (args '-l 8388608 -o 262144') FAIL fsx h2/big.1 (args '-l 8388608 -o 262144') FAIL fsx h2/big.2 (args '-l 8388608 -o 262144') FAIL fsx h2/big.3 (args '-l 8388608 -o 262144') FAIL fsx h2c/big.0 (args '-l 8388608 -o 262144') FAIL fsx h2c/big.1 (args '-l 8388608 -o 262144') FAIL fsx h2c/big.2 (args '-l 8388608 -o 262144') FAIL fsx h2c/big. victim=none h2wq_max=[]
+08:05:12 K1d-AH1e-fsx2 diag: km_alloc(kd_trylock) size 16384 lines=1; km_alloc(kd_trylock) max_n=1;  umount_f: 
