@@ -128,3 +128,112 @@ UPC 08:54:05 wmesg probe: 64 sleeping threads: bored=30 kqread=9 piperd=6 sigsus
 UPC 08:54:05 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
 UPC 08:54:05 ps 50450 29608 - memhog;14099 1076 kqread ntpd; 4251 1220 sigsusp sh;95723 860 sigsusp sh;98475 1660 kqread syslogd;26514 132 nanoslp sleep;49794 132 nanoslp sleep;27804 136 nanoslp sleep;
 UPC 08:54:05 ps wq old3=0 new=0 | | 
+upc_backing_alloc: uvm_pagealloc failed (n=1) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=2) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=3) size 65536 free 43 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=4) size 65536 free 62 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=5) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=6) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=7) size 65536 free 43 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=8) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=9) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=10) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=11) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=12) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=13) size 65536 free 57 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=14) size 65536 free 44 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=15) size 65536 free 44 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=16) size 65536 free 60 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=17) size 65536 free 55 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=18) size 65536 free 57 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=19) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=20) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=21) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=22) size 65536 free 43 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=23) size 65536 free 44 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=24) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=25) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=26) size 65536 free 57 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=27) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=28) size 65536 free 65 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 132972544: writeback error 5
+upc_backing_alloc: uvm_pagealloc failed (n=29) size 65536 free 53 freemin 16644 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc: /dev/sd1a@DATA dev -1,-1 inode 1026 offset 126767104: writeback error 5
+hammer2_compress_and_write: block I/O error 12
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+UVM: pid 50450 (memhog), uid 0 killed: out of swap
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504c00e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: freemap_leaf blockref I/O error 12 at 000000000001000f
+hammer2_freemap_try_alloc: error 65536 at data_off 000000000000000d
+hammer2_chain_load_data: data blockref I/O error 12 at 0000000035dc0010
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: freemap_leaf blockref I/O error 12 at 000000000001000f
+hammer2_freemap_try_alloc: error 65536 at data_off 0000000035cd000f
+UPC 08:54:10 ps 94568 1100 nanoslp memhog;14099 224 kqread ntpd; 4251 396 sigsusp sh;95723 312 sigsusp sh;98475 1184 kqread syslogd;26514 76 nanoslp sleep;49794 72 nanoslp sleep;27804 72 nanoslp sleep;
+UPC 08:54:10 ps wq old3=0 new=0 | | 
+UPC 08:54:10 KILL UVM: pid 50450 (memhog), uid 0 killed: out of swap
+  FAIL memhog W: /mnt/t/mh.0 offset 132120576 (pass 1): expected 0x47 observed 0x00
+UPC 08:54:13 FAIL memhog-W exit 1
+FAIL memhog W: /mnt/t/mh.0 offset 132120576 (pass 1): expected 0x47 observed 0x00
+Killed 
+UPC 08:54:13 hog: HOGPAGES 1797440048 415020
+  UVM: pid 50450 (memhog), uid 0 killed: out of swap
+  vmstat <      464204 pages free
+  vmstat >      314735 pages free
+  vmstat <       15960 resident file cache pages
+  vmstat <          31 file pages charged to dirty budget
+  vmstat >      139142 resident file cache pages
+  vmstat >        2427 file pages charged to dirty budget
+  vmstat <           0 file writeback errors
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12774 resident executable file pages
+  vmstat <        3186 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >          89 file writeback errors
+  vmstat >      289433 waits for file dirty budget
+  vmstat >      127261 clean file pages reclaimed
+  vmstat >       12809 resident executable file pages
+  vmstat >      126333 resident other file pages
+  vmstat >       11205 file pages read back within 30 seconds
+  vmstat >      127261 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >        2821 number of times the pagedaemon scanned for free pages
+  vmstat >       16364 pages freed by pagedaemon
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 132972544: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1026 offset 126767104: writeback error 5
+
