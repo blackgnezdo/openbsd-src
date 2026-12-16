@@ -77,6 +77,11 @@ prereq:
 	done
 
 includes:
+	${INSTALL} -d -o ${BINOWN} -g ${BINGRP} -m 755 ${DESTDIR}/usr/include/hammer2
+.for i in disk ioctl mount
+	${INSTALL} ${INSTALL_COPY} -m 444 ../sys/hammer2/hammer2_${i}.h \
+	    ${DESTDIR}/usr/include/hammer2
+.endfor
 	@echo installing ${FILES}
 	@for i in ${FILES}; do \
 		cmp -s $$i ${DESTDIR}/usr/include/$$i || \

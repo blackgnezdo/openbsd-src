@@ -265,6 +265,15 @@ struct fusefs_args {
 };
 
 /*
+ * The mount system call copies these arguments for HAMMER2.
+ */
+struct hammer2_args {
+	char		*fspec;
+	struct export_args export_info;
+	int		hflags;
+};
+
+/*
  * file system statistics
  */
 
@@ -280,6 +289,7 @@ union mount_info {
 	struct msdosfs_args msdosfs_args;
 	struct ntfs_args ntfs_args;
 	struct tmpfs_args tmpfs_args;
+	struct hammer2_args hammer2_args;
 	char __align[160];	/* 64-bit alignment and room to grow */
 };
 
@@ -332,6 +342,7 @@ struct statfs {
 #define	MOUNT_UDF	"udf"		/* UDF */
 #define	MOUNT_TMPFS	"tmpfs"		/* tmpfs */
 #define	MOUNT_FUSEFS	"fuse"		/* FUSE */
+#define MOUNT_HAMMER2	"hammer2"
 
 #ifdef _KERNEL
 #define SYNCER_SLOTS 32
@@ -689,6 +700,7 @@ extern	const struct vfsops ntfs_vfsops;
 extern	const struct vfsops udf_vfsops;
 extern	const struct vfsops fusefs_vfsops;
 extern	const struct vfsops tmpfs_vfsops;
+extern	const struct vfsops hammer2_vfsops;
 
 #include <net/radix.h>
 #include <sys/socket.h>		/* XXX for AF_MAX */

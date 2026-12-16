@@ -1,0 +1,367 @@
+.\" Copyright (c) 2015-2023 The DragonFly Project.  All rights reserved.
+.\"
+.\" This code is derived from software contributed to The DragonFly Project
+.\" by Matthew Dillon <dillon@backplane.com>
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\"
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in
+.\"    the documentation and/or other materials provided with the
+.\"    distribution.
+.\" 3. Neither the name of The DragonFly Project nor the names of its
+.\"    contributors may be used to endorse or promote products derived
+.\"    from this software without specific, prior written permission.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+.\" ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+.\" LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+.\" FOR A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE
+.\" COPYRIGHT HOLDERS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+.\" INCIDENTAL, SPECIAL, EXEMPLARY OR CONSEQUENTIAL DAMAGES (INCLUDING,
+.\" BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+.\" LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
+.\" AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+.\" OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
+.\" OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.Dd December 10, 2026
+.Dt HAMMER2 8
+.Os
+.Sh NAME
+.Nm hammer2
+.Nd hammer2 file system utility
+.Sh SYNOPSIS
+.Nm
+.Fl h
+.Nm
+.Op Fl s Ar path
+.Op Fl t Ar type
+.Op Fl u Ar uuid
+.Op Fl m Ar mem
+.Ar command
+.Op Ar argument ...
+.Sh DESCRIPTION
+The
+.Nm
+utility manages HAMMER2 file systems.
+A HAMMER2 volume can contain several named file systems (PFSs).
+Each PFS can be mounted separately.
+.Pp
+The options are as follows:
+.Bl -tag -width indent
+.It Fl s Ar path
+Specify a path on a mounted HAMMER2 file system.
+To manage the PFSs on a volume, mount at least one of them.
+.It Fl t Ar type
+Specify the PFS type for
+.Cm pfs-create .
+.Ox
+supports only
+.Cm MASTER .
+.It Fl u Ar uuid
+Specify the cluster UUID for
+.Cm pfs-create .
+Use
+.Fl t Cm MASTER
+with this option, as the default type with an explicit UUID is
+.Cm SLAVE .
+Without
+.Fl u ,
+a new UUID is generated and the default type is
+.Cm MASTER .
+.It Fl m Ar mem
+Set the amount of memory used to track free space during
+.Cm bulkfree .
+A larger value can reduce the number of scans.
+.El
+.Pp
+The following commands are available:
+.Bl -tag -width indent
+.\" ==== cleanup ====
+.It Cm cleanup Op path
+Perform manual cleanup passes on paths or all mounted partitions.
+.\" ==== destroy ====
+.It Cm destroy Ar path...
+Destroy the specified directory entry in a hammer2 filesystem.
+This bypasses
+all normal checks and will unconditionally destroy the directory entry.
+The underlying inode is not checked and, if it does exist, its nlinks count
+is not decremented.
+This directive should only be used to destroy a corrupted directory entry
+which no longer has a working inode.
+Unsupported unless HAMMER2_INVARIANTS is enabled.
+.Pp
+Note that this command may desynchronize the system namecache for the
+specified entry.
+If this happens, you may have to unmount and remount the filesystem.
+.\" ==== destroy-inum ====
+.It Cm destroy-inum Ar path...
+Destroy the specified inode in a hammer2 filesystem.
+Unsupported unless HAMMER2_INVARIANTS is enabled.
+.\" ==== emergency-mode-enable ===
+.It Cm emergency-mode-enable Ar target
+Enable emergency mode as a last resort if the file system is full
+and files can no longer be removed.
+In this mode HAMMER2 may overwrite blocks in place.
+This can damage snapshots and cause file system corruption in the
+event of a crash.
+Back up important data before enabling emergency mode.
+Disable it as soon as space has been reclaimed.
+.\" ==== emergency-mode-disable ===
+.It Cm emergency-mode-disable Ar target
+Turn off the emergency operations mode on a filesystem, restoring normal
+operation.
+.\" ==== growfs ====
+.It Cm growfs Op fspath...
+After resizing the disk partition you can issue this command on a
+mounted hammer2 filesystem to grow into the new space in the partition.
+This command is run on a live hammer2 filesystem.
+.\" ==== hash ====
+.It Cm hash Op filename...
+Compute and print the directory hash for any number of filenames.
+.\" ==== dhash ====
+.It Cm dhash Op filename...
+Compute and print the data hash for long directory entry for any number of
+filenames.
+.\" ==== pfs-list ====
+.It Cm pfs-list Op path...
+List all PFSs associated with all mounted hammer2 storage devices.
+The list may be restricted to a particular filesystem using
+.Fl s Ar mount .
+.Pp
+Note that hammer2 PFSs associated with storage devices which have not been
+mounted in any fashion will not be listed.
+At least one hammer2 label must be mounted for the PFSs on that device to be
+visible.
+.\" ==== pfs-clid ====
+.It Cm pfs-clid Ar label
+Print the cluster id for a PFS specified by name.
+.\" ==== pfs-fsid ====
+.It Cm pfs-fsid Ar label
+Print the unique filesystem id for a PFS specified by name.
+.\" ==== pfs-create ====
+.It Cm pfs-create Ar label
+Create a local PFS on the HAMMER2 volume containing the current
+directory or the path given with
+.Fl s .
+The label must be distinct from those of other PFSs and snapshots
+on the volume.
+.\" ==== pfs-delete ====
+.It Cm pfs-delete Op label...
+Delete a PFS by name.
+If the label occurs on more than one mounted volume, specify the
+volume with
+.Fl s Ar path .
+.\" ==== recover ====
+.It Cm recover Ar media Ar path Ar destdir
+Recover a file or directory tree by scanning the raw media partition,
+with minimal requirements for an intact topology.  The results are written
+to the destination directory.
+.Pp
+The recovery path can be anchored at (any) root by prefixing it with a "/".
+If not anchored, any matching sub-tree will be recovered and combined into
+one place on the destination (not as separate sub-trees since that requires
+topological knowledge that might not be available).  Roots include all
+PFS roots and snapshot roots, as well as disconnected roots from COW updates
+(aka to be able to undelete a file or directory sub-tree).
+.Pp
+The path may specify a directory or file to restore.  Note that if you
+specify something like ".cshrc", then all ".cshrc" files found in the
+entire filesystem will be recovered.  Multiple references to the same
+physical inode with the same filename in the same directory are filtered out.
+.Pp
+This function is meant for catastrophic recovery or corrupted media or
+recovery for deleted files that are not otherwise available in snapshots.
+All possible versions of files will be recovered and suffixed as "*.%05d"
+with an iterator.
+.Pp
+The hammer2 recovery function is not meant to generate a fully operational
+filesystem in the target directory.  All files will be versioned and contain
+iteration suffixes.  Many files and sub-directory trees may wind up glommed
+together in one place.  However, this function will recover mtime, ownership,
+group, modes, and flags.  Recovered files are fully validated and any missing
+data will cause the file to be renamed with a ".corrupted" suffix.
+.Pp
+Memory requirements - This function needs to track inodes and paths and
+can eat a considerable amount of ram, and it tends to be random-access
+so while swap can make ends meet, it might slow the scan down drastically
+if it has to eat into it much.
+Ram consumption scales with the number of inodes found.  Call it a few
+gigabytes up to 500GB of media and approaching 64GB on busy 4TB media.
+Busy meaning, say, 50 million topological inodes turning into 1 billion
+inodes located by the media scan.
+.\" ==== recover-relaxed ====
+.It Cm recover-relaxed Ar media Ar path Ar destdir
+This version of the recover directive relaxes bref checks.  Under normal
+operation, only brefs with check codes are allowed because we get too many
+false hits otherwise.  In relaxed mode, bref's with the check code disabled
+are also allowed.
+.Pp
+You should only need to use the relaxed version if you have turned off
+CRCs on the files you want to recover.
+.\" ==== recover-file ====
+.It Cm recover-file Ar media Ar path Ar destdir
+This version of recover is the normal strict-mode recover but explicitly
+indicates that the path being recovered is a regular file and not a
+directory.  Prevents junk recursions when entries corresponding to the
+last path element appear to be directories.
+.\" ==== snapshot ====
+.It Cm snapshot Ar path Op label
+Create a snapshot of the entire PFS containing
+.Ar path .
+The file system is synchronized before the snapshot is taken.
+The snapshot is a separately mountable PFS on the same volume.
+Its label must be unique on that volume.
+If omitted, the label is generated from the PFS name and the current time.
+Blocks shared with a snapshot remain allocated while the snapshot
+references them.
+.\" ==== snapshot-debug ====
+.It Cm snapshot-debug Ar path Op label
+Skip the file system sync when taking the snapshot.
+This command is intended for debugging.
+.\" ==== stat ====
+.It Cm stat Op path...
+Print the inode statistics, compression, and other meta-data associated
+with a list of paths.
+.\" ==== show ====
+.It Cm show Ar devpath
+Dump the radix tree for the HAMMER2 filesystem by scanning a
+block device directly.
+No mount is required.
+.\" ==== freemap ====
+.It Cm freemap Ar devpath
+Dump the freemap tree for the HAMMER2 filesystem by scanning a
+block device directly.
+No mount is required.
+.\" ==== volhdr ====
+.It Cm volhdr Ar devpath
+Dump the volume header for the HAMMER2 filesystem by scanning a
+block device directly.
+No mount is required.
+.\" ==== volume-list ====
+.It Cm volume-list Op path...
+List all volumes associated with all mounted hammer2 storage devices.
+The list may be restricted to a particular filesystem using
+.Fl s Ar mount .
+.Pp
+Note that hammer2 volumes associated with storage devices which have not been
+mounted in any fashion will not be listed.
+At least one hammer2 label must be mounted for the volumes on that device to be
+visible.
+.\" ==== setcomp ====
+.It Cm setcomp Ar mode[:level] Ar path...
+Set the compression mode as specified for any newly created elements at or
+under the path if not overridden by deeper elements.
+Available modes are none, autozero, lz4, or zlib.
+When zlib is used the compression level can be set.
+The default will be 6 which is the best trade-off between performance and
+time.
+.Pp
+newfs_hammer2 will set the default compression to lz4 which prioritizes
+speed over performance.
+Also note that HAMMER2 contains a heuristic and will not attempt to
+compress every block if it detects a sufficient amount of uncompressable
+data.
+.Pp
+Hammer2 compression is only effective when it can reduce the size of dataset
+(typically a 64KB block) by one or more powers of 2.  A 64K block which
+only compresses to 40K will not yield any storage improvement.
+.Pp
+Generally speaking you do not want to set the compression mode to
+.Sq none ,
+as this will cause blocks of all-zeros to be written as all-zero blocks,
+instead of holes.
+The
+.Sq autozero
+compression mode detects blocks of all-zeros
+and writes them as holes.
+.\" ==== setcheck ====
+.It Cm setcheck Ar check Ar path...
+Set the check code as specified for any newly created elements at or under
+the path if not overridden by deeper elements.
+Available codes are default, disabled, crc32, xxhash64, or sha192.
+.Pp
+Disabling checksums prevents HAMMER2 from detecting data corruption
+in the affected blocks.
+.\" ==== clrcheck ====
+.It Cm clrcheck Op path...
+Clear the check code override for the specified paths.
+Overrides may still be present in deeper elements.
+.\" ==== setcrc32 ====
+.It Cm setcrc32 Op path...
+Set the check code to the ISCSI 32-bit CRC for any newly created elements
+at or under the path if not overridden by deeper elements.
+.\" ==== setxxhash64 ====
+.It Cm setxxhash64 Op path...
+Set the check code to XXHASH64, a fast 64-bit hash.
+.\" ==== setsha192 ====
+.It Cm setsha192 Op path...
+Set the check code to SHA192 for any newly created elements at or under
+the path if not overridden by deeper elements.
+.\" ==== bulkfree ====
+.It Cm bulkfree Ar path
+Run a bulkfree pass on a HAMMER2 mount.
+The scan covers all PFSs on the volume containing
+.Ar path .
+The first pass marks unused blocks.
+A subsequent pass frees blocks that are still unused.
+Use
+.Fl m Ar mem
+to set the amount of memory used for the scan.
+.\" ==== printinode ====
+.It Cm printinode Ar path
+Dump inode.
+.\" ==== dumpchain ====
+.It Cm dumpchain Op path Op chnflags
+Dump in-memory chain topology.
+Unsupported unless HAMMER2_INVARIANTS is enabled.
+.El
+.Sh SYSCTLS
+.Bl -tag -width indent
+.It Va vfs.hammer2.dedup_enable "(default on)"
+Enables live de-duplication.
+Any recently read data that is on-media
+(already synchronized to media) is tested against pending writes for
+compatibility.
+If a match is found, the write will reference the
+existing on-media data instead of writing new data.
+.It Va vfs.hammer2.always_compress "(default off)"
+This disables the H2 compression heuristic and forces H2 to always
+try to compress data blocks, even if they look uncompressable.
+Enabling this option reduces performance but has higher de-duplication
+repeatability.
+.It Va vfs.hammer2.bulkfree_tps "(default 5000)"
+Set bulkfree's maximum scan rate.
+This is primarily intended to limit
+I/O utilization on SSDs and CPU utilization when the meta-data is mostly
+cached in memory.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr mount_hammer2 8 ,
+.Xr newfs_hammer2 8 ,
+.Xr sysctl 8
+.Sh HISTORY
+The
+.Nm
+utility first appeared in
+.Dx 4.1 .
+.Sh AUTHORS
+.An Matthew Dillon Aq Mt dillon@backplane.com
+.Pp
+The
+.Nm
+utility was ported to
+.Fx ,
+.Nx
+and
+.Ox
+by
+.An Tomohiro Kusumi Aq Mt tkusumi@netbsd.org .

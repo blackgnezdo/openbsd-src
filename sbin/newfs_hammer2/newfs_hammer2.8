@@ -1,0 +1,173 @@
+.\" Copyright (c) 2011-2014 The DragonFly Project.  All rights reserved.
+.\"
+.\" This code is derived from software contributed to The DragonFly Project
+.\" by Matthew Dillon <dillon@backplane.com>
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\"
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in
+.\"    the documentation and/or other materials provided with the
+.\"    distribution.
+.\" 3. Neither the name of The DragonFly Project nor the names of its
+.\"    contributors may be used to endorse or promote products derived
+.\"    from this software without specific, prior written permission.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+.\" ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+.\" LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+.\" FOR A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE
+.\" COPYRIGHT HOLDERS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+.\" INCIDENTAL, SPECIAL, EXEMPLARY OR CONSEQUENTIAL DAMAGES (INCLUDING,
+.\" BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+.\" LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
+.\" AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+.\" OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
+.\" OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.Dd December 10, 2026
+.Dt NEWFS_HAMMER2 8
+.Os
+.Sh NAME
+.Nm newfs_hammer2
+.Nd construct a new HAMMER2 file system
+.Sh SYNOPSIS
+.Nm
+.Op Fl b Ar bootsize
+.Op Fl r Ar auxsize
+.Op Fl V Ar version
+.Op Fl L Ar label ...
+.Op Fl s Ar size
+.Ar special ...
+.Sh DESCRIPTION
+The
+.Nm
+utility creates a HAMMER2 file system on the specified devices.
+Each
+.Ar special
+argument may be a device path or a disklabel UID (DUID) followed by
+a partition letter, as described in
+.Xr disklabel 8 .
+The volume starts at the beginning of the partition.
+Do not use a partition that overlaps the disklabel.
+.Pp
+A HAMMER2 volume can contain several named file systems (PFSs).
+Each PFS can be mounted separately.
+.Nm
+always creates a PFS called
+.Cm LOCAL .
+By default it also creates
+.Cm DATA ,
+the default PFS for
+.Xr mount_hammer2 8 .
+.Pp
+Deleting a file does not immediately free its blocks.
+Use the
+.Cm bulkfree
+command of
+.Xr hammer2 8
+to reclaim unused space.
+Blocks still referenced by snapshots remain allocated.
+.Pp
+The options are as follows:
+.Bl -tag -width indent
+.It Fl b Ar bootsize
+Specify a fixed area in which a boot related kernel and data can be stored.
+The
+.Ar bootsize
+is specified in bytes.
+By default a boot area of approximately 64MB will be created.
+This area is not currently used for booting and may be repurposed in the
+future.
+.It Fl r Ar auxsize
+Specify a fixed area in which an aux related kernel and data can be stored.
+The
+.Ar auxsize
+is specified in bytes.
+By default an aux area of approximately 256MB will be created.
+This area is not currently used and may be repurposed in the
+future.
+.It Fl V Ar version
+Specify the
+.Nm HAMMER2
+file system version to format.
+By default
+.Nm
+formats the file system using the highest production version number
+supported by the
+.Nm HAMMER2
+VFS by checking the
+.Va vfs.hammer2.supported_version
+sysctl.
+If you need to maintain compatibility with an older version of
+.Nm HAMMER2
+you may specify the version with this option.
+.It Fl L Ar label
+Create a PFS named
+.Ar label .
+This option can be repeated.
+Specifying any label suppresses creation of the default
+.Cm DATA
+PFS.
+Use
+.Fl L Cm none
+to create only
+.Cm LOCAL .
+.It Fl s Ar size
+The size of the file system in bytes.
+This value defaults to the total size of the raw partitions specified in
+.Ar special
+(in other words,
+.Nm
+will use the entire partition for the file system).
+The
+.Ar size
+must be 1GiB or larger.
+.El
+.Pp
+The
+.Ar bootsize ,
+.Ar auxsize
+and
+.Ar size
+must be given with a suffix of
+.Cm K , M , G
+or
+.Cm T
+meaning kilobyte, megabyte, gigabyte and terabyte.
+Lower case can also be used for suffix.
+The
+.Ar bootsize
+and
+.Ar auxsize
+create reserved blocks of space on the target volume
+but are not currently used by the filesystem for anything.
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr hammer2 8 ,
+.Xr mount_hammer2 8
+.Sh HISTORY
+The
+.Nm
+utility first appeared in
+.Dx 3.1
+but was not enabled unconditionally until
+.Dx 4.9 .
+.Sh AUTHORS
+.An Matthew Dillon Aq Mt dillon@backplane.com
+.Pp
+The
+.Nm
+utility was ported to
+.Fx ,
+.Nx
+and
+.Ox
+by
+.An Tomohiro Kusumi Aq Mt tkusumi@netbsd.org .
