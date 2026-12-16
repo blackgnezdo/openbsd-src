@@ -125,3 +125,231 @@ UPC 23:14:06 wmesg probe: 65 sleeping threads: bored=29 kqread=9 sigsusp=4 piper
 UPC 23:14:06 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
 UPC 23:14:06 ps 73656 23060 - memhog;35569 1652 kqread syslogd;31644 1048 kqread ntpd;98054 1216 sigsusp sh;28075 916 sigsusp sh; 2485 140 nanoslp sleep;38066 140 nanoslp sleep;79952 136 nanoslp sleep;
 UPC 23:14:06 ps wq old3=0 new=0 | | 
+UPC 23:14:11 ps 73656 748020 - memhog;75743 1820 nanoslp memhog;35569 1652 kqread syslogd;31644 1048 kqread ntpd;98054 1216 sigsusp sh; 2485 140 nanoslp sleep;38066 140 nanoslp sleep;79952 136 nanoslp sleep;
+UPC 23:14:11 ps wq old3=0 new=0 | | 
+UPC 23:14:16 h2 ctr vfs.hammer2.chain_allocated=9962 vfs.hammer2.chain_modified=9967 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=7 
+UPC 23:14:16 h2 wq h2block=1 
+UPC 23:14:16 ps 73656 978640 - memhog;75743 1048 nanoslp memhog;35569 1088 kqread syslogd;31644 208 kqread ntpd;98054 396 sigsusp sh;38066 72 nanoslp sleep;42683 140 nanoslp sleep;79952 72 nanoslp sleep;
+UPC 23:14:16 ps wq old3=0 new=0 | | 
+upc_backing_alloc: uvm_pagealloc failed (n=1) size 65536 free 65 freemin 15813 reserve_kernel 64
+hammer2_compress_and_write: block I/O error 12
+upc: /dev/sd1a@DATA dev -1,-1 inode 1026 offset 188088320: writeback error 5
+  FAIL memhog W: pwrite: Input/output error
+  FAIL memhog W: pwrite: Input/output error
+UPC 23:14:18 FAIL memhoghammer2_-comWp reessx_anid_wtri te: b1loc
+k I/O error 12
+FAIL memhog W: pwrite: Input/output error
+FAIL memhog W: pwrite: Input/output error
+Terminated 
+UPC 23:14:20 hog: HOGPAGES 1797405258 376935
+  vmstat <      400593 pages free
+  vmstat >      377168 pages free
+  vmstat <       14908 resident file cache pages
+  vmstat <          31 file pages charged to dirty budget
+  vmstat >       18959 resident file cache pages
+  vmstat >           0 file pages charged to dirty budget
+  vmstat <           0 file writeback errors
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12748 resident executable file pages
+  vmstat <        2160 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >           2 file writeback errors
+  vmstat >       10349 waits for file dirty budget
+  vmstat >      183486 clean file pages reclaimed
+  vmstat >       12783 resident executable file pages
+  vmstat >        6176 resident other file pages
+  vmstat >           3 file pages read back within 30 seconds
+  vmstat >      183486 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >        2148 number of times the pagedaemon scanned for free pages
+  vmstat >       25318 pages freed by pagedaemon
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> 
+ddb{0}> ps
+   PID     TID   PPID   UID  S      PRLAGS     PFLAGS WAIT      COMMAND
+ 79952  301779  62694     0  3    0x100003       0x80 nanoslp   sleep
+ 62694   70590  55540     0  3    0x100001       0x88 sigsusp   sh
+ 78883  355739      0     0  3     0x14000      0x200 bored     upclogical
+ 80351  149124      0     0  3     0x14000      0x200 bored     upclogical
+ 53582   40190      0     0  3     0x14000      0x200 bored     upclogical
+ 43513  259737      0     0  3     0x14000      0x200 bored     upclogical
+ 55540   55535  28075     0  3    0x100003       0x88 sigsusp   sh
+ 59030  363459  98054     0  3    0x100003       0x80 piperd    mail
+ 67207  131701  98054     0  3    0x100003       0x80 piperd    tee
+ 28075  236537  98054     0  3    0x100001       0x88 sigsusp   sh
+ 74388  389160      1     0  3           0       0x88 kqread    sshd
+ 31644  298228      1     0  3    0x100000       0x80 kqread    ntpd
+ 68007  265893  97517    83  3    0x100012       0x80 kqread    ntpd
+ 97517   86571      1    83  3   0x1100012       0x80 kqread    ntpd
+ 93565  442264  90951    74  3   0x1100012       0x80 bpf       pflogd
+ 90951    5215      1     0  3           0       0x80 sbwait    pflogd
+ 35569  519977   5510    73  3   0x1100010       0x80 kqread    syslogd
+  5510  269145      1     0  3    0x100002       0x80 sbwait    syslogd-parent
+ 53730  454298      1     0  3    0x100000       0x80 kqread    resolvd
+ 98899  511623  27896    77  3    0x100012       0x80 kqread    dhcpleased
+ 50023  338007  27896    77  3    0x100012       0x80 kqread    dhcpleased
+ 27896  388100      1     0  3           0       0x80 kqread    dhcpleased
+ 98054  474550      1     0  3    0x100003       0x88 sigsusp   sh
+ 70117  313134      0     0  3     0x14000      0x200 bored     smr
+ 90934  137420      0     0  3     0x14000      0x200 pgzero    zerothread
+ 26701  414712      0     0  3     0x14000      0x200 aiodoned  aiodoned
+ 12383  387783      0     0  3     0x14000      0x200 syncer    update
+ 65881  299596      0     0  3     0x14000      0x200 cleaner   cleaner
+ 21124  344684      0     0  3     0x14000      0x200 reaper    reaper
+ 30125  115053      0     0  3     0x14000      0x200 pgdaemon  pagedaemon
+ 91331  356130      0     0  3     0x14000      0x200 bored     ffscg
+ 78376  408455      0     0  3     0x14000      0x200 bored     bioreqmp
+ 84407  147424      0     0  3     0x14000      0x200 bored     bioreq
+ 25170  272622      0     0  3     0x14000 0x40000200 acpi0     acpi0
+ 95760    1978      0     0  7     0x14000 0x40000200           idle3
+ 37224  502467      0     0  7     0x14000 0x40000200           idle2
+ 75798  189001      0     0  7     0x14000 0x40000200           idle1
+ 50582  260370      0     0  3     0x14000      0x200 bored     softnet3
+ 95513   48563      0     0  3     0x14000      0x200 bored     softnet2
+ 19991  471900      0     0  3     0x14000      0x200 bored     softnet1
+  4714  169223      0     0  3     0x14000      0x200 bored     softnet0
+ 25143   98495      0     0  3     0x14000      0x200 bored     systqmp
+ 33635  228360      0     0  3     0x14000      0x200 bored     systq
+ 26894   40784      0     0  3     0x14000      0x200 tmoslp    softclockmp
+ 83632  464651      0     0  3     0x14000 0x40000200 tmoslp    softclock
+*19164  425637      0     0  7     0x14000 0x40000200           idle0
+ 60827  337229      0     0  3     0x14000      0x200 bored     upcread
+ 42512  410735      0     0  3     0x14000      0x200 bored     upcread
+ 10107   14665      0     0  3     0x14000      0x200 bored     upcclean
+ 93107    5851      0     0  3     0x14000      0x200 bored     upcfree
+ 60341  162603      0     0  3     0x14000      0x200 bored     upclogw
+ 37603  493697      0     0  3     0x14000      0x200 bored     upclogp
+  3827  119181      0     0  3     0x14000      0x200 bored     upcvnd2w
+ 23939  336060      0     0  3     0x14000      0x200 bored     upcvnd2p
+ 93648  171301      0     0  3     0x14000      0x200 bored     upcvnd1w
+ 13129  402301      0     0  3     0x14000      0x200 bored     upcvnd1p
+ 58727  449371      0     0  3     0x14000      0x200 bored     upcmfsw
+ 85116  261444      0     0  3     0x14000      0x200 bored     upcmfsp
+ 31188  312950      0     0  3     0x14000      0x200 bored     upcphysw
+ 54255  428422      0     0  3     0x14000      0x200 bored     upcphysw
+ 68891  324503      0     0  3     0x14000      0x200 bored     upcphysp
+ 83274  366943      0     0  3     0x14000      0x200 bored     upcphysp
+     1  388395      0     0  3         0x2       0x80 wait      init
+     0       0     -1     0  3     0x10000      0x200 scheduler swapper
+ddb{0}> ps /o
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  474403 VM pages: 7968 active, 22263 inactive, 113 wired, 377990 free (47257 zero)
+  freemin=15813, free-target=21084, inactive-target=131458, wired-max=158134
+  faults=836491, traps=794631, intrs=47795, ctxswitch=221164 fpuswitch=0
+  softint=43490, syscalls=524148, kmapent=778
+  fault counts:
+    noram=57, noanon=0, noamap=0, pgwait=0, pgrele=0
+    relocks=572(7), upgrades=19856(22) anget(retries)=290256(0), amapcopy=42506
+    neighbor anon/obj pg=32379/223599, gets(lock/unlock)=112774/579
+    cases: anon=278445, anoncow=11811, obj=91865, prcopy=6557, przero=447817
+  daemon and swap counts:
+    woke=2113, revs=2148, scans=384891, obscans=25320, anscans=30043
+    busy=0, freed=25318, reactivate=1423, deactivate=146549
+    pageouts=0, pending=0, nswget=0
+    nswapdev=0, swpskip=0
+    swpages=0, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff85928660
+ddb{0}> trace
+db_enter() at db_enter+0x17
+comintr(ffff80000016f000) at comintr+0x812
+intr_handler(ffff80002abbc990,ffff80000016ce80) at intr_handler+0x1ac
+Xintr_ioapic_edge16_untramp() at Xintr_ioapic_edge16_untramp+0x18f
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -5
+ddb{0}> mach ddbcpu 1
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{1}> trace
+x86_ipi_db(ffff800029ab4ff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{1}> mach ddbcpu 2
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{2}> trace
+x86_ipi_db(ffff800029ac3ff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{3}> trace
+x86_ipi_db(ffff800029ad2ff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{3}> mach ddbcpu 0
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> c
+umount: /mnt/t: Input/output error
+UPC 23:15:06 FAIL umount /mnt/t
+hammer2_unmount: forced unmount after sync error 5; uncommitted data may be lost
+uvm_mapent_alloc: out of static map entries
+UPC 23:15:09 umount -f /mnt/t ok
+UPC 23:15:09 fsck_hammer2 after umount -f: rc=0
+  fsck_hammer2 -f checkvolu header 0 00000001ff800000/00000001fff00000
+  fsck_hammer2 -f volume header
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f freemap
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f volume
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 23:15:09 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+uvm_mapent_alloc: out of static map entries
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> 
+ps
+ps /o
+show uvmexp
+uvm_mapent_alloc: out of static map entries
+trace
+mach ddbcpu 1
+trace
+mach ddbcpu 2
+uvm_mapent_alloc: out of static map entries
+UPC 23:16:09 END rc=1
+starting local daemons: cron.
+Tue Dec 15 23:16:09 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: trace
+Password:
+Login incorrect
+login: trace
+Password:uvm_mapent_alloc: out of static map entries
+
+Login incorrect
+login: c
+Password:
