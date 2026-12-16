@@ -1,0 +1,103 @@
+diff -ru a/sys/hammer2/hammer2_io.c b/sys/hammer2/hammer2_io.c
+--- a/sys/hammer2/hammer2_io.c	2026-12-16 06:33:48.630030911 +0000
++++ b/sys/hammer2/hammer2_io.c	2026-12-16 06:34:00.527744476 +0000
+@@ -197,7 +197,8 @@
+ 
+ 	held = vfs_kernel_enter();
+ 	rw_enter_write(&dio->page_lock);
+-	dio->backing = uvm_pc_backing_alloc(dio->psize, &dio->page_lock);
++	dio->backing = uvm_pc_backing_alloc_flags(dio->psize, &dio->page_lock,
++	    UVM_PC_BACKING_WAITVA);
+ 	if (dio->backing != NULL) {
+ 		dio->data = uvm_pc_backing_hold(dio->backing);
+ 		KASSERT(dio->data != NULL);
+diff -ru a/sys/hammer2/hammer2_ondisk.c b/sys/hammer2/hammer2_ondisk.c
+--- a/sys/hammer2/hammer2_ondisk.c	2026-12-16 06:33:48.634696400 +0000
++++ b/sys/hammer2/hammer2_ondisk.c	2026-12-16 06:34:00.533471369 +0000
+@@ -155,8 +155,8 @@
+ 		/* Reserve the header pages before the first flush. */
+ 		rw_init(&e->header_lock, "h2header");
+ 		rw_enter_write(&e->header_lock);
+-		e->header = uvm_pc_backing_alloc(HAMMER2_VOLUME_BYTES,
+-		    &e->header_lock);
++		e->header = uvm_pc_backing_alloc_flags(HAMMER2_VOLUME_BYTES,
++		    &e->header_lock, UVM_PC_BACKING_WAITVA);
+ 		if (e->header != NULL)
+ 			e->image = uvm_pc_backing_hold(e->header);
+ 		rw_exit_write(&e->header_lock);
+diff -ru a/sys/hammer2/hammer2_vnops.c b/sys/hammer2/hammer2_vnops.c
+--- a/sys/hammer2/hammer2_vnops.c	2026-12-16 06:33:48.638767501 +0000
++++ b/sys/hammer2/hammer2_vnops.c	2026-12-16 06:34:00.539143399 +0000
+@@ -858,8 +858,8 @@
+ 	rw_init(&pool->backing_lock, "h2stage");
+ 	rw_enter_write(&pool->backing_lock);
+ 	for (i = 0; i < HAMMER2_UPC_BLOCKS; i++) {
+-		pool->backing[i] = uvm_pc_backing_alloc(HAMMER2_PBUFSIZE,
+-		    &pool->backing_lock);
++		pool->backing[i] = uvm_pc_backing_alloc_flags(HAMMER2_PBUFSIZE,
++		    &pool->backing_lock, UVM_PC_BACKING_WAITVA);
+ 		if (pool->backing[i] == NULL)
+ 			break;
+ 		pool->block[i] = uvm_pc_backing_hold(pool->backing[i]);
+diff -ru a/sys/uvm/uvm_pc_backing.c b/sys/uvm/uvm_pc_backing.c
+--- a/sys/uvm/uvm_pc_backing.c	2026-12-16 06:33:48.620788158 +0000
++++ b/sys/uvm/uvm_pc_backing.c	2026-12-16 06:34:00.515739821 +0000
+@@ -111,6 +111,14 @@
+ struct uvm_pc_backing *
+ uvm_pc_backing_alloc(size_t size, struct rwlock *owner)
+ {
++
++	return uvm_pc_backing_alloc_flags(size, owner, 0);
++}
++
++struct uvm_pc_backing *
++uvm_pc_backing_alloc_flags(size_t size, struct rwlock *owner, int flags)
++{
++	const struct kmem_dyn_mode *kd = &kd_trylock;
+ 	struct uvm_pc_backing *ub;
+ 	struct vm_page *pg;
+ 	unsigned int i;
+@@ -118,6 +126,14 @@
+ 	KERNEL_ASSERT_LOCKED();
+ 	KASSERT(owner != NULL && rw_write_held(owner));
+ 
++	/*
++	 * kd_nowait sleeps on the map lock but never waits for kernel VA.
++	 * Paging threads keep the trylock: a map lock holder may itself be
++	 * waiting for them.
++	 */
++	if ((flags & UVM_PC_BACKING_WAITVA) &&
++	    curproc != uvm.pagedaemon_proc && !uvm_pc_reclaim_worker_p(curproc))
++		kd = &kd_nowait;
+ 	if (uvm_pc_backing_charge(size) == 0)
+ 		return NULL;
+ 	ub = malloc(sizeof(*ub), M_TEMP, M_NOWAIT | M_ZERO);
+@@ -135,8 +151,7 @@
+ 	ub->ub_capacity = round_page(size);
+ 	ub->ub_npages = atop(ub->ub_capacity);
+ 	ub->ub_pinned = 1;
+-	ub->ub_kva = (vaddr_t)km_alloc(ub->ub_capacity, &kv_any, &kp_none,
+-	    &kd_trylock);
++	ub->ub_kva = (vaddr_t)km_alloc(ub->ub_capacity, &kv_any, &kp_none, kd);
+ 	if (ub->ub_kva == 0)
+ 		goto fail;
+ 
+diff -ru a/sys/uvm/uvm_pc_backing.h b/sys/uvm/uvm_pc_backing.h
+--- a/sys/uvm/uvm_pc_backing.h	2026-12-16 06:33:48.625404242 +0000
++++ b/sys/uvm/uvm_pc_backing.h	2026-12-16 06:34:00.521978974 +0000
+@@ -56,6 +56,15 @@
+  */
+ size_t	uvm_pc_backing_charge(size_t);
+ struct uvm_pc_backing *uvm_pc_backing_alloc(size_t, struct rwlock *);
++/*
++ * UVM_PC_BACKING_WAITVA: the caller may sleep for the kernel_map lock.
++ * The allocation then fails only for lack of free pages or kernel VA,
++ * not because another thread holds the map lock.  Ignored in the page
++ * daemon and reclaim workers, which never wait for the map lock.
++ */
++#define UVM_PC_BACKING_WAITVA	0x01
++struct uvm_pc_backing *uvm_pc_backing_alloc_flags(size_t, struct rwlock *,
++	    int);
+ void	uvm_pc_backing_import(struct uvm_pc_backing *, const void *, int);
+ 
+ /*
