@@ -115,3 +115,11 @@ UPC 21:44:47 PASS fsck_hammer2 after newfs sd1
   fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.1 exceeds volume size
   fsck_hammer2         3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
 UPC 21:44:47 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  fsck_hammer2 zone.0 0000000000000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.1 exceeds volume size
+  fsck_hammer2         85 blockref (19 inode, 5 indirect, 45 data, 16 dirent),   2.52MB
+UPC 21:45:47 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 21:45:48 df /dev/sd1a@DATA   1949696      1600   1948096     1%    /mnt/t
+UPC 21:46:47 END rc=0
+starting local daemons: cron.
+Tue Dec 15 21:46:48 PST 2026
