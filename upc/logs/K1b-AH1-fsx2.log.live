@@ -141,3 +141,537 @@ hammer2_bulkfree_pass: bulkfree buffer 1MB
 UPC 22:17:09 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
 UPC 22:17:19 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
 UPC 22:17:29 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+UPC 22:17:39 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+UPC 22:17:49 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=7 
+UPC 22:17:59 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=7 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   33932
+hammer2_bulkfree_pass:     transition->staged 33765
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  129
+hammer2_bulkfree_pass:     linear adjusts     4
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 22:18:09 h2 bulkfree rc=0  df 541184K used 3431936K avail
+UPC 22:18:09 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+UPC 22:18:19 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+UPC 22:18:29 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+UPC 22:18:39 PASS fsx h2/sync ops: 20000 20000 20000 20000 
+UPC 22:18:39 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=11 
+UPC 22:18:49 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=11 
+UPC 22:19:00 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=11 
+UPC 22:19:09 h2 bulkfree rc=1 ioctl: Device busy df 1312960K used 2660160K avail
+UPC 22:19:10 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=11 
+UPC 22:19:20 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=11 
+hammer2_compress_and_write: block I/O error 12
+UPC 22:19:23 FAIL fsx h2/reopen.0 (args '-c 50')
+11512(248 mod 256): WRITE    0x3ee9a thru 0x3ffff	(0x1166 bytes) HOLE
+11513(249 mod 256): READ     0x190ab thru 0x25f8b	(0xcee1 bytes)
+11514(250 mod 256): SKIPPED (no operation)
+11515(251 mod 256): SKIPPED (no operation)
+11516(252 mod 256): TRUNCATE DOWN	from 0x40000 to 0x11c1d
+11517(253 mod 256): SKIPPED (no operation)
+11518(254 mod 256): SKIPPED (no operation)
+11519(255 mod 256): SKIPPED (no operation)
+11520(  0 mod 256): MAPWRITE 0x47c2 thru 0x7882	(0x30c1 bytes)
+11521(  1 mod 256): SKIPPED (no operation)
+11522(  2 mod 256): MAPWRITE 0x31aaf thru 0x348c2	(0x2e14 bytes)
+		CLOSE/OPEN
+11523(  3 mod 256): MAPWRITE 0x28bdc thru 0x2d4b4	(0x48d9 bytes)
+11524(  4 mod 256): WRITE    0x86cc thru 0xeefc	(0x6831 bytes)
+11525(  5 mod 256): SKIPPED (no operation)
+11526(  6 mod 256): SKIPPED (no operation)
+11527(  7 mod 256): WRITE    0x28a1c thru 0x31f42	(0x95hammer2_chain_load_data: indirect blockref I/O error 12 at 000000005936100c
+27 bytes)
+11528(  8 mod 256): SKIPPED (no operation)
+11529(  9 mod 256): SKIPPED (no operation)
+11530( 10 mod 256): WRITE    0x1feb6 thru 0x2801b	(0x8166 bytes)
+11531( 11 mod 256): SKIPPED (no operation)
+11532( 12 mod 256): TRUNCATE DOWN	from 0x348c3 to 0xfbab
+11533( 13 mod 256): SKIPPED (no operation)
+11534( 14 mod 256): WRITE    0x2d96b thru 0x3be2b	(0xe4c1 bytes) HOLE
+11535( 15 mod 256): SKIPPED (no operation)
+11536( 16 mod 256): WRITE    0x2159c thru 0x2a331	(0x8d96 bytes)
+11537( 17 mod 256): MAPWRITE 0x298c3 thru 0x38f35	(0xf673 bytes)
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+==> /tmp/fsx.0/fsx.reopen.0.fsxlog <==
+11502(238 mod 256): SKIPPED (no operation)
+11503(239 mod 256): SKIPPED (no operation)
+11504(240 mod 256): TRUNCATE DOWN	from 0x3fbff to 0xff3d
+11505(241 mod 256): MAPREAD  0xfc7b thru 0xff3c	(0x2c2 bytes)
+11506(242 mod 256): SKIPPED (no operation)
+11507(243 mod 256): SKIPPED (no operation)
+11508(244 mod 256): READ     0x31a4 thru 0xff3c	(0xcd99 bytes)
+11509(245 mod 256): READ     0x5e14 thru 0x91cd	(0x33ba bytes)
+11510(246 mod 256): WRITE    0x93f6 thru 0xda78	(0x4683 bytes)
+11511(247 mod 256): SKIPPED (no operation)
+11512(248 mod 256): WRITE    0x3ee9a thru 0x3ffff	(0x1166 bytes) HOLE
+11513(249 mod 256): READ     0x190ab thru 0x25f8b	(0xcee1 bytes)
+11514(250 mod 256): SKIPPED (no operation)
+11515(251 mod 256): SKIPPED (no operation)
+11516(252 mod 256): TRUNCATE DOWN	from 0x40000 to 0x11c1d
+11517(253 mod 256): SKIPPED (no operation)
+11518(254 mod 256): SKIPPED (no operation)
+11519(255 mod 256): SKIPPED (no operation)
+11520(  0 mod 256): MAPWRITE 0x47c2 thru 0x7882	(0x30c1 bytes)
+11521(  1 mod 256): SKIPPED (no operation)
+11522(  2 mod 256): MAPWRITE 0x31aaf thru 0x348c2	(0x2e14 bytes)
+		CLOSE/OPEN
+11523(  3 mod 256): MAPWRITE 0x28bdc thru 0x2d4b4	(0x48d9 bytes)
+11524(  4 mod 256): WRITE    0x86cc thru 0xeefc	(0x6831 bytes)
+11525(  5 mod 256): SKIPPED (no operation)
+11526(  6 mod 256): SKIPPED (no operation)
+11527(  7 mod 256): WRITE    0x28a1c thru 0x31f42	(0x9527 bytes)
+11528(  8 mod 256): SKIPPED (no operation)
+11529(  9 mod 256): SKIPPED (no operation)
+11530( 10 mod 256): WRITE    0x1feb6 thru 0x2801b	(0x8166 bytes)
+11531( 11 mod 256): SKIPPED (no operation)
+11532( 12 mod 256): TRUNCATE DOWN	from 0x348c3 to 0xfbab
+11533( 13 mod 256): SKIPPED (no operation)
+11534( 14 mod 256): WRITE    0x2d96b thru 0x3be2b	(0xe4c1 bytes) HOLE
+11535( 15 mod 256): SKIPPED (no operation)
+11536( 16 mod 256): WRITE    0x2159c thru 0x2a331	(0x8d96 bytes)
+11537( 17 mod 256): MAPWRITE 0x298c3 thru 0x38f35	(0xf673 bytes)
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+
+==> /tmp/fsx.0/fsx.sync.0.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 22:19:23 FAIL fsx h2/reopen.1 (args '-c 50')
+11761(241 mod 256): SKIPPED (no operation)
+11762(242 mod 256): READ     0x17760 thru 0x1aa38	(0x32d9 bytes)
+11763(243 mod 256): WRITE    0x2164c thru 0x295fe	(0x7fb3 bytes) HOLE
+11764(244 mod 256): READ     0x9e61 thru 0x116e0	(0x7880 bytes)
+11765(245 mod 256): TRUNCATE DOWN	from 0x295ff to 0x11299
+11766(246 mod 256): SKIPPED (no operation)
+11767(247 mod 256): SKIPPED (no operation)
+11768(248 mod 256): SKIPPED (no operation)
+11769(249 mod 256): SKIPPED (no operation)
+11770(250 mod 256): SKIPPED (no operation)
+11771(251 mod 256): WRITE    0x16b80 thru 0x1f12a	(0x85ab bytes) HOLE
+11772(252 mod 256): SKIPPED (no operation)
+11773(253 mod 256): SKIPPED (no operation)
+11774(254 mod 256): SKIPPED (no operation)
+11775(255 mod 256): SKIPPED (no operation)
+11776(  0 mod 256): SKIPPED (no operation)
+11777(  1 mod 256): SKIPPED (no operation)
+11778(  2 mod 256): SKIPPED (no operation)
+11779(  3 mod 256): WRITE    0x231a0 thru 0x2a713	(0x7574 bytes) HOLE
+11780(  4 mod 256): WRITE    0x33495 thru 0x34971	(0x14dd bytes) HOLE
+11781(  5 mod 256): READ     0x51a thru 0x667a	(0x6161 bytes)
+11782(  6 mod 256): READ     0xacb7 thru 0x1a31d	(0xf667 bytes)
+11783(  7 mod 256): READ     0x17d67 thru 0x26aea	(0xed84 bytes)
+11784(  8 mod 256): SKIPPED (no operation)
+11785(  9 mod 256): TRUNCATE DOWN	from 0x34972 to 0x29b64
+11786( 10 mod 256): SKIPPED (no operation)
+11787( 11 mod 256): MAPWRITE 0x28dde thru 0x32d77	(0x9f9a bytes)
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+==> /tmp/fsx.1/fsx.reopen.1.fsxlog <==
+11751(231 mod 256): SKIPPED (no operation)
+11752(232 mod 256): WRITE    0xd3ac thru 0x105ce	(0x3223 bytes)
+11753(233 mod 256): SKIPPED (no operation)
+11754(234 mod 256): MAPWRITE 0x12314 thru 0x17df2	(0x5adf bytes)
+11755(235 mod 256): MAPREAD  0xa866 thru 0x171d7	(0xc972 bytes)
+11756(236 mod 256): TRUNCATE DOWN	from 0x3a7a9 to 0x1feb3
+11757(237 mod 256): MAPWRITE 0x59f4 thru 0x10239	(0xa846 bytes)
+11758(238 mod 256): WRITE    0x5603 thru 0xb559	(0x5f57 bytes)
+11759(239 mod 256): READ     0xf170 thru 0x132ef	(0x4180 bytes)
+11760(240 mod 256): MAPREAD  0x1c2e2 thru 0x1feb2	(0x3bd1 bytes)
+11761(241 mod 256): SKIPPED (no operation)
+11762(242 mod 256): READ     0x17760 thru 0x1aa38	(0x32d9 bytes)
+11763(243 mod 256): WRITE    0x2164c thru 0x295fe	(0x7fb3 bytes) HOLE
+11764(244 mod 256): READ     0x9e61 thru 0x116e0	(0x7880 bytes)
+11765(245 mod 256): TRUNCATE DOWN	from 0x295ff to 0x11299
+11766(246 mod 256): SKIPPED (no operation)
+11767(247 mod 256): SKIPPED (no operation)
+11768(248 mod 256): SKIPPED (no operation)
+11769(249 mod 256): SKIPPED (no operation)
+11770(250 mod 256): SKIPPED (no operation)
+11771(251 mod 256): WRITE    0x16b80 thru 0x1f12a	(0x85ab bytes) HOLE
+11772(252 mod 256): SKIPPED (no operation)
+11773(253 mod 256): SKIPPED (no operation)
+11774(254 mod 256): SKIPPED (no operation)
+11775(255 mod 256): SKIPPED (no operation)
+11776(  0 mod 256): SKIPPED (no operation)
+11777(  1 mod 256): SKIPPED (no operation)
+11778(  2 mod 256): SKIPPED (no operation)
+11779(  3 mod 256): WRITE    0x231a0 thru 0x2a713	(0x7574 bytes) HOLE
+11780(  4 mod 256): WRITE    0x33495 thru 0x34971	(0x14dd bytes) HOLE
+11781(  5 mod 256): READ     0x51a thru 0x667a	(0x6161 bytes)
+11782(  6 mod 256): READ     0xacb7 thru 0x1a31d	(0xf667 bytes)
+11783(  7 mod 256): READ     0x17d67 thru 0x26aea	(0xed84 bytes)
+11784(  8 mod 256): SKIPPED (no operation)
+11785(  9 mod 256): TRUNCATE DOWN	from 0x34972 to 0x29b64
+11786( 10 mod 256): SKIPPED (no operation)
+11787( 11 mod 256): MAPWRITE 0x28dde thru 0x32d77	(0x9f9a bytes)
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+
+==> /tmp/fsx.1/fsx.sync.1.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 22:19:23 FAIL fsx h2/reopen.2 (args '-c 50')
+11671(151 mod 256): SKIPPED (no operation)
+11672(152 mod 256): SKIPPED (no operation)
+11673(153 mod 256): SKIPPED (no operation)
+11674(154 mod 256): SKIPPED (no operation)
+11675(155 mod 256): SKIPPED (no operation)
+11676(156 mod 256): SKIPPED (no operation)
+11677(157 mod 256): SKIPPED (no operation)
+11678(158 mod 256): SKIPPED (no operation)
+11679(159 mod 256): READ     0xaa31 thru 0xc662	(0x1c32 bytes)
+11680(160 mod 256): WRITE    0x1d6fe thru 0x1f532	(0x1e35 bytes)
+11681(161 mod 256): SKIPPED (no operation)
+11682(162 mod 256): SKIPPED (no operation)
+11683(163 mod 256): SKIPPED (no operation)
+11684(164 mod 256): SKIPPED (no operation)
+11685(165 mod 256): SKIPPED (no operation)
+11686(166 mod 256): SKIPPED (no operation)
+11687(167 mod 256): SKIPPED (no operation)
+11688(168 mod 256): READ     0x1442e thru 0x1bb6e	(0x7741 bytes)
+11689(169 mod 256): SKIPPED (no operation)
+11690(170 mod 256): SKIPPED (no operation)
+11691(171 mod 256): SKIPPED (no operation)
+11692(172 mod 256): SKIPPED (no operation)
+11693(173 mod 256): SKIPPED (no operation)
+11694(174 mod 256): READ     0x183c7 thru 0x1c732	(0x436c bytes)
+11695(175 mod 256): SKIPPED (no operation)
+11696(176 mod 256): SKIPPED (no operation)
+11697(177 mod 256): MAPWRITE 0x3b6e0 thru 0x3ca82	(0x13a3 bytes)
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+==> /tmp/fsx.2/fsx.reopen.2.fsxlog <==
+11661(141 mod 256): READ     0x2daa8 thru 0x2e44e	(0x9a7 bytes)
+11662(142 mod 256): SKIPPED (no operation)
+11663(143 mod 256): SKIPPED (no operation)
+11664(144 mod 256): SKIPPED (no operation)
+11665(145 mod 256): SKIPPED (no operation)
+11666(146 mod 256): SKIPPED (no operation)
+11667(147 mod 256): SKIPPED (no operation)
+11668(148 mod 256): WRITE    0x165a thru 0x538a	(0x3d31 bytes)
+11669(149 mod 256): WRITE    0x183de thru 0x19151	(0xd74 bytes)
+11670(150 mod 256): SKIPPED (no operation)
+11671(151 mod 256): SKIPPED (no operation)
+11672(152 mod 256): SKIPPED (no operation)
+11673(153 mod 256): SKIPPED (no operation)
+11674(154 mod 256): SKIPPED (no operation)
+11675(155 mod 256): SKIPPED (no operation)
+11676(156 mod 256): SKIPPED (no operation)
+11677(157 mod 256): SKIPPED (no operation)
+11678(158 mod 256): SKIPPED (no operation)
+11679(159 mod 256): READ     0xaa31 thru 0xc662	(0x1c32 bytes)
+11680(160 mod 256): WRITE    0x1d6fe thru 0x1f532	(0x1e35 bytes)
+11681(161 mod 256): SKIPPED (no operation)
+11682(162 mod 256): SKIPPED (no operation)
+11683(163 mod 256): SKIPPED (no operation)
+11684(164 mod 256): SKIPPED (no operation)
+11685(165 mod 256): SKIPPED (no operation)
+11686(166 mod 256): SKIPPED (no operation)
+11687(167 mod 256): SKIPPED (no operation)
+11688(168 mod 256): READ     0x1442e thru 0x1bb6e	(0x7741 bytes)
+11689(169 mod 256): SKIPPED (no operation)
+11690(170 mod 256): SKIPPED (no operation)
+11691(171 mod 256): SKIPPED (no operation)
+11692(172 mod 256): SKIPPED (no operation)
+11693(173 mod 256): SKIPPED (no operation)
+11694(174 mod 256): READ     0x183c7 thru 0x1c732	(0x436c bytes)
+11695(175 mod 256): SKIPPED (no operation)
+11696(176 mod 256): SKIPPED (no operation)
+11697(177 mod 256): MAPWRITE 0x3b6e0 thru 0x3ca82	(0x13a3 bytes)
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+
+==> /tmp/fsx.2/fsx.sync.2.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 22:19:23 FAIL fsx h2/reopen.3 (args '-c 50')
+12312( 24 mod 256): SKIPPED (no operation)
+12313( 25 mod 256): SKIPPED (no operation)
+12314( 26 mod 256): READ     0xfc94 thru 0x10517	(0x884 bytes)
+12315( 27 mod 256): READ     0xeefe thru 0xf87a	(0x97d bytes)
+12316( 28 mod 256): SKIPPED (no operation)
+12317( 29 mod 256): WRITE    0x25e56 thru 0x2916d	(0x3318 bytes)
+12318( 30 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+12319( 31 mod 256): TRUNCATE UP	from 0x399de to 0x3a436
+12320( 32 mod 256): SKIPPED (no operation)
+12321( 33 mod 256): SKIPPED (no operation)
+12322( 34 mod 256): SKIPPED (no operation)
+12323( 35 mod 256): SKIPPED (no operation)
+12324( 36 mod 256): READ     0x78c3 thru 0xc37f	(0x4abd bytes)
+12325( 37 mod 256): SKIPPED (no operation)
+12326( 38 mod 256): SKIPPED (no operation)
+12327( 39 mod 256): SKIPPED (no operation)
+12328( 40 mod 256): READ     0x2083b thru 0x28056	(0x781c bytes)
+12329( 41 mod 256): MAPREAD  0x3392 thru 0xb3a0	(0x800f bytes)
+12330( 42 mod 256): READ     0x11fb6 thru 0x2155c	(0xf5a7 bytes)
+12331( 43 mod 256): SKIPPED (no operation)
+12332( 44 mod 256): MAPWRITE 0x397d5 thru 0x3ddca	(0x45f6 bytes)
+12333( 45 mod 256): SKIPPED (no operation)
+12334( 46 mod 256): MAPREAD  0x2fe93 thru 0x3c91f	(0xca8d bytes)
+12335( 47 mod 256): READ     0x34038 thru 0x3d745	(0x970e bytes)
+12336( 48 mod 256): SKIPPED (no operation)
+12337( 49 mod 256): TRUNCATE DOWN	from 0x3ddcb to 0x1e8ce
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+==> /tmp/fsx.3/fsx.reopen.3.fsxlog <==
+12302( 14 mod 256): SKIPPED (no operation)
+12303( 15 mod 256): SKIPPED (no operation)
+12304( 16 mod 256): TRUNCATE UP	from 0xa162 to 0x225a6
+12305( 17 mod 256): READ     0x1d3c2 thru 0x225a5	(0x51e4 bytes)
+12306( 18 mod 256): MAPWRITE 0x31609 thru 0x3b1b3	(0x9bab bytes)
+12307( 19 mod 256): MAPWRITE 0x19840 thru 0x225cc	(0x8d8d bytes)
+12308( 20 mod 256): TRUNCATE DOWN	from 0x3b1b4 to 0x399de
+12309( 21 mod 256): SKIPPED (no operation)
+12310( 22 mod 256): READ     0xe004 thru 0x11844	(0x3841 bytes)
+12311( 23 mod 256): MAPWRITE 0xcfbf thru 0x1ca95	(0xfad7 bytes)
+12312( 24 mod 256): SKIPPED (no operation)
+12313( 25 mod 256): SKIPPED (no operation)
+12314( 26 mod 256): READ     0xfc94 thru 0x10517	(0x884 bytes)
+12315( 27 mod 256): READ     0xeefe thru 0xf87a	(0x97d bytes)
+12316( 28 mod 256): SKIPPED (no operation)
+12317( 29 mod 256): WRITE    0x25e56 thru 0x2916d	(0x3318 bytes)
+12318( 30 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+12319( 31 mod 256): TRUNCATE UP	from 0x399de to 0x3a436
+12320( 32 mod 256): SKIPPED (no operation)
+12321( 33 mod 256): SKIPPED (no operation)
+12322( 34 mod 256): SKIPPED (no operation)
+12323( 35 mod 256): SKIPPED (no operation)
+12324( 36 mod 256): READ     0x78c3 thru 0xc37f	(0x4abd bytes)
+12325( 37 mod 256): SKIPPED (no operation)
+12326( 38 mod 256): SKIPPED (no operation)
+12327( 39 mod 256): SKIPPED (no operation)
+12328( 40 mod 256): READ     0x2083b thru 0x28056	(0x781c bytes)
+12329( 41 mod 256): MAPREAD  0x3392 thru 0xb3a0	(0x800f bytes)
+12330( 42 mod 256): READ     0x11fb6 thru 0x2155c	(0xf5a7 bytes)
+12331( 43 mod 256): SKIPPED (no operation)
+12332( 44 mod 256): MAPWRITE 0x397d5 thru 0x3ddca	(0x45f6 bytes)
+12333( 45 mod 256): SKIPPED (no operation)
+12334( 46 mod 256): MAPREAD  0x2fe93 thru 0x3c91f	(0xca8d bytes)
+12335( 47 mod 256): READ     0x34038 thru 0x3d745	(0x970e bytes)
+12336( 48 mod 256): SKIPPED (no operation)
+12337( 49 mod 256): TRUNCATE DOWN	from 0x3ddcb to 0x1e8ce
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+
+==> /tmp/fsx.3/fsx.sync.3.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 22:19:23 FAIL fsx h2/big.0 (args '-l 8388608 -o 262144')
+/mnt/t/fsx.big.0: Input/output error
+==> /tmp/fsx.0/fsx.reopen.0.fsxlog <==
+11502(238 mod 256): SKIPPED (no operation)
+11503(239 mod 256): SKIPPED (no operation)
+11504(240 mod 256): TRUNCATE DOWN	from 0x3fbff to 0xff3d
+11505(241 mod 256): MAPREAD  0xfc7b thru 0xff3c	(0x2c2 bytes)
+11506(242 mod 256): SKIPPED (no operation)
+11507(243 mod 256): SKIPPED (no operation)
+11508(244 mod 256): READ     0x31a4 thru 0xff3c	(0xcd99 bytes)
+11509(245 mod 256): READ     0x5e14 thru 0x91cd	(0x33ba bytes)
+11510(246 mod 256): WRITE    0x93f6 thru 0xda78	(0x4683 bytes)
+11511(247 mod 256): SKIPPED (no operation)
+11512(248 mod 256): WRITE    0x3ee9a thru 0x3ffff	(0x1166 bytes) HOLE
+11513(249 mod 256): READ     0x190ab thru 0x25f8b	(0xcee1 bytes)
+11514(250 mod 256): SKIPPED (no operation)
+11515(251 mod 256): SKIPPED (no operation)
+11516(252 mod 256): TRUNCATE DOWN	from 0x40000 to 0x11c1d
+11517(253 mod 256): SKIPPED (no operation)
+11518(254 mod 256): SKIPPED (no operation)
+11519(255 mod 256): SKIPPED (no operation)
+11520(  0 mod 256): MAPWRITE 0x47c2 thru 0x7882	(0x30c1 bytes)
+11521(  1 mod 256): SKIPPED (no operation)
+11522(  2 mod 256): MAPWRITE 0x31aaf thru 0x348c2	(0x2e14 bytes)
+		CLOSE/OPEN
+11523(  3 mod 256): MAPWRITE 0x28bdc thru 0x2d4b4	(0x48d9 bytes)
+11524(  4 mod 256): WRITE    0x86cc thru 0xeefc	(0x6831 bytes)
+11525(  5 mod 256): SKIPPED (no operation)
+11526(  6 mod 256): SKIPPED (no operation)
+11527(  7 mod 256): WRITE    0x28a1c thru 0x31f42	(0x9527 bytes)
+11528(  8 mod 256): SKIPPED (no operation)
+11529(  9 mod 256): SKIPPED (no operation)
+11530( 10 mod 256): WRITE    0x1feb6 thru 0x2801b	(0x8166 bytes)
+11531( 11 mod 256): SKIPPED (no operation)
+11532( 12 mod 256): TRUNCATE DOWN	from 0x348c3 to 0xfbab
+11533( 13 mod 256): SKIPPED (no operation)
+11534( 14 mod 256): WRITE    0x2d96b thru 0x3be2b	(0xe4c1 bytes) HOLE
+11535( 15 mod 256): SKIPPED (no operation)
+11536( 16 mod 256): WRITE    0x2159c thru 0x2a331	(0x8d96 bytes)
+11537( 17 mod 256): MAPWRITE 0x298c3 thru 0x38f35	(0xf673 bytes)
+Log of operations saved to "/tmp/fsx.0/fsx.reopen.0.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.0" vs "/tmp/fsx.0/fsx.reopen.0.fsxgood")
+
+==> /tmp/fsx.0/fsx.sync.0.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 22:19:23 FAIL fsx h2/big.1 (args '-l 8388608 -o 262144')
+/mnt/t/fsx.big.1: Input/output error
+==> /tmp/fsx.1/fsx.reopen.1.fsxlog <==
+11751(231 mod 256): SKIPPED (no operation)
+11752(232 mod 256): WRITE    0xd3ac thru 0x105ce	(0x3223 bytes)
+11753(233 mod 256): SKIPPED (no operation)
+11754(234 mod 256): MAPWRITE 0x12314 thru 0x17df2	(0x5adf bytes)
+11755(235 mod 256): MAPREAD  0xa866 thru 0x171d7	(0xc972 bytes)
+11756(236 mod 256): TRUNCATE DOWN	from 0x3a7a9 to 0x1feb3
+11757(237 mod 256): MAPWRITE 0x59f4 thru 0x10239	(0xa846 bytes)
+11758(238 mod 256): WRITE    0x5603 thru 0xb559	(0x5f57 bytes)
+11759(239 mod 256): READ     0xf170 thru 0x132ef	(0x4180 bytes)
+11760(240 mod 256): MAPREAD  0x1c2e2 thru 0x1feb2	(0x3bd1 bytes)
+11761(241 mod 256): SKIPPED (no operation)
+11762(242 mod 256): READ     0x17760 thru 0x1aa38	(0x32d9 bytes)
+11763(243 mod 256): WRITE    0x2164c thru 0x295fe	(0x7fb3 bytes) HOLE
+11764(244 mod 256): READ     0x9e61 thru 0x116e0	(0x7880 bytes)
+11765(245 mod 256): TRUNCATE DOWN	from 0x295ff to 0x11299
+11766(246 mod 256): SKIPPED (no operation)
+11767(247 mod 256): SKIPPED (no operation)
+11768(248 mod 256): SKIPPED (no operation)
+11769(249 mod 256): SKIPPED (no operation)
+11770(250 mod 256): SKIPPED (no operation)
+11771(251 mod 256): WRITE    0x16b80 thru 0x1f12a	(0x85ab bytes) HOLE
+11772(252 mod 256): SKIPPED (no operation)
+11773(253 mod 256): SKIPPED (no operation)
+11774(254 mod 256): SKIPPED (no operation)
+11775(255 mod 256): SKIPPED (no operation)
+11776(  0 mod 256): SKIPPED (no operation)
+11777(  1 mod 256): SKIPPED (no operation)
+11778(  2 mod 256): SKIPPED (no operation)
+11779(  3 mod 256): WRITE    0x231a0 thru 0x2a713	(0x7574 bytes) HOLE
+11780(  4 mod 256): WRITE    0x33495 thru 0x34971	(0x14dd bytes) HOLE
+11781(  5 mod 256): READ     0x51a thru 0x667a	(0x6161 bytes)
+11782(  6 mod 256): READ     0xacb7 thru 0x1a31d	(0xf667 bytes)
+11783(  7 mod 256): READ     0x17d67 thru 0x26aea	(0xed84 bytes)
+11784(  8 mod 256): SKIPPED (no operation)
+11785(  9 mod 256): TRUNCATE DOWN	from 0x34972 to 0x29b64
+11786( 10 mod 256): SKIPPED (no operation)
+11787( 11 mod 256): MAPWRITE 0x28dde thru 0x32d77	(0x9f9a bytes)
+Log of operations saved to "/tmp/fsx.1/fsx.reopen.1.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.1" vs "/tmp/fsx.1/fsx.reopen.1.fsxgood")
+
+==> /tmp/fsx.1/fsx.sync.1.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 22:19:23 FAIL fsx h2/big.2 (args '-l 8388608 -o 262144')
+/mnt/t/fsx.big.2: Input/output error
+==> /tmp/fsx.2/fsx.reopen.2.fsxlog <==
+11661(141 mod 256): READ     0x2daa8 thru 0x2e44e	(0x9a7 bytes)
+11662(142 mod 256): SKIPPED (no operation)
+11663(143 mod 256): SKIPPED (no operation)
+11664(144 mod 256): SKIPPED (no operation)
+11665(145 mod 256): SKIPPED (no operation)
+11666(146 mod 256): SKIPPED (no operation)
+11667(147 mod 256): SKIPPED (no operation)
+11668(148 mod 256): WRITE    0x165a thru 0x538a	(0x3d31 bytes)
+11669(149 mod 256): WRITE    0x183de thru 0x19151	(0xd74 bytes)
+11670(150 mod 256): SKIPPED (no operation)
+11671(151 mod 256): SKIPPED (no operation)
+11672(152 mod 256): SKIPPED (no operation)
+11673(153 mod 256): SKIPPED (no operation)
+11674(154 mod 256): SKIPPED (no operation)
+11675(155 mod 256): SKIPPED (no operation)
+11676(156 mod 256): SKIPPED (no operation)
+11677(157 mod 256): SKIPPED (no operation)
+11678(158 mod 256): SKIPPED (no operation)
+11679(159 mod 256): READ     0xaa31 thru 0xc662	(0x1c32 bytes)
+11680(160 mod 256): WRITE    0x1d6fe thru 0x1f532	(0x1e35 bytes)
+11681(161 mod 256): SKIPPED (no operation)
+11682(162 mod 256): SKIPPED (no operation)
+11683(163 mod 256): SKIPPED (no operation)
+11684(164 mod 256): SKIPPED (no operation)
+11685(165 mod 256): SKIPPED (no operation)
+11686(166 mod 256): SKIPPED (no operation)
+11687(167 mod 256): SKIPPED (no operation)
+11688(168 mod 256): READ     0x1442e thru 0x1bb6e	(0x7741 bytes)
+11689(169 mod 256): SKIPPED (no operation)
+11690(170 mod 256): SKIPPED (no operation)
+11691(171 mod 256): SKIPPED (no operation)
+11692(172 mod 256): SKIPPED (no operation)
+11693(173 mod 256): SKIPPED (no operation)
+11694(174 mod 256): READ     0x183c7 thru 0x1c732	(0x436c bytes)
+11695(175 mod 256): SKIPPED (no operation)
+11696(176 mod 256): SKIPPED (no operation)
+11697(177 mod 256): MAPWRITE 0x3b6e0 thru 0x3ca82	(0x13a3 bytes)
+Log of operations saved to "/tmp/fsx.2/fsx.reopen.2.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.2" vs "/tmp/fsx.2/fsx.reopen.2.fsxgood")
+
+==> /tmp/fsx.2/fsx.sync.2.fsxlog <==
+All 20000 operations completed A-OK!
+UPC 22:19:23 FAIL fsx h2/big.3 (args '-l 8388608 -o 262144')
+/mnt/t/fsx.big.3: Input/output error
+==> /tmp/fsx.3/fsx.reopen.3.fsxlog <==
+12302( 14 mod 256): SKIPPED (no operation)
+12303( 15 mod 256): SKIPPED (no operation)
+12304( 16 mod 256): TRUNCATE UP	from 0xa162 to 0x225a6
+12305( 17 mod 256): READ     0x1d3c2 thru 0x225a5	(0x51e4 bytes)
+12306( 18 mod 256): MAPWRITE 0x31609 thru 0x3b1b3	(0x9bab bytes)
+12307( 19 mod 256): MAPWRITE 0x19840 thru 0x225cc	(0x8d8d bytes)
+12308( 20 mod 256): TRUNCATE DOWN	from 0x3b1b4 to 0x399de
+12309( 21 mod 256): SKIPPED (no operation)
+12310( 22 mod 256): READ     0xe004 thru 0x11844	(0x3841 bytes)
+12311( 23 mod 256): MAPWRITE 0xcfbf thru 0x1ca95	(0xfad7 bytes)
+12312( 24 mod 256): SKIPPED (no operation)
+12313( 25 mod 256): SKIPPED (no operation)
+12314( 26 mod 256): READ     0xfc94 thru 0x10517	(0x884 bytes)
+12315( 27 mod 256): READ     0xeefe thru 0xf87a	(0x97d bytes)
+12316( 28 mod 256): SKIPPED (no operation)
+12317( 29 mod 256): WRITE    0x25e56 thru 0x2916d	(0x3318 bytes)
+12318( 30 mod 256): SKIPPED (no operation)
+		CLOSE/OPEN
+12319( 31 mod 256): TRUNCATE UP	from 0x399de to 0x3a436
+12320( 32 mod 256): SKIPPED (no operation)
+12321( 33 mod 256): SKIPPED (no operation)
+12322( 34 mod 256): SKIPPED (no operation)
+12323( 35 mod 256): SKIPPED (no operation)
+12324( 36 mod 256): READ     0x78c3 thru 0xc37f	(0x4abd bytes)
+12325( 37 mod 256): SKIPPED (no operation)
+12326( 38 mod 256): SKIPPED (no operation)
+12327( 39 mod 256): SKIPPED (no operation)
+12328( 40 mod 256): READ     0x2083b thru 0x28056	(0x781c bytes)
+12329( 41 mod 256): MAPREAD  0x3392 thru 0xb3a0	(0x800f bytes)
+12330( 42 mod 256): READ     0x11fb6 thru 0x2155c	(0xf5a7 bytes)
+12331( 43 mod 256): SKIPPED (no operation)
+12332( 44 mod 256): MAPWRITE 0x397d5 thru 0x3ddca	(0x45f6 bytes)
+12333( 45 mod 256): SKIPPED (no operation)
+12334( 46 mod 256): MAPREAD  0x2fe93 thru 0x3c91f	(0xca8d bytes)
+12335( 47 mod 256): READ     0x34038 thru 0x3d745	(0x970e bytes)
+12336( 48 mod 256): SKIPPED (no operation)
+12337( 49 mod 256): TRUNCATE DOWN	from 0x3ddcb to 0x1e8ce
+Log of operations saved to "/tmp/fsx.3/fsx.reopen.3.fsxops"; replay with --replay-ops
+Correct content saved for comparison
+(maybe hexdump "/mnt/t/fsx.reopen.3" vs "/tmp/fsx.3/fsx.reopen.3.fsxgood")
+
+==> /tmp/fsx.3/fsx.sync.3.fsxlog <==
+All 20000 operations completed A-OK!
+mkdir: /mnt/t/fss: Input/output error
+UPC 22:19:23 FAIL fsstress h2
+/mnt/t/fss: No such file or directory
+umount: /mnt/t: Input/output error
+UPC 22:20:09 FAIL umount /mnt/t
+  fsck_hammer2 zone.1 0000000080000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.2 exceeds volume size
+  fsck_hammer2         48 blockref (11 inode, 2 indirect, 27 data, 8 dirent),   1.42MB
+mount_hammer2: /dev/sd1a@DATA on /mnt/t: Input/output error
+  label boundend: 8388608
+  label 
+  label 16 partitions:
+  label #                size           offset  fstype [fsize bsize   cpg]
+  label   a:          8386560             2048  4.2BSD   2048 16384     1 
+  label   c:          8388608                0  unused                    
+UPC 22:20:09 END rc=mountfail
+starting local daemons: cron.
+Tue Dec 15 22:20:09 PST 2026

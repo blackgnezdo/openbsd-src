@@ -1,0 +1,46 @@
+== phase fsxmatrix
+  UPC 22:16:07 BEGIN fsxmatrix fs='h2 h2c' cells='sync reopen big' N=20000 P=4
+  UPC 22:16:07 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
+  UPC 22:16:07 ncpu 4 physmem 2130706432
+  UPC 22:16:07 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 22:16:09 PASS fsck_hammer2 after newfs sd1
+  UPC 22:16:09 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:16:19 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 22:16:29 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 22:16:39 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=7 
+  UPC 22:16:49 h2 ctr vfs.hammer2.chain_allocated=8 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+  UPC 22:16:59 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+  UPC 22:17:09 h2 bulkfree rc=0  df 544064K used 3429056K avail
+  UPC 22:17:09 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
+  UPC 22:17:19 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 22:17:29 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+  UPC 22:17:39 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 22:17:49 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=7 
+  UPC 22:17:59 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=7 
+  UPC 22:18:09 h2 bulkfree rc=0  df 541184K used 3431936K avail
+  UPC 22:18:09 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+  UPC 22:18:19 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 22:18:29 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 22:18:39 PASS fsx h2/sync ops: 20000 20000 20000 20000 
+  UPC 22:18:39 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=11 
+  UPC 22:18:49 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=11 
+  UPC 22:19:00 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=11 
+  UPC 22:19:09 h2 bulkfree rc=1 ioctl: Device busy df 1312960K used 2660160K avail
+  UPC 22:19:10 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=11 
+  UPC 22:19:20 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=11 
+  UPC 22:19:23 FAIL fsx h2/reopen.0 (args '-c 50')
+  UPC 22:19:23 FAIL fsx h2/reopen.1 (args '-c 50')
+  UPC 22:19:23 FAIL fsx h2/reopen.2 (args '-c 50')
+  UPC 22:19:23 FAIL fsx h2/reopen.3 (args '-c 50')
+  UPC 22:19:23 FAIL fsx h2/big.0 (args '-l 8388608 -o 262144')
+  UPC 22:19:23 FAIL fsx h2/big.1 (args '-l 8388608 -o 262144')
+  UPC 22:19:23 FAIL fsx h2/big.2 (args '-l 8388608 -o 262144')
+  UPC 22:19:23 FAIL fsx h2/big.3 (args '-l 8388608 -o 262144')
+  UPC 22:19:23 FAIL fsstress h2
+  UPC 22:20:09 FAIL umount /mnt/t
+  UPC 22:20:09 END rc=mountfail
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH1 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1b-AH1-fsx2.log
