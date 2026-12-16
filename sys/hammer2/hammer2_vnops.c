@@ -858,7 +858,7 @@ hammer2_upc_init(hammer2_pfs_t *pmp)
 	rw_init(&pool->backing_lock, "h2stage");
 	rw_enter_write(&pool->backing_lock);
 	for (i = 0; i < HAMMER2_UPC_BLOCKS; i++) {
-		pool->backing[i] = uvm_pc_backing_alloc(HAMMER2_PBUFSIZE,
+		pool->backing[i] = uvm_pc_backing_alloc_wait(HAMMER2_PBUFSIZE,
 		    &pool->backing_lock);
 		if (pool->backing[i] == NULL)
 			break;

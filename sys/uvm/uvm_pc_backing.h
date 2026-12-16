@@ -56,6 +56,11 @@ extern const struct uvm_pagerops uvm_pc_backing_pager;
  */
 size_t	uvm_pc_backing_charge(size_t);
 struct uvm_pc_backing *uvm_pc_backing_alloc(size_t, struct rwlock *);
+/*
+ * Same as above and the caller may sleep for the kernel_map lock.
+ */
+struct uvm_pc_backing *uvm_pc_backing_alloc_wait(size_t, struct rwlock *);
+
 void	uvm_pc_backing_import(struct uvm_pc_backing *, const void *, int);
 
 /*

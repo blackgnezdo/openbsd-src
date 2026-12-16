@@ -108,9 +108,10 @@ uvm_pc_backing_charge(size_t size)
 	return round_page(size) + round_page(sizeof(struct uvm_pc_backing));
 }
 
-struct uvm_pc_backing *
-uvm_pc_backing_alloc(size_t size, struct rwlock *owner)
+static struct uvm_pc_backing *
+upc_backing_alloc(size_t size, struct rwlock *owner, int wait)
 {
+	const struct kmem_dyn_mode *kd = &kd_trylock;
 	struct uvm_pc_backing *ub;
 	struct vm_page *pg;
 	unsigned int i;
@@ -118,6 +119,14 @@ uvm_pc_backing_alloc(size_t size, struct rwlock *owner)
 	KERNEL_ASSERT_LOCKED();
 	KASSERT(owner != NULL && rw_write_held(owner));
 
+	/*
+	 * kd_nowait sleeps on the map lock but never waits for kernel VA.
+	 * Paging threads keep the trylock: a map lock holder may itself be
+	 * waiting for them.
+	 */
+	if (wait && curproc != uvm.pagedaemon_proc &&
+	    !uvm_pc_reclaim_worker_p(curproc))
+		kd = &kd_nowait;
 	if (uvm_pc_backing_charge(size) == 0)
 		return NULL;
 	ub = malloc(sizeof(*ub), M_TEMP, M_NOWAIT | M_ZERO);
@@ -135,8 +144,7 @@ uvm_pc_backing_alloc(size_t size, struct rwlock *owner)
 	ub->ub_capacity = round_page(size);
 	ub->ub_npages = atop(ub->ub_capacity);
 	ub->ub_pinned = 1;
-	ub->ub_kva = (vaddr_t)km_alloc(ub->ub_capacity, &kv_any, &kp_none,
-	    &kd_trylock);
+	ub->ub_kva = (vaddr_t)km_alloc(ub->ub_capacity, &kv_any, &kp_none, kd);
 	if (ub->ub_kva == 0)
 		goto fail;
 
@@ -161,6 +169,25 @@ uvm_pc_backing_alloc(size_t size, struct rwlock *owner)
 fail:
 	uvm_pc_backing_free(ub, 0);
 	return NULL;
+}
+
+struct uvm_pc_backing *
+uvm_pc_backing_alloc(size_t size, struct rwlock *owner)
+{
+
+	return upc_backing_alloc(size, owner, 0);
+}
+
+/*
+ * The allocation fails only for lack of free pages or kernel VA, not
+ * because another thread holds the kernel_map lock.  The page daemon
+ * and reclaim workers still never wait for the map lock.
+ */
+struct uvm_pc_backing *
+uvm_pc_backing_alloc_wait(size_t size, struct rwlock *owner)
+{
+
+	return upc_backing_alloc(size, owner, 1);
 }
 
 /*

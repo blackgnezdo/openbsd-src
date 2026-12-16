@@ -200,7 +200,7 @@ hammer2_io_alloc_pages(hammer2_io_t *dio)
 
 	held = vfs_kernel_enter();
 	rw_enter_write(&dio->page_lock);
-	dio->backing = uvm_pc_backing_alloc(dio->psize, &dio->page_lock);
+	dio->backing = uvm_pc_backing_alloc_wait(dio->psize, &dio->page_lock);
 	if (dio->backing != NULL) {
 		dio->data = uvm_pc_backing_hold(dio->backing);
 		KASSERT(dio->data != NULL);

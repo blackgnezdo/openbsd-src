@@ -155,7 +155,7 @@ hammer2_open_devvp(struct mount *mp, const hammer2_devvp_list_t *devvpl,
 		/* Reserve the header pages before the first flush. */
 		rw_init(&e->header_lock, "h2header");
 		rw_enter_write(&e->header_lock);
-		e->header = uvm_pc_backing_alloc(HAMMER2_VOLUME_BYTES,
+		e->header = uvm_pc_backing_alloc_wait(HAMMER2_VOLUME_BYTES,
 		    &e->header_lock);
 		if (e->header != NULL)
 			e->image = uvm_pc_backing_hold(e->header);
