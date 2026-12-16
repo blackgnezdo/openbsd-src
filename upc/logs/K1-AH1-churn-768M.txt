@@ -1,0 +1,20 @@
+== phase h2churn
+  UPC 21:51:55 BEGIN h2churn t=900 p=8 n=20000 dio_limit=16 hog=on
+  UPC 21:51:55 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
+  UPC 21:51:55 ncpu 4 physmem 788529152
+  UPC 21:51:55 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 21:52:03 swap off /dev/sd0b
+  UPC 21:52:05 PASS fsck_hammer2 after newfs sd1
+  UPC 21:52:05 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=16
+  UPC 21:52:05 hb  4  62   29M    381M 27137   0   0   0   0   0 1988   6 1304 33080 4090  2 19 78
+  FAULT: witness:
+== failure summary ==
+
+
+== symbolized backtrace ==
+
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH1 suite=h2churn fsck=clean log=/home/claude/upc-kasan/upc/logs/K1-AH1-churn-768M.log

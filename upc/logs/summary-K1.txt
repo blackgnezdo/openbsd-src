@@ -9,3 +9,4 @@
 06:47:11 K1 start: fsx churn pressure stress fsx2; AH1 ; GH1 
 06:51:22 K1-AH1-fsx: UPCRUN STATUS: FAIL kern=AH1 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1-AH1-fsx.log fails=0 passes=4 h2 bulkfree rc=1 ioctl: Device busy df 990336K used 2982 witness: lock order reversal:  victim=none h2wq_max=[]
 06:51:46 K1-AH1-churn-2G: UPCRUN STATUS: FAIL kern=AH1 suite=h2churn fsck=clean log=/home/claude/upc-kasan/upc/logs/K1-AH1-churn-2G.log fails=0 passes=1 witness: lock order reversal:  victim=none h2wq_max=[]
+06:52:08 K1-AH1-churn-768M: UPCRUN STATUS: FAIL kern=AH1 suite=h2churn fsck=clean log=/home/claude/upc-kasan/upc/logs/K1-AH1-churn-768M.log fails=0 passes=1 witness: lock order reversal:  victim=none h2wq_max=[]
