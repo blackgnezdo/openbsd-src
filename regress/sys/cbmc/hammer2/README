@@ -28,3 +28,12 @@ pool/pool_explore.c      gcc -DNS=3 -DNR=2 -DNW=2 -DDEP=1                       
 
 dio_explore and pool_explore are explicit-state searches in C (not CBMC): the
 DIO model's step() code is shared with dio_model.c.
+
+K1 (backing VA failure) extension of dio/dio_explore.c: kernel_map lock holder actor,
+nondeterministic nomem (budget NOMEM_BUDGET), optional paging actor (-DPAGING, trylock
+path), retry-once in load.  P1: load failure in a non-paging thread implies nomem.
+P2: no deadlock.  P3: failed DIO never freed, existing invariants.
+  -DMUT_TRYLOCK     today's code (kd_trylock everywhere): P1 VIOLATED
+  default           fix A (WAITVA): NT=2 ROUNDS=2 (932k states), PAGING NOMEM_BUDGET=2 (3.6M),
+                    NT=3 ROUNDS=1 PAGING (3.0M): no violation
+  -DMAP_WAITS_DIO   map holder waits for a DIO lock: P2 VIOLATED (the claim fix A relies on)

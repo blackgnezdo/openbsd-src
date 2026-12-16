@@ -45,8 +45,21 @@ static int spin_owner = -1;	/* actor id or -1 */
 static int iofree_count;
 static int iohash_lock_owner = -1;
 
-struct th { int pc, round, cur, newdio, idle; };
-static struct th T[NT + 1];	/* T[NT] is the cleanup actor */
+struct th { int pc, round, cur, newdio, idle, tries, lastcause; };
+#ifndef NOMEM_BUDGET
+#define NOMEM_BUDGET 1
+#endif
+#ifndef MROUNDS
+#define MROUNDS 2
+#endif
+enum { C_NONE, C_NOMEM, C_MAPLOCK };
+static int map_owner = -1, nomem_used;
+#ifdef PAGING
+#define IS_PAGING(t) ((t) == 0)
+#else
+#define IS_PAGING(t) 0
+#endif
+static struct th T[NT + 2];	/* T[NT] is the cleanup actor */
 static int clist[MAXD], nclist;
 
 static int choice;  /* nondet: set by explorer */
@@ -57,6 +70,18 @@ static void ck_live(int d) { __CPROVER_assert(d >= 0 && !D[d].freed, "no use aft
 static int step(int t)
 {
 	struct th *s = &T[t];
+	if (t == NT + 1) {		/* kernel_map lock holder (km_alloc/uvm_map by any thread) */
+		switch (s->pc) {
+		case 0: if (map_owner != -1) return 0; map_owner = t; s->pc = 1; return 1;
+		case 1:
+#ifdef MAP_WAITS_DIO
+			/* the claim to confirm is false: holder waits for a DIO lock */
+			if (nd == 0 || D[0].freed || D[0].mtx_owner != -1) return 0;
+#endif
+			map_owner = -1; s->pc = (++s->round < MROUNDS) ? 0 : DONE; return 1;
+		}
+		return 0;
+	}
 	int d;
 	if (t == NT) {		/* cleanup actor: C_SPIN scan, free */
 		switch (s->pc) {
@@ -81,6 +106,7 @@ static int step(int t)
 				ck_live(d);
 				__CPROVER_assert(D[d].refs == 0 && D[d].data == 0 && D[d].mtx_owner == -1,
 				    "free only idle, unlocked, page-less DIO");
+				__CPROVER_assert(D[d].failed == 0, "P3: failed DIO never freed (skipped by cleanup)");
 				D[d].freed = 1;
 			}
 			s->pc = (++s->round < CLEANS) ? 0 : 2; return 1;
@@ -123,8 +149,29 @@ static int step(int t)
 	case A_LOAD:
 		d = s->cur; ck_live(d);
 		__CPROVER_assert(D[d].refs >= 1, "ref held while loading");
-		if (!D[d].data) D[d].data = 1;		/* io_load: pages held */
-		if (nondet_int()) D[d].failed = 1;	/* I/O error left on the DIO */
+		if (!D[d].data) {		/* hammer2_io_alloc_pages -> uvm_pc_backing_alloc[_flags] */
+			int paging = IS_PAGING(t), fail = 0, cause = C_NONE;
+#ifdef MUT_TRYLOCK
+			int waitva = 0;			/* today's code: kd_trylock everywhere */
+#else
+			int waitva = !paging;		/* fix A: WAITVA, ignored in paging threads */
+#endif
+			if (waitva) {
+				if (map_owner != -1) return 0;	/* kd_nowait sleeps on the map lock */
+			} else if (map_owner != -1) { fail = 1; cause = C_MAPLOCK; }
+			if (!fail && nondet_int() && nomem_used < NOMEM_BUDGET) { nomem_used++; fail = 1; cause = C_NOMEM; }
+			if (fail) {
+				s->lastcause = cause;
+				if (++s->tries < 2) return 1;	/* hammer2_io_load retries once */
+				D[d].failed = 1;		/* DIO fails, error latched on the DIO */
+				if (!paging)
+					__CPROVER_assert(cause == C_NOMEM, "P1: load failure in a non-paging thread implies real nomem");
+				s->tries = 0;
+				s->pc = A_UNLOCK; return 1;
+			}
+			D[d].data = 1;
+		}
+		s->tries = 0;
 		s->pc = A_UNLOCK; return 1;
 	case A_UNLOCK:
 		d = s->cur; D[d].mtx_owner = -1; s->pc = P_MTX; return 1;
@@ -180,9 +227,9 @@ static void invariants(int quiescent)
 }
 
 
-struct snap { struct dio D[MAXD]; int nd, spin_owner, iofree_count, iohash_lock_owner; struct th T[NT+1]; int clist[MAXD], nclist; };
-static void save(struct snap *s){ memcpy(s->D,D,sizeof D); s->nd=nd; s->spin_owner=spin_owner; s->iofree_count=iofree_count; s->iohash_lock_owner=iohash_lock_owner; memcpy(s->T,T,sizeof T); memcpy(s->clist,clist,sizeof clist); s->nclist=nclist; }
-static void load(struct snap *s){ memcpy(D,s->D,sizeof D); nd=s->nd; spin_owner=s->spin_owner; iofree_count=s->iofree_count; iohash_lock_owner=s->iohash_lock_owner; memcpy(T,s->T,sizeof T); memcpy(clist,s->clist,sizeof clist); nclist=s->nclist; }
+struct snap { struct dio D[MAXD]; int nd, spin_owner, iofree_count, iohash_lock_owner; struct th T[NT+2]; int clist[MAXD], nclist, map_owner, nomem_used; };
+static void save(struct snap *s){ memcpy(s->D,D,sizeof D); s->nd=nd; s->spin_owner=spin_owner; s->iofree_count=iofree_count; s->iohash_lock_owner=iohash_lock_owner; memcpy(s->T,T,sizeof T); memcpy(s->clist,clist,sizeof clist); s->nclist=nclist; s->map_owner=map_owner; s->nomem_used=nomem_used; }
+static void load(struct snap *s){ memcpy(D,s->D,sizeof D); nd=s->nd; spin_owner=s->spin_owner; iofree_count=s->iofree_count; iohash_lock_owner=s->iohash_lock_owner; memcpy(T,s->T,sizeof T); memcpy(clist,s->clist,sizeof clist); nclist=s->nclist; map_owner=s->map_owner; nomem_used=s->nomem_used; }
 #define HS (1<<24)
 static uint64_t *seen;
 static uint64_t hsnap(struct snap *s){ uint64_t h=1469598103934665603ULL; unsigned char *p=(unsigned char*)s; for(size_t i=0;i<sizeof *s;i++){h^=p[i];h*=1099511628211ULL;} return h|1; }
@@ -194,11 +241,12 @@ static void dfs(int depth)
 	while (seen[k]) { if (seen[k]==h) return; k=(k+1)&(HS-1); }
 	seen[k]=h; states++;
 	int progressed = 0;
-	for (int t = 0; t <= NT; t++) {
+	for (int t = 0; t <= NT + 1; t++) {
 		for (int c = 0; c < 2; c++) {
 			load(&s0); choice = c;
 			if (t == NT && T[NT].pc >= 2) continue;   /* cleanup actor: one full run per pass */
 			if (c == 1 && !(t < NT && T[t].pc == A_LOAD)) continue;
+			if (t == NT + 1 && T[t].pc == DONE) continue;
 			if (step(t)) { progressed = 1; invariants(0); dfs(depth+1); }
 		}
 	}
@@ -206,14 +254,15 @@ static void dfs(int depth)
 	if (!progressed) {
 		terminal++;
 		for (int t = 0; t < NT; t++)
-			__CPROVER_assert(T[t].pc == DONE, "deadlock: thread blocked forever");
+			__CPROVER_assert(T[t].pc == DONE, "P2: deadlock: thread blocked forever");
+		__CPROVER_assert(T[NT+1].pc == DONE, "P2: deadlock: map-lock holder blocked forever");
 		if (T[NT].pc == 0 || T[NT].pc == 2) invariants(1);
 	}
 }
 int main(void)
 {
 	seen = calloc(HS, sizeof *seen);
-	for (int t = 0; t <= NT; t++) { T[t].newdio = -1; T[t].cur = -1; }
+	for (int t = 0; t <= NT + 1; t++) { T[t].newdio = -1; T[t].cur = -1; }
 	for (int i = 0; i < MAXD; i++) D[i].mtx_owner = -1;
 	dfs(0);
 	printf("EXPLORED %ld states, %ld terminal: no violation\n", states, terminal);
