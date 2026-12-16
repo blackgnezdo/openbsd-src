@@ -408,3 +408,263 @@ UPC 08:52:42 hog: HOGPAGES 1797439955 383492
   vmstat <           0 pages freed by pagedaemon
   vmstat >        3024 number of times the pagedaemon scanned for free pages
   vmstat >       57553 pages freed by pagedaemon
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 182575104: writeback error 5
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+umount: /mnt/t: Input/output error
+UPC 08:52:53 FAIL umount /mnt/t
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_flush_recurse: child error 2 during flush lock
+hammer2_flush_recurse: child error 2 during flush lock
+hammer2_flush_recurse: child error 2 during flush lock
+hammer2_flush_recurse: child error 2 during flush lock
+hammer2_unmount: forced unmount after sync error 33; uncommitted data may be lost
+UPC 08:52:54 umount -f /mnt/t ok
+UPC 08:52:56 fsck_hammer2 after umount -f: rc=1
+  fsck_hammer2 -f checkvolu header 0 00000001ff800000/00000001fff00000
+  fsck_hammer2 -f volume header
+  fsck_hammer2 -f zone.0 0000000000000010
+  fsck_hammer2 -f zone.1 0000000080000010 (best)
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f freemap
+  fsck_hammer2 -f zone.0 0000000000000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.1 0000000080000010 (best)
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        2 blockref (0 node, 2 leaf),  64.00KB
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f volume
+  fsck_hammer2 -f zone.0 0000000000000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.1 0000000080000010 (best)
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (3 inode, 3 indirect, 94 data, 0 dirent),   5.91MB        200 blockref (3 inode, 4 indirect, 193 data, 0 dirent),  12.12MB        300 blockref (3 inode, 5 indirect, 292 data, 0 dirent),  18.32MB        400 blockref (3 inode, 6 indirect, 391 data, 0 dirent),  24.52MB        500 blockref (3 inode, 6 indirect, 491 data, 0 dirent),  30.77MB        600 blockref (3 inode, 7 indirect, 590 data, 0 dirent),  36.98MB        700 blockref (3 inode, 8 indirect, 689 data, 0 dirent),  43.18MB        800 blockref (3 inode, 9 indirect, 788 data, 0 dirent),  49.38MB        900 blockref (3 inode, 9 indirect, 888 data, 0 dirent),  55.63MB        1000 blockref (3 inode, 10 indirect, 987 data, 0 dirent),  61.83MB        1100 blockref (3 inode, 11 indirect, 1086 data, 0 dirent),  68.04MB        1200 blockref (3 inode, 12 indirect, 1185 data, 0 dirent),  74.24MB        1300 blockref (3 inode, 13 indirect, 1284 data, 0 dirent),  80.44MB        1400 blockref (3 inode, 13 indirect, 1384 data, 0 dirent),  86.69MB        1500 blockref (3 inode, 14 indirect, 1483 data, 0 dirent),  92.90MB        1600 blockref (3 inode, 15 indirect, 1582 data, 0 dirent),  99.10MB        1700 blockref (3 inode, 16 indirect, 1681 data, 0 dirent), 105.30MB        1800 blockref (3 inode, 16 indirect, 1781 data, 0 dirent), 111.55MB        1900 blockref (3 inode, 17 indirect, 1880 data, 0 dirent), 117.76MB        2000 blockref (3 inode, 18 indirect, 1979 data, 0 dirent), 123.96MB        2100 blockref (3 inode, 19 indirect, 2078 data, 0 dirent), 130.16MB        2200 blockref (3 inode, 20 indirect, 2177 data, 0 dirent), 136.37MB        2300 blockref (3 inode, 20 indirect, 2277 data, 0 dirent), 142.62MB        2400 blockref (3 inode, 21 indirect, 2376 data, 0 dirent), 148.82MB        2500 blockref (3 inode, 22 indirect, 2475 data, 0 dirent), 155.02MB        2600 blockref (3 inode, 23 indirect, 2574 data, 0 dirent), 161.23MB        2700 blockref (3 inode, 23 indirect, 2674 data, 0 dirent), 167.48MB        2800 blockref (3 inode, 24 indirect, 2773 data, 0 dirent), 173.68MB        2900 blockref (3 inode, 25 indirect, 2872 data, 0 dirent), 179.88MB        3000 blockref (4 inode, 27 indirect, 2969 data, 0 dirent), 185.95MB        3100 blockref (4 inode, 28 indirect, 3068 data, 0 dirent), 192.15MB        3200 blockref (4 inode, 28 indirect, 3168 data, 0 dirent), 198.40MB        3300 blockref (4 inode, 29 indirect, 3267 data, 0 dirent), 204.60MB        3400 blockref (4 inode, 30 indirect, 3366 data, 0 dirent), 210.80MB        3500 blockref (4 inode, 31 indirect, 3465 data, 0 dirent), 217.01MB        3600 blockref (4 inode, 31 indirect, 3565 data, 0 dirent), 223.26MB        3700 blockref (4 inode, 32 indirect, 3664 data, 0 dirent), 229.46MB        3800 blockref (4 inode, 33 indirect, 3763 data, 0 dirent), 235.66MB        3900 blockref (4 inode, 34 indirect, 3862 data, 0 dirent), 241.87MB        4000 blockref (4 inode, 35 indirect, 3961 data, 0 dirent), 248.07MB        4100 blockref (4 inode, 35 indirect, 4061 data, 0 dirent), 254.32MB        4200 blockref (4 inode, 36 indirect, 4160 data, 0 dirent), 260.52MB        4300 blockref (4 inode, 37 indirect, 4259 data, 0 dirent), 266.73MB        4400 blockref (4 inode, 38 indirect, 4358 data, 0 dirent), 272.93MB        4500 blockref (4 inode, 38 indirect, 4458 data, 0 dirent), 279.18MB        4600 blockref (4 inode, 39 indirect, 4557 data, 0 dirent), 285.38MB        4700 blockref (4 inode, 40 indirect, 4656 data, 0 dirent), 291.59MB        4800 blockref (4 inode, 41 indirect, 4755 data, 0 dirent), 297.79MB        4900 blockref (4 inode, 42 indirect, 4854 data, 0 dirent), 303.99MB        5000 blockref (4 inode, 42 indirect, 4954 data, 0 dirent), 310.24MB        5100 blockref (4 inode, 43 indirect, 5053 data, 0 dirent), 316.45MB        5200 blockref (4 inode, 44 indirect, 5152 data, 0 dirent), 322.65MB        5300 blockref (4 inode, 45 indirect, 5251 data, 0 dirent), 328.85MB        5400 blockref (4 inode, 45 indirect, 5351 data, 0 dirent), 335.10MB        5500 blockref (4 inode, 46 indirect, 5450 data, 0 dirent), 341.30MB        5600 blockref (4 inode, 47 indirect, 5549 data, 0 dirent), 347.51MB        5700 blockref (4 inode, 48 indirect, 5648 data, 0 dirent), 353.71MB        0000000040db000f data         000000000ae10000/16 Bad HAMMER2_CHECK_XXHASH64
+  fsck_hammer2 -f         5768 blockref (4 inode, 48 indirect, 5716 data, 0 dirent), 357.93MB
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 08:52:58 FAIL guest fsck_hammer2 after umount
+checkvolu header 0 00000001ff800000/00000001fff00000
+volume header
+zone.0 0000000000000010
+zone.1 0000000080000010 (best)
+zone.2 0000000100000010
+zone.3 0000000180000010
+freemap
+zone.0 0000000000000010
+        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+zone.1 0000000080000010 (best)
+        0 blockref (0 node, 0 leaf),   0.00B        2 blockref (0 node, 2 leaf),  64.00KB
+zone.2 0000000100000010
+        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+zone.3 0000000180000010
+        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+volume
+zone.0 0000000000000010
+        0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+zone.1 0000000080000010 (best)
+        0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (3 inode, 3 indirect, 94 data, 0 dirent),   5.91MB        200 blockref (3 inode, 4 indirect, 193 data, 0 dirent),  12.12MB        300 blockref (3 inode, 5 indirect, 292 data, 0 dirent),  18.32MB        400 blockref (3 inode, 6 indirect, 391 data, 0 dirent),  24.52MB        500 blockref (3 inode, 6 indirect, 491 data, 0 dirent),  30.77MB        600 blockref (3 inode, 7 indirect, 590 data, 0 dirent),  36.98MB        700 blockref (3 inode, 8 indirect, 689 data, 0 dirent),  43.18MB        800 blockref (3 inode, 9 indirect, 788 data, 0 dirent),  49.38MB        900 blockref (3 inode, 9 indirect, 888 data, 0 dirent),  55.63MB        1000 blockref (3 inode, 10 indirect, 987 data, 0 dirent),  61.83MB        1100 blockref (3 inode, 11 indirect, 1086 data, 0 dirent),  68.04MB        1200 blockref (3 inode, 12 indirect, 1185 data, 0 dirent),  74.24MB        1300 blockref (3 inode, 13 indirect, 1284 data, 0 dirent),  80.44MB        1400 blockref (3 inode, 13 indirect, 1384 data, 0 dirent),  86.69MB        1500 blockref (3 inode, 14 indirect, 1483 data, 0 dirent),  92.90MB        1600 blockref (3 inode, 15 indirect, 1582 data, 0 dirent),  99.10MB        1700 blockref (3 inode, 16 indirect, 1681 data, 0 dirent), 105.30MB        1800 blockref (3 inode, 16 indirect, 1781 data, 0 dirent), 111.55MB        1900 blockref (3 inode, 17 indirect, 1880 data, 0 dirent), 117.76MB        2000 blockref (3 inode, 18 indirect, 1979 data, 0 dirent), 123.96MB        2100 blockref (3 inode, 19 indirect, 2078 data, 0 dirent), 130.16MB        2200 blockref (3 inode, 20 indirect, 2177 data, 0 dirent), 136.37MB        2300 blockref (3 inode, 20 indirect, 2277 data, 0 dirent), 142.62MB        2400 blockref (3 inode, 21 indirect, 2376 data, 0 dirent), 148.82MB        2500 blockref (3 inode, 22 indirect, 2475 data, 0 dirent), 155.02MB        2600 blockref (3 inode, 23 indirect, 2574 data, 0 dirent), 161.23MB        2700 blockref (3 inode, 23 indirect, 2674 data, 0 dirent), 167.48MB        2800 blockref (3 inode, 24 indirect, 2773 data, 0 dirent), 173.68MB        2900 blockref (3 inode, 25 indirect, 2872 data, 0 dirent), 179.88MB        3000 blockref (4 inode, 27 indirect, 2969 data, 0 dirent), 185.95MB        3100 blockref (4 inode, 28 indirect, 3068 data, 0 dirent), 192.15MB        3200 blockref (4 inode, 28 indirect, 3168 data, 0 dirent), 198.40MB        3300 blockref (4 inode, 29 indirect, 3267 data, 0 dirent), 204.60MB        3400 blockref (4 inode, 30 indirect, 3366 data, 0 dirent), 210.80MB        3500 blockref (4 inode, 31 indirect, 3465 data, 0 dirent), 217.01MB        3600 blockref (4 inode, 31 indirect, 3565 data, 0 dirent), 223.26MB        3700 blockref (4 inode, 32 indirect, 3664 data, 0 dirent), 229.46MB        3800 blockref (4 inode, 33 indirect, 3763 data, 0 dirent), 235.66MB        3900 blockref (4 inode, 34 indirect, 3862 data, 0 dirent), 241.87MB        4000 blockref (4 inode, 35 indirect, 3961 data, 0 dirent), 248.07MB        4100 blockref (4 inode, 35 indirect, 4061 data, 0 dirent), 254.32MB        4200 blockref (4 inode, 36 indirect, 4160 data, 0 dirent), 260.52MB        4300 blockref (4 inode, 37 indirect, 4259 data, 0 dirent), 266.73MB        4400 blockref (4 inode, 38 indirect, 4358 data, 0 dirent), 272.93MB        4500 blockref (4 inode, 38 indirect, 4458 data, 0 dirent), 279.18MB        4600 blockref (4 inode, 39 indirect, 4557 data, 0 dirent), 285.38MB        4700 blockref (4 inode, 40 indirect, 4656 data, 0 dirent), 291.59MB        4800 blockref (4 inode, 41 indirect, 4755 data, 0 dirent), 297.79MB        4900 blockref (4 inode, 42 indirect, 4854 data, 0 dirent), 303.99MB        5000 blockref (4 inode, 42 indirect, 4954 data, 0 dirent), 310.24MB        5100 blockref (4 inode, 43 indirect, 5053 data, 0 dirent), 316.45MB        5200 blockref (4 inode, 44 indirect, 5152 data, 0 dirent), 322.65MB        5300 blockref (4 inode, 45 indirect, 5251 data, 0 dirent), 328.85MB        5400 blockref (4 inode, 45 indirect, 5351 data, 0 dirent), 335.10MB        5500 blockref (4 inode, 46 indirect, 5450 data, 0 dirent), 341.30MB        5600 blockref (4 inode, 47 indirect, 5549 data, 0 dirent), 347.51MB        5700 blockref (4 inode, 48 indirect, 5648 data, 0 dirent), 353.71MB        0000000040db000f data         000000000ae10000/16 Bad HAMMER2_CHECK_XXHASH64
+        5768 blockref (4 inode, 48 indirect, 5716 data, 0 dirent), 357.93MB
+zone.2 0000000100000010
+        0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+zone.3 0000000180000010
+        0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 08:52:58 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> 
+ddb{0}> ps
+   PID     TID   PPID   UID  S      PRLAGS     PFLAGS WAIT      COMMAND
+ 58712  133482   5976     0  3    0x100003       0x80 nanoslp   sleep
+  5976   38728  63773     0  3    0x100001       0x88 sigsusp   sh
+ 35609   93278  75528     0  3    0x100003       0x80 nanoslp   sleep
+ 75528  126627  63773     0  3    0x100001       0x88 sigsusp   sh
+ 18416  405760      0     0  3     0x14000      0x200 bored     upclogical
+ 74557  378499      0     0  3     0x14000      0x200 bored     upclogical
+ 95035  355061      0     0  3     0x14000      0x200 bored     upclogical
+ 32103    6285      0     0  3     0x14000      0x200 bored     upclogical
+ 45524  236952  82575     0  3    0x100003       0x80 nanoslp   sleep
+ 82575  386482  63773     0  3    0x100001       0x88 sigsusp   sh
+ 63773  522656   2303     0  3    0x100003       0x88 sigsusp   sh
+  1280    7321  47595     0  3    0x100003       0x80 piperd    mail
+ 53313  360732  47595     0  3    0x100003       0x80 piperd    tee
+  2303  168808  47595     0  3    0x100001       0x88 sigsusp   sh
+ 15257  375819      1     0  3           0       0x88 kqread    sshd
+ 58713  502639      1     0  3    0x100000       0x80 kqread    ntpd
+ 64718  296178  74240    83  3    0x100012       0x80 kqread    ntpd
+ 74240  298391      1    83  3   0x1100012       0x80 kqread    ntpd
+  1516  232228  95166    74  3   0x1100012       0x80 bpf       pflogd
+ 95166  336630      1     0  3           0       0x80 sbwait    pflogd
+ 83959  519060   4490    73  3   0x1100010       0x80 kqread    syslogd
+  4490  269143      1     0  3    0x100002       0x80 sbwait    syslogd-parent
+ 75829  182329      1     0  3    0x100000       0x80 kqread    resolvd
+ 77893  471240  52824    77  3    0x100012       0x80 kqread    dhcpleased
+ 62588   91792  52824    77  3    0x100012       0x80 kqread    dhcpleased
+ 52824  521311      1     0  3           0       0x80 kqread    dhcpleased
+ 47595  277074      1     0  3    0x100003       0x88 sigsusp   sh
+ 62624    2163      0     0  3     0x14000      0x200 bored     smr
+ 69650   77188      0     0  3     0x14000      0x200 pgzero    zerothread
+ 80376  453694      0     0  3     0x14000      0x200 aiodoned  aiodoned
+  1419  207451      0     0  3     0x14000      0x200 syncer    update
+ 16935  386569      0     0  3     0x14000      0x200 cleaner   cleaner
+ 46871  514581      0     0  3     0x14000      0x200 reaper    reaper
+ 45927   21801      0     0  3     0x14000      0x200 pgdaemon  pagedaemon
+  6069  308021      0     0  3     0x14000      0x200 bored     ffscg
+ 52108  128674      0     0  3     0x14000      0x200 bored     bioreqmp
+ 53264  390428      0     0  3     0x14000      0x200 bored     bioreq
+ 38419   11076      0     0  3     0x14000 0x40000200 acpi0     acpi0
+ 10912  225224      0     0  7     0x14000 0x40000200           idle3
+ 27842   23232      0     0  7     0x14000 0x40000200           idle2
+ 64370  334535      0     0  7     0x14000 0x40000200           idle1
+ 79211   27356      0     0  3     0x14000      0x200 bored     softnet3
+ 94185  205221      0     0  3     0x14000      0x200 bored     softnet2
+  1530  169644      0     0  3     0x14000      0x200 bored     softnet1
+ 79760   96482      0     0  3     0x14000      0x200 bored     softnet0
+  9901  212669      0     0  3     0x14000      0x200 bored     systqmp
+ 83547  126744      0     0  3     0x14000      0x200 bored     systq
+ 61369  176737      0     0  3     0x14000      0x200 tmoslp    softclockmp
+  7276    7728      0     0  3     0x14000 0x40000200 tmoslp    softclock
+*41198  120675      0     0  7     0x14000 0x40000200           idle0
+ 89734  154572      0     0  3     0x14000      0x200 bored     upcread
+ 23505  342646      0     0  3     0x14000      0x200 bored     upcread
+ 60430  459128      0     0  3     0x14000      0x200 bored     upcclean
+ 88493   60442      0     0  3     0x14000      0x200 bored     upcfree
+  8557  159204      0     0  3     0x14000      0x200 bored     upclogw
+ 42683  470502      0     0  3     0x14000      0x200 bored     upclogp
+ 92731   24246      0     0  3     0x14000      0x200 bored     upcvnd2w
+ 75724  339383      0     0  3     0x14000      0x200 bored     upcvnd2p
+ 37941  138817      0     0  3     0x14000      0x200 bored     upcvnd1w
+ 52535  324664      0     0  3     0x14000      0x200 bored     upcvnd1p
+ 63493  354190      0     0  3     0x14000      0x200 bored     upcmfsw
+ 73125  214954      0     0  3     0x14000      0x200 bored     upcmfsp
+ 70128     506      0     0  3     0x14000      0x200 bored     upcphysw
+ 95136    3744      0     0  3     0x14000      0x200 bored     upcphysw
+ 33486  515370      0     0  3     0x14000      0x200 bored     upcphysp
+ 63245  322635      0     0  3     0x14000      0x200 bored     upcphysp
+     1  502535      0     0  3         0x2       0x80 wait      init
+     0       0     -1     0  3  0x10010000      0x200 scheduler swapper
+ddb{0}> ps /o
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  474396 VM pages: 15032 active, 2068 inactive, 113 wired, 390372 free (48874 zero)
+  freemin=15813, free-target=21084, inactive-target=130524, wired-max=158132
+  faults=1050318, traps=816138, intrs=93005, ctxswitch=394338 fpuswitch=0
+  softint=47245, syscalls=598754, kmapent=626
+  fault counts:
+    noram=855, noanon=0, noamap=0, pgwait=0, pgrele=0
+    relocks=641(8), upgrades=20231(18) anget(retries)=490762(0), amapcopy=44426
+    neighbor anon/obj pg=38690/228423, gets(lock/unlock)=114593/649
+    cases: anon=476969, anoncow=13793, obj=93154, prcopy=6985, przero=459444
+  daemon and swap counts:
+    woke=2439, revs=3024, scans=563202, obscans=57774, anscans=119828
+    busy=0, freed=57553, reactivate=10286, deactivate=333112
+    pageouts=101, pending=0, nswget=0
+    nswapdev=0, swpskip=0
+    swpages=0, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff861c1880
+ddb{0}> 
