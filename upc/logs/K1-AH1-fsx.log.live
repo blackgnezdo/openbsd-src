@@ -21,7 +21,7 @@ Connected to /dev/ttyp5 (speed 115200)
 acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
 ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
 cpu0 at mainbus0: apid 0 (boot processor)
-cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.02 MHz, 19-75-02
 cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
 cpu0: cpuid 6 eax=4<ARAT>
 cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
@@ -57,7 +57,7 @@ Connected to /dev/ttyp5 (speed 115200)
 viornd0 at virtio0
 virtio0: msix per-VQ
 virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
-vio0 at virtio1: 1 queue, address fe:e1:bb:d1:a4:33
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:19:90
 virtio1: msix per-VQ
 virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
 vioblk0 at virtio2
@@ -88,18 +88,3 @@ pf enabled
 ddb.console: 0 -> 1
 kern.allowkmem: 0 -> 1
 clearing /tmp
-starting network
-starting early daemons: syslogdDec 15 21:40:10 kasan syslogd[30262]: priv_open_log "/var/log/daemon": No such file or directory
- pflogd ntpd.
-starting RPC daemons:.
-savecore: no core dump
-checking quotas: done.
-kern.securelevel: 0 -> 1
-creating runtime link editor directory cache.
-preserving editor files.
-starting network daemons: sshd.
-running rc.firsttime
-UPC 21:40:13 BEGIN fsxmatrix fs='h2 h2c' cells='default flush nommap' N=20000 P=4
-UPC 21:40:13 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
-UPC 21:40:13 ncpu 4 physmem 2130706432
-UPC 21:40:13 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 

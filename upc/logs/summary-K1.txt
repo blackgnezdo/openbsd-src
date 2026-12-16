@@ -6,3 +6,4 @@
 06:44:37 K1 start: smoke; AH1 ; GH1 
 06:46:50 K1-AH1-smoke: UPCRUN STATUS: PASS kern=AH1 suite=h2smoke fsck=clean log=/home/claude/upc-kasan/upc/logs/K1-AH1-smoke.log fails=0 passes=1  victim=none h2wq_max=[]
 06:46:50 K1 DONE smoke
+06:47:11 K1 start: fsx churn pressure stress fsx2; AH1 ; GH1 
