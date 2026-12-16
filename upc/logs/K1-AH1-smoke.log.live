@@ -57,7 +57,7 @@ Connected to /dev/ttyp5 (speed 115200)
 viornd0 at virtio0
 virtio0: msix per-VQ
 virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
-vio0 at virtio1: 1 queue, address fe:e1:bb:d1:74:ca
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:50:9d
 virtio1: msix per-VQ
 virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
 vioblk0 at virtio2
@@ -89,7 +89,7 @@ ddb.console: 0 -> 1
 kern.allowkmem: 0 -> 1
 clearing /tmp
 starting network
-starting early daemons: syslogdDec 15 21:39:57 kasan syslogd[77964]: priv_open_log "/var/log/daemon": No such file or directory
+starting early daemons: syslogdDec 15 21:44:44 kasan syslogd[37636]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
 savecore: no core dump
@@ -99,12 +99,19 @@ creating runtime link editor directory cache.
 preserving editor files.
 starting network daemons: sshd.
 running rc.firsttime
-UPC 21:40:00 BEGIN h2smoke
-UPC 21:40:00 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
-UPC 21:40:00 ncpu 4 physmem 2130706432
-UPC 21:40:00 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
-hammer2_open_devvp: VOP_OPEN failed 6
-mount_hammer2: /dev/sd1a@DATA on /mnt/t: Device not configured
-UPC 21:40:01 END rc=mountfail
-starting local daemons: cron.
-Tue Dec 15 21:40:01 PST 2026
+UPC 21:44:46 BEGIN h2smoke
+UPC 21:44:46 kernel OpenBSD 8.0-current (AH1) #0: Tue Dec 15 21:36:13 PST 2026 (AH1)
+UPC 21:44:46 ncpu 4 physmem 2130706432
+UPC 21:44:46 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  label   a:          4192256             2048  4.2BSD   2048 16384     1 
+  label   c:          4194304                0  unused                    
+  newfs_hammer2     clid d07a5a00-0c0f-4c7d-9908-9f41ad459d36
+  newfs_hammer2     fsid 65add4e8-528f-4e28-92c6-31e079dffc4c
+  newfs_hammer2 PFS "DATA"
+  newfs_hammer2     clid aa3b6f81-62f5-4e0c-a686-cbd1b473633b
+  newfs_hammer2     fsid 46d66587-124e-4fed-a38c-7dec1941231f
+UPC 21:44:47 PASS fsck_hammer2 after newfs sd1
+  fsck_hammer2 zone.0 0000000000000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00Bzone.1 exceeds volume size
+  fsck_hammer2         3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 21:44:47 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956

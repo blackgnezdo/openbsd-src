@@ -1,2 +1,6 @@
 06:39:50 K1 start: smoke fsx churn pressure stress fsx2; AH1 ; GH1 
 06:40:04 K1-AH1-smoke: UPCRUN STATUS: FAIL kern=AH1 suite=h2smoke fsck=clean log=/home/claude/upc-kasan/upc/logs/K1-AH1-smoke.log fails=0 passes=0 END rc=mountfail  victim=none h2wq_max=[]
+06:44:02 K1 start: smoke; AH1 ; GH1 
+06:44:15 K1-AH1-smoke: UPCRUN STATUS: FAIL kern=AH1 suite=h2smoke fsck=clean log=/home/claude/upc-kasan/upc/logs/K1-AH1-smoke.log fails=1 passes=0 END rc=mountfail FAIL fsck_hammer2 after newfs sd1  victim=none h2wq_max=[]
+06:44:15 K1 DONE smoke
+06:44:37 K1 start: smoke; AH1 ; GH1 
