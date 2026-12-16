@@ -6,3 +6,5 @@
 17:13:22 K3-AH3i-stress: UPCRUN STATUS: FAIL kern=AH3i suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/K3-AH3i-stress.log fails=2 passes=8 FAIL growwrite exit 1 FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/gr FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/groww FAIL growwrite-R exit 1  diag=[]
 17:36:58 K3-AH3-fsx: UPCRUN STATUS: PASS kern=AH3 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K3-AH3-fsx.log fails=0 passes=12 witness: lock order reversal:  diag=[]
 17:38:14 K3-AH3-growfs-dd: UPCRUN STATUS: PASS kern=AH3 suite=h2growfs fsck=clean log=/home/claude/upc-kasan/upc/logs/K3-AH3-growfs-dd.log fails=0 passes=2  diag=[]
+17:51:33 K3-AH3-indirect: UPCRUN STATUS: PASS kern=AH3 suite=h2indirect fsck=clean log=/home/claude/upc-kasan/upc/logs/K3-AH3-indirect.log fails=0 passes=1  diag=[]
+17:51:33 K3 DONE fsx2big pressure-AH3 pressure-GH3 inject-pressure inject-stress fsx growfs-dd indirect

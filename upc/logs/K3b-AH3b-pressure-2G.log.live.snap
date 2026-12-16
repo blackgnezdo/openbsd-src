@@ -1,0 +1,410 @@
+Connected to /dev/ttyp5 (speed 115200)
+[ using 7085504 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (AH3b) #0: Wed Dec 16 08:03:12 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/AH3b
+real mem = 2130706432 (2032MB)
+avail mem = 1785159680 (1702MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:a8:c7
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 8192MB, 512 bytes/sector, 16777216 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+kern.allowkmem: 0 -> 1
+clearing /tmp
+upc_backing_alloc: km_alloc failed (n=1) size 16384 free 421191 freemin 15813 reserve_kernel 64 reserve_pd 32 thread ksh reserve 0
+upc_backing_alloc: km_alloc failed (n=2) size 16384 free 421033 freemin 15813 reserve_kernel 64 reserve_pd 32 thread dhcpleased reserve 0
+upc_backing_alloc: km_alloc failed (n=3) size 16384 free 420923 freemin 15813 reserve_kernel 64 reserve_pd 32 thread cat reserve 0
+starting network
+starting early daemons: syslogdDec 16 08:52:09 kasan syslogd[83959]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+kern.witness.watch: 3 -> 2
+UPC 08:52:12 BEGIN pressure t=600 j=4 z=192M swap=off
+UPC 08:52:12 kernel OpenBSD 8.0-current (AH3b) #0: Wed Dec 16 08:03:12 PST 2026 (AH3b)
+UPC 08:52:12 ncpu 4 physmem 2130706432
+UPC 08:52:12 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+UPC 08:52:20 swap off /dev/sd0b
+  label   a:         16775168             2048  4.2BSD   2048 16384     1 
+  label   c:         16777216                0  unused                    
+  newfs_hammer2     clid 0ab63375-2072-477a-b5b5-b970e88d3f64
+  newfs_hammer2     fsid ba800f22-ab92-4439-ba02-13e4cbd06350
+  newfs_hammer2 PFS "DATA"
+  newfs_hammer2     clid 186819f5-5b60-4458-bfb6-2c0757205854
+  newfs_hammer2     fsid e111e9a7-053c-490d-9b60-bbd45db1a9b5
+UPC 08:52:22 PASS fsck_hammer2 after newfs sd1
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 08:52:22 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 08:52:22 hb  2  69   32M   1557M 29365   0   0   0   0   0 1935   8 1978 35658 4793  2 18 80
+UPC 08:52:22 wmesg probe: 64 sleeping threads: bored=30 kqread=9 sigsusp=5 piperd=5 nanoslp=4 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+UPC 08:52:22 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+UPC 08:52:22 ps 66569 17548 - memhog;83959 1644 kqread syslogd;58713 1072 kqread ntpd;47595 1220 sigsusp sh; 2303 924 sigsusp sh;63052 132 nanoslp sleep;92201 136 nanoslp sleep;25560 140 nanoslp sleep;
+UPC 08:52:22 ps wq old3=0 new=0 | | 
+UPC 08:52:28 ps 66569 770572 - memhog;86726 1844 nanoslp memhog;83959 1644 kqread syslogd;58713 1072 kqread ntpd;47595 1220 sigsusp sh;63052 132 nanoslp sleep;92201 136 nanoslp sleep;25560 140 nanoslp sleep;
+UPC 08:52:28 ps wq old3=0 new=0 | | 
+UPC 08:52:32 h2 ctr vfs.hammer2.chain_allocated=10200 vfs.hammer2.chain_modified=10202 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+UPC 08:52:32 h2 wq h2block=4 
+UPC 08:52:33 ps 66569 983696 - memhog;86726 1092 nanoslp memhog;83959 1148 kqread syslogd;58713 208 kqread ntpd;47595 396 sigsusp sh;63052 72 nanoslp sleep;25560 76 nanoslp sleep;76328 132 nanoslp sleep;
+UPC 08:52:33 ps wq old3=0 new=0 | | 
+upc_backing_alloc: uvm_pagealloc failed (n=1) size 65536 free 64 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=2) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=3) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=4) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=5) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=6) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=7) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=8) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=9) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=10) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=11) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=12) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=13) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_load_data: data blockref I/O error 12 at 0000000040a90010
+upc_backing_alloc: uvm_pagealloc failed (n=14) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_modify: data blockref I/O error 12 at 0000000040900010
+upc_backing_alloc: uvm_pagealloc failed (n=15) size 65536 free 62 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=16) size 65536 free 62 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_modify: data blockref I/O error 12 at 0000000040930010
+upc_backing_alloc: uvm_pagealloc failed (n=17) size 65536 free 56 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=18) size 65536 free 44 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=19) size 65536 free 57 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=20) size 65536 free 54 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=21) size 65536 free 54 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=22) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=23) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=24) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=25) size 65536 free 56 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=26) size 65536 free 64 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=27) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_modify: data blockref I/O error 12 at 0000000040db000f
+upc_backing_alloc: uvm_pagealloc failed (n=28) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: uvm_pagealloc failed (n=29) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: uvm_pagealloc failed (n=30) size 65536 free 59 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 182546432: writeback error 5
+hammer2_compress_and_write: block I/O error 12
+hammer2_compress_and_write: block I/O error 12
+hammer2_compress_and_write: block I/O error 12
+hammer2_chain_modify: data blockref I/O error 12 at 0000000041a6000f
+hammer2_chain_load_data: freemap_leaf blockref I/O error 12 at 000000004001000f
+hammer2_freemap_try_alloc: error 65536 at data_off 0000000041a70010
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001516400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: freemap_leaf blockref I/O error 12 at 000000004001000f
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_freemap_try_alloc: error 65536 at data_off 0000000000000010
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001516000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001516000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+upc_backing_alloc: uvm_pagealloc failed (n=202) size 65536 free 56 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504400e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001504800e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+hammer2_chain_load_data: indirect blockref I/O error 12 at 000000001505000e
+UVM: pid 66569 (memhog), uid 0 killed: out of swap
+smr: dispatch took 2.739970s
+UPC 08:52:38 ps 86726 1236 nanoslp memhog;83959 1128 kqread syslogd;58713 208 kqread ntpd;47595 396 sigsusp sh; 2303 320 sigsusp sh;63052 72 nanoslp sleep;25560 76 nanoslp sleep;76328 132 nanoslp sleep;66569 0 - memhog;
+UPC 08:52:38 ps wq old3=0 new=0 | | 
+UPC 08:52:38 KILL UVM: pid 66569 (memhog), uid 0 killed: out of swap
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 183554048: writeback error 5
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000041a6000f 000000000af00000/16 meth 32 mir 0000000000000011 mod 0000000000002cd3 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000040db000f 000000000ae10000/16 meth 32 mir 0000000000000011 mod 0000000000002bf0 flags 00144002
+UPC 08:52:42 h2 ctr vfs.hammer2.chain_allocated=478 vfs.hammer2.chain_modified=460 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+  FAIL memhog W: pread: Input/output error
+UPC 08:52:42 FAIL memhog-W exit 1
+FAIL memhog W: pread: Input/output error
+Killed 
+UPC 08:52:42 h2 wq 
+UPC 08:52:42 hog: HOGPAGES 1797439955 383492
+  UVM: pid 66569 (memhog), uid 0 killed: out of swap
+  vmstat <      399441 pages free
+  vmstat >      236178 pages free
+  vmstat <       15995 resident file cache pages
+  vmstat <          31 file pages charged to dirty budget
+  vmstat >      153116 resident file cache pages
+  vmstat >          19 file pages charged to dirty budget
+  vmstat <           0 file writeback errors
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12778 resident executable file pages
+  vmstat <        3217 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >          65 file writeback errors
+  vmstat >       43161 waits for file dirty budget
+  vmstat >      178897 clean file pages reclaimed
+  vmstat >       12693 resident executable file pages
+  vmstat >      140423 resident other file pages
+  vmstat >       14167 file pages read back within 30 seconds
+  vmstat >      178897 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >        3024 number of times the pagedaemon scanned for free pages
+  vmstat >       57553 pages freed by pagedaemon
