@@ -37,3 +37,13 @@ P2: no deadlock.  P3: failed DIO never freed, existing invariants.
   default           fix A (WAITVA): NT=2 ROUNDS=2 (932k states), PAGING NOMEM_BUDGET=2 (3.6M),
                     NT=3 ROUNDS=1 PAGING (3.0M): no violation
   -DMAP_WAITS_DIO   map holder waits for a DIO lock: P2 VIOLATED (the claim fix A relies on)
+
+indkey/ (upstream fix c6b1b40a, our 241533f0c): new indirect block key range vs parent range.
+indkey_enum.c enumerates every parent (keybits 1..LIM, two keys of offset), create key/bits,
+two disjoint aligned elements, ncount 32/128 through the verbatim hammer2_chain_indkey_dir
+(+ clamp.inc with -DFIX).  gcc -DLIM=6 [-DFIX]: 9.0M cases.  Without the fix 4.6M give a block
+wider than the parent; with it 0 wider, 0 outside the parent range, 0 straddling elements.
+indkey.c is the CBMC form of the same harness; the 64-bit shifts make it too slow (>100 s at
+parent keybits <= 9, one element), so it is not a result.
+Precondition: parent holds >= 2 distinct elements (an indirect is created only when full).
+With 0-1 elements indkey_dir returns keybits -1 (pre-existing, unreachable).
