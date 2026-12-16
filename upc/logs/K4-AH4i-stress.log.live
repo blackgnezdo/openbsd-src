@@ -240,4 +240,599 @@ UPC 13:51:42 h2 wq upcio=7 upc_bus=1 h2block=1
 upc_backing_alloc: inject failed (n=2769) size 65536 free 398559 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
 upc_backing_alloc: inject failed (n=2818) size 65536 free 398568 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
 upc_backing_alloc: inject failed (n=2868) size 65536 free 398568 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
-
+upc_backing_alloc: inject failed (n=2914) size 65536 free 398568 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=2964) size 65536 free 398568 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3013) size 65536 free 398568 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3062) size 65536 free 398479 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3107) size 65536 free 398568 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3153) size 65536 free 398578 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3200) size 65536 free 398580 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:51:52 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=6 
+UPC 13:51:52 h2 wq upcio=2 upc_busy=1 h2vn_lk=5 
+upc_backing_alloc: inject failed (n=3247) size 65536 free 398566 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3295) size 65536 free 398566 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3343) size 65536 free 398566 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3390) size 65536 free 398557 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3436) size 65536 free 398566 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3482) size 65536 free 398566 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3530) size 65536 free 398566 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3575) size 65536 free 398566 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3622) size 65536 free 398566 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3669) size 65536 free 398577 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:52:02 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=12 vfs.hammer2.inode_allocated=6 
+UPC 13:52:02 h2 wq upcio=5 upc_busy=1 h2block=1 h2vn_lk=2 
+upc_backing_alloc: inject failed (n=3716) size 65536 free 398553 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3764) size 65536 free 398562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3811) size 65536 free 398562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3856) size 65536 free 398562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3902) size 65536 free 398562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3949) size 65536 free 398562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3995) size 65536 free 398562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4043) size 65536 free 398562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4090) size 65536 free 398562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4137) size 65536 free 398563 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:52:12 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=19 vfs.hammer2.inode_allocated=7 
+UPC 13:52:12 h2 wq upcio=1 
+upc_backing_alloc: inject failed (n=4163) size 65536 free 398520 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4164) size 65536 free 398465 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4166) size 65536 free 398469 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4167) size 65536 free 398501 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4168) size 65536 free 398440 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:52:22 h2 ctr vfs.hammer2.chain_allocated=8 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=21 vfs.hammer2.inode_allocated=6 
+UPC 13:52:22 h2 wq upcio=1 
+upc_backing_alloc: inject failed (n=4170) size 65536 free 398438 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4171) size 65536 free 398517 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4173) size 65536 free 398502 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4176) size 65536 free 398550 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4178) size 65536 free 398601 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4179) size 65536 free 398548 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:52:32 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=14 vfs.hammer2.inode_allocated=6 
+UPC 13:52:32 h2 wq upcio=2 h2vn_lk=5 
+upc_backing_alloc: inject failed (n=4181) size 65536 free 398533 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4182) size 65536 free 398523 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4183) size 65536 free 398584 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4185) size 65536 free 398489 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4187) size 65536 free 398603 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+  OK warmread rw 89436
+  OK warmread rw_mmapread 100338
+  OK warmread rw_proc 93774
+  OK warmread trunc 7123588
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   111784
+hammer2_bulkfree_pass:     transition->staged 58770
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  436
+hammer2_bulkfree_pass:     linear adjusts     3
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 13:52:42 PASS warmread
+UPC 13:52:42 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite
+UPC 13:52:42 h2 bulkfree rc=0  df 940352K used 3032768K avail
+UPC 13:52:43 h2 ctr vfs.hammer2.chain_allocated=50 vfs.hammer2.chain_modified=48 vfs.hammer2.dio_allocated=5 vfs.hammer2.inode_allocated=6 
+UPC 13:52:43 h2 wq upcio=3 h2block=1 
+upc_backing_alloc: inject failed (n=4200) size 65536 free 398611 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4239) size 65536 free 395177 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4277) size 65536 free 391890 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4314) size 65536 free 388717 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4352) size 65536 free 385321 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4389) size 65536 free 382090 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4427) size 65536 free 378834 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4464) size 65536 free 375431 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4502) size 65536 free 372094 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4540) size 65536 free 368713 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:52:53 h2 ctr vfs.hammer2.chain_allocated=2066 vfs.hammer2.chain_modified=2064 vfs.hammer2.dio_allocated=11 vfs.hammer2.inode_allocated=6 
+UPC 13:52:53 h2 wq upcio=3 h2block=1 
+upc_backing_alloc: inject failed (n=4577) size 65536 free 365577 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4615) size 65536 free 362252 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4652) size 65536 free 359103 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4690) size 65536 free 355724 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4729) size 65536 free 352394 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4766) size 65536 free 347971 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:53:03 h2 ctr vfs.hammer2.chain_allocated=29 vfs.hammer2.chain_modified=23 vfs.hammer2.dio_allocated=6 vfs.hammer2.inode_allocated=7 
+UPC 13:53:03 h2 wq h2block=2 
+upc_backing_alloc: inject failed (n=4770) size 65536 free 337393 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4775) size 65536 free 336354 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4779) size 65536 free 332782 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4785) size 65536 free 331875 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4791) size 65536 free 331270 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4796) size 65536 free 331686 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4801) size 65536 free 339127 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4806) size 65536 free 332310 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4809) size 65536 free 329988 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:53:13 h2 ctr vfs.hammer2.chain_allocated=53 vfs.hammer2.chain_modified=47 vfs.hammer2.dio_allocated=17 vfs.hammer2.inode_allocated=7 
+UPC 13:53:13 h2 wq 
+upc_backing_alloc: inject failed (n=4813) size 65536 free 338481 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4816) size 65536 free 337126 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4819) size 65536 free 339018 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4821) size 65536 free 336095 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4826) size 65536 free 338860 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4830) size 65536 free 331487 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4834) size 65536 free 335636 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4838) size 65536 free 332779 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4844) size 65536 free 337883 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:53:23 h2 ctr vfs.hammer2.chain_allocated=74 vfs.hammer2.chain_modified=68 vfs.hammer2.dio_allocated=14 vfs.hammer2.inode_allocated=7 
+UPC 13:53:23 h2 wq 
+upc_backing_alloc: inject failed (n=4847) size 65536 free 331255 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4850) size 65536 free 335032 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4853) size 65536 free 332226 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4858) size 65536 free 333901 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4862) size 65536 free 335706 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4865) size 65536 free 332072 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4871) size 65536 free 336985 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4876) size 65536 free 331578 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4884) size 65536 free 318385 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:53:33 h2 ctr vfs.hammer2.chain_allocated=23 vfs.hammer2.chain_modified=17 vfs.hammer2.dio_allocated=8 vfs.hammer2.inode_allocated=8 
+UPC 13:53:33 h2 wq 
+upc_backing_alloc: inject failed (n=4908) size 65536 free 315222 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4930) size 65536 free 315386 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4947) size 65536 free 315376 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4954) size 65536 free 315562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4958) size 65536 free 315650 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4962) size 65536 free 315457 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4966) size 65536 free 315475 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4969) size 65536 free 315104 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   58770
+hammer2_bulkfree_pass:     transition->staged 20420
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  231
+hammer2_bulkfree_pass:     linear adjusts     3
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+upc_backing_alloc: inject failed (n=4972) size 65536 free 314943 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:53:43 h2 bulkfree rc=0  df 525696K used 3447424K avail
+UPC 13:53:43 h2 ctr vfs.hammer2.chain_allocated=27 vfs.hammer2.chain_modified=19 vfs.hammer2.dio_allocated=12 vfs.hammer2.inode_allocated=8 
+UPC 13:53:43 h2 wq 
+upc_backing_alloc: inject failed (n=4974) size 65536 free 316011 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4975) size 65536 free 315163 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4976) size 65536 free 315398 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:53:53 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=8 vfs.hammer2.dio_allocated=5 vfs.hammer2.inode_allocated=8 
+UPC 13:53:53 h2 wq 
+  OK growwrite append 10665
+  OK growwrite holes 1782
+  OK growwrite selfsrc 5485
+  FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+UPC 13:54:02 FAIL growwrite exit 1
+OK growwrite append 10665
+OK growwrite holes 1782
+OK growwrite selfsrc 5485
+partialsrc: old 0 off 0 write returned r=-1 (errno 14)
+partialsrc: old 117155 off 53718 write returned r=-1 (errno 14)
+FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MBzone.2 exceeds volume size
+  fsck_hammer2         3170 blockref (9 inode, 30 indirect, 3125 data, 6 dirent), 194.09MB
+UPC 13:54:45 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 13:54:45 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/growwrite
+  OK growwrite append reverify
+  OK growwrite holes reverify
+  OK growwrite selfsrc reverify
+  FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 13:54:51 FAIL growwrite-R exit 1
+OK growwrite append reverify
+OK growwrite holes reverify
+OK growwrite selfsrc reverify
+FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 13:54:51 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+upc_backing_alloc: inject failed (n=4977) size 65536 free 315707 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4980) size 65536 free 315397 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4985) size 65536 free 315868 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=4990) size 65536 free 316616 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:54:55 h2 ctr vfs.hammer2.chain_allocated=145 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=687 vfs.hammer2.inode_allocated=9 
+UPC 13:54:55 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 h2block=1 
+upc_backing_alloc: inject failed (n=4998) size 65536 free 318351 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5006) size 65536 free 320100 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5014) size 65536 free 321937 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5023) size 65536 free 324194 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5038) size 65536 free 326703 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5072) size 65536 free 326552 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5097) size 65536 free 326395 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5134) size 65536 free 326412 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5166) size 65536 free 326236 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5199) size 65536 free 326070 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:55:05 h2 ctr vfs.hammer2.chain_allocated=145 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=12 vfs.hammer2.inode_allocated=9 
+UPC 13:55:05 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=6 upc_busy=1 h2block=1 
+upc_backing_alloc: inject failed (n=5235) size 65536 free 326031 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5265) size 65536 free 325980 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5298) size 65536 free 325957 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5330) size 65536 free 325774 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5363) size 65536 free 325529 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5394) size 65536 free 324595 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5426) size 65536 free 324181 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5458) size 65536 free 323463 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5487) size 65536 free 323180 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:55:15 h2 ctr vfs.hammer2.chain_allocated=142 vfs.hammer2.chain_modified=127 vfs.hammer2.dio_allocated=13 vfs.hammer2.inode_allocated=9 
+UPC 13:55:15 h2 wq h2pmp_trupc_backing_alloc: inject failed (n=5516) size 65536 free 322926 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+=1 upcio=1 h2syndel=1 upcfault=5 upc_busy=1 h2block=3 
+upc_backing_alloc: inject failed (n=5552) size 65536 free 322871 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5590) size 65536 free 322802 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5626) size 65536 free 322747 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5666) size 65536 free 322717 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5704) size 65536 free 322663 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5737) size 65536 free 324349 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5753) size 65536 free 324123 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5775) size 65536 free 323782 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5801) size 65536 free 323646 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:55:25 h2 ctr vfs.hammer2.chain_allocated=142 vfs.hammer2.chain_modified=127 vfs.hammer2.dio_allocated=7 vfs.hammer2.inode_allocated=9 
+UPC 13:55:25 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 h2block=1 
+upc_backing_alloc: inject failed (n=5830) size 65536 free 323339 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5860) size 65536 free 323269 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5892) size 65536 free 323175 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5924) size 65536 free 323025 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5958) size 65536 free 322923 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5993) size 65536 free 322863 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6027) size 65536 free 322780 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6064) size 65536 free 322799 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6103) size 65536 free 322761 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6138) size 65536 free 322751 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:55:35 h2 ctr vfs.hammer2.chain_allocated=145 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=11 vfs.hammer2.inode_allocated=9 
+UPC 13:55:35 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 h2block=2 
+upc_backing_alloc: inject failed (n=6174) size 65536 free 322733 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6213) size 65536 free 322719 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6250) size 65536 free 322673 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6287) size 65536 free 322680 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6324) size 65536 free 322674 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6357) size 65536 free 322660 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6397) size 65536 free 322654 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6432) size 65536 free 322607 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6470) size 65536 free 322602 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6505) size 65536 free 322455 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:55:45 h2 ctr vfs.hammer2.chain_allocated=106 vfs.hammer2.chain_modified=91 vfs.hammer2.dio_allocated=4 vfs.hammer2.inode_allocated=9 
+UPC 13:55:45 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=5 h2block=1 
+upc_backing_alloc: inject failed (n=6538) size 65536 free 322520 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6575) size 65536 free 322514 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6613) size 65536 free 322508 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6651) size 65536 free 322500 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6689) size 65536 free 322494 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6724) size 65536 free 322488 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6759) size 65536 free 322465 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6800) size 65536 free 322458 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6834) size 65536 free 322452 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6871) size 65536 free 322458 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:55:56 h2 ctr vfs.hammer2.chain_allocated=145 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=9 
+UPC 13:55:56 h2 wq h2pmp_tr=2 upcio=1 h2syndel=1 upcfault=5 upc_busy=1 h2block=2 
+upc_backing_alloc: inject failed (n=6908) size 65536 free 322466 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6946) size 65536 free 322459 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6983) size 65536 free 322470 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7021) size 65536 free 322464 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7059) size 65536 free 322457 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7099) size 65536 free 322467 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7138) size 65536 free 322459 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7179) size 65536 free 322461 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7220) size 65536 free 322475 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   20419
+hammer2_bulkfree_pass:     transition->staged 38512
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  22
+hammer2_bulkfree_pass:     linear adjusts     18
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 13:56:05 h2 bulkfree rc=0  df 817216K used 3155904K avail
+upc_backing_alloc: inject failed (n=7254) size 65536 free 322509 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:56:06 h2 ctr vfs.hammer2.chain_allocated=136 vfs.hammer2.chain_modified=121 vfs.hammer2.dio_allocated=7 vfs.hammer2.inode_allocated=9 
+UPC 13:56:06 h2 wq h2pmp_tr=1 upcio=1 h2syndel=1 upcfault=4 upc_busy=1 h2block=1 h2vn_lk=1 
+upc_backing_alloc: inject failed (n=7276) size 65536 free 323344 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7289) size 65536 free 323835 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7314) size 65536 free 323533 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7342) size 65536 free 323471 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7372) size 65536 free 323187 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7405) size 65536 free 323147 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7439) size 65536 free 323013 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7476) size 65536 free 322895 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7515) size 65536 free 322824 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:56:16 h2 ctr vfs.hammer2.chain_allocated=88 vfs.hammer2.chain_modified=74 vfs.hammer2.dio_allocated=12 vfs.hammer2.inode_allocated=9 
+UPC 13:56:16 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=6 h2bloupc_backing_alloc: inject failed (n=7553) size 65536 free 322817 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+ck=1 
+upc_backing_alloc: inject failed (n=7593) size 65536 free 322773 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7635) size 65536 free 322720 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7678) size 65536 free 322660 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7720) size 65536 free 322646 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7761) size 65536 free 322624 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7803) size 65536 free 322593 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7845) size 65536 free 322596 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7888) size 65536 free 322580 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7932) size 65536 free 322587 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:56:26 h2 ctr vfs.hammer2.chain_allocated=145 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=12 vfs.hammer2.inode_allocated=9 
+UPC 13:56:26 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=6 h2block=4 
+upc_backing_alloc: inject failed (n=7974) size 65536 free 322571 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8014) size 65536 free 322557 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8054) size 65536 free 322551 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8099) size 65536 free 322554 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8144) size 65536 free 322555 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8188) size 65536 free 322547 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8230) size 65536 free 322549 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8273) size 65536 free 322560 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8314) size 65536 free 322562 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8357) size 65536 free 322569 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:56:36 h2 ctr vfs.hammer2.chain_allocated=39 vfs.hammer2.chain_modified=27 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=9 
+UPC 13:56:36 h2 wq h2pmp_tr=1 upcio=1 h2syndel=1 upcfault=5 upc_busy=1 h2block=3 
+upc_backing_alloc: inject failed (n=8398) size 65536 free 322560 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8441) size 65536 free 322561 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8483) size 65536 free 322576 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8524) size 65536 free 322579 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8565) size 65536 free 322601 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8609) size 65536 free 322586 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8651) size 65536 free 322564 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8692) size 65536 free 322580 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8731) size 65536 free 322207 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8753) size 65536 free 323880 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:56:46 h2 ctr vfs.hammer2.chain_allocated=137 vfs.hammer2.chain_modified=122 vfs.hammer2.dio_allocated=13 vfs.hammer2.inode_allocated=9 
+UPC 13:56:46 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 h2block=1 
+upc_backing_alloc: inject failed (n=8769) size 65536 free 324250 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8789) size 65536 free 323947 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8813) size 65536 free 323811 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8842) size 65536 free 323613 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8870) size 65536 free 323307 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+  OK redirty run 9327798
+UPC 13:56:52 PASS redirty
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 31 indirect, 3154 data, 5 dirent), 194.22MB        3300 blockref (10 inode, 31 indirect, 3253 data, 6 dirent), 195.54MBzone.2 exceeds volume size
+  fsck_hammer2         3303 blockref (11 inode, 31 indirect, 3253 data, 8 dirent), 195.54MB
+UPC 13:57:07 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 13:57:07 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  OK redirty verify 1048576
+UPC 13:57:08 PASS redirty-R
+UPC 13:57:08 RUN redirty_x: redirty -t 120 -j 4 -s 1 -x -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+upc_backing_alloc: inject failed (n=8903) size 65536 free 382856 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8906) size 65536 free 382537 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8918) size 65536 free 382535 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8939) size 65536 free 382033 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8958) size 65536 free 381586 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8985) size 65536 free 381212 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9012) size 65536 free 381005 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9037) size 65536 free 380785 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9069) size 65536 free 380650 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9099) size 65536 free 380502 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:57:17 h2 ctr vfs.hammer2.chain_allocated=118 vfs.hammer2.chain_modified=110 vfs.hammer2.dio_allocated=10 vfs.hammer2.inode_allocated=7 
+UPC 13:57:17 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=7 h2block=2 
+upc_backing_alloc: inject failed (n=9136) size 65536 free 380350 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9166) size 65536 free 379973 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9199) size 65536 free 380020 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9232) size 65536 free 379932 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9265) size 65536 free 379765 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9299) size 65536 free 379734 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9335) size 65536 free 379662 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9367) size 65536 free 379481 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9399) size 65536 free 379046 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9429) size 65536 free 378801 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:57:28 h2 ctr vfs.hammer2.chain_allocated=141 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=4 vfs.hammer2.inode_allocated=7 
+UPC 13:57:28 h2 wq h2pmp_tr=2 upcio=1 h2syndel=1 upcfault=6 upc_busy=1 h2block=1 
+upc_backing_alloc: inject failed (n=9460) size 65536 free 377937 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9491) size 65536 free 377321 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9523) size 65536 free 376585 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9552) size 65536 free 376491 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9585) size 65536 free 376395 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9620) size 65536 free 376333 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9655) size 65536 free 376261 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9690) size 65536 free 376214 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9723) size 65536 free 376181 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9755) size 65536 free 376153 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:57:38 h2 ctr vfs.hammer2.chain_allocated=125 vfs.hammer2.chain_modified=115 vfs.hammer2.dio_allocated=8 vfs.hammer2.inode_allocated=7 
+UPC 13:57:38 h2 wq h2pmp_tr=1 upcio=1 h2syndel=1 upcfault=6 upc_busy=1 h2block=1 
+upc_backing_alloc: inject failed (n=9794) size 65536 free 376107 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9830) size 65536 free 376060 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9866) size 65536 free 376028 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9906) size 65536 free 376005 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9943) size 65536 free 375998 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9980) size 65536 free 375847 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10018) size 65536 free 375975 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10056) size 65536 free 375976 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10094) size 65536 free 375967 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10111) size 65536 free 377718 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:57:48 h2 ctr vfs.hammer2.chain_allocated=133 vfs.hammer2.chain_modified=123 vfs.hammer2.dio_allocated=27 vfs.hammer2.inode_allocated=7 
+UPC 13:57:48 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=7 h2block=1 
+upc_backing_alloc: inject failed (n=10132) size 65536 free 377550 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10156) size 65536 free 377158 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10186) size 65536 free 377078 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10215) size 65536 free 376948 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10243) size 65536 free 376819 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10273) size 65536 free 376651 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10308) size 65536 free 376684 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10342) size 65536 free 376446 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10378) size 65536 free 376446 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:57:58 h2 ctr vfs.hammer2.chain_allocated=121 vfs.hammer2.chain_modified=111 vfs.hammer2.dio_allocated=8 vfs.hammer2.inode_allocated=7 
+UPC 13:57:58 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=7 h2block=1 
+upc_backing_alloc: inject failed (n=10412) size 65536 free 376504 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10447) size 65536 free 376435 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10485) size 65536 free 376433 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10520) size 65536 free 376410 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10558) size 65536 free 376385 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10592) size 65536 free 376378 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10629) size 65536 free 376360 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10666) size 65536 free 376342 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10702) size 65536 free 376344 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10736) size 65536 free 376317 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:58:08 h2 ctr vfs.hammer2.chain_allocated=141 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=11 vfs.hammer2.inode_allocated=7 
+UPC 13:58:08 h2 wq h2pmp_tr=2 upcio=1 h2syndel=1 upcfault=6 upc_busy=1 h2block=1 h2bfsync=1 
+upc_backing_alloc: inject failed (n=10774) size 65536 free 376269 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10810) size 65536 free 376270 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10847) size 65536 free 376253 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10886) size 65536 free 376244 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10923) size 65536 free 376244 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10959) size 65536 free 376253 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10997) size 65536 free 376253 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11035) size 65536 free 376253 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11073) size 65536 free 376253 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11110) size 65536 free 376250 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:58:18 h2 ctr vfs.hammer2.chain_allocated=141 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=10 vfs.hammer2.inode_allocated=7 
+UPC 13:58:18 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=7 upc_busy=1 h2block=2 h2bfsync=1 
+upc_backing_alloc: inject failed (n=11147) size 65536 free 376242 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11184) size 65536 free 376242 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11223) size 65536 free 376231 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11262) size 65536 free 376231 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11303) size 65536 free 376231 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11344) size 65536 free 376230 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11384) size 65536 free 376230 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11422) size 65536 free 376221 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11462) size 65536 free 376130 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11503) size 65536 free 376237 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:58:28 h2 ctr vfs.hammer2.chain_allocated=141 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=3 vfs.hammer2.inode_allocated=7 
+UPC 13:58:28 h2 wq h2pmp_tr=2 upcio=1 h2syndel=1 upcfault=6 upc_busy=1 h2block=3 
+upc_backing_alloc: inject failed (n=11544) size 65536 free 376220 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11583) size 65536 free 376209 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11622) size 65536 free 376215 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11666) size 65536 free 376215 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11710) size 65536 free 376206 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11754) size 65536 free 376215 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11795) size 65536 free 376215 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11838) size 65536 free 376215 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11859) size 65536 free 377728 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11885) size 65536 free 377586 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:58:38 h2 ctr vfs.hammer2.chain_allocated=141 vfs.hammer2.chain_modified=132 vfs.hammer2.dio_allocated=19 vfs.hammer2.inode_allocated=7 
+UPC 13:58:38 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=7 h2block=1 
+upc_backing_alloc: inject failed (n=11911) size 65536 free 377416 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11940) size 65536 free 377050 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11975) size 65536 free 376994 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+upc_backing_alloc: inject failed (n=12009) size 65536 free 374712 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   38512
+hammer2_bulkfree_pass:     transition->staged 73790
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  146
+hammer2_bulkfree_pass:     linear adjusts     7
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 13:58:42 h2 bulkfree rc=0  df 1383744K used 2589376K avail
+upc_backing_alloc: inject failed (n=12037) size 65536 free 376745 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12076) size 65536 free 376633 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12113) size 65536 free 376555 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12149) size 65536 free 376512 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12173) size 65536 free 377156 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12180) size 65536 free 376764 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:58:48 h2 ctr vfs.hammer2.chain_allocated=125 vfs.hammer2.chain_modified=115 vfs.hammer2.dio_allocated=25 vfs.hammer2.inode_allocated=7 
+UPC 13:58:48 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=7 
+upc_backing_alloc: inject failed (n=12202) size 65536 free 377527 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12230) size 65536 free 376975 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12260) size 65536 free 377086 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12293) size 65536 free 376886 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12329) size 65536 free 376756 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12365) size 65536 free 376674 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12402) size 65536 free 376602 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12442) size 65536 free 376489 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12481) size 65536 free 376453 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12505) size 65536 free 377811 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 13:58:58 h2 ctr vfs.hammer2.chain_allocated=115 vfs.hammer2.chain_modified=105 vfs.hammer2.dio_allocated=10 vfs.hammer2.inode_allocated=7 
+UPC 13:58:58 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=7 h2block=1 
+upc_backing_alloc: inject failed (n=12525) size 65536 free 377634 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12554) size 65536 free 377459 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12583) size 65536 free 377220 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12617) size 65536 free 377084 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12652) size 65536 free 376843 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12688) size 65536 free 376772 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12725) size 65536 free 376652 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12762) size 65536 free 376540 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12800) size 65536 free 376505 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+  OK redirty run 10282510
+UPC 13:59:08 PASS redirty_x
+  fsck_hammer2 zone.1 0000000080000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 31 indirect, 3154 data, 5 dirent), 194.22MB        3300 blockref (11 inode, 31 indirect, 3253 data, 5 dirent), 195.54MB        3400 blockref (12 inode, 32 indirect, 3350 data, 6 dirent), 195.94MBzone.2 exceeds volume size
+  fsck_hammer2         3437 blockref (13 inode, 33 indirect, 3381 data, 10 dirent), 197.00MB
+UPC 13:59:44 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 13:59:44 RUN redirty_x-R: redirty -R -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  OK redirty verify 1048576
+UPC 13:59:44 PASS redirty_x-R
+UPC 13:59:44 RUN truncmap: truncmap -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/truncmap
+UPC 13:59:54 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=173 vfs.hammer2.inode_allocated=7 
+UPC 13:59:54 h2 wq 
+UPC 14:00:04 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=276 vfs.hammer2.inode_allocated=7 
+UPC 14:00:04 h2 wq 
+UPC 14:00:14 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=386 vfs.hammer2.inode_allocated=7 
+UPC 14:00:14 h2 wq 
+UPC 14:00:24 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=386 vfs.hammer2.inode_allocated=8 
+UPC 14:00:24 h2 wq 
+UPC 14:00:34 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=386 vfs.hammer2.inode_allocated=8 
+UPC 14:00:34 h2 wq 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   73790
+hammer2_bulkfree_pass:     transition->staged 15015
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  284
+hammer2_bulkfree_pass:     linear adjusts     9
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 14:00:44 h2 bulkfree rc=0  df 443328K used 3529792K avail
+UPC 14:00:44 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=402 vfs.hammer2.inode_allocated=11 
+UPC 14:00:44 h2 wq upcfault=2 
+UPC 14:00:54 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=417 vfs.hammer2.inode_allocated=11 
+UPC 14:00:54 h2 wq upcfault=2 
+UPC 14:01:04 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=425 vfs.hammer2.inode_allocated=11 
+UPC 14:01:04 h2 wq upcfault=2 
+UPC 14:01:14 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=436 vfs.hammer2.inode_allocated=11 
+UPC 14:01:14 h2 wq upcfault=2 
+UPC 14:01:24 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=446 vfs.hammer2.inode_allocated=11 
+UPC 14:01:24 h2 wq upcfault=2 
+UPC 14:01:34 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=460 vfs.hammer2.inode_allocated=11 
+UPC 14:01:34 h2 wq upcfault=2 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   15008
+hammer2_bulkfree_pass:     transition->staged 288
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  54
+hammer2_bulkfree_pass:     linear adjusts     11
+hammer2_bulkfree_pass:     dedup factor       1
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 14:01:44 h2 bulkfree rc=0  df 207744K used 3765376K avail
+  OK truncmap sigbus 1
+  OK truncmap shrinkgrow 66905
+  OK truncmap pasteof 4
+  OK truncmap racemap 387190
+UPC 14:01:44 PASS truncmap
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 31 indirect, 3154 data, 5 dirent), 194.22MB        3300 blockref (11 inode, 31 indirect, 3253 data, 5 dirent), 195.54MB        3400 blockref (12 inode, 32 indirect, 3350 data, 6 dirent), 195.94MBzone.2 exceeds volume size
+  fsck_hammer2         3451 blockref (18 inode, 33 indirect, 3385 data, 15 dirent), 197.01MB
+UPC 14:02:46 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 14:02:46 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
+  OK truncmap verify 4
+UPC 14:02:46 PASS truncmap-R
+UPC 14:03:46 END rc=1
+starting local daemons: cron.
+Wed Dec 16 14:03:46 PST 2026
