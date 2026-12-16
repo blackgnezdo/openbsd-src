@@ -425,8 +425,10 @@ struct uvm_reclaim_state {
 	u_int freed, completion;	/* [p] pageout progress */
 	int free;			/* [p] last free-page count */
 	u_int phase, rounds;		/* [p] unsuccessful scan pairs */
+	u_int waits;			/* [p] waits with swap full */
 };
 int			uvm_reclaim_wait(struct uvm_reclaim_state *, const char *);
+int			uvm_reclaim_fault_expired(struct uvm_reclaim_state *);
 #endif
 int			uvm_pglistalloc(psize_t, paddr_t, paddr_t,
 			    paddr_t, paddr_t, struct pglist *, int, int);

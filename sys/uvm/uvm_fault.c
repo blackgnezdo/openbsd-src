@@ -234,6 +234,8 @@ uvmfault_init(void)
  * => We do not move the page on the queues [gets moved later].  If we
  *    allocate a new page [we_own], it gets put on the queues.  Either way,
  *    the result is that the page is on the queues at return time
+ * => With UPC, a fault (ufi != NULL) that finds no free page gets
+ *    UVM_PC_RETRYMEM, unlocked, and waits in uvm_fault_anon_retry().
  */
 int
 uvmfault_anonget(struct uvm_faultinfo *ufi, struct vm_amap *amap,
@@ -303,6 +305,11 @@ uvmfault_anonget(struct uvm_faultinfo *ufi, struct vm_amap *amap,
 				/* Out of memory.  Wait a little. */
 				uvmfault_unlockall(ufi, amap, NULL);
 				counters_inc(uvmexp_counters, flt_noram);
+#ifdef UPC
+				/* A fault waits where its waits are counted. */
+				if (ufi != NULL)
+					return UVM_PC_RETRYMEM;
+#endif
 				uvm_wait("flt_noram1");
 			} else {
 				/* PG_BUSY bit is set. */
@@ -676,6 +683,10 @@ uvm_fault_anon_retry(struct uvm_faultctx *flt, int metadata)
 		return ENOMEM;
 #endif
 
+#ifdef UPC
+	if (uvm_reclaim_fault_expired(&flt->reclaim))
+		return ENOMEM;
+#endif
 	/* The free-page count is a hint. Allocation may still wait. */
 	if (metadata)
 		uvm_anwait();
@@ -701,6 +712,8 @@ uvm_fault_pmap_retry(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 #ifdef UPC
 	if (atomic_load_sint(&uvmexp.free) <= uvmexp.reserve_kernel + 1)
 		return uvm_reclaim_wait(&flt->reclaim, wmsg);
+	if (uvm_reclaim_fault_expired(&flt->reclaim))
+		return ENOMEM;
 #endif
 
 #ifdef __HAVE_PMAP_POPULATE
@@ -741,6 +754,11 @@ uvm_fault_amap_retry(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 		amap_lock(amap, RW_WRITE);
 		amap_drop(amap);
 		return uvm_reclaim_wait(&flt->reclaim, "flt_noamap");
+	}
+	if (uvm_reclaim_fault_expired(&flt->reclaim)) {
+		amap_lock(amap, RW_WRITE);
+		amap_drop(amap);
+		return ENOMEM;
 	}
 #endif
 	amap_populate(&aref, offset);
@@ -966,8 +984,12 @@ lookup:
 			/* didn't work?  must be out of RAM. */
 			if (UVM_ET_ISNEEDSCOPY(ufi->entry)) {
 				uvmfault_unlockmaps(ufi, write_locked);
+#ifdef UPC
+				return uvm_fault_anon_retry(flt, 1);
+#else
 				uvm_wait("fltamapcopy");
 				return ERESTART;
+#endif
 			}
 
 			counters_inc(uvmexp_counters, flt_amcopy);
@@ -1272,6 +1294,11 @@ retry:
 
 	case ERESTART:
 		return ERESTART;
+
+#ifdef UPC
+	case UVM_PC_RETRYMEM:
+		return uvm_fault_anon_retry(flt, 0);
+#endif
 
 	case ENOLCK:
 		/* it needs a write lock: retry */
@@ -2237,6 +2264,8 @@ uvm_fault_lower_io(
 		 * concurrent last detach.
 		 */
 		uobj->pgops->pgo_detach(uobj);
+		if (error == UVM_PC_RETRYMEM)
+			return uvm_fault_anon_retry(flt, 0);
 		return error;
 	}
 #endif

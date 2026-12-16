@@ -95,6 +95,8 @@ uvm_pc_write_mpsafe(void)
 #define UVM_PC_ALLOCPAGES	0x800
 /* Raw append pages keep existing maps while an older image is written. */
 #define UVM_PC_APPEND		0x1000
+/* A page fault: return UVM_PC_RETRYMEM instead of waiting for free pages. */
+#define UVM_PC_FAULTMEM		0x2000
 
 /* Results used only by the user write retry path. */
 #define UVM_PC_RETRYMAP		(-3)
@@ -106,6 +108,8 @@ uvm_pc_write_mpsafe(void)
 #define UVM_PC_RETRYCOPY	(-6)
 /* A discarded new page needs a complete source image before retry. */
 #define UVM_PC_RETRYFULL	(-7)
+/* No free page for a fault; it waits in uvm_reclaim_wait() and retries. */
+#define UVM_PC_RETRYMEM		(-8)
 /* Fixed lane credits also bound one cleaner object's burst. */
 #define UVM_PC_WRITEBACK_JOBS	2
 

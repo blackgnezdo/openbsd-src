@@ -164,6 +164,13 @@ static uint64_t uvmpd_reclaim_active_nodes;
 static uint64_t uvmpd_reclaim_inactive_nodes;
 /* Atomic readers can observe fault demand without taking fpageq. */
 static unsigned int uvmpd_reclaim_waiters;
+/*
+ * With swap full, a fault waits at most UVMPD_FAULT_WAITS times (about
+ * 5 s at 125 ms) before ENOMEM kills its process, however much pageout
+ * progress other threads make: file writers can keep freeing and
+ * consuming clean pages forever.
+ */
+#define UVMPD_FAULT_WAITS	40
 static int uvmpd_reclaim_wait(struct uvm_reclaim_state *, const char *,
 	    int, int, int);
 #endif
@@ -233,6 +240,18 @@ uvmpd_reclaim_snapshot(u_int *active, u_int *inactive, u_int *freed)
 }
 
 /*
+ * Count one wait of a fault.  True once the fault has waited its limit
+ * with swap full; the caller then fails the fault with ENOMEM.
+ */
+int
+uvm_reclaim_fault_expired(struct uvm_reclaim_state *state)
+{
+	if (!uvm_swapisfull())
+		return 0;
+	return ++state->waits > UVMPD_FAULT_WAITS;
+}
+
+/*
  * A physical allocation gets two unproductive active-to-inactive pairs.
  * Each phase waits for three rounds over all nodes. This excludes a node
  * already counted in the current round and its next scan already in
@@ -284,6 +303,8 @@ uvmpd_reclaim_wait(struct uvm_reclaim_state *state, const char *wmsg,
 		uvm_wait(wmsg);
 		return 0;
 	}
+	if (fault && uvm_reclaim_fault_expired(state))
+		return ENOMEM;
 
 	/*
 	 * Inactive scan completion follows the update to the freed-page count.

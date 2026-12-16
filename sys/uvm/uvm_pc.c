@@ -2694,6 +2694,12 @@ retry:
 		else {
 			rw_exit(uobj->vmobjlock);
 			uvm_pc_cleaner_request();
+			if (flags & UVM_PC_FAULTMEM) {
+				/* The fault's own counted wait follows. */
+				error = UVM_PC_RETRYMEM;
+				*resource_shortage = UPC_RESOURCE_VM;
+				goto failva;
+			}
 			uvm_wait("upc_page");
 		}
 		goto retry;
@@ -3235,7 +3241,8 @@ again:
 	}
 
 	error = uvm_pc_getrange_cred(vp, off, PAGE_SIZE, UVM_PC_DIRECT |
-	    (write ? 0 : UVM_PC_READONLY), cred, &w);
+	    (write ? 0 : UVM_PC_READONLY) |
+	    ((flags & UVM_PC_FAULT_WIRE) ? 0 : UVM_PC_FAULTMEM), cred, &w);
 	if (error != 0)
 		goto unlock;
 	KASSERT(w.uw_uobj == uobj);
