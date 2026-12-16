@@ -1,0 +1,54 @@
+== phase pressure
+  UPC 07:56:44 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 07:56:44 kernel OpenBSD 8.0-current (AH3i) #0: Wed Dec 16 07:42:23 PST 2026 (AH3i)
+  UPC 07:56:44 ncpu 4 physmem 2130706432
+  UPC 07:56:44 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 07:56:51 swap off /dev/sd0b
+  UPC 07:56:54 PASS fsck_hammer2 after newfs sd1
+  UPC 07:56:54 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 07:56:54 hb  2  69   33M   1557M 29468   0   0   0   0   0 1917   8 1947 35764 4788  2 19 79
+  UPC 07:56:54 wmesg probe: 66 sleeping threads: bored=29 kqread=9 sigsusp=5 nanoslp=4 piperd=3 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 pause=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 07:56:54 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 07:56:54 ps 67548 19432 - memhog;87102 1620 kqread syslogd;37425 1072 kqread ntpd;65338 1216 sigsusp sh;21866 840 sigsusp sh;38120 140 nanoslp sleep;20800 136 nanoslp sleep;85485 136 nanoslp sleep;
+  UPC 07:56:54 ps wq old3=0 new=0 | | 
+  UPC 07:56:59 ps 67548 772672 - memhog; 431 1872 nanoslp memhog;87102 1620 kqread syslogd;37425 1072 kqread ntpd;65338 1216 sigsusp sh;38120 140 nanoslp sleep;20800 136 nanoslp sleep;85485 136 nanoslp sleep;
+  UPC 07:56:59 ps wq old3=0 new=0 | | 
+  UPC 07:57:04 h2 ctr vfs.hammer2.chain_allocated=9422 vfs.hammer2.chain_modified=9421 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+  UPC 07:57:04 h2 wq h2ch=1 h2block=3 
+  UPC 07:57:04 ps 67548 970200 - memhog; 431 1064 nanoslp memhog;87102 1116 kqread syslogd;37425 208 kqread ntpd;65338 396 sigsusp sh;20800 72 nanoslp sleep;85485 76 nanoslp sleep;33757 132 nanoslp sleep;
+  UPC 07:57:04 ps wq old3=0 new=0 | | 
+  UPC 07:57:07 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: Input/output error
+  UPC 07:57:09 hog: HOGPAGES 1797436626 366083
+  UPC 07:57:24 FAIL umount /mnt/t
+  UPC 07:57:26 umount -f /mnt/t ok
+  UPC 07:57:26 fsck_hammer2uvm_ maapent_afllotc: eourt  of ustamtico maup enntrties 
+  UPC 07:57:26 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 07:57:56 END rc=1
+  FAULT: Stopped at
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x17                /home/greg/upck/tree/AH3i/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x812                /home/greg/upck/tree/AH3i/sys/dev/ic/com.c:1086
+  intr_handler+0x1ac           /home/greg/upck/tree/AH3i/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3i/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3i/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3i/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3i/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3i/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3i/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH3i suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K3-AH3i-pressure-2G.log
