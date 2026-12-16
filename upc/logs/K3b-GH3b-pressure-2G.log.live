@@ -236,4 +236,197 @@ UPC 08:54:13 hog: HOGPAGES 1797440048 415020
   vmstat >       16364 pages freed by pagedaemon
 upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 132972544: writeback error 5
 upc: /dev/sd1a@DATA dev -1,-1 inode 1026 offset 126767104: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 132972544: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1026 offset 126779392: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1026 offset 126767104: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 132972544: writeback error 5
+umount: /mnt/t: Input/output error
+UPC 08:54:35 FAIL umount /mnt/t
+UPC 08:54:37 umount -f /mnt/t ok
+UPC 08:54:37 fsck_hammer2 after umount -f: rc=1
+  fsck_hammer2 -f checkvolu header 0 00000001ff800000/00000001fff00000
+  fsck_hammer2 -f volume header
+  fsck_hammer2 -f zone.0 0000000000000010
+  fsck_hammer2 -f zone.1 0000000080000010 (best)
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f freemap
+  fsck_hammer2 -f zone.0 0000000000000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.1 0000000080000010 (best)
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        2 blockref (0 node, 2 leaf),  64.00KB
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f volume
+  fsck_hammer2 -f zone.0 0000000000000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.1 0000000080000010 (best)
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (3 inode, 3 indirect, 94 data, 0 dirent),   5.91MB        200 blockref (3 inode, 4 indirect, 193 data, 0 dirent),  12.12MB        300 blockref (3 inode, 5 indirect, 292 data, 0 dirent),  18.32MB        400 blockref (3 inode, 6 indirect, 391 data, 0 dirent),  24.52MB        500 blockref (3 inode, 6 indirect, 491 data, 0 dirent),  30.77MB        600 blockref (3 inode, 7 indirect, 590 data, 0 dirent),  36.98MB        700 blockref (3 inode, 8 indirect, 689 data, 0 dirent),  43.18MB        800 blockref (3 inode, 9 indirect, 788 data, 0 dirent),  49.38MB        900 blockref (3 inode, 9 indirect, 888 data, 0 dirent),  55.63MB        1000 blockref (3 inode, 10 indirect, 987 data, 0 dirent),  61.83MB        1100 blockref (3 inode, 11 indirect, 1086 data, 0 dirent),  68.04MB        1200 blockref (3 inode, 12 indirect, 1185 data, 0 dirent),  74.24MB        1300 blockref (3 inode, 13 indirect, 1284 data, 0 dirent),  80.44MB        1400 blockref (3 inode, 13 indirect, 1384 data, 0 dirent),  86.69MB        1500 blockref (3 inode, 14 indirect, 1483 data, 0 dirent),  92.90MB        1600 blockref (3 inode, 15 indirect, 1582 data, 0 dirent),  99.10MB        1700 blockref (3 inode, 16 indirect, 1681 data, 0 dirent), 105.30MB        1800 blockref (3 inode, 16 indirect, 1781 data, 0 dirent), 111.55MB        1900 blockref (3 inode, 17 indirect, 1880 data, 0 dirent), 117.76MB        2000 blockref (3 inode, 18 indirect, 1979 data, 0 dirent), 123.96MB        2100 blockref (3 inode, 19 indirect, 2078 data, 0 dirent), 130.16MB        2200 blockref (3 inode, 20 indirect, 2177 data, 0 dirent), 136.37MB        2300 blockref (3 inode, 20 indirect, 2277 data, 0 dirent), 142.62MB        2400 blockref (3 inode, 21 indirect, 2376 data, 0 dirent), 148.82MB        2500 blockref (3 inode, 22 indirect, 2475 data, 0 dirent), 155.02MB        2600 blockref (3 inode, 23 indirect, 2574 data, 0 dirent), 161.23MB        2700 blockref (3 inode, 23 indirect, 2674 data, 0 dirent), 167.48MB        2800 blockref (3 inode, 24 indirect, 2773 data, 0 dirent), 173.68MB        2900 blockref (3 inode, 25 indirect, 2872 data, 0 dirent), 179.88MB        3000 blockref (3 inode, 26 indirect, 2971 data, 0 dirent), 186.08MB        3100 blockref (3 inode, 26 indirect, 3071 data, 0 dirent), 192.33MB        3200 blockref (4 inode, 28 indirect, 3168 data, 0 dirent), 198.43MB        3300 blockref (4 inode, 29 indirect, 3267 data, 0 dirent), 204.63MB        3400 blockref (4 inode, 30 indirect, 3366 data, 0 dirent), 210.84MB        3500 blockref (4 inode, 31 indirect, 3465 data, 0 dirent), 217.04MB        3600 blockref (4 inode, 31 indirect, 3565 data, 0 dirent), 223.29MB        3700 blockref (4 inode, 32 indirect, 3664 data, 0 dirent), 229.49MB        3800 blockref (4 inode, 33 indirect, 3763 data, 0 dirent), 235.70MB        3900 blockref (4 inode, 34 indirect, 3862 data, 0 dirent), 241.90MB        4000 blockref (4 inode, 34 indirect, 3962 data, 0 dirent), 248.15MB        4100 blockref (4 inode, 35 indirect, 4061 data, 0 dirent), 254.35MB        4200 blockref (4 inode, 36 indirect, 4160 data, 0 dirent), 260.55MB        4300 blockref (4 inode, 37 indirect, 4259 data, 0 dirent), 266.76MB        4400 blockref (4 inode, 38 indirect, 4358 data, 0 dirent), 272.96MB        4500 blockref (4 inode, 38 indirect, 4458 data, 0 dirent), 279.21MB        4600 blockref (4 inode, 39 indirect, 4557 data, 0 dirent), 285.41MB        4700 blockref (4 inode, 40 indirect, 4656 data, 0 dirent), 291.62MB        4800 blockref (4 inode, 41 indirect, 4755 data, 0 dirent), 297.82MB        4900 blockref (4 inode, 41 indirect, 4855 data, 0 dirent), 304.07MB        5000 blockref (4 inode, 42 indirect, 4954 data, 0 dirent), 310.27MB        5100 blockref (4 inode, 43 indirect, 5053 data, 0 dirent), 316.48MB        0000000035dc0010 data         0000000007ed0000/16 Bad HAMMER2_CHECK_XXHASH64
+  fsck_hammer2 -f         5149 blockref (4 inode, 43 indirect, 5102 data, 0 dirent), 319.54MB
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 08:54:38 FAIL guest fsck_hammer2 after umount
+checkvolu header 0 00000001ff800000/00000001fff00000
+volume header
+zone.0 0000000000000010
+zone.1 0000000080000010 (best)
+zone.2 0000000100000010
+zone.3 0000000180000010
+freemap
+zone.0 0000000000000010
+        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+zone.1 0000000080000010 (best)
+        0 blockref (0 node, 0 leaf),   0.00B        2 blockref (0 node, 2 leaf),  64.00KB
+zone.2 0000000100000010
+        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+zone.3 0000000180000010
+        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+volume
+zone.0 0000000000000010
+        0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+zone.1 0000000080000010 (best)
+        0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (3 inode, 3 indirect, 94 data, 0 dirent),   5.91MB        200 blockref (3 inode, 4 indirect, 193 data, 0 dirent),  12.12MB        300 blockref (3 inode, 5 indirect, 292 data, 0 dirent),  18.32MB        400 blockref (3 inode, 6 indirect, 391 data, 0 dirent),  24.52MB        500 blockref (3 inode, 6 indirect, 491 data, 0 dirent),  30.77MB        600 blockref (3 inode, 7 indirect, 590 data, 0 dirent),  36.98MB        700 blockref (3 inode, 8 indirect, 689 data, 0 dirent),  43.18MB        800 blockref (3 inode, 9 indirect, 788 data, 0 dirent),  49.38MB        900 blockref (3 inode, 9 indirect, 888 data, 0 dirent),  55.63MB        1000 blockref (3 inode, 10 indirect, 987 data, 0 dirent),  61.83MB        1100 blockref (3 inode, 11 indirect, 1086 data, 0 dirent),  68.04MB        1200 blockref (3 inode, 12 indirect, 1185 data, 0 dirent),  74.24MB        1300 blockref (3 inode, 13 indirect, 1284 data, 0 dirent),  80.44MB        1400 blockref (3 inode, 13 indirect, 1384 data, 0 dirent),  86.69MB        1500 blockref (3 inode, 14 indirect, 1483 data, 0 dirent),  92.90MB        1600 blockref (3 inode, 15 indirect, 1582 data, 0 dirent),  99.10MB        1700 blockref (3 inode, 16 indirect, 1681 data, 0 dirent), 105.30MB        1800 blockref (3 inode, 16 indirect, 1781 data, 0 dirent), 111.55MB        1900 blockref (3 inode, 17 indirect, 1880 data, 0 dirent), 117.76MB        2000 blockref (3 inode, 18 indirect, 1979 data, 0 dirent), 123.96MB        2100 blockref (3 inode, 19 indirect, 2078 data, 0 dirent), 130.16MB        2200 blockref (3 inode, 20 indirect, 2177 data, 0 dirent), 136.37MB        2300 blockref (3 inode, 20 indirect, 2277 data, 0 dirent), 142.62MB        2400 blockref (3 inode, 21 indirect, 2376 data, 0 dirent), 148.82MB        2500 blockref (3 inode, 22 indirect, 2475 data, 0 dirent), 155.02MB        2600 blockref (3 inode, 23 indirect, 2574 data, 0 dirent), 161.23MB        2700 blockref (3 inode, 23 indirect, 2674 data, 0 dirent), 167.48MB        2800 blockref (3 inode, 24 indirect, 2773 data, 0 dirent), 173.68MB        2900 blockref (3 inode, 25 indirect, 2872 data, 0 dirent), 179.88MB        3000 blockref (3 inode, 26 indirect, 2971 data, 0 dirent), 186.08MB        3100 blockref (3 inode, 26 indirect, 3071 data, 0 dirent), 192.33MB        3200 blockref (4 inode, 28 indirect, 3168 data, 0 dirent), 198.43MB        3300 blockref (4 inode, 29 indirect, 3267 data, 0 dirent), 204.63MB        3400 blockref (4 inode, 30 indirect, 3366 data, 0 dirent), 210.84MB        3500 blockref (4 inode, 31 indirect, 3465 data, 0 dirent), 217.04MB        3600 blockref (4 inode, 31 indirect, 3565 data, 0 dirent), 223.29MB        3700 blockref (4 inode, 32 indirect, 3664 data, 0 dirent), 229.49MB        3800 blockref (4 inode, 33 indirect, 3763 data, 0 dirent), 235.70MB        3900 blockref (4 inode, 34 indirect, 3862 data, 0 dirent), 241.90MB        4000 blockref (4 inode, 34 indirect, 3962 data, 0 dirent), 248.15MB        4100 blockref (4 inode, 35 indirect, 4061 data, 0 dirent), 254.35MB        4200 blockref (4 inode, 36 indirect, 4160 data, 0 dirent), 260.55MB        4300 blockref (4 inode, 37 indirect, 4259 data, 0 dirent), 266.76MB        4400 blockref (4 inode, 38 indirect, 4358 data, 0 dirent), 272.96MB        4500 blockref (4 inode, 38 indirect, 4458 data, 0 dirent), 279.21MB        4600 blockref (4 inode, 39 indirect, 4557 data, 0 dirent), 285.41MB        4700 blockref (4 inode, 40 indirect, 4656 data, 0 dirent), 291.62MB        4800 blockref (4 inode, 41 indirect, 4755 data, 0 dirent), 297.82MB        4900 blockref (4 inode, 41 indirect, 4855 data, 0 dirent), 304.07MB        5000 blockref (4 inode, 42 indirect, 4954 data, 0 dirent), 310.27MB        5100 blockref (4 inode, 43 indirect, 5053 data, 0 dirent), 316.48MB        0000000035dc0010 data         0000000007ed0000/16 Bad HAMMER2_CHECK_XXHASH64
+        5149 blockref (4 inode, 43 indirect, 5102 data, 0 dirent), 319.54MB
+zone.2 0000000100000010
+        0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+zone.3 0000000180000010
+        0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 08:54:38 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> 
+ddb{0}> ps
+   PID     TID   PPID   UID  S      PRLAGS     PFLAGS WAIT      COMMAND
+ 23888  499181   6154     0  3    0x100003       0x80 nanoslp   sleep
+  6154  250993  50686     0  3    0x100001       0x88 sigsusp   sh
+ 33490   40067  74588     0  3    0x100003       0x80 nanoslp   sleep
+ 82212  462677  69209     0  3    0x100003       0x80 nanoslp   sleep
+ 74588  195874  50686     0  3    0x100001       0x88 sigsusp   sh
+ 69209  485974  50686     0  3    0x100001       0x88 sigsusp   sh
+ 92716   50261      0     0  3     0x14000      0x200 bored     upclogical
+ 35712  316407      0     0  3     0x14000      0x200 bored     upclogical
+ 35447   52606      0     0  3     0x14000      0x200 bored     upclogical
+ 91397  217799      0     0  3     0x14000      0x200 bored     upclogical
+ 86307  289527  84400     0  3    0x100003       0x80 nanoslp   sleep
+ 84400   64892  50686     0  3    0x100001       0x88 sigsusp   sh
+ 50686   91153  95723     0  3    0x100003       0x88 sigsusp   sh
+ 41358  473602   4251     0  3    0x100003       0x80 piperd    mail
+ 60652  442711   4251     0  3    0x100003       0x80 piperd    tee
+ 95723  249596   4251     0  3    0x100001       0x88 sigsusp   sh
+ 69393  330352      1     0  3           0       0x88 kqread    sshd
+ 14099  303607      1     0  3    0x100000       0x80 kqread    ntpd
+ 14911  345533  89744    83  3    0x100012       0x80 kqread    ntpd
+ 89744  485569      1    83  3   0x1100012       0x80 kqread    ntpd
+ 79388   10660  65975    74  3   0x1100012       0x80 bpf       pflogd
+ 65975  354701      1     0  3           0       0x80 sbwait    pflogd
+ 98475  130668  78023    73  3   0x1100010       0x80 kqread    syslogd
+ 78023  344930      1     0  3    0x100002       0x80 sbwait    syslogd-parent
+ 29006   96172      1     0  3    0x100000       0x80 kqread    resolvd
+ 98128  319966   6196    77  3    0x100012       0x80 kqread    dhcpleased
+  6822   57891   6196    77  3    0x100012       0x80 kqread    dhcpleased
+  6196   21301      1     0  3           0       0x80 kqread    dhcpleased
+  4251  110397      1     0  3    0x100003       0x88 sigsusp   sh
+ 84975  116898      0     0  3     0x14000      0x200 bored     smr
+ 89118  426973      0     0  3     0x14000      0x200 pgzero    zerothread
+ 12359  268922      0     0  3     0x14000      0x200 aiodoned  aiodoned
+ 55455  197125      0     0  3     0x14000      0x200 syncer    update
+ 32685  357479      0     0  3     0x14000      0x200 cleaner   cleaner
+ 93618  261252      0     0  3     0x14000      0x200 reaper    reaper
+ 19878  403175      0     0  3     0x14000      0x200 pgdaemon  pagedaemon
+ 86045  465537      0     0  3     0x14000      0x200 bored     ffscg
+ 33530  252937      0     0  3     0x14000      0x200 bored     bioreqmp
+ 47814   91732      0     0  3     0x14000      0x200 bored     bioreq
+ 14902  292541      0     0  3     0x14000 0x40000200 acpi0     acpi0
+ 53641  444048      0     0  7     0x14000 0x40000200           idle3
+ 26844  193256      0     0  7     0x14000 0x40000200           idle2
+ 59535  508118      0     0  7     0x14000 0x40000200           idle1
+  7283  378212      0     0  3     0x14000      0x200 bored     softnet3
+ 11923  224020      0     0  3     0x14000      0x200 bored     softnet2
+ 92624  118266      0     0  3     0x14000      0x200 bored     softnet1
+  8887   27960      0     0  3     0x14000      0x200 bored     softnet0
+ 80602  523640      0     0  3     0x14000      0x200 bored     systqmp
+ 19766   51753      0     0  3     0x14000      0x200 bored     systq
+ 52089  167920      0     0  3     0x14000      0x200 tmoslp    softclockmp
+ 40072  472541      0     0  3     0x14000 0x40000200 tmoslp    softclock
+*17033  431492      0     0  7     0x14000 0x40000200           idle0
+ 53363  216278      0     0  3     0x14000      0x200 bored     upcread
+ 15185  442845      0     0  3     0x14000      0x200 bored     upcread
+ 60782  404439      0     0  3     0x14000      0x200 bored     upcclean
+ 85413  370996      0     0  3     0x14000      0x200 bored     upcfree
+ 82035  193575      0     0  3     0x14000      0x200 bored     upclogw
+ 41095   20166      0     0  3     0x14000      0x200 bored     upclogp
+ 28211  516122      0     0  3     0x14000      0x200 bored     upcvnd2w
+  1136  491108      0     0  3     0x14000      0x200 bored     upcvnd2p
+ 30785  129707      0     0  3     0x14000      0x200 bored     upcvnd1w
+ 60963   65830      0     0  3     0x14000      0x200 bored     upcvnd1p
+   823  111863      0     0  3     0x14000      0x200 bored     upcmfsw
+ 24359  174031      0     0  3     0x14000      0x200 bored     upcmfsp
+ 29912  253745      0     0  3     0x14000      0x200 bored     upcphysw
+ 50853  172227      0     0  3     0x14000      0x200 bored     upcphysw
+ 10715  375124      0     0  3     0x14000      0x200 bored     upcphysp
+  7803  227524      0     0  3     0x14000      0x200 bored     upcphysp
+     1  220181      0     0  3         0x2       0x80 wait      init
+     0       0     -1     0  3  0x10010000      0x200 scheduler swapper
+ddb{0}> ps /o
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  499344 VM pages: 8267 active, 10283 inactive, 113 wired, 453577 free (56873 zero)
+  freemin=16644, free-target=22192, inactive-target=149950, wired-max=166448
+  faults=1081264, traps=861196, intrs=88554, ctxswitch=892943 fpuswitch=0
+  softint=39369, syscalls=579124, kmapent=10
+  fault counts:
+    noram=288, noanon=0, noamap=0, pgwait=0, pgrele=0
+    relocks=583(3), upgrades=19860(9) anget(retries)=466262(0), amapcopy=46164
+    neighbor anon/obj pg=34802/222892, gets(lock/unlock)=112396/586
+    cases: anon=453730, anoncow=12532, obj=91499, prcopy=6525, przero=516972
+  daemon and swap counts:
+    woke=2657, revs=2821, scans=452032, obscans=16367, anscans=76994
+    busy=0, freed=16364, reactivate=1491, deactivate=220896
+    pageouts=0, pending=0, nswget=0
+    nswapdev=0, swpskip=0
+    swpages=0, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff82df9970
+ddb{0}> trace
+db_enter() at db_enter+0x14
+comintr(ffff800000059000) at comintr+0x2de
+intr_handler(ffff80002b056d70,ffff800000058f80) at intr_handler+0xa4
+Xintr_ioapic_edge16_untramp() at Xintr_ioapic_edge16_untramp+0x18f
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -5
+ddb{0}> mach ddbcpu 1
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{1}> trace
+x86_ipi_db(ffff80002afccff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{1}> mach ddbcpu 2
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{2}> trace
+x86_ipi_db(ffff80002afd5ff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{3}> trace
+x86_ipi_db(ffff80002afdeff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{3}> mach ddbcpu 0
+Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> c
 
