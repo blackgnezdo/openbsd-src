@@ -1,0 +1,134 @@
+== phase fsxmatrix
+  UPC 14:04:00 BEGIN fsxmatrix fs='h2 h2c' cells='nommap sync reopen big' N=20000 P=4
+  UPC 14:04:00 kernel OpenBSD 8.0-current (AH4) #0: Wed Dec 16 13:19:57 PST 2026 (AH4)
+  UPC 14:04:00 ncpu 4 physmem 2130706432
+  UPC 14:04:01 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 14:04:02 PASS fsck_hammer2 after newfs sd1
+  UPC 14:04:02 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 14:04:12 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=20 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 14:04:16 PASS fsx h2/nommap ops: 20000 20000 20000 20000 
+  UPC 14:04:22 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=11 
+  UPC 14:04:32 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=1 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=11 
+  UPC 14:04:42 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=11 
+  UPC 14:04:52 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=11 
+  UPC 14:05:02 h2 bulkfree rc=0  df 1633536K used 2339584K avail
+  UPC 14:05:02 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=11 
+  UPC 14:05:12 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=11 
+  UPC 14:05:22 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=11 
+  UPC 14:05:32 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=11 
+  UPC 14:05:42 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=11 
+  UPC 14:05:52 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=1 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=11 
+  UPC 14:06:03 h2 bulkfree rc=0  df 587968K used 3385152K avail
+  UPC 14:06:03 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=11 
+  UPC 14:06:13 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=11 
+  UPC 14:06:23 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=11 
+  UPC 14:06:33 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=11 
+  UPC 14:06:37 PASS fsx h2/sync ops: 20000 20000 20000 20000 
+  UPC 14:06:43 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=15 
+  UPC 14:06:53 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=15 
+  UPC 14:07:03 h2 bulkfree rc=0  df 801856K used 3171264K avail
+  UPC 14:07:03 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=15 
+  UPC 14:07:13 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=15 
+  UPC 14:07:23 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=15 
+  UPC 14:07:33 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=15 
+  UPC 14:07:43 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=15 
+  UPC 14:07:47 PASS fsx h2/reopen ops: 20000 20000 20000 20000 
+  UPC 14:07:53 h2 ctr vfs.hammer2.chain_allocated=48 vfs.hammer2.chain_modified=32 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=19 
+  UPC 14:08:03 h2 bulkfree rc=0  df 1140032K used 2833088K avail
+  UPC 14:08:03 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=8 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=19 
+  UPC 14:08:13 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=19 
+  UPC 14:08:23 h2 ctr vfs.hammer2.chain_allocated=47 vfs.hammer2.chain_modified=20 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=19 
+  UPC 14:08:33 h2 ctr vfs.hammer2.chain_allocated=25 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=19 
+  UPC 14:08:43 h2 ctr vfs.hammer2.chain_allocated=39 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=926 vfs.hammer2.inode_allocated=19 
+  UPC 14:08:53 h2 ctr vfs.hammer2.chain_allocated=30 vfs.hammer2.chain_modified=10 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=19 
+  UPC 14:09:04 h2 bulkfree rc=0  df 1395904K used 2577216K avail
+  UPC 14:09:04 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=8 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=19 
+  UPC 14:09:14 h2 ctr vfs.hammer2.chain_allocated=35 vfs.hammer2.chain_modified=16 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=19 
+  UPC 14:09:24 h2 ctr vfs.hammer2.chain_allocated=36 vfs.hammer2.chain_modified=14 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=19 
+  UPC 14:09:34 h2 ctr vfs.hammer2.chain_allocated=29 vfs.hammer2.chain_modified=14 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=19 
+  UPC 14:09:44 h2 ctr vfs.hammer2.chain_allocated=40 vfs.hammer2.chain_modified=17 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=19 
+  UPC 14:09:54 h2 ctr vfs.hammer2.chain_allocated=37 vfs.hammer2.chain_modified=19 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=19 
+  UPC 14:10:04 h2 bulkfree rc=0  df 1424832K used 2548288K avail
+  UPC 14:10:04 h2 ctr vfs.hammer2.chain_allocated=25 vfs.hammer2.chain_modified=11 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=19 
+  UPC 14:10:14 h2 ctr vfs.hammer2.chain_allocated=23 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=19 
+  UPC 14:10:15 PASS fsx h2/big ops: 20000 20000 20000 20000 
+  UPC 14:10:24 h2 ctr vfs.hammer2.chain_allocated=807 vfs.hammer2.chain_modified=10 vfs.hammer2.dio_allocated=933 vfs.hammer2.inode_allocated=744 
+  UPC 14:10:34 h2 ctr vfs.hammer2.chain_allocated=1286 vfs.hammer2.chain_modified=28 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=1174 
+  UPC 14:10:44 h2 ctr vfs.hammer2.chain_allocated=1629 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=1519 
+  UPC 14:10:54 h2 ctr vfs.hammer2.chain_allocated=2027 vfs.hammer2.chain_modified=69 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=1831 
+  UPC 14:11:04 h2 ctr vfs.hammer2.chain_allocated=2365 vfs.hammer2.chain_modified=67 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=2169 
+  UPC 14:11:05 h2 bulkfree rc=0  df 404480K used 3568640K avail
+  UPC 14:11:14 h2 ctr vfs.hammer2.chain_allocated=2783 vfs.hammer2.chain_modified=111 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=2508 
+  UPC 14:11:24 h2 ctr vfs.hammer2.chain_allocated=3086 vfs.hammer2.chain_modified=43 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=2841 
+  UPC 14:11:32 PASS fsstress h2
+  UPC 14:12:16 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 14:12:26 h2 ctr vfs.hammer2.chain_allocated=2595 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=1883 
+  UPC 14:12:34 read-back h2     4087 entries
+  UPC 14:13:20 PASS fsck_hammer2 after newfs sd1
+  UPC 14:13:20 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=1 vfs.hammer2.dio_limit=956
+  UPC 14:13:30 h2 ctr vfs.hammer2.chain_allocated=23 vfs.hammer2.chain_modified=19 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 14:13:36 PASS fsx h2c/nommap ops: 20000 20000 20000 20000 
+  UPC 14:13:40 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=11 
+  UPC 14:13:50 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=11 
+  UPC 14:14:00 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=11 
+  UPC 14:14:10 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=11 
+  UPC 14:14:20 h2 bulkfree rc=0  df 1548672K used 2424448K avail
+  UPC 14:14:20 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=11 
+  UPC 14:14:30 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=11 
+  UPC 14:14:40 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=1 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=11 
+  UPC 14:14:50 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=11 
+  UPC 14:15:00 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=11 
+  UPC 14:15:10 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=11 
+  UPC 14:15:21 h2 bulkfree rc=0  df 564544K used 3408576K avail
+  UPC 14:15:21 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=11 
+  UPC 14:15:31 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=11 
+  UPC 14:15:41 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=11 
+  UPC 14:15:51 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=11 
+  UPC 14:15:53 PASS fsx h2c/sync ops: 20000 20000 20000 20000 
+  UPC 14:16:01 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=15 
+  UPC 14:16:11 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=15 
+  UPC 14:16:21 h2 bulkfree rc=0  df 771648K used 3201472K avail
+  UPC 14:16:21 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=15 
+  UPC 14:16:31 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=15 
+  UPC 14:16:41 h2 ctr vfs.hammer2.chain_allocated=22 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=933 vfs.hammer2.inode_allocated=15 
+  UPC 14:16:51 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=15 
+  UPC 14:17:01 h2 ctr vfs.hammer2.chain_allocated=19 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=15 
+  UPC 14:17:03 PASS fsx h2c/reopen ops: 20000 20000 20000 20000 
+  UPC 14:17:11 h2 ctr vfs.hammer2.chain_allocated=42 vfs.hammer2.chain_modified=24 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=19 
+  UPC 14:17:21 h2 bulkfree rc=0  df 1086528K used 2886592K avail
+  UPC 14:17:21 h2 ctr vfs.hammer2.chain_allocated=25 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=19 
+  UPC 14:17:31 h2 ctr vfs.hammer2.chain_allocated=31 vfs.hammer2.chain_modified=16 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=19 
+  UPC 14:17:41 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=19 
+  UPC 14:17:51 h2 ctr vfs.hammer2.chain_allocated=23 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=19 
+  UPC 14:18:01 h2 ctr vfs.hammer2.chain_allocated=39 vfs.hammer2.chain_modified=19 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=19 
+  UPC 14:18:11 h2 ctr vfs.hammer2.chain_allocated=70 vfs.hammer2.chain_modified=43 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=19 
+  UPC 14:18:22 h2 bulkfree rc=0  df 1356672K used 2616448K avail
+  UPC 14:18:22 h2 ctr vfs.hammer2.chain_allocated=27 vfs.hammer2.chain_modified=10 vfs.hammer2.dio_allocated=958 vfs.hammer2.inode_allocated=19 
+  UPC 14:18:32 h2 ctr vfs.hammer2.chain_allocated=44 vfs.hammer2.chain_modified=26 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=19 
+  UPC 14:18:42 h2 ctr vfs.hammer2.chain_allocated=22 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=19 
+  UPC 14:18:52 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=19 
+  UPC 14:19:02 h2 ctr vfs.hammer2.chain_allocated=22 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=19 
+  UPC 14:19:12 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=19 
+  UPC 14:19:22 h2 bulkfree rc=0  df 1290880K used 2682240K avail
+  UPC 14:19:22 h2 ctr vfs.hammer2.chain_allocated=31 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=19 
+  UPC 14:19:32 h2 ctr vfs.hammer2.chain_allocated=20 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=19 
+  UPC 14:19:32 PASS fsx h2c/big ops: 20000 20000 20000 20000 
+  UPC 14:19:42 h2 ctr vfs.hammer2.chain_allocated=743 vfs.hammer2.chain_modified=34 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=685 
+  UPC 14:19:52 h2 ctr vfs.hammer2.chain_allocated=1139 vfs.hammer2.chain_modified=23 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=1053 
+  UPC 14:20:02 h2 ctr vfs.hammer2.chain_allocated=1533 vfs.hammer2.chain_modified=37 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=1414 
+  UPC 14:20:12 h2 ctr vfs.hammer2.chain_allocated=1965 vfs.hammer2.chain_modified=107 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=1753 
+  UPC 14:20:22 h2 ctr vfs.hammer2.chain_allocated=2230 vfs.hammer2.chain_modified=88 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=2008 
+  UPC 14:20:24 h2 bulkfree rc=0  df 372608K used 3600512K avail
+  UPC 14:20:32 h2 ctr vfs.hammer2.chain_allocated=2624 vfs.hammer2.chain_modified=143 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=2327 
+  UPC 14:20:42 h2 ctr vfs.hammer2.chain_allocated=2842 vfs.hammer2.chain_modified=67 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=2607 
+  UPC 14:20:52 h2 ctr vfs.hammer2.chain_allocated=2964 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=2757 
+  UPC 14:20:54 PASS fsstress h2c
+  UPC 14:21:44 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=1 vfs.hammer2.dio_limit=956
+  UPC 14:21:54 h2 ctr vfs.hammer2.chain_allocated=2759 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=2073 
+  UPC 14:22:01 read-back h2c     4046 entries
+  UPC 14:22:46 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=AH4 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K4-AH4-fsx.log
