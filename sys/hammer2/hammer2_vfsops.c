@@ -1968,11 +1968,32 @@ hammer2_sync_pages(struct vnode *vp, void *arg)
  * wait for an inode on that queue. The flush thread must never wait
  * for the same writer while it still has inodes to remove.
  */
+static int hammer2_vfs_sync_pmp_impl(hammer2_pfs_t *, int, int);
+
 int
 hammer2_vfs_sync_pmp(hammer2_pfs_t *pmp, int waitfor)
 {
+	return (hammer2_vfs_sync_pmp_impl(pmp, waitfor, 1));
+}
+
+/*
+ * Bulkfree must not run before every dirty page is written and the
+ * topology committed: a block allocated by a pageout that the sync
+ * skipped could be staged by one pass and freed by the next.  With
+ * writers active some vnode is nearly always locked, so a single
+ * retry almost never succeeds.  Keep retrying for a while.
+ */
+int
+hammer2_vfs_sync_pmp_waitbusy(hammer2_pfs_t *pmp)
+{
+	return (hammer2_vfs_sync_pmp_impl(pmp, MNT_WAIT, 0));
+}
+
+static int
+hammer2_vfs_sync_pmp_impl(hammer2_pfs_t *pmp, int waitfor, int retries)
+{
 	struct mount *mp = pmp->mp;
-	int error, skipped, retry;
+	int error, skipped, retry, waited = 0;
 
 	/* An unsuccessful upgrade leaves the device read-only. */
 	if (pmp->pfs_hmps[0] && READ_ONCE(pmp->pfs_hmps[0]->rdonly))
@@ -1981,8 +2002,11 @@ hammer2_vfs_sync_pmp(hammer2_pfs_t *pmp, int waitfor)
 	if (error)
 		return (error);
 	if (mp != NULL && !READ_ONCE(pmp->rdonly)) {
-		/* Retry a busy vnode before refusing a synchronous snapshot. */
-		retry = waitfor == MNT_WAIT;
+		/*
+		 * Retry a busy vnode before refusing a synchronous snapshot.
+		 * retries == 0: wait (bounded) until no vnode is skipped.
+		 */
+		retry = waitfor == MNT_WAIT ? retries : 0;
 		do {
 			skipped = 0;
 			error = vfs_mount_foreach_vnode_locked(mp,
@@ -1992,6 +2016,16 @@ hammer2_vfs_sync_pmp(hammer2_pfs_t *pmp, int waitfor)
 				return (error);
 			if (skipped == 0 || waitfor != MNT_WAIT)
 				break;
+			if (retries == 0) {
+				/* Up to about 10 s; a signal ends it early. */
+				if (++waited > 1000)
+					return (EBUSY);
+				error = tsleep_nsec(&waited, PCATCH | PRIBIO,
+				    "h2bfsync", MSEC_TO_NSEC(10));
+				if (error != EWOULDBLOCK)
+					return (error ? error : EBUSY);
+				continue;
+			}
 			if (!retry)
 				return (EBUSY);
 			retry = 0;

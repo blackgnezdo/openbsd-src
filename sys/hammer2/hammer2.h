@@ -1206,6 +1206,7 @@ hammer2_pfs_t *hammer2_pfsalloc(hammer2_chain_t *, const hammer2_inode_data_t *,
 void hammer2_pfsdealloc(hammer2_pfs_t *, int, int);
 int hammer2_sync(struct mount *, int, int, struct ucred *, struct proc *);
 int hammer2_vfs_sync_pmp(hammer2_pfs_t *, int);
+int hammer2_vfs_sync_pmp_waitbusy(hammer2_pfs_t *);
 int hammer2_pfs_commit(hammer2_pfs_t *);
 int hammer2_pfs_fsync_devices(hammer2_pfs_t *, int);
 void hammer2_voldata_lock(hammer2_dev_t *);

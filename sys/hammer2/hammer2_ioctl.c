@@ -772,7 +772,7 @@ hammer2_ioctl_bulkfree_scan(hammer2_inode_t *ip, void *data)
 		for (i = 0; i < HAMMER2_MAXCLUSTER; ++i) {
 			if (pmp->pfs_hmps[i] != hmp)
 				continue;
-			etmp = hammer2_vfs_sync_pmp(pmp, MNT_WAIT);
+			etmp = hammer2_vfs_sync_pmp_waitbusy(pmp);
 			if (etmp && (error == 0 || error == ENOSPC))
 				error = etmp;
 			break;
