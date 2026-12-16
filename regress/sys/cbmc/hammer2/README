@@ -1,0 +1,30 @@
+CBMC harnesses for the HAMMER2-on-UPC port (HAMMER2-complete.diff, 77 files)
+
+Function text under test is taken verbatim from the port by awk/sed into the
+*.inc files (inputs: sys/hammer2/*.c as added by the diff). Constants are the
+port's own.  Exceptions: freemap/bmap_alloc.inc has its one line
+`hmp->voldata.allocator_free` renamed to `hmp->allocator_free` (struct stub);
+lz4 uses the whole hammer2_lz4.c (with a sys/stdint.h shim).
+cbmc 6.8.0, --sat-solver cadical.
+
+Target                   Command (see header of each .c)                          Result
+lz4/lz4_safe.c           N=8 M=16 --unwind 10 --bounds/pointer/pointer-overflow   FAILS on original
+                         (original hammer2_lz4.c: pointer arithmetic outside
+                         object at op+length, cpy, ip+length; lines 447/448/464)
+                         with lz4/guard.diff applied: VERIFIED (N=8,M=16)
+upc_io/upc_io.c          -DPBS=4 -DNBLK=2 --unwind 12; and -DHUGE (offset near      VERIFIED
+                         LLONG_MAX / negative); mutant (drop `n < valid`) caught
+dedup/dedup.c            [-DRADIX_LIMIT]                                            mask: VERIFIED;
+                                                                                   io_alloc: `1 << radix` UB for radix >= 31
+freemap/bmap_alloc.c     -DKK=1 -DVALID -DALIGNED                                    VERIFIED; fails
+                         without -DALIGNED (KKASSERT j+bmradix) and without -DVALID
+freemap/bigmask.c        --undefined-shift-check                                     functional VERIFIED;
+                                                                                   `scan <<= 64` UB
+dio/dio_explore.c        gcc -DNT=2 -DROUNDS=2 (also NT=3 ROUNDS=1)                  exhaustive, no violation
+                         -DMUT_NOCOUNT / -DMUT_CLEANREFS are caught
+dio/dio_model.c          CBMC form of the same model; too slow beyond ~16 steps
+pool/pool_explore.c      gcc -DNS=3 -DNR=2 -DNW=2 -DDEP=1                            DEADLOCK (conditional)
+                         -DDEP=0, or NR=1                                           no deadlock
+
+dio_explore and pool_explore are explicit-state searches in C (not CBMC): the
+DIO model's step() code is shared with dio_model.c.
