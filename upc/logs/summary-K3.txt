@@ -1,1 +1,2 @@
 16:42:38 K3 start: fsx2big pressure-AH3 pressure-GH3 inject-pressure inject-stress fsx growfs-dd indirect; AH3  AH3i 
+16:52:50 K3-AH3-fsx2big: UPCRUN STATUS: PASS kern=AH3 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K3-AH3-fsx2big.log fails=0 passes=6 witness: lock order reversal:  diag=[km_alloc 16384 ksh r0 lines=1 max_n=1; ]
