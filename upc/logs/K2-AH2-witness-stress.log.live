@@ -117,3 +117,119 @@ UPC 01:30:19 PASS fsck_hammer2 after newfs sd1
   fsck_hammer2         3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
 UPC 01:30:19 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
 UPC 01:30:19 RUN warmread: warmread -t 120 -j 8 -s 1 /mnt/t/warmread
+UPC 01:30:29 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=5 
+UPC 01:30:29 h2 wq upcio=2 upc_busy=1 h2block=2 h2vn_lk=5 
+UPC 01:30:39 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=5 
+UPC 01:30:39 h2 wq upcio=3 upc_busy=1 h2block=2 h2vn_lk=2 
+UPC 01:30:50 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=17 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=6 
+UPC 01:30:50 h2 wq upcio=2 upcfault=2 upc_busy=1 h2vn_lk=3 
+UPC 01:31:00 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=5 
+UPC 01:31:00 h2 wq upcio=3 upcfault=2 upc_busy=1 h2block=1 h2vn_lk=2 
+UPC 01:31:10 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=5 
+UPC 01:31:10 h2 wq upcio=5 upcfault=2 upc_busy=1 
+UPC 01:31:20 h2 ctr vfs.hammer2.chain_allocated=22 vfs.hammer2.chain_modified=18 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=6 
+UPC 01:31:20 h2 wq upcio=6 
+UPC 01:31:30 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=6 
+UPC 01:31:30 h2 wq upcio=3 upc_busy=1 h2vn_lk=4 
+UPC 01:31:40 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=6 
+UPC 01:31:40 h2 wq upcio=2 h2block=2 h2vn_lk=4 
+UPC 01:31:50 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=13 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=7 
+UPC 01:31:50 h2 wq upcio=1 
+UPC 01:32:00 h2 ctr vfs.hammer2.chain_allocated=8 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=6 
+UPC 01:32:00 h2 wq upcio=1 
+UPC 01:32:10 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=6 
+UPC 01:32:10 h2 wq upcio=1 
+  OK warmread rw 94287
+  OK warmread rw_mmapread 129084
+  OK warmread rw_proc 114800
+  OK warmread trunc 7632925
+UPC 01:32:20 PASS warmread
+UPC 01:32:20 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite
+UPC 01:32:20 h2 ctr vfs.hammer2.chain_allocated=108 vfs.hammer2.chain_modified=107 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=8 
+UPC 01:32:20 h2 wq upcio=3 upc_resize=1 
+UPC 01:32:30 h2 ctr vfs.hammer2.chain_allocated=2282 vfs.hammer2.chain_modified=2281 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=8 
+UPC 01:32:30 h2 wq upcio=3 h2block=1 
+UPC 01:32:40 h2 ctr vfs.hammer2.chain_allocated=36 vfs.hammer2.chain_modified=30 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
+UPC 01:32:40 h2 wq 
+UPC 01:32:50 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=18 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=7 
+UPC 01:32:50 h2 wq 
+UPC 01:33:00 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=7 
+UPC 01:33:00 h2 wq 
+UPC 01:33:10 h2 ctr vfs.hammer2.chain_allocated=37 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=8 
+UPC 01:33:10 h2 wq 
+UPC 01:33:20 h2 ctr vfs.hammer2.chain_allocated=28 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=8 
+UPC 01:33:20 h2 wq 
+UPC 01:33:31 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=8 
+UPC 01:33:31 h2 wq 
+  OK growwrite append 10657
+  OK growwrite holes 1782
+  OK growwrite selfsrc 5649
+  FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+UPC 01:33:38 FAIL growwrite exit 1
+OK growwrite append 10657
+OK growwrite holes 1782
+OK growwrite selfsrc 5649
+partialsrc: old 0 off 0 write returned r=-1 (errno 14)
+partialsrc: old 117155 off 53718 write returned r=-1 (errno 14)
+FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MBzone.2 exceeds volume size
+  fsck_hammer2         3173 blockref (9 inode, 31 indirect, 3127 data, 6 dirent), 194.06MB
+UPC 01:33:43 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 01:33:43 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/growwrite
+  OK growwrite append reverify
+  OK growwrite holes reverify
+  OK growwrite selfsrc reverify
+  FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 01:33:49 FAIL growwrite-R exit 1
+OK growwrite append reverify
+OK growwrite holes reverify
+OK growwrite selfsrc reverify
+FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 01:33:49 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+UPC 01:33:53 h2 ctr vfs.hammer2.chain_allocated=145 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=9 
+UPC 01:33:53 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 h2block=1 
+UPC 01:34:03 h2 ctr vfs.hammer2.chain_allocated=140 vfs.hammer2.chain_modified=126 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=9 
+UPC 01:34:03 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=6 h2block=1 
+UPC 01:34:13 h2 ctr vfs.hammer2.chain_allocated=136 vfs.hammer2.chain_modified=122 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=9 
+UPC 01:34:13 h2 wq h2pmp_tr=1 upcio=1 h2syndel=1 upcfault=5 h2block=2 
+  FAIL redirty run: pwrite page: No space left on device
+UPC 01:34:16 FAIL redirty exit 1
+FAIL redirty run: pwrite page: No space left on device
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 32 indirect, 3153 data, 5 dirent), 194.12MB        3300 blockref (10 inode, 32 indirect, 3253 data, 5 dirent), 195.16MBzone.2 exceeds volume size
+  fsck_hammer2         3306 blockref (11 inode, 32 indirect, 3255 data, 8 dirent), 195.28MB
+UPC 01:34:26 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 01:34:26 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  FAIL redirty verify: open model: No such file or directory
+UPC 01:34:26 FAIL redirty-R exit 1
+FAIL redirty verify: open model: No such file or directory
+mkdir: /mnt/t/redirty_x: No space left on device
+UPC 01:34:26 RUN redirty_x: redirty -t 120 -j 4 -s 1 -x -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  FAIL redirty run: open: No such file or directory
+UPC 01:34:26 FAIL redirty_x exit 1
+FAIL redirty run: open: No such file or directory
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 32 indirect, 3153 data, 5 dirent), 194.12MB        3300 blockref (10 inode, 32 indirect, 3253 data, 5 dirent), 195.16MBzone.2 exceeds volume size
+  fsck_hammer2         3306 blockref (11 inode, 32 indirect, 3255 data, 8 dirent), 195.28MB
+UPC 01:34:38 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 01:34:38 RUN redirty_x-R: redirty -R -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  FAIL redirty verify: open model: No such file or directory
+UPC 01:34:38 FAIL redirty_x-R exit 1
+FAIL redirty verify: open model: No such file or directory
+mkdir: /mnt/t/truncmap: No space left on device
+UPC 01:34:38 RUN truncmap: truncmap -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/truncmap
+  FAIL truncmap sigbus: /mnt/t/truncmap/sigbus.dat: No such file or directory
+UPC 01:34:38 FAIL truncmap exit 1
+FAIL truncmap sigbus: /mnt/t/truncmap/sigbus.dat: No such file or directory
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 32 indirect, 3153 data, 5 dirent), 194.12MB        3300 blockref (10 inode, 32 indirect, 3253 data, 5 dirent), 195.16MBzone.2 exceeds volume size
+  fsck_hammer2         3306 blockref (11 inode, 32 indirect, 3255 data, 8 dirent), 195.28MB
+UPC 01:34:50 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 01:34:50 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+UPC 01:34:50 FAIL truncmap-R exit 1
+FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+UPC 01:35:00 END rc=1
+starting local daemons: cron.
+Wed Dec 16 01:35:00 PST 2026
