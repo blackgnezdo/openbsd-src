@@ -282,4 +282,59 @@ upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 98521088: writeback error 5
 ddb{3}> mach ddbcpu 0
 Stopped at      db_enter+0x14:  popq    %rbp
 ddb{0}> c
-
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 98521088: writeback error 5
+upc: /dev/sd1a@DATA dev -1,-1 inode 1025 offset 98521088: writeback error 5
+umount: /mnt/t: Input/output error
+UPC 23:18:01 FAIL umount /mnt/t
+hammer2_unmount: forced unmount after sync error 5; uncommitted data may be lost
+UPC 23:18:02 umount -f /mnt/t ok
+UPC 23:18:02 fsck_hammer2 after umount -f: rc=0
+  fsck_hammer2 -f checkvolu header 0 00000001ff800000/00000001fff00000
+  fsck_hammer2 -f volume header
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f freemap
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f volume
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 23:18:02 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> 
+ps
+ps /o
+show uvmexp
+trace
+mach ddbcpu 1
+trace
+mach ddbcpu 2
+trace
+mach ddbcpu 3
+trace
+mach ddbcpu 0
+UPC 23:19:02 END rc=1
+starting local daemons: cron.
+Tue Dec 15 23:19:02 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: c
+Password:
