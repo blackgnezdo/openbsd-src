@@ -1,0 +1,28 @@
+== phase fsxmatrix
+  UPC 22:35:56 BEGIN fsxmatrix fs='h2' cells='nommap' N=20000 P=4
+  UPC 22:35:56 kernel OpenBSD 8.0-current (AH1d) #0: Tue Dec 15 22:22:40 PST 2026 (AH1d)
+  UPC 22:35:56 ncpu 4 physmem 2130706432
+  UPC 22:35:56 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 22:35:58 PASS fsck_hammer2 after newfs sd1
+  UPC 22:35:58 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:36:08 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=19 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 22:36:13 PASS fsx h2/nommap ops: 20000 20000 20000 20000 
+  UPC 22:36:18 h2 ctr vfs.hammer2.chain_allocated=428 vfs.hammer2.chain_modified=11 vfs.hammer2.dio_allocated=905 vfs.hammer2.inode_allocated=388 
+  UPC 22:36:28 h2 ctr vfs.hammer2.chain_allocated=962 vfs.hammer2.chain_modified=33 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=872 
+  UPC 22:36:38 h2 ctr vfs.hammer2.chain_allocated=1400 vfs.hammer2.chain_modified=40 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=1287 
+  UPC 22:36:48 h2 ctr vfs.hammer2.chain_allocated=1771 vfs.hammer2.chain_modified=34 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=1640 
+  UPC 22:36:58 h2 ctr vfs.hammer2.chain_allocated=2156 vfs.hammer2.chain_modified=27 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=1974 
+  UPC 22:36:59 h2 bulkfree rc=0  df 1322176K used 2650944K avail
+  UPC 22:37:01 PASS fsstress h2
+  UPC 22:37:59 FAIL umount /mnt/t
+  UPC 22:38:00 umount -f /mnt/t ok
+  UPC 22:38:04 fsck_hammer2 after umount -f: rc=0
+  UPC 22:38:21 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:38:31 h2 ctr vfs.hammer2.chain_allocated=2512 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=793 vfs.hammer2.inode_allocated=1749 
+  UPC 22:38:34 read-back h2     2680 entries
+  UPC 22:39:24 END rc=1
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH1d suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1c-AH1d-fsx-nommap.log
