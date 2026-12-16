@@ -1,0 +1,19 @@
+== phase h2growfs
+  UPC 08:37:09 BEGIN h2growfs
+  UPC 08:37:09 kernel OpenBSD 8.0-current (AH3) #0: Wed Dec 16 07:38:21 PST 2026 (AH3)
+  UPC 08:37:09 ncpu 4 physmem 2130706432
+  UPC 08:37:10 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 08:37:11 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 08:37:11 v1 before growfs: /dev/sd1a@DATA    978944         0    978944     0%    /mnt/t
+  UPC 08:37:13 v1 after growfs: /dev/sd1a@DATA   4116480     65728   4050752     2%    /mnt/t
+  UPC 08:37:22 PASS v1 remount after growfs: /dev/sd1a@DATA   4116480     82240   4034240     2%    /mnt/t
+  UPC 08:37:41 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 08:37:41 v2 before growfs: /dev/sd1a@DATA    978944         0    978944     0%    /mnt/t
+  UPC 08:37:43 v2 after growfs: /dev/sd1a@DATA   4116480     65728   4050752     2%    /mnt/t
+  UPC 08:37:52 PASS v2 remount after growfs: /dev/sd1a@DATA   4116480     82240   4034240     2%    /mnt/t
+  UPC 08:38:11 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=AH3 suite=h2growfs fsck=clean log=/home/claude/upc-kasan/upc/logs/K3-AH3-growfs-dd.log

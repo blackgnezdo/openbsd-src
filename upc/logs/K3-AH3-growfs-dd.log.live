@@ -112,3 +112,14 @@ hammer2_ioctl_growfs: growfs partition-auto to 00000000fff00000
 hammer2_ioctl_growfs: growfs - expand by 00000000bf800000 to 00000000ff800000 mtid 000000000000040c
   growfs /mnt/t grown to 00000000ff800000
 UPC 08:37:13 v1 after growfs: /dev/sd1a@DATA   4116480     65728   4050752     2%    /mnt/t
+UPC 08:37:22 PASS v1 remount after growfs: /dev/sd1a@DATA   4116480     82240   4034240     2%    /mnt/t
+hammer2_read_volume_header: /dev/sd1a #1: bad magic
+UPC 08:37:41 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 08:37:41 v2 before growfs: /dev/sd1a@DATA    978944         0    978944     0%    /mnt/t
+hammer2_ioctl_growfs: growfs partition-auto to 00000000fff00000
+hammer2_ioctl_growfs: growfs - clear volhdr 1
+hammer2_ioctl_growfs: growfs - expand by 00000000bf800000 to 00000000ff800000 mtid 000000000000040c
+  growfs /mnt/t grown to 00000000ff800000
+UPC 08:37:43 v2 after growfs: /dev/sd1a@DATA   4116480     65728   4050752     2%    /mnt/t
+UPC 08:37:52 PASS v2 remount after growfs: /dev/sd1a@DATA   4116480     82240   4034240     2%    /mnt/t
+UPC 08:38:11 END rc=0
