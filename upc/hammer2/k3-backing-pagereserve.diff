@@ -1,0 +1,79 @@
+diff -ru a/sys/hammer2/hammer2_io.c b/sys/hammer2/hammer2_io.c
+--- a/sys/hammer2/hammer2_io.c	2026-12-16 07:25:04.464353324 +0000
++++ b/sys/hammer2/hammer2_io.c	2026-12-16 07:25:04.465655847 +0000
+@@ -201,7 +201,7 @@
+ 	held = vfs_kernel_enter();
+ 	rw_enter_write(&dio->page_lock);
+ 	dio->backing = uvm_pc_backing_alloc_flags(dio->psize, &dio->page_lock,
+-	    UVM_PC_BACKING_WAITVA);
++	    UVM_PC_BACKING_WAITVA | UVM_PC_BACKING_PAGERESERVE);
+ 	if (dio->backing != NULL) {
+ 		dio->data = uvm_pc_backing_hold(dio->backing);
+ 		KASSERT(dio->data != NULL);
+diff -ru a/sys/uvm/uvm_pc_backing.c b/sys/uvm/uvm_pc_backing.c
+--- a/sys/uvm/uvm_pc_backing.c	2026-12-16 07:25:04.456025456 +0000
++++ b/sys/uvm/uvm_pc_backing.c	2026-12-16 07:25:04.457318291 +0000
+@@ -33,6 +33,7 @@
+ #include <sys/param.h>
+ #include <sys/systm.h>
+ #include <sys/malloc.h>
++#include <sys/proc.h>
+ #include <sys/atomic.h>
+ #include <sys/buf.h>
+ #include <sys/vnode.h>
+@@ -122,6 +123,7 @@
+ 	struct uvm_pc_backing *ub;
+ 	struct vm_page *pg;
+ 	unsigned int i;
++	int paging, pgaflags = 0;
+ 
+ 	KERNEL_ASSERT_LOCKED();
+ 	KASSERT(owner != NULL && rw_write_held(owner));
+@@ -131,9 +133,19 @@
+ 	 * Paging threads keep the trylock: a map lock holder may itself be
+ 	 * waiting for them.
+ 	 */
+-	if ((flags & UVM_PC_BACKING_WAITVA) &&
+-	    curproc != uvm.pagedaemon_proc && !uvm_pc_reclaim_worker_p(curproc))
++	paging = curproc == uvm.pagedaemon_proc ||
++	    uvm_pc_reclaim_worker_p(curproc);
++	if ((flags & UVM_PC_BACKING_WAITVA) && !paging)
+ 		kd = &kd_nowait;
++	/*
++	 * A thread that needs the backing to finish a writeback may take
++	 * reserve pages if uvm_pmr_getpages() already lets it use the
++	 * page daemon's reserve: the page daemon, reclaim workers and the
++	 * syncer. An optional cache never does.
++	 */
++	if ((flags & UVM_PC_BACKING_PAGERESERVE) &&
++	    (paging || curproc == syncerproc))
++		pgaflags = UVM_PGA_USERESERVE;
+ 	if (uvm_pc_backing_charge(size) == 0)
+ 		return NULL;
+ 	ub = malloc(sizeof(*ub), M_TEMP, M_NOWAIT | M_ZERO);
+@@ -156,7 +168,7 @@
+ 		goto fail;
+ 
+ 	for (i = 0; i < ub->ub_npages; i++) {
+-		pg = uvm_pagealloc(&ub->ub_obj, ptoa(i), NULL, 0);
++		pg = uvm_pagealloc(&ub->ub_obj, ptoa(i), NULL, pgaflags);
+ 		if (pg == NULL)
+ 			goto fail;
+ 		ub->ub_pages[i] = pg;
+diff -ru a/sys/uvm/uvm_pc_backing.h b/sys/uvm/uvm_pc_backing.h
+--- a/sys/uvm/uvm_pc_backing.h	2026-12-16 07:25:04.449203780 +0000
++++ b/sys/uvm/uvm_pc_backing.h	2026-12-16 07:25:04.450638618 +0000
+@@ -63,6 +63,13 @@
+  * daemon and reclaim workers, which never wait for the map lock.
+  */
+ #define UVM_PC_BACKING_WAITVA	0x01
++/*
++ * UVM_PC_BACKING_PAGERESERVE: the backing is needed to complete a
++ * writeback.  In the page daemon, reclaim workers and the syncer the
++ * pages may come from the reserve (UVM_PGA_USERESERVE).  Ignored in
++ * other threads.
++ */
++#define UVM_PC_BACKING_PAGERESERVE	0x02
+ struct uvm_pc_backing *uvm_pc_backing_alloc_flags(size_t, struct rwlock *,
+ 	    int);
+ void	uvm_pc_backing_import(struct uvm_pc_backing *, const void *, int);

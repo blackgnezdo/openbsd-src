@@ -9,6 +9,10 @@ d=sd1
 printf 'a a\n2048\n\n\nw\nq\n' | disklabel -E $d >/dev/null 2>&1
 dd if=/dev/urandom of=/tmp/ref bs=1m count=64 2>/dev/null
 for v in 1 2; do
+	# K3 growfs-dd: zero the header slot at 2 GB that a grown v1 fs leaves
+	# behind (stock newfs_hammer2 -s 1G does not touch it).
+	[ "${H2_ZAP_HDRS:-0}" = 1 ] &&
+		dd if=/dev/zero of=/dev/r${d}a bs=64k count=1 seek=32768 2>/dev/null
 	newfs_hammer2 -V $v -s 1G /dev/r${d}a > /tmp/newfs.out 2>&1 || { fail "newfs -V $v"; cat /tmp/newfs.out; continue; }
 	mnt
 	say "v$v before growfs: $(df -k $M | tail -1)"
