@@ -1,0 +1,2 @@
+08:23:38 K2 start: growfs-before growfs indirect-before indirect witness bulkfree fsx2big pressure-AH2 pressure-GH2; AH2 
+08:24:04 K2-AH1e-growfs: UPCRUN STATUS: FAIL kern=AH1e suite=h2growfs fsck=clean log=/home/claude/upc-kasan/upc/logs/K2-AH1e-growfs.log fails=1 passes=0 bulkfree_ok=0 bulkfree_fail=0 lor= END rc=mountfail FAIL v1 remount after growfs 
