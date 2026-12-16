@@ -1,0 +1,20 @@
+== phase fsxmatrix
+  UPC 22:39:34 BEGIN fsxmatrix fs='h2' cells='nommap' N=20000 P=4
+  UPC 22:39:34 kernel OpenBSD 8.0-current (GH1d) #0: Tue Dec 15 22:24:56 PST 2026 (GH1d)
+  UPC 22:39:34 ncpu 4 physmem 2130706432
+  UPC 22:39:35 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 22:39:35 PASS fsck_hammer2 after newfs sd1
+  UPC 22:39:35 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:39:43 PASS fsx h2/nommap ops: 20000 20000 20000 20000 
+  UPC 22:39:45 h2 ctr vfs.hammer2.chain_allocated=385 vfs.hammer2.chain_modified=26 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=349 
+  UPC 22:39:55 h2 ctr vfs.hammer2.chain_allocated=1588 vfs.hammer2.chain_modified=37 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=1465 
+  UPC 22:40:05 h2 ctr vfs.hammer2.chain_allocated=2674 vfs.hammer2.chain_modified=88 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=2442 
+  UPC 22:40:10 PASS fsstress h2
+  UPC 22:40:40 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 22:40:42 read-back h2     3979 entries
+  UPC 22:41:40 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=GH1d suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K1c-GH1d-fsx-nommap.log

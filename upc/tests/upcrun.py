@@ -103,6 +103,8 @@ HANG_CMDS = ["show panic", "ps", "show all locks", "show uvmexp", "show bcstats"
 STALL_CMDS = ["ps", "ps /o", "show uvmexp", "trace", "mach ddbcpu 1", "trace",
               "mach ddbcpu 2", "trace", "mach ddbcpu 3", "trace",
               "mach ddbcpu 0"]
+# the suite finished (the stall capture itself prints ddb prompts, so not MARKERS)
+SUITE_END_RE = re.compile(r"UPC \S* ?END rc=\S+|login:")
 HB_RE = re.compile(r"UPC \d\d:\d\d:\d\d (hb|ps) ")
 WANT_RE = re.compile(r"UPC \d\d:\d\d:\d\d WANTDDB ")
 
@@ -129,7 +131,7 @@ def boot_hang(bdir, timeout, markers, cpus=1, stall=0, stall_max=3):
                 break
     try:
         deadline = time.time() + timeout
-        seen_hb, stalls = False, 0
+        seen_hb, stalls, ended = False, 0, False
         while True:
             left = deadline - time.time()
             wait = min(left, stall) if (stall and seen_hb) else left
@@ -146,6 +148,7 @@ def boot_hang(bdir, timeout, markers, cpus=1, stall=0, stall_max=3):
             if ((i == 1 and stall and seen_hb and time.time() < deadline
                     and stalls < stall_max) or i == 4):
                 stalls += 1
+                mark = len(text)
                 text.append(child.before)
                 if i == 4:
                     text.append(child.after)
@@ -162,9 +165,16 @@ def boot_hang(bdir, timeout, markers, cpus=1, stall=0, stall_max=3):
                 child.send("c\r")
                 drain(3)
                 text.append("\n==== UPCRUN STALL %d: continued ====\n" % stalls)
+                # the suite may have ended while drain() read the console:
+                # its END/login marker is then in text, never seen by expect
+                if SUITE_END_RE.search("".join(text[mark:])):
+                    ended = True
+                    break
                 continue
             break
-        if i == 0:
+        if ended:
+            drain(5)
+        elif i == 0:
             text += [child.before, child.after, child.buffer]
             child.buffer = ""
             drain(30)
