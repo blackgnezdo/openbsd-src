@@ -1,0 +1,22 @@
+== phase h2hdr
+  UPC 02:21:51 BEGIN h2hdr
+  UPC 02:21:51 kernel OpenBSD 8.0-current (AH1e) #0: Tue Dec 15 22:44:25 PST 2026 (AH1e)
+  UPC 02:21:51 ncpu 4 physmem 2130706432
+  UPC 02:21:51 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 02:21:52 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+  UPC 02:21:53 stale headers after newfs: fsck rc=1 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+  UPC 02:21:53 stale mount failed: mount_hammer2: /dev/sd1a@DATA on /mnt/t: specified device does not match mounted device
+  UPC 02:21:54 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+  UPC 02:21:54 zeroed headers in zones 1..1
+  UPC 02:21:54 zeroed headers after newfs: fsck rc=0 zone.1 exceeds volume size checkvolu header 0 0000000040000000/00000000fff00000 volume header zone.0 0000000000000010 (best) 
+  UPC 02:21:55 PASS zeroed mount
+  UPC 02:21:56 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+  UPC 02:21:57 full headers after newfs: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 (best) zone.1 0000000080000010 
+  UPC 02:21:58 PASS full mount
+  UPC 02:21:58 mount failures: stale 
+  UPC 02:21:58 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=AH1e suite=h2hdr fsck=clean log=/home/claude/upc-kasan/upc/logs/K2b-AH1e-hdr.log

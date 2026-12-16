@@ -37,7 +37,7 @@ Connected to /dev/ttyp5 (speed 115200)
 cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
 cpu1: smt 0, core 1, package 0, type P
 cpu2 at mainbus0: apid 2 (application processor)
-cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.02 MHz, 19-75-02
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
 cpu2: smt 0, core 2, package 0, type P
 cpu3 at mainbus0: apid 3 (application processor)
 cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
@@ -57,7 +57,7 @@ Connected to /dev/ttyp5 (speed 115200)
 viornd0 at virtio0
 virtio0: msix per-VQ
 virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
-vio0 at virtio1: 1 queue, address fe:e1:bb:d1:00:b0
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:19:92
 virtio1: msix per-VQ
 virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
 vioblk0 at virtio2
@@ -88,8 +88,9 @@ pf enabled
 ddb.console: 0 -> 1
 kern.allowkmem: 0 -> 1
 clearing /tmp
-starting network
-starting early daemons: syslogdDec 16 02:20:35 kasan syslogd[5825]: priv_open_log "/var/log/daemon": No such file or directory
+upc_backing_alloc: km_alloc(kd_trylock) failed (n=1) size 16384 free 421130 freemin 15813 reserve_kernel 64
+starting network
+starting early daemons: syslogdDec 16 02:21:27 kasan syslogd[65802]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
 savecore: no core dump
@@ -100,27 +101,37 @@ preserving editor files.
 starting network daemons: sshd.
 running rc.firsttime
 kern.witness.watch: 3 -> 2
-UPC 02:20:38 BEGIN h2hdr
-UPC 02:20:38 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
-UPC 02:20:38 ncpu 4 physmem 2130706432
-UPC 02:20:38 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+UPC 02:21:30 BEGIN h2hdr
+UPC 02:21:30 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
+UPC 02:21:30 ncpu 4 physmem 2130706432
+UPC 02:21:30 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
 hammer2_read_volume_header: /dev/sd1a #1: bad magic
 hammer2_ioctl_growfs: growfs partition-auto to 00000000fff00000
 hammer2_ioctl_growfs: growfs - clear volhdr 1
 hammer2_ioctl_growfs: growfs - expand by 00000000bf800000 to 00000000ff800000 mtid 0000000000000105
-UPC 02:20:39 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
-UPC 02:20:40 stale headers after newfs: fsck rc=1 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
-hammer2_chain_testcheck: failed: chain inode 000000000440040a de25e1c43fe18000/0 meth 30 mir 0000000000000010 mod 0000000000000000 flags 00540002
-UPC 02:20:40 stale mount failed: mount_hammer2: /dev/sd1a@DATA on /mnt/t: Numerical argument out of domain
+UPC 02:21:32 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+UPC 02:21:32 stale headers after newfs: fsck rc=1 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000hammer2_chain_testcheck: failed: chain inode 000000000440040a de25e1c43fe18000/0 meth 30 mir 0000000000000010 mod 0000000000000000 flags 00540002
+000010 zone.1 0000000080000010 (best) 
+UPC 02:21:32 stale mount failed: mount_hammer2: /dev/sd1a@DATA on /mnt/t: Numerical argument out of domain
   dmesg hammer2_read_volume_header: /dev/sd1a #1: bad magic
   dmesg hammer2_chain_testcheck: failed: chain inode 000000000440040a de25e1c43fe18000/0 meth 30 mir 0000000000000010 mod 0000000000000000 flags 00540002
-hammer2_chain_testcheck: failed: chain inode 000000000440040a de25e1c43fe18000/0 meth 30 mir 0000000000000010 mod 0000000000000000 flags 00540002
-mount_hammer2: /dev/sd1a@DATA on /mnt/t: Numerical argument out of domain
-UPC 02:20:40 FAIL mount v1
-hammer2_chain_testcheck: failed: chain inode 000000000440040a de25e1c43fe18000/0 meth 30 mir 0000000000000010 mod 0000000000000000 flags 00540002
-mount_hammer2: /dev/sd1a@DATA on /mnt/t: Numerical argument out of domain
-UPC 02:20:41 FAIL mount v1
-UPC 02:20:41 mount failures: stale 
-UPC 02:20:41 END rc=1
+hammer2_read_volume_header: /dev/sd1a #1: bad magic
+hammer2_ioctl_growfs: growfs partition-auto to 00000000fff00000
+hammer2_ioctl_growfs: growfs - clear volhdr 1
+hammer2_ioctl_growfs: growfs - expand by 00000000bf800000 to 00000000ff800000 mtid 0000000000000105
+UPC 02:21:33 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+UPC 02:21:33 zeroed headers in zones 1..1
+UPC 02:21:34 zeroed headers after newfs: fsck rc=0 zone.1 exceeds volume size checkvolu header 0 0000000040000000/00000000fff00000 volume header zone.0 0000000000000010 (best) 
+hammer2_read_volume_header: /dev/sd1a #1: bad magic
+UPC 02:21:35 PASS zeroed mount
+hammer2_read_volume_header: /dev/sd1a #1: bad magic
+hammer2_ioctl_growfs: growfs partition-auto to 00000000fff00000
+hammer2_ioctl_growfs: growfs - clear volhdr 1
+hammer2_ioctl_growfs: growfs - expand by 00000000bf800000 to 00000000ff800000 mtid 0000000000000105
+UPC 02:21:36 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+UPC 02:21:37 full headers after newfs: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 (best) zone.1 0000000080000010 
+UPC 02:21:38 PASS full mount
+UPC 02:21:38 mount failures: stale 
+UPC 02:21:38 END rc=0
 starting local daemons: cron.
-Wed Dec 16 02:20:41 PST 2026
+Wed Dec 16 02:21:38 PST 2026

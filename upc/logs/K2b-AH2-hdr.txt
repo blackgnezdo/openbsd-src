@@ -1,0 +1,22 @@
+== phase h2hdr
+  UPC 02:21:30 BEGIN h2hdr
+  UPC 02:21:30 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
+  UPC 02:21:30 ncpu 4 physmem 2130706432
+  UPC 02:21:30 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 02:21:32 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+  UPC 02:21:32 stale headers after newfs: fsck rc=1 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000hammer2_chain_testcheck: failed: chain inode 000000000440040a de25e1c43fe18000/0 meth 30 mir 0000000000000010 mod 0000000000000000 flags 00
+  UPC 02:21:32 stale mount failed: mount_hammer2: /dev/sd1a@DATA on /mnt/t: Numerical argument out of domain
+  UPC 02:21:33 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+  UPC 02:21:33 zeroed headers in zones 1..1
+  UPC 02:21:34 zeroed headers after newfs: fsck rc=0 zone.1 exceeds volume size checkvolu header 0 0000000040000000/00000000fff00000 volume header zone.0 0000000000000010 (best) 
+  UPC 02:21:35 PASS zeroed mount
+  UPC 02:21:36 grown v1 headers: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 zone.1 0000000080000010 (best) 
+  UPC 02:21:37 full headers after newfs: fsck rc=0 zone.2 exceeds volume size checkvolu header 0 00000000ff800000/00000000fff00000 volume header zone.0 0000000000000010 (best) zone.1 0000000080000010 
+  UPC 02:21:38 PASS full mount
+  UPC 02:21:38 mount failures: stale 
+  UPC 02:21:38 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=AH2 suite=h2hdr fsck=clean log=/home/claude/upc-kasan/upc/logs/K2b-AH2-hdr.log

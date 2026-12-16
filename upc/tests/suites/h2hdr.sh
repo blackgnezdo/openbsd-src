@@ -25,7 +25,17 @@ zones() {	# the zone lines of fsck_hammer2's volume header list
 	echo "fsck rc=$?"
 	sed -n '1,/^freemap/p' /tmp/hdr.out | grep -E 'zone|header' | sed 's/^/  /'
 }
-grown_v1() {
+zero_zones() {	# the first 64 KB of every 2 GB zone past zone 0
+	sz=$(disklabel $d | awk '$1 == "a:" {print $2}')	# sectors
+	z=1
+	while [ $((z * 4194304)) -lt $sz ]; do	# 2 GB = 4194304 sectors
+		dd if=/dev/zero of=$R bs=64k count=1 seek=$((z * 32768)) 2>/dev/null
+		z=$((z + 1))
+	done
+	echo $((z - 1))
+}
+grown_v1() {	# from a disk with no old headers past zone 0
+	zero_zones > /dev/null
 	newfs_hammer2 -V 1 -s 1G $R > /tmp/newfs.out 2>&1 || { fail "newfs -V 1"; cat /tmp/newfs.out; return 1; }
 	mkdir -p $M; mount_hammer2 $DEV $M || { fail "mount v1"; return 1; }
 	cp /tmp/ref $M/a; hammer2 growfs $M > /dev/null 2>&1 || fail "growfs v1"
@@ -49,13 +59,7 @@ v2() {	# $1 = case name, $2 = extra newfs args
 rm -f /tmp/mountfail
 grown_v1 && v2 stale "-s 1G"
 if grown_v1; then
-	sz=$(disklabel $d | awk '$1 == "a:" {print $2}')	# sectors
-	z=1
-	while [ $((z * 4194304)) -lt $sz ]; do	# 2 GB = 4194304 sectors
-		dd if=/dev/zero of=$R bs=64k count=1 seek=$((z * 32768)) 2>/dev/null
-		z=$((z + 1))
-	done
-	say "zeroed headers in zones 1..$((z - 1))"
+	say "zeroed headers in zones 1..$(zero_zones)"
 	v2 zeroed "-s 1G"
 fi
 grown_v1 && v2 full ""
