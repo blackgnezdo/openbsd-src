@@ -1,0 +1,21 @@
+DragonFly BSD HAMMER2, unmodified vendor copy for reference and as a patch source.
+It is not built.
+
+Repository: https://github.com/DragonFlyBSD/DragonFlyBSD
+Branch:     master
+Commit:     23cd39a22b756c7da4daf6650f0ab8801cbb9a8d
+Date:       2026-12-16 01:36:19 +0100
+Fetched:    2026-12-16
+
+Paths copied verbatim (same relative layout under this directory):
+  sys/vfs/hammer2/      kernel code, DESIGN, FREEMAP, CHANGES, TODO, zlib/, xxhash/
+  sbin/hammer2/         hammer2(8) utility and man page
+  sbin/newfs_hammer2/   newfs_hammer2(8)
+  sbin/fsck_hammer2/    fsck_hammer2(8)
+  sbin/mount_hammer2/   mount_hammer2(8)
+
+Not copied: usr.sbin/makefs/hammer2 (userland copy of the kernel code).
+
+To refresh: clone at a newer commit, copy the same paths, update Commit/Date
+above, and list upstream commits since the previous one with
+  git log <old>..<new> -- sys/vfs/hammer2 sbin/*hammer2
