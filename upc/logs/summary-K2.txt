@@ -1,3 +1,4 @@
 08:23:38 K2 start: growfs-before growfs indirect-before indirect witness bulkfree fsx2big pressure-AH2 pressure-GH2; AH2 
 08:24:04 K2-AH1e-growfs: UPCRUN STATUS: FAIL kern=AH1e suite=h2growfs fsck=clean log=/home/claude/upc-kasan/upc/logs/K2-AH1e-growfs.log fails=1 passes=0 bulkfree_ok=0 bulkfree_fail=0 lor= END rc=mountfail FAIL v1 remount after growfs 
 08:24:48 K2-AH2-growfs: UPCRUN STATUS: FAIL kern=AH2 suite=h2growfs fsck=clean log=/home/claude/upc-kasan/upc/logs/K2-AH2-growfs.log fails=0 passes=1 bulkfree_ok=0 bulkfree_fail=0 lor= END rc=mountfail hammer2_chain_testcheck upc_backing_alloc: km_alloc(kd_trylock) failed 
+09:25:32 K2-AH1e-indirect: UPCRUN STATUS: FAIL kern=AH1e suite=h2indirect fsck=clean log=/home/claude/upc-kasan/upc/logs/K2-AH1e-indirect.log fails=0 passes=1 bulkfree_ok=0 bulkfree_fail=0 lor=h2vn_lk/h2ip/inode/h2ip UPCRUN HANG upc_backing_alloc: km_alloc(kd_trylock) failed witness: lock order reversal: 
