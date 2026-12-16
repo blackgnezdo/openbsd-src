@@ -1,0 +1,98 @@
+== phase stress
+  UPC 23:05:23 BEGIN stress 'warmread growwrite redirty redirty_x truncmap' t=120 j=8
+  UPC 23:05:23 kernel OpenBSD 8.0-current (AH1e) #0: Tue Dec 15 22:44:25 PST 2026 (AH1e)
+  UPC 23:05:23 ncpu 4 physmem 2130706432
+  UPC 23:05:23 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 23:05:33 PASS fsck_hammer2 after newfs sd1
+  UPC 23:05:33 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 23:05:33 RUN warmread: warmread -t 120 -j 8 -s 1 /mnt/t/warmread
+  UPC 23:05:43 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=5 
+  UPC 23:05:43 h2 wq upcio=2 upc_busy=1 h2block=3 h2vn_lk=5 
+  UPC 23:05:53 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=5 
+  UPC 23:05:53 h2 wq upcio=4 upc_bus=1 upc_busy=1 h2vn_lk=2 
+  UPC 23:06:03 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=17 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=6 
+  UPC 23:06:03 h2 wq upcio=3 upcfault=2 upc_busy=1 h2vn_lk=2 
+  UPC 23:06:13 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=5 
+  UPC 23:06:13 h2 wq upcio=6 upcfault=1 upc_busy=1 
+  UPC 23:06:23 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=5 
+  UPC 23:06:23 h2 wq upcio=4 upcfault=3 upc_busy=1 
+  UPC 23:06:33 h2 bulkfree rc=1 ioctl: Device busy df 2017152K used 1955968K avail
+  UPC 23:06:33 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=17 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=6 
+  UPC 23:06:33 h2 wq upcio=4 upc_busy=1 h2block=1 h2vn_lk=3 
+  UPC 23:06:43 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=6 
+  UPC 23:06:43 h2 wq upcio=5 upc_busy=1 h2vn_lk=2 
+  UPC 23:06:53 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=6 
+  UPC 23:06:53 h2 wq upcio=1 h2block=1 h2vn_lk=5 
+  UPC 23:07:03 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=7 
+  UPC 23:07:03 h2 wq 
+  UPC 23:07:13 h2 ctr vfs.hammer2.chain_allocated=8 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=933 vfs.hammer2.inode_allocated=6 
+  UPC 23:07:13 h2 wq upcio=6 upc_resize=1 h2vn_lk=1 
+  UPC 23:07:23 h2 ctr vfs.hammer2.chain_allocated=8 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=6 
+  UPC 23:07:24 h2 wq upcio=4 h2vn_lk=3 
+  UPC 23:07:33 h2 bulkfree rc=0  df 3085056K used 888064K avail
+  UPC 23:07:33 PASS warmread
+  UPC 23:07:33 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite
+  UPC 23:07:34 h2 ctr vfs.hammer2.chain_allocated=133 vfs.hammer2.chain_modified=133 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=8 
+  UPC 23:07:34 h2 wq upcio=3 upc_resize=1 
+  UPC 23:07:44 h2 ctr vfs.hammer2.chain_allocated=2294 vfs.hammer2.chain_modified=2293 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=8 
+  UPC 23:07:44 h2 wq upcio=2 upc_resize=1 
+  UPC 23:07:54 h2 ctr vfs.hammer2.chain_allocated=39 vfs.hammer2.chain_modified=33 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 23:07:54 h2 wq upc_resize=1 h2block=2 
+  UPC 23:08:04 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=18 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 23:08:04 h2 wq 
+  UPC 23:08:14 h2 ctr vfs.hammer2.chain_allocated=53 vfs.hammer2.chain_modified=47 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=7 
+  UPC 23:08:14 h2 wq 
+  UPC 23:08:24 h2 ctr vfs.hammer2.chain_allocated=20 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=8 
+  UPC 23:08:24 h2 wq upc_busy=1 
+  UPC 23:08:33 h2 bulkfree rc=1 ioctl: Device busy df 3613696K used 359424K avail
+  UPC 23:08:34 h2 ctr vfs.hammer2.chain_allocated=35 vfs.hammer2.chain_modified=22 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=8 
+  UPC 23:08:34 h2 wq upc_busy=1 
+  UPC 23:08:44 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=8 
+  UPC 23:08:44 h2 wq 
+    FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+  UPC 23:08:52 FAIL growwrite exit 1
+  FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+  UPC 23:09:36 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 23:09:36 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/growwrite
+    FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+  UPC 23:09:42 FAIL growwrite-R exit 1
+  FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+  UPC 23:09:42 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  UPC 23:09:46 h2 ctr vfs.hammer2.chain_allocated=144 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=9 
+  UPC 23:09:46 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 h2block=1 
+  UPC 23:09:56 h2 ctr vfs.hammer2.chain_allocated=131 vfs.hammer2.chain_modified=118 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=9 
+  UPC 23:09:56 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=6 h2block=1 
+  UPC 23:10:06 h2 ctr vfs.hammer2.chain_allocated=144 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=9 
+  UPC 23:10:06 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 upc_busy=1 h2block=3 
+    FAIL redirty run: pwrite page: No space left on device
+  UPC 23:10:12 FAIL redirty exit 1
+  FAIL redirty run: pwrite page: No space left on device
+  UPC 23:10:38 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 23:10:38 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+    FAIL redirty verify: open model: No such file or directory
+  UPC 23:10:38 FAIL redirty-R exit 1
+  FAIL redirty verify: open model: No such file or directory
+  UPC 23:10:38 RUN redirty_x: redirty -t 120 -j 4 -s 1 -x -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+    FAIL redirty run: open: No such file or directory
+  UPC 23:10:38 FAIL redirty_x exit 1
+  FAIL redirty run: open: No such file or directory
+  UPC 23:11:40 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 23:11:40 RUN redirty_x-R: redirty -R -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+    FAIL redirty verify: open model: No such file or directory
+  UPC 23:11:40 FAIL redirty_x-R exit 1
+  FAIL redirty verify: open model: No such file or directory
+  UPC 23:11:40 RUN truncmap: truncmap -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/truncmap
+    FAIL truncmap sigbus: /mnt/t/truncmap/sigbus.dat: No such file or directory
+  UPC 23:11:40 FAIL truncmap exit 1
+  FAIL truncmap sigbus: /mnt/t/truncmap/sigbus.dat: No such file or directory
+  UPC 23:12:42 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 23:12:42 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
+    FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 23:12:42 FAIL truncmap-R exit 1
+  FAIL truncmap verify: /var/tmp/upcmodel/pasteof.model: No such file or directory
+  UPC 23:13:42 END rc=1
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH1e suite=stress fsck=clean log=/home/claude/upc-kasan/upc/logs/K1d-AH1e-stress.log
