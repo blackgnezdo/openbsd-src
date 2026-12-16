@@ -1,0 +1,131 @@
+diff -ru a/sys/hammer2/hammer2.h b/sys/hammer2/hammer2.h
+--- a/sys/hammer2/hammer2.h	2026-12-16 07:25:04.476532955 +0000
++++ b/sys/hammer2/hammer2.h	2026-12-16 07:25:04.477807609 +0000
+@@ -344,6 +344,7 @@
+ #define HAMMER2_ERROR_EOF		0x00002000	/* end of scan */
+ #define HAMMER2_ERROR_EINVAL		0x00004000	/* catch-all */
+ #define HAMMER2_ERROR_EEXIST		0x00008000	/* entry exists */
++#define HAMMER2_ERROR_ENOMEM		0x00010000	/* transient shortage */
+ #define HAMMER2_ERROR_EOPNOTSUPP	0x10000000	/* unsupported */
+ 
+ /*
+@@ -1247,6 +1248,8 @@
+ 		return (EDOM);
+ 	else if (error & HAMMER2_ERROR_BADBREF)
+ 		return (EIO); /* no EBADBREF */
++	else if (error & HAMMER2_ERROR_ENOMEM)
++		return (ENOMEM);
+ 	else if (error & HAMMER2_ERROR_ENOSPC)
+ 		return (ENOSPC);
+ 	else if (error & HAMMER2_ERROR_ENOENT)
+@@ -1280,6 +1283,7 @@
+ 	case 0:
+ 		return (0);
+ 	case ENOMEM:
++		return (HAMMER2_ERROR_ENOMEM);
+ 	case EIO:
+ 		return (HAMMER2_ERROR_EIO);
+ 	case EDOM:
+diff -ru a/sys/hammer2/hammer2_chain.c b/sys/hammer2/hammer2_chain.c
+--- a/sys/hammer2/hammer2_chain.c	2026-12-16 07:25:04.482901208 +0000
++++ b/sys/hammer2/hammer2_chain.c	2026-12-16 07:25:04.484331606 +0000
+@@ -881,7 +881,8 @@
+ 		hprintf("%s blockref I/O error %d at %016llx\n",
+ 		    hammer2_breftype_to_str(bref->type), error,
+ 		    (long long)bref->data_off);
+-		chain->error = HAMMER2_ERROR_EIO;
++		chain->error = error == ENOMEM ? HAMMER2_ERROR_ENOMEM :
++		    HAMMER2_ERROR_EIO;
+ 		hammer2_io_putblk(&dio);
+ 		goto done;
+ 	}
+@@ -1553,11 +1554,11 @@
+ 			    hammer2_breftype_to_str(chain->bref.type), error,
+ 			    (long long)chain->bref.data_off);
+ 			hammer2_io_putblk(&dio);
+-			if (flags & HAMMER2_MODIFY_KEEPDATA) {
+-				error = HAMMER2_ERROR_EIO;
++			error = error == ENOMEM ? HAMMER2_ERROR_ENOMEM :
++			    HAMMER2_ERROR_EIO;
++			if (flags & HAMMER2_MODIFY_KEEPDATA)
+ 				goto failed;
+-			}
+-			chain->error = HAMMER2_ERROR_EIO;
++			chain->error = error;
+ 			hammer2_chain_set_data(chain, NULL, NULL, 0);
+ 			break;
+ 		}
+diff -ru a/sys/hammer2/hammer2_strategy.c b/sys/hammer2/hammer2_strategy.c
+--- a/sys/hammer2/hammer2_strategy.c	2026-12-16 07:25:04.490917987 +0000
++++ b/sys/hammer2/hammer2_strategy.c	2026-12-16 07:25:04.492271881 +0000
+@@ -81,8 +81,9 @@
+ 	hammer2_xop_start(&xop->head, write ? &hammer2_strategy_write_desc :
+ 	    &hammer2_strategy_read_desc);
+ 	error = xop->error;
++	/* wsync errors are permanent; ENOMEM leaves the data dirty. */
+ 	if (xop->wref != NULL)
+-		hammer2_wref_complete(xop->wref, error);
++		hammer2_wref_complete(xop->wref, error == ENOMEM ? 0 : error);
+ 	hammer2_xop_retire(&xop->head, HAMMER2_XOPMASK_VOP);
+ 	if (write) {
+ 		hammer2_trans_done(pmp, 0);
+@@ -386,7 +387,9 @@
+ 	    pblksize <= HAMMER2_PBUFSIZE) {
+ 		hammer2_write_file_core(xop->data, ip, &parent, lbase,
+ 		    pblksize, xop->head.mtid, &error, &xop->wref);
+-	} else
++	} else if (parent != NULL && (parent->error & HAMMER2_ERROR_ENOMEM))
++		error = HAMMER2_ERROR_ENOMEM;
++	else
+ 		error = HAMMER2_ERROR_EIO;
+ 	if (parent) {
+ 		hammer2_chain_unlock(parent);
+@@ -399,7 +402,11 @@
+ 	if (error == HAMMER2_ERROR_ENOENT)
+ 		error = 0;
+ 	xop->error = hammer2_error_to_errno(error);
+-	if (error)
++	/*
++	 * A memory shortage is not a media error. The caller keeps the
++	 * data dirty and retries, so do not latch it in the PFS.
++	 */
++	if (error && xop->error != ENOMEM)
+ 		hammer2_pfs_record_error(ip->pmp, xop->error);
+ 	else if ((READ_ONCE(ip->flags) & HAMMER2_INODE_NOSIDEQ) == 0) {
+ 		/* Mapped stores can reach the device without a write syscall. */
+diff -ru a/sys/hammer2/hammer2_vnops.c b/sys/hammer2/hammer2_vnops.c
+--- a/sys/hammer2/hammer2_vnops.c	2026-12-16 07:25:04.497450456 +0000
++++ b/sys/hammer2/hammer2_vnops.c	2026-12-16 07:25:04.498732563 +0000
+@@ -1027,10 +1027,21 @@
+ {
+ }
+ 
++/*
++ * EAGAIN asks UPC to keep the pages dirty and retry later. Use it for a
++ * memory shortage, which is not a writeback error.
++ */
++static int
++hammer2_pageout_error(int error)
++{
++	return (error == ENOMEM ? EAGAIN : error);
++}
++
+ static int
+ hammer2_page_write(void *cookie, const void *data, off_t off, size_t len)
+ {
+-	return (hammer2_upc_io(cookie, off, NULL, data, len));
++	return (hammer2_pageout_error(hammer2_upc_io(cookie, off, NULL, data,
++	    len)));
+ }
+ 
+ static int
+@@ -1041,7 +1052,8 @@
+ 
+ 	for (i = 1; i < npages; i++)
+ 		KASSERT(cookies[i] == cookies[0]);
+-	return (hammer2_upc_io(cookies[0], off, NULL, data, len));
++	return (hammer2_pageout_error(hammer2_upc_io(cookies[0], off, NULL,
++	    data, len)));
+ }
+ 
+ static const struct vnode_pageout_ops hammer2_pageops = {

@@ -1,0 +1,95 @@
+diff -ru a/sys/uvm/uvm_pc_backing.c b/sys/uvm/uvm_pc_backing.c
+--- a/sys/uvm/uvm_pc_backing.c	2026-12-16 07:25:19.035303608 +0000
++++ b/sys/uvm/uvm_pc_backing.c	2026-12-16 07:27:30.664361457 +0000
+@@ -100,6 +100,26 @@
+ 	}
+ }
+ 
++/* K3 diagnostic: which step of uvm_pc_backing_alloc() failed, in which thread. */
++static unsigned int upc_backing_fail[6];
++static void
++upc_backing_diag(int why, size_t size, int pgaflags)
++{
++	static const char *const what[] = { "charge", "malloc",
++	    "km_alloc", "uvm_pagealloc", "pmap_enter", "inject" };
++	static struct timeval last;
++	static const struct timeval gap = { 1, 0 };
++	unsigned int n = atomic_inc_int_nv(&upc_backing_fail[why]);
++
++	if (ratecheck(&last, &gap))
++		printf("upc_backing_alloc: %s failed (n=%u) size %zu free %d "
++		    "freemin %d reserve_kernel %d reserve_pd %d thread %s "
++		    "reserve %d\n", what[why], n, size, uvmexp.free,
++		    uvmexp.freemin, uvmexp.reserve_kernel,
++		    uvmexp.reserve_pagedaemon, curproc->p_p->ps_comm,
++		    (pgaflags & UVM_PGA_USERESERVE) != 0);
++}
++
+ size_t
+ uvm_pc_backing_charge(size_t size)
+ {
+@@ -146,11 +166,30 @@
+ 	if ((flags & UVM_PC_BACKING_PAGERESERVE) &&
+ 	    (paging || curproc == syncerproc))
+ 		pgaflags = UVM_PGA_USERESERVE;
+-	if (uvm_pc_backing_charge(size) == 0)
++#ifdef UPC_BACKING_INJECT
++	/*
++	 * K3 fault injection: fail every Nth writeback allocation made by
++	 * a page daemon or reclaim worker, as if the reserve were empty.
++	 */
++	if ((flags & UVM_PC_BACKING_PAGERESERVE) && paging) {
++		static unsigned int upc_backing_injectn;
++
++		if (atomic_inc_int_nv(&upc_backing_injectn) %
++		    UPC_BACKING_INJECT == 0) {
++			upc_backing_diag(5, size, pgaflags);
++			return NULL;
++		}
++	}
++#endif
++	if (uvm_pc_backing_charge(size) == 0) {
++		upc_backing_diag(0, size, pgaflags);
+ 		return NULL;
++	}
+ 	ub = malloc(sizeof(*ub), M_TEMP, M_NOWAIT | M_ZERO);
+-	if (ub == NULL)
++	if (ub == NULL) {
++		upc_backing_diag(1, size, pgaflags);
+ 		return NULL;
++	}
+ 
+ 	/*
+ 	 * Passing NULL pgops avoids allocating a lock. The object will share
+@@ -164,13 +203,17 @@
+ 	ub->ub_npages = atop(ub->ub_capacity);
+ 	ub->ub_pinned = 1;
+ 	ub->ub_kva = (vaddr_t)km_alloc(ub->ub_capacity, &kv_any, &kp_none, kd);
+-	if (ub->ub_kva == 0)
++	if (ub->ub_kva == 0) {
++		upc_backing_diag(2, size, pgaflags);
+ 		goto fail;
++	}
+ 
+ 	for (i = 0; i < ub->ub_npages; i++) {
+ 		pg = uvm_pagealloc(&ub->ub_obj, ptoa(i), NULL, pgaflags);
+-		if (pg == NULL)
++		if (pg == NULL) {
++			upc_backing_diag(3, size, pgaflags);
+ 			goto fail;
++		}
+ 		ub->ub_pages[i] = pg;
+ 
+ 		uvm_pagewire(pg);
+@@ -179,8 +222,10 @@
+ 		 */
+ 		if (pmap_enter(pmap_kernel(), ub->ub_kva + ptoa(i),
+ 		    VM_PAGE_TO_PHYS(pg), PROT_READ | PROT_WRITE,
+-		    PMAP_WIRED | PMAP_CANFAIL | PROT_READ | PROT_WRITE) != 0)
++		    PMAP_WIRED | PMAP_CANFAIL | PROT_READ | PROT_WRITE) != 0) {
++			upc_backing_diag(4, size, pgaflags);
+ 			goto fail;
++		}
+ 	}
+ 	pmap_update(pmap_kernel());
+ 	return ub;
