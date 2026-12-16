@@ -1,0 +1,76 @@
+--- a/sys/uvm/uvm_pc_backing.c	2026-12-16 06:05:55.770032953 +0000
++++ b/sys/uvm/uvm_pc_backing.c	2026-12-16 06:06:11.204714332 +0000
+@@ -99,6 +99,23 @@
+ 	}
+ }
+ 
++/* K1 diagnostic: which step of uvm_pc_backing_alloc() failed, and why. */
++static unsigned int upc_backing_fail[5];
++static void
++upc_backing_diag(int why, size_t size)
++{
++	static const char *const what[] = { "charge", "malloc",
++	    "km_alloc(kd_trylock)", "uvm_pagealloc", "pmap_enter" };
++	static struct timeval last;
++	static const struct timeval gap = { 1, 0 };
++	unsigned int n = atomic_inc_int_nv(&upc_backing_fail[why]);
++
++	if (ratecheck(&last, &gap))
++		printf("upc_backing_alloc: %s failed (n=%u) size %zu free %d "
++		    "freemin %d reserve_kernel %d\n", what[why], n, size,
++		    uvmexp.free, uvmexp.freemin, uvmexp.reserve_kernel);
++}
++
+ size_t
+ uvm_pc_backing_charge(size_t size)
+ {
+@@ -118,11 +135,15 @@
+ 	KERNEL_ASSERT_LOCKED();
+ 	KASSERT(owner != NULL && rw_write_held(owner));
+ 
+-	if (uvm_pc_backing_charge(size) == 0)
++	if (uvm_pc_backing_charge(size) == 0) {
++		upc_backing_diag(0, size);
+ 		return NULL;
++	}
+ 	ub = malloc(sizeof(*ub), M_TEMP, M_NOWAIT | M_ZERO);
+-	if (ub == NULL)
++	if (ub == NULL) {
++		upc_backing_diag(1, size);
+ 		return NULL;
++	}
+ 
+ 	/*
+ 	 * Passing NULL pgops avoids allocating a lock. The object will share
+@@ -137,13 +158,17 @@
+ 	ub->ub_pinned = 1;
+ 	ub->ub_kva = (vaddr_t)km_alloc(ub->ub_capacity, &kv_any, &kp_none,
+ 	    &kd_trylock);
+-	if (ub->ub_kva == 0)
++	if (ub->ub_kva == 0) {
++		upc_backing_diag(2, size);
+ 		goto fail;
++	}
+ 
+ 	for (i = 0; i < ub->ub_npages; i++) {
+ 		pg = uvm_pagealloc(&ub->ub_obj, ptoa(i), NULL, 0);
+-		if (pg == NULL)
++		if (pg == NULL) {
++			upc_backing_diag(3, size);
+ 			goto fail;
++		}
+ 		ub->ub_pages[i] = pg;
+ 
+ 		uvm_pagewire(pg);
+@@ -152,8 +177,10 @@
+ 		 */
+ 		if (pmap_enter(pmap_kernel(), ub->ub_kva + ptoa(i),
+ 		    VM_PAGE_TO_PHYS(pg), PROT_READ | PROT_WRITE,
+-		    PMAP_WIRED | PMAP_CANFAIL | PROT_READ | PROT_WRITE) != 0)
++		    PMAP_WIRED | PMAP_CANFAIL | PROT_READ | PROT_WRITE) != 0) {
++			upc_backing_diag(4, size);
+ 			goto fail;
++		}
+ 	}
+ 	pmap_update(pmap_kernel());
+ 	return ub;
