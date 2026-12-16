@@ -1,0 +1,48 @@
+diff -ru a/upc/tests/suites/fs-hammer2.sh b/upc/tests/suites/fs-hammer2.sh
+--- a/upc/tests/suites/fs-hammer2.sh	2026-12-16 15:33:41.829676776 +0000
++++ b/upc/tests/suites/fs-hammer2.sh	2026-12-16 15:33:56.111251811 +0000
+@@ -31,23 +31,41 @@
+ 	[ -n "${H2_DIOLIMIT:-}" ] && h2ctl dio_limit $H2_DIOLIMIT >/dev/null
+ 	mount_hammer2 "$@" $DEV $M || { disklabel ${DEV#/dev/} 2>&1 | tail -6 | sed 's/^/  label /'; say "END rc=mountfail"; exit 1; }
+ 	say "h2 mounted $DEV: $(h2ctl always_compress) $(h2ctl dio_limit)"
++	# The loops below also stop on their own once umnt removes $h2run.
++	h2run=/tmp/h2run.$$; : > $h2run
+ 	if [ "$H2_BULKFREE" != 0 ]; then
+-		( while sleep $H2_BULKFREE; do
++		( while [ -e $h2run ] && sleep $H2_BULKFREE && [ -e $h2run ]; do
+ 			o=$(hammer2 bulkfree $M 2>&1); r=$?
+ 			say "h2 bulkfree rc=$r $(echo "$o" | tail -1) df $(df -k $M | awk 'NR==2 {print $3"K used "$4"K avail"}')"
+ 		done ) &
+ 		h2pids="$h2pids $!"
+ 	fi
+ 	if [ "$H2_SAMPLE" != 0 ]; then
+-		( while sleep $H2_SAMPLE; do
++		( while [ -e $h2run ] && sleep $H2_SAMPLE && [ -e $h2run ]; do
+ 			say "h2 ctr $(for c in chain_allocated chain_modified dio_allocated inode_allocated; do h2ctl $c; done | tr '\n' ' ')"
+ 			[ -x $B/wmesg ] && say "h2 wq $($B/wmesg 2>/dev/null | awk '$4 ~ /^(h2|upc|flt|uvm_wait|pdaemon|getblk|biowait)/ {c[$4]++} END {for (k in c) printf "%s=%d ", k, c[k]}')"
+ 		done ) &
+ 		h2pids="$h2pids $!"
+ 	fi
+ }
++# Stop the bulkfree/sampler loops. K2 indirect hung for an hour in a
++# plain "kill; wait" with the sampler still printing, so bound the wait:
++# a watchdog reports the process group and SIGKILLs the loops after 60 s.
++h2stop() {
++	local w
++	rm -f $h2run
++	kill $h2pids 2>/dev/null
++	( sleep 60
++	  say "h2stop: loops still running 60 s after kill:$h2pids"
++	  ps -o pid,ppid,stat,wchan,command -g $$ 2>/dev/null | sed 's/^/  h2stop /'
++	  kill -9 $h2pids 2>/dev/null ) &
++	w=$!
++	wait $h2pids 2>/dev/null
++	kill $w 2>/dev/null
++	h2pids=
++}
+ umnt() {
+-	[ -n "$h2pids" ] && { kill $h2pids 2>/dev/null; wait $h2pids 2>/dev/null; h2pids=; }
++	[ -n "$h2pids" ] && h2stop
+ 	umount $M && return
+ 	fail "umount $M"
+ 	# K1c: force it off, then check what reached the disk
