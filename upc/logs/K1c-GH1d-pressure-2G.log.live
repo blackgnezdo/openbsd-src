@@ -151,3 +151,111 @@ UPC 22:30:52 hog: HOGPAGES 1797402652 0
   vmstat <        3188 resident other file pages
   vmstat >       12808 resident executable file pages
   vmstat >        3857 resident other file pages
+Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> 
+ddb{0}> ps
+   PID     TID   PPID   UID  S      PRLAGS     PFLAGS WAIT      COMMAND
+ 37655  433752  94943     0  3    0x100003       0x80 nanoslp   sleep
+ 94943   32197  49101     0  3    0x100001       0x88 sigsusp   sh
+ 48165  100336      0     0  3     0x14000      0x200 bored     upclogical
+ 77870  115580      0     0  3     0x14000      0x200 bored     upclogical
+ 25540  442997      0     0  3     0x14000      0x200 bored     upclogical
+ 73734  289686      0     0  3     0x14000      0x200 bored     upclogical
+ 49101   75960  43825     0  3    0x100003       0x88 sigsusp   sh
+ 18253  481582  46286     0  3    0x100003       0x80 piperd    mail
+ 80987  471728  46286     0  3    0x100003       0x80 piperd    tee
+ 43825   54799  46286     0  3    0x100001       0x88 sigsusp   sh
+ 85896  258871      1     0  3           0       0x88 kqread    sshd
+ 92838  432915      1     0  3    0x100000       0x80 kqread    ntpd
+ 83118   39899  92465    83  3    0x100012       0x80 kqread    ntpd
+ 92465  425705      1    83  3   0x1100012       0x80 kqread    ntpd
+ 33570  452505  79530    74  3   0x1100012       0x80 bpf       pflogd
+ 79530  365208      1     0  3           0       0x80 sbwait    pflogd
+ 10755  261331  43775    73  3   0x1100010       0x80 kqread    syslogd
+ 43775  496763      1     0  3    0x100002       0x80 sbwait    syslogd-parent
+ 71511  218876      1     0  3    0x100000       0x80 kqread    resolvd
+ 46237   98177  76926    77  3    0x100012       0x80 kqread    dhcpleased
+ 72664   33865  76926    77  3    0x100012       0x80 kqread    dhcpleased
+ 76926  487368      1     0  3           0       0x80 kqread    dhcpleased
+ 46286  113683      1     0  3    0x100003       0x88 sigsusp   sh
+ 85081  138179      0     0  3     0x14000      0x200 bored     smr
+ 72648   91233      0     0  3     0x14000      0x200 pgzero    zerothread
+ 43086  182236      0     0  3     0x14000      0x200 aiodoned  aiodoned
+ 83943  435989      0     0  3     0x14000      0x200 syncer    update
+ 97308  379194      0     0  3     0x14000      0x200 cleaner   cleaner
+ 65786  446265      0     0  3     0x14000      0x200 reaper    reaper
+ 40445   36421      0     0  3     0x14000      0x200 pgdaemon  pagedaemon
+   975  125582      0     0  3     0x14000      0x200 bored     ffscg
+ 97978  367319      0     0  3     0x14000      0x200 bored     bioreqmp
+ 36464   44337      0     0  3     0x14000      0x200 bored     bioreq
+ 68997  522926      0     0  3     0x14000 0x40000200 acpi0     acpi0
+ 87660  234904      0     0  7     0x14000 0x40000200           idle3
+ 17067  406153      0     0  7     0x14000 0x40000200           idle2
+  3928  479706      0     0  7     0x14000 0x40000200           idle1
+ 77877   56824      0     0  3     0x14000      0x200 bored     softnet3
+ 22356  213711      0     0  3     0x14000      0x200 bored     softnet2
+  9061  165867      0     0  3     0x14000      0x200 bored     softnet1
+ 43669  405598      0     0  3     0x14000      0x200 bored     softnet0
+ 19462  130510      0     0  3     0x14000      0x200 bored     systqmp
+ 63549  304740      0     0  3     0x14000      0x200 bored     systq
+ 88348  281987      0     0  3     0x14000      0x200 tmoslp    softclockmp
+ 12906  173681      0     0  3     0x14000 0x40000200 tmoslp    softclock
+*43103  234891      0     0  7     0x14000 0x40000200           idle0
+ 63124  295419      0     0  3     0x14000      0x200 bored     upcread
+ 37943   45469      0     0  3     0x14000      0x200 bored     upcread
+ 66645  217862      0     0  3     0x14000      0x200 bored     upcclean
+ 42294  232874      0     0  3     0x14000      0x200 bored     upcfree
+ 22947  508824      0     0  3     0x14000      0x200 bored     upclogw
+  6097  486481      0     0  3     0x14000      0x200 bored     upclogp
+ 89236  221828      0     0  3     0x14000      0x200 bored     upcvnd2w
+ 79175  248125      0     0  3     0x14000      0x200 bored     upcvnd2p
+ 50735  183638      0     0  3     0x14000      0x200 bored     upcvnd1w
+ 30201  519442      0     0  3     0x14000      0x200 bored     upcvnd1p
+ 64599  247402      0     0  3     0x14000      0x200 bored     upcmfsw
+  1118   22452      0     0  3     0x14000      0x200 bored     upcmfsp
+ 48721  499181      0     0  3     0x14000      0x200 bored     upcphysw
+ 30469  511009      0     0  3     0x14000      0x200 bored     upcphysw
+ 55692  292879      0     0  3     0x14000      0x200 bored     upcphysp
+ 62790  339377      0     0  3     0x14000      0x200 bored     upcphysp
+     1  183738      0     0  3         0x2       0x80 wait      init
+     0       0     -1     0  3     0x10000      0x200 scheduler swapper
+ddb{0}> ps /o
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  499342 VM pages: 7956 active, 11412 inactive, 113 wired, 463419 free (58720 zero)
+  freemin=16644, free-target=22192, inactive-target=0, wired-max=166447
+  faults=465048, traps=384709, intrs=25557, ctxswitch=64898 fpuswitch=0
+  softint=3975, syscalls=535953, kmapent=14
+  fault counts:
+    noram=0, noanon=0, noamap=0, pgwait=0, pgrele=0
+    relocks=506(5), upgrades=19531(12) anget(retries)=286606(0), amapcopy=23409
+    neighbor anon/obj pg=28659/216545, gets(lock/unlock)=110325/511
+    cases: anon=275722, anoncow=10884, obj=89867, prcopy=6106, przero=82464
+  daemon and swap counts:
+    woke=0, revs=0, scans=0, obscans=0, anscans=0
+    busy=0, freed=0, reactivate=0, deactivate=0
+    pageouts=0, pending=0, nswget=0
+    nswapdev=0, swpskip=0
+    swpages=0, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff82cf1338
+ddb{0}> trace
+db_enter() at db_enter+0x14
+comintr(ffff800000059000) at comintr+0x2de
+intr_handler(ffff80002b056510,ffff800000058f80) at intr_handler+0xa4
+Xintr_ioapic_edge16_untramp() at Xintr_ioapic_edge16_untramp+0x18f
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -5
+ddb{0}> mach ddbcpu 1
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{1}> trace
+x86_ipi_db(ffff80002afccff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{1}> mach ddbcpu 2
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{2}> 
