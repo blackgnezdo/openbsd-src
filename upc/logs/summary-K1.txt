@@ -16,3 +16,4 @@
 06:59:21 K1b-AH1-smoke-8G: UPCRUN STATUS: PASS kern=AH1 suite=h2smoke fsck=clean log=/home/claude/upc-kasan/upc/logs/K1b-AH1-smoke-8G.log fails=0 passes=1  victim=none h2wq_max=[]
 07:01:35 K1b-AH1-smoke-3G: UPCRUN STATUS: PASS kern=AH1 suite=h2smoke fsck=clean log=/home/claude/upc-kasan/upc/logs/K1b-AH1-smoke-3G.log fails=0 passes=1  victim=none h2wq_max=[]
 07:01:35 K1b DONE smoke8g smoke3g
+07:03:12 K1b start: fsx stress fsx2
