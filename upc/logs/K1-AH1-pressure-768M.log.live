@@ -251,4 +251,39 @@ Stopped at      db_enter+0x17:  popq    %rbp
 end trace frame: 0x0, count: -4
 ddb{1}> mach ddbcpu 2
 Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
-ddb{2}> 
+ddb{2}> trace
+x86_ipi_db(ffff80001465eff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{3}> trace
+x86_ipi_db(ffff80001466dff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{3}> mach ddbcpu 0
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> c
+umount: /mnt/t: Input/output error
+UPC 21:53:27 FAIL umount /mnt/t
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+mount_hammer2: /dev/sd1a@DATA on /mnt/t: Input/output error
+  label boundend: 16777216
+  label 
+  label 16 partitions:
+  label #                size           offset  fstype [fsize bsize   cpg]
+  label   a:         16775168             2048  4.2BSD   2048 16384     1 
+  label   c:         16777216                0  unused                    
+UPC 21:53:27 END rc=mountfail
+starting local daemons: cron.
+Tue Dec 15 21:53:27 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 
