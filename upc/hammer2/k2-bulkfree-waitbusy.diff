@@ -1,0 +1,91 @@
+diff -ru a/sys/hammer2/hammer2.h b/sys/hammer2/hammer2.h
+--- a/sys/hammer2/hammer2.h	2026-12-16 07:08:42.597236538 +0000
++++ b/sys/hammer2/hammer2.h	2026-12-16 07:09:31.125535772 +0000
+@@ -1206,6 +1206,7 @@
+ void hammer2_pfsdealloc(hammer2_pfs_t *, int, int);
+ int hammer2_sync(struct mount *, int, int, struct ucred *, struct proc *);
+ int hammer2_vfs_sync_pmp(hammer2_pfs_t *, int);
++int hammer2_vfs_sync_pmp_waitbusy(hammer2_pfs_t *);
+ int hammer2_pfs_commit(hammer2_pfs_t *);
+ int hammer2_pfs_fsync_devices(hammer2_pfs_t *, int);
+ void hammer2_voldata_lock(hammer2_dev_t *);
+diff -ru a/sys/hammer2/hammer2_ioctl.c b/sys/hammer2/hammer2_ioctl.c
+--- a/sys/hammer2/hammer2_ioctl.c	2026-12-16 07:08:42.593064278 +0000
++++ b/sys/hammer2/hammer2_ioctl.c	2026-12-16 07:09:31.123927851 +0000
+@@ -772,7 +772,7 @@
+ 		for (i = 0; i < HAMMER2_MAXCLUSTER; ++i) {
+ 			if (pmp->pfs_hmps[i] != hmp)
+ 				continue;
+-			etmp = hammer2_vfs_sync_pmp(pmp, MNT_WAIT);
++			etmp = hammer2_vfs_sync_pmp_waitbusy(pmp);
+ 			if (etmp && (error == 0 || error == ENOSPC))
+ 				error = etmp;
+ 			break;
+diff -ru a/sys/hammer2/hammer2_vfsops.c b/sys/hammer2/hammer2_vfsops.c
+--- a/sys/hammer2/hammer2_vfsops.c	2026-12-16 07:08:42.588201060 +0000
++++ b/sys/hammer2/hammer2_vfsops.c	2026-12-16 07:09:31.121941971 +0000
+@@ -1968,11 +1968,32 @@
+  * wait for an inode on that queue. The flush thread must never wait
+  * for the same writer while it still has inodes to remove.
+  */
++static int hammer2_vfs_sync_pmp_impl(hammer2_pfs_t *, int, int);
++
+ int
+ hammer2_vfs_sync_pmp(hammer2_pfs_t *pmp, int waitfor)
+ {
++	return (hammer2_vfs_sync_pmp_impl(pmp, waitfor, 1));
++}
++
++/*
++ * Bulkfree must not run before every dirty page is written and the
++ * topology committed: a block allocated by a pageout that the sync
++ * skipped could be staged by one pass and freed by the next.  With
++ * writers active some vnode is nearly always locked, so a single
++ * retry almost never succeeds.  Keep retrying for a while.
++ */
++int
++hammer2_vfs_sync_pmp_waitbusy(hammer2_pfs_t *pmp)
++{
++	return (hammer2_vfs_sync_pmp_impl(pmp, MNT_WAIT, 0));
++}
++
++static int
++hammer2_vfs_sync_pmp_impl(hammer2_pfs_t *pmp, int waitfor, int retries)
++{
+ 	struct mount *mp = pmp->mp;
+-	int error, skipped, retry;
++	int error, skipped, retry, waited = 0;
+ 
+ 	/* An unsuccessful upgrade leaves the device read-only. */
+ 	if (pmp->pfs_hmps[0] && READ_ONCE(pmp->pfs_hmps[0]->rdonly))
+@@ -1981,8 +2002,11 @@
+ 	if (error)
+ 		return (error);
+ 	if (mp != NULL && !READ_ONCE(pmp->rdonly)) {
+-		/* Retry a busy vnode before refusing a synchronous snapshot. */
+-		retry = waitfor == MNT_WAIT;
++		/*
++		 * Retry a busy vnode before refusing a synchronous snapshot.
++		 * retries == 0: wait (bounded) until no vnode is skipped.
++		 */
++		retry = waitfor == MNT_WAIT ? retries : 0;
+ 		do {
+ 			skipped = 0;
+ 			error = vfs_mount_foreach_vnode_locked(mp,
+@@ -1992,6 +2016,16 @@
+ 				return (error);
+ 			if (skipped == 0 || waitfor != MNT_WAIT)
+ 				break;
++			if (retries == 0) {
++				/* Up to about 10 s; a signal ends it early. */
++				if (++waited > 1000)
++					return (EBUSY);
++				error = tsleep_nsec(&waited, PCATCH | PRIBIO,
++				    "h2bfsync", MSEC_TO_NSEC(10));
++				if (error != EWOULDBLOCK)
++					return (error ? error : EBUSY);
++				continue;
++			}
+ 			if (!retry)
+ 				return (EBUSY);
+ 			retry = 0;

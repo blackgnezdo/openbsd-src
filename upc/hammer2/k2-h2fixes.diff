@@ -1,0 +1,122 @@
+diff --git a/sys/hammer2/hammer2_chain.c b/sys/hammer2/hammer2_chain.c
+index 00ffe68d3..cc597afdf 100644
+--- a/sys/hammer2/hammer2_chain.c
++++ b/sys/hammer2/hammer2_chain.c
+@@ -3409,6 +3409,20 @@ hammer2_chain_create_indirect(hammer2_chain_t *parent, hammer2_key_t create_key,
+ 		break;
+ 	}
+ 
++	/*
++	 * The new indirect block must stay inside the key range of an
++	 * indirect parent.  The range calculated above is widened to hold
++	 * ncount elements and can exceed the parent's, e.g. for a full
++	 * 4KB block of inode numbers.  In that case cover the parent's
++	 * whole range: all of its elements move into the new block, which
++	 * is at least as large.
++	 */
++	if (parent->bref.type == HAMMER2_BREF_TYPE_INDIRECT &&
++	    keybits >= parent->bref.keybits) {
++		keybits = parent->bref.keybits;
++		key = parent->bref.key;
++	}
++
+ 	/*
+ 	 * Normalize the key for the radix being represented, keeping the
+ 	 * high bits and throwing away the low bits.
+diff --git a/sys/hammer2/hammer2_inode.c b/sys/hammer2/hammer2_inode.c
+index f1475a7d0..1a9aaae25 100644
+--- a/sys/hammer2/hammer2_inode.c
++++ b/sys/hammer2/hammer2_inode.c
+@@ -761,6 +761,7 @@ hammer2_igetv(hammer2_inode_t *ip, struct vnode **vpp)
+ 	hammer2_assert_inode_meta(ip);
+ 	*vpp = NULL;
+ 	mp = ip->pmp->mp;
++again:
+ 	while (ip->vp != NULL) {
+ 		error = hammer2_vget_existing(ip, vpp, 0);
+ 		if (error == 0)
+@@ -769,10 +770,28 @@ hammer2_igetv(hammer2_inode_t *ip, struct vnode **vpp)
+ 			return (error);
+ 	}
+ 
+-	/* Keep the vnode off the mount list until its lock is held. */
++	/*
++	 * Keep the vnode off the mount list until its lock is held.
++	 *
++	 * getnewvnode() may recycle a free vnode, and vclean() then takes
++	 * that vnode's lock (and, for a HAMMER2 vnode, its inode lock in
++	 * VOP_RECLAIM).  Do not hold this inode's lock across it, or the
++	 * inode lock is ordered before a vnode lock, the reverse of
++	 * VOP_INACTIVE and VOP_RECLAIM.  DragonFly likewise allocates the
++	 * vnode first and rechecks ip->vp once the inode is locked again.
++	 */
++	ostate = hammer2_inode_lock_temp_release(ip);
+ 	error = getnewvnode(VT_HAMMER2, NULL, &hammer2_vops, &vp);
++	hammer2_inode_lock_temp_restore(ip, ostate);
+ 	if (error)
+ 		return (error);
++	if (ip->vp != NULL) {
++		/* Lost a race: discard the unused vnode, it has no v_data. */
++		vp->v_op = &dead_vops;
++		vp->v_type = VBAD;
++		vrele(vp);
++		goto again;
++	}
+ 
+ 	hammer2_inode_ref(ip);
+ 	if (rrw_enter(&ip->vnlock, RW_WRITE | RW_NOSLEEP) != 0)
+diff --git a/sys/hammer2/hammer2_io.c b/sys/hammer2/hammer2_io.c
+index 1040a7091..73c5cf575 100644
+--- a/sys/hammer2/hammer2_io.c
++++ b/sys/hammer2/hammer2_io.c
+@@ -118,6 +118,9 @@ hammer2_io_alloc(hammer2_dev_t *hmp, hammer2_off_t data_off, uint8_t btype,
+ 
+ 	psize = HAMMER2_PBUFSIZE;
+ 	pmask = ~(hammer2_off_t)(psize - 1);
++	/* The radix is on-disk data: reject it before using it as a shift count. */
++	if ((int)(data_off & HAMMER2_OFF_MASK_RADIX) > HAMMER2_PBUFRADIX)
++		hpanic("illegal radix: %016llx", (long long)data_off);
+ 	if ((int)(data_off & HAMMER2_OFF_MASK_RADIX))
+ 		lsize = 1 << (int)(data_off & HAMMER2_OFF_MASK_RADIX);
+ 	else
+diff --git a/sys/hammer2/hammer2_ioctl.c b/sys/hammer2/hammer2_ioctl.c
+index 8d6e455ea..d13420b5e 100644
+--- a/sys/hammer2/hammer2_ioctl.c
++++ b/sys/hammer2/hammer2_ioctl.c
+@@ -1012,7 +1012,13 @@ hammer2_ioctl_growfs(hammer2_inode_t *ip, void *data)
+ 	 *	 multi-volume filesystem.
+ 	 */
+ 	hmp->voldata.volu_size = grow->size;
+-	hmp->voldata.total_size += delta;
++	/*
++	 * Only version 2 (multi-volume) filesystems keep total_size in the
++	 * volume header.  On older ones it must stay 0, or the next mount
++	 * refuses the filesystem (hammer2_verify_volumes_1()).
++	 */
++	if (hmp->voldata.version >= HAMMER2_VOL_VERSION_MULTI_VOLUMES)
++		hmp->voldata.total_size += delta;
+ 	hmp->voldata.allocator_size += delta;
+ 	hmp->voldata.allocator_free += delta;
+ 	/* Map the new range before the freemap can allocate from it. */
+diff --git a/sys/hammer2/hammer2_lz4.c b/sys/hammer2/hammer2_lz4.c
+index 0f1c8eeee..2b53274bc 100644
+--- a/sys/hammer2/hammer2_lz4.c
++++ b/sys/hammer2/hammer2_lz4.c
+@@ -444,6 +444,9 @@ int LZ4_decompress_generic(
+         }
+ 
+         // copy literals
++        // Reject a run longer than the remaining input or output before
++        // forming op+length / ip+length (pointer arithmetic could wrap).
++        if (endOnInput && (length > (size_t)(oend-op) || length > (size_t)(iend-ip))) goto _output_error;
+         cpy = op+length;
+         if (((endOnInput) && ((cpy>(partialDecoding?oexit:oend-MFLIMIT)) 
+ 			|| (ip+length>iend-(2+1+LASTLITERALS))) )
+@@ -507,6 +510,7 @@ int LZ4_decompress_generic(
+             A32(op) = A32(ref); 
+             op += STEPSIZE-4; ref -= dec64;
+         } else { LZ4_COPYSTEP(ref,op); }
++        if (endOnInput && length > (size_t)(oend-op)) goto _output_error;
+         cpy = op + length - (STEPSIZE-4);
+ 
+         if unlikely(cpy>oend-(COPYLENGTH)-(STEPSIZE-4))
