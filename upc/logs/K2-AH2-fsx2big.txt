@@ -1,0 +1,184 @@
+== phase fsxmatrix
+  UPC 01:37:54 BEGIN fsxmatrix fs='h2 h2c' cells='big' N=20000 P=4
+  UPC 01:37:54 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
+  UPC 01:37:54 ncpu 4 physmem 2130706432
+  UPC 01:37:54 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 01:37:57 PASS fsck_hammer2 after newfs sd1
+  UPC 01:37:57 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 01:38:07 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=11 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=7 
+  UPC 01:38:17 h2 ctr vfs.hammer2.chain_allocated=28 vfs.hammer2.chain_modified=20 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=7 
+  UPC 01:38:27 h2 ctr vfs.hammer2.chain_allocated=25 vfs.hammer2.chain_modified=24 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=7 
+  UPC 01:38:27 h2 bulkfree rc=0  df 753280K used 15622528K avail
+  UPC 01:38:37 h2 ctr vfs.hammer2.chain_allocated=19 vfs.hammer2.chain_modified=8 vfs.hammer2.dio_allocated=933 vfs.hammer2.inode_allocated=7 
+  UPC 01:38:47 h2 ctr vfs.hammer2.chain_allocated=22 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 01:38:57 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=7 
+  UPC 01:38:57 h2 bulkfree rc=0  df 701888K used 15673920K avail
+  UPC 01:39:07 h2 ctr vfs.hammer2.chain_allocated=31 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+  UPC 01:39:17 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=7 
+  UPC 01:39:27 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 01:39:28 h2 bulkfree rc=0  df 700928K used 15674880K avail
+  UPC 01:39:37 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+  UPC 01:39:47 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=7 
+  UPC 01:39:57 h2 ctr vfs.hammer2.chain_allocated=27 vfs.hammer2.chain_modified=21 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=7 
+  UPC 01:39:58 h2 bulkfree rc=0  df 678400K used 15697408K avail
+  UPC 01:40:07 h2 ctr vfs.hammer2.chain_allocated=22 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=7 
+  UPC 01:40:17 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=7 
+  UPC 01:40:23 PASS fsx h2/big ops: 20000 20000 20000 20000 
+  UPC 01:40:27 h2 ctr vfs.hammer2.chain_allocated=514 vfs.hammer2.chain_modified=13 vfs.hammer2.dio_allocated=926 vfs.hammer2.inode_allocated=468 
+  UPC 01:40:29 h2 bulkfree rc=0  df 586496K used 15789312K avail
+  UPC 01:40:37 h2 ctr vfs.hammer2.chain_allocated=1032 vfs.hammer2.chain_modified=22 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=949 
+  UPC 01:40:47 h2 ctr vfs.hammer2.chain_allocated=1506 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=1388 
+  UPC 01:40:57 h2 ctr vfs.hammer2.chain_allocated=1920 vfs.hammer2.chain_modified=32 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=1754 
+  UPC 01:40:59 h2 bulkfree rc=0  df 115904K used 16259904K avail
+  UPC 01:41:07 h2 ctr vfs.hammer2.chain_allocated=2272 vfs.hammer2.chain_modified=24 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=2089 
+  UPC 01:41:17 h2 ctr vfs.hammer2.chain_allocated=2616 vfs.hammer2.chain_modified=18 vfs.hammer2.dio_allocated=959 vfs.hammer2.inode_allocated=2395 
+  UPC 01:41:28 h2 ctr vfs.hammer2.chain_allocated=3003 vfs.hammer2.chain_modified=105 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=2695 
+  UPC 01:41:31 h2 bulkfree rc=0  df 135104K used 16240704K avail
+  UPC 01:41:38 h2 ctr vfs.hammer2.chain_allocated=3226 vfs.hammer2.chain_modified=25 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=2959 
+  UPC 01:41:40 PASS fsstress h2
+  UPC 01:42:21 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 01:42:31 h2 ctr vfs.hammer2.chain_allocated=2660 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=2094 
+  UPC 01:42:41 read-back h2     4035 entries
+  UPC 01:42:56 PASS fsck_hammer2 after newfs sd1
+  UPC 01:42:56 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=1 vfs.hammer2.dio_limit=956
+  UPC 01:43:06 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=7 
+  UPC 01:43:16 h2 ctr vfs.hammer2.chain_allocated=20 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=7 
+  UPC 01:43:26 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+  UPC 01:43:26 h2 bulkfree rc=0  df 659712K used 15716096K avail
+  UPC 01:43:36 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=7 
+  UPC 01:43:46 h2 ctr vfs.hammer2.chain_allocated=22 vfs.hammer2.chain_modified=16 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 01:43:57 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=6 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 01:43:57 h2 bulkfree rc=0  df 676992K used 15698816K avail
+  UPC 01:44:07 h2 ctr vfs.hammer2.chain_allocated=19 vfs.hammer2.chain_modified=8 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
+  UPC 01:44:17 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=7 
+  UPC 01:44:27 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=7 
+  UPC 01:44:27 h2 bulkfree rc=0  df 694272K used 15681536K avail
+  UPC 01:44:37 h2 ctr vfs.hammer2.chain_allocated=23 vfs.hammer2.chain_modified=18 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+  UPC 01:44:47 h2 ctr vfs.hammer2.chain_allocated=10 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=7 
+  UPC 01:44:57 h2 ctr vfs.hammer2.chain_allocated=29 vfs.hammer2.chain_modified=25 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+  UPC 01:44:57 h2 bulkfree rc=0  df 670208K used 15705600K avail
+  UPC 01:45:07 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=7 
+  UPC 01:45:17 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 01:45:26 PASS fsx h2c/big ops: 20000 20000 20000 20000 
+  UPC 01:45:27 h2 ctr vfs.hammer2.chain_allocated=244 vfs.hammer2.chain_modified=106 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=160 
+  UPC 01:45:28 h2 bulkfree rc=0  df 626880K used 15748928K avail
+  UPC 01:45:37 h2 ctr vfs.hammer2.chain_allocated=865 vfs.hammer2.chain_modified=89 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=718 
+  UPC 01:45:47 h2 ctr vfs.hammer2.chain_allocated=1226 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=1145 
+  UPC 01:45:57 h2 ctr vfs.hammer2.chain_allocated=1688 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=1552 
+  UPC 01:45:59 h2 bulkfree rc=0  df 115648K used 16260160K avail
+  UPC 01:46:07 h2 ctr vfs.hammer2.chain_allocated=2096 vfs.hammer2.chain_modified=40 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=1907 
+  KASAN: invalid read of 8 bytes at 0xffff80000216cc08 from pc 0xffffffff81fd79bb
+  KASAN: first bad byte at 0xffff80000216cc08 (+0); shadow 0xfc: malloc use-after-free
+  KASAN: 0xffff80000216cc08 is 8 bytes inside the 1024-byte malloc slot [0xffff80000216cc00..0xffff80000216d000)
+  KASAN: allocated at:
+  KASAN: freed at:
+  KASAN: pc: hammer2_chain_tree_RB_SCAN+0x26b
+  KASAN: call trace:
+  KASAN: shadow of 0xffff80000216cb00..0xffff80000216cd80 (1 cell = 8 bytes):
+  KASAN: legend: 00 valid; 01..07 partial; fb malloc redzone; fc malloc freed; fd pool freed; fe kmem; fa global; f1..f4/f8 stack/scope
+  FAULT: KASAN: 
+== failure summary ==
+KASAN: invalid read of 8 bytes at 0xffff80000216cc08 from pc 0xffffffff81fd79bb
+KASAN: first bad byte at 0xffff80000216cc08 (+0); shadow 0xfc: malloc use-after-free
+KASAN: 0xffff80000216cc08 is 8 bytes inside the 1024-byte malloc slot [0xffff80000216cc00..0xffff80000216d000)
+KASAN: allocated at:
+#0  malloc+0x104a
+#1  hammer2_chain_alloc+0x18d
+#2  hammer2_chain_get+0x146
+#3  hammer2_chain_lookup+0xae8
+#4  hammer2_chain_inode_find+0x376
+#5  hammer2_xop_nresolve+0x40d
+#6  hammer2_xop_start+0x1db
+#7  hammer2_resolve+0xc4
+#8  hammer2_lookup+0x1209
+#9  VOP_LOOKUP+0x2d7
+#10 vfs_lookup_internal+0x1110
+#11 namei+0xe3d
+#12 vn_open+0x2a5
+#13 doopenat+0x562
+#14 sys_open+0x86
+#15 syscall+0x118e
+#16 Xsyscall+0x128
+KASAN: freed at:
+#0  free+0x400
+#1  hammer2_chain_drop+0xb25
+#2  hammer2_inode_repoint+0x2dc
+#3  hammer2_inode_get+0xd59
+#4  hammer2_resolve+0x474
+#5  hammer2_lookup+0x1209
+#6  VOP_LOOKUP+0x2d7
+#7  vfs_lookup_internal+0x1110
+#8  namei+0xe3d
+#9  vn_open+0x385
+#10 doopenat+0x562
+#11 sys_open+0x86
+#12 syscall+0x118e
+#13 Xsyscall+0x128
+KASAN: pc: hammer2_chain_tree_RB_SCAN+0x26b
+KASAN: call trace:
+#0  __asan_load8_noabort+0xe6
+#1  hammer2_chain_tree_RB_SCAN+0x26b
+#2  hammer2_flush_core+0x3e9
+#3  hammer2_flush_recurse+0x433
+#4  hammer2_chain_tree_RB_SCAN+0x30e
+#5  hammer2_flush_core+0x3e9
+#6  hammer2_flush_recurse+0x433
+#7  hammer2_chain_tree_RB_SCAN+0x1f0
+#8  hammer2_flush_core+0x3e9
+#9  hammer2_flush+0x1c6
+#10 hammer2_xop_inode_flush+0x220
+#11 hammer2_xop_start+0x1db
+#12 hammer2_inode_chain_flush+0x62
+#13 hammer2_pfs_commit+0x1a65
+#14 hammer2_vfs_sync_pmp_impl+0x38f
+#15 VFS_SYNC+0x33e
+#16 sys_sync+0x142
+#17 syscall+0x118e
+#18 Xsyscall+0x128
+KASAN: shadow of 0xffff80000216cb00..0xffff80000216cd80 (1 cell = 8 bytes):
+ 0xffff80000216cb00: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+ 0xffff80000216cb80: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+>0xffff80000216cc00: fc[fc]fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+ 0xffff80000216cc80: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+ 0xffff80000216cd00: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+KASAN: legend: 00 valid; 01..07 partial; fb malloc redzone; fc malloc freed; fd pool freed; fe kmem; fa global; f1..f4/f8 stack/scope
+panic: Caught invalid memory access at ffff80000216cc08 size 8 op 0
+Stopped at      db_enter+0x17:  popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+*361213  68949      0         0x1          0    1  fsstress
+db_enter() at db_enter+0x17
+panic(ffffffff84a07760) at panic+0x296
+__asan_load8_noabort(ffff80000216cc08) at __asan_load8_noabort+0x107
+hammer2_chain_tree_RB_SCAN(ffff800001d0cd28,0,ffffffff82834ab0,ffff80002cf2d260) at hammer2_chain_tree_RB_SCAN+0x26b
+hammer2_flush_core(ffff80002cf2d260,ffff800001d0cc00,c) at hammer2_flush_core+0x3e9
+hammer2_flush_recurse(ffff800001d0cc00,ffff80002cf2d260) at hammer2_flush_recurse+0x433
+hammer2_chain_tree_RB_SCAN(ffff800002191928,0,ffffffff82834ab0,ffff80002cf2d260) at hammer2_chain_tree_RB_SCAN+0x30e
+hammer2_flush_core(ffff80002cf2d260,ffff800002191800,c) at hammer2_flush_core+0x3e9
+hammer2_flush_recurse(ffff800002191800,ffff80002cf2d260) at hammer2_flush_recurse+0x433
+hammer2_chain_tree_RB_SCAN(ffff80000232ed28,0,ffffffff82834ab0,ffff80002cf2d260) at hammer2_chain_tree_RB_SCAN+0x1f0
+hammer2_flush_core(ffff80002cf2d260,ffff80000232ec00,d) at hammer2_flush_core+0x3e9
+hammer2_flush(ffff80000232ec00,d) at hammer2_flush+0x1c6
+hammer2_xop_inode_flush(ffff80002b190fd0,0,0) at hammer2_xop_inode_flush+0x220
+hammer2_xop_start(ffff80002b190fd0,ffffffff856437a0) at hammer2_xop_start+0x1dbend trace frame: 0xffff80002cf2d470, count: 0
+
+== symbolized backtrace ==
+  0xffffffff81fd79bb           /home/greg/upck/tree/AH2/sys/hammer2/hammer2_chain.c:79
+  db_enter+0x17                /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/db_interface.c:462
+  panic+0x296                  /home/greg/upck/tree/AH2/sys/kern/subr_prf.c:198
+  __asan_load8_noabort+0x107   /home/greg/upck/tree/AH2/sys/kern/subr_kasan.c:1020
+  hammer2_chain_tree_RB_SCAN+0x26b /home/greg/upck/tree/AH2/sys/hammer2/hammer2_chain.c:79
+  hammer2_flush_core+0x3e9     /home/greg/upck/tree/AH2/sys/hammer2/hammer2_flush.c:465
+  hammer2_flush_recurse+0x433  /home/greg/upck/tree/AH2/sys/hammer2/hammer2_flush.c:995
+  hammer2_chain_tree_RB_SCAN+0x30e /home/greg/upck/tree/AH2/sys/hammer2/hammer2_chain.c:80
+  hammer2_flush_core+0x3e9     /home/greg/upck/tree/AH2/sys/hammer2/hammer2_flush.c:465
+  hammer2_flush_recurse+0x433  /home/greg/upck/tree/AH2/sys/hammer2/hammer2_flush.c:995
+  hammer2_chain_tree_RB_SCAN+0x1f0 /home/greg/upck/tree/AH2/sys/hammer2/hammer2_chain.c:80
+  hammer2_flush_core+0x3e9     /home/greg/upck/tree/AH2/sys/hammer2/hammer2_flush.c:465
+  hammer2_flush+0x1c6          /home/greg/upck/tree/AH2/sys/hammer2/hammer2_flush.c:290
+  hammer2_xop_inode_flush+0x220 /home/greg/upck/tree/AH2/sys/hammer2/hammer2_flush.c:1112
+  hammer2_xop_start+0x1dbe     /home/greg/upck/tree/AH2/sys/hammer2/hammer2_admin.c:542
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH2 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K2-AH2-fsx2big.log
