@@ -1,0 +1,61 @@
+== phase pressure
+  UPC 08:52:12 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 08:52:12 kernel OpenBSD 8.0-current (AH3b) #0: Wed Dec 16 08:03:12 PST 2026 (AH3b)
+  UPC 08:52:12 ncpu 4 physmem 2130706432
+  UPC 08:52:12 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 08:52:20 swap off /dev/sd0b
+  UPC 08:52:22 PASS fsck_hammer2 after newfs sd1
+  UPC 08:52:22 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 08:52:22 hb  2  69   32M   1557M 29365   0   0   0   0   0 1935   8 1978 35658 4793  2 18 80
+  UPC 08:52:22 wmesg probe: 64 sleeping threads: bored=30 kqread=9 sigsusp=5 piperd=5 nanoslp=4 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 08:52:22 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 08:52:22 ps 66569 17548 - memhog;83959 1644 kqread syslogd;58713 1072 kqread ntpd;47595 1220 sigsusp sh; 2303 924 sigsusp sh;63052 132 nanoslp sleep;92201 136 nanoslp sleep;25560 140 nanoslp sleep;
+  UPC 08:52:22 ps wq old3=0 new=0 | | 
+  UPC 08:52:28 ps 66569 770572 - memhog;86726 1844 nanoslp memhog;83959 1644 kqread syslogd;58713 1072 kqread ntpd;47595 1220 sigsusp sh;63052 132 nanoslp sleep;92201 136 nanoslp sleep;25560 140 nanoslp sleep;
+  UPC 08:52:28 ps wq old3=0 new=0 | | 
+  UPC 08:52:32 h2 ctr vfs.hammer2.chain_allocated=10200 vfs.hammer2.chain_modified=10202 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 08:52:32 h2 wq h2block=4 
+  UPC 08:52:33 ps 66569 983696 - memhog;86726 1092 nanoslp memhog;83959 1148 kqread syslogd;58713 208 kqread ntpd;47595 396 sigsusp sh;63052 72 nanoslp sleep;25560 76 nanoslp sleep;76328 132 nanoslp sleep;
+  UPC 08:52:33 ps wq old3=0 new=0 | | 
+  UPC 08:52:38 ps 86726 1236 nanoslp memhog;83959 1128 kqread syslogd;58713 208 kqread ntpd;47595 396 sigsusp sh; 2303 320 sigsusp sh;63052 72 nanoslp sleep;25560 76 nanoslp sleep;76328 132 nanoslp sleep;66569 0 - memhog;
+  UPC 08:52:38 ps wq old3=0 new=0 | | 
+  UPC 08:52:38 KILL UVM: pid 66569 (memhog), uid 0 killed: out of swap
+  UPC 08:52:42 h2 ctr vfs.hammer2.chain_allocated=478 vfs.hammer2.chain_modified=460 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+    FAIL memhog W: pread: Input/output error
+  UPC 08:52:42 FAIL memhog-W exit 1
+  FAIL memhog W: pread: Input/output error
+  UPC 08:52:42 h2 wq 
+  UPC 08:52:42 hog: HOGPAGES 1797439955 383492
+  UPC 08:52:53 FAIL umount /mnt/t
+  UPC 08:52:54 umount -f /mnt/t ok
+  UPC 08:52:56 fsck_hammer2 after umount -f: rc=1
+  UPC 08:52:58 FAIL guest fsck_hammer2 after umount
+  UPC 08:52:58 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 08:53:29 END rc=1
+  FAULT: Stopped at
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x17                /home/greg/upck/tree/AH3b/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x812                /home/greg/upck/tree/AH3b/sys/dev/ic/com.c:1086
+  intr_handler+0x1ac           /home/greg/upck/tree/AH3b/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3b/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3b/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3b/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3b/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3b/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3b/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH3b suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K3b-AH3b-pressure-2G.log
