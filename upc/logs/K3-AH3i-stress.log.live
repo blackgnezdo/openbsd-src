@@ -121,3 +121,285 @@ UPC 07:58:50 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 
 UPC 07:58:50 h2 wq upcio=2 h2block=2 h2vn_lk=2 
 UPC 07:59:00 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=5 
 UPC 07:59:00 h2 wq upcio=3 upc_busy=1 h2vn_lk=2 
+UPC 07:59:10 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=17 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=6 
+UPC 07:59:10 h2 wq upcio=2 upcfault=3 upc_busy=1 h2block=1 h2vn_lk=2 
+UPC 07:59:20 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=5 
+UPC 07:59:20 h2 wq upcio=3 upcfault=4 upc_busy=1 
+UPC 07:59:30 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=5 
+UPC 07:59:30 h2 wq upcio=3 upcfault=3 upc_busy=1 h2vn_lk=1 
+UPC 07:59:40 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=12 vfs.hammer2.dio_allocated=926 vfs.hammer2.inode_allocated=6 
+UPC 07:59:40 h2 wq upcio=6 h2syndel=1 upc_busy=1 h2vn_lk=1 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   0
+hammer2_bulkfree_pass:     transition->staged 132819
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  0
+hammer2_bulkfree_pass:     linear adjusts     1
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 07:59:42 h2 bulkfree rc=0  df 2126528K used 1846592K avail
+UPC 07:59:51 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=6 
+UPC 07:59:51 h2 wq upcio=3 upc_busy=1 h2vn_lk=4 
+UPC 08:00:01 h2 ctr vfs.hammer2.chain_allocated=13 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=6 
+UPC 08:00:01 h2 wq upcio=7 upc_busy=1 h2block=1 
+UPC 08:00:11 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=13 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=7 
+UPC 08:00:11 h2 wq upcio=4 h2vn_lk=3 
+UPC 08:00:21 h2 ctr vfs.hammer2.chain_allocated=8 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=6 
+UPC 08:00:21 h2 wq 
+UPC 08:00:31 h2 ctr vfs.hammer2.chain_allocated=9 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=6 
+UPC 08:00:31 h2 wq 
+  OK warmread rw 94148
+  OK warmread rw_mmapread 109703
+  OK warmread rw_proc 122993
+  OK warmread trunc 7456752
+UPC 08:00:40 PASS warmread
+UPC 08:00:40 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite
+UPC 08:00:41 h2 ctr vfs.hammer2.chain_allocated=170 vfs.hammer2.chain_modified=169 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=8 
+UPC 08:00:41 h2 wq upcio=3 upc_resize=1 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   132819
+hammer2_bulkfree_pass:     transition->staged 64050
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  516
+hammer2_bulkfree_pass:     linear adjusts     4
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 08:00:45 h2 bulkfree rc=0  df 1081408K used 2891712K avail
+UPC 08:00:51 h2 ctr vfs.hammer2.chain_allocated=72 vfs.hammer2.chain_modified=66 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=6 
+UPC 08:00:51 h2 wq upcio=3 h2block=1 
+UPC 08:01:01 h2 ctr vfs.hammer2.chain_allocated=41 vfs.hammer2.chain_modified=35 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=7 
+UPC 08:01:01 h2 wq 
+UPC 08:01:11 h2 ctr vfs.hammer2.chain_allocated=86 vfs.hammer2.chain_modified=80 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+UPC 08:01:11 h2 wq upc_resize=1 
+UPC 08:01:22 h2 ctr vfs.hammer2.chain_allocated=32 vfs.hammer2.chain_modified=28 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=7 
+UPC 08:01:22 h2 wq 
+UPC 08:01:33 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=15 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=8 
+UPC 08:01:34 h2 wq upc_busy=1 
+UPC 08:01:45 h2 ctr vfs.hammer2.chain_allocated=34 vfs.hammer2.chain_modified=26 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=8 
+UPC 08:01:45 h2 wq upc_busy=1 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   64046
+hammer2_bulkfree_pass:     transition->staged 13574
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  4
+hammer2_bulkfree_pass:     ~4MB segs cleaned  238
+hammer2_bulkfree_pass:     linear adjusts     9
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 08:01:48 h2 bulkfree rc=0  df 415936K used 3557184K avail
+UPC 08:01:58 h2 ctr vfs.hammer2.chain_allocated=19 vfs.hammer2.chain_modified=13 vfs.hammer2.dio_allocated=926 vfs.hammer2.inode_allocated=8 
+UPC 08:02:03 h2 wq 
+  OK growwrite append 10650
+  OK growwrite holes 899
+  OK growwrite selfsrc 511
+  FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+UPC 08:02:04 FAIL growwrite exit 1
+OK growwrite append 10650
+OK growwrite holes 899
+OK growwrite selfsrc 511
+partialsrc: old 0 off 0 write returned r=-1 (errno 14)
+partialsrc: old 117155 off 53718 write returned r=-1 (errno 14)
+FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MBzone.2 exceeds volume size
+  fsck_hammer2         3156 blockref (9 inode, 31 indirect, 3110 data, 6 dirent), 193.47MB
+UPC 08:03:05 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 08:03:05 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/growwrite
+UPC 08:03:15 h2 ctr vfs.hammer2.chain_allocated=8 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=5 
+UPC 08:03:15 h2 wq 
+  OK growwrite append reverify
+  OK growwrite holes reverify
+  OK growwrite selfsrc reverify
+  FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 08:03:15 FAIL growwrite-R exit 1
+OK growwrite append reverify
+OK growwrite holes reverify
+OK growwrite selfsrc reverify
+FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 08:03:15 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+UPC 08:03:25 h2 ctr vfs.hammer2.chain_allocated=146 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=9 
+UPC 08:03:25 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=5 h2block=1 h2vn_lk=1 
+UPC 08:03:36 h2 ctr vfs.hammer2.chain_allocated=125 vfs.hammer2.chain_modified=110 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=9 
+UPC 08:03:36 h2 wq h2pmp_tr=2 upcio=1 h2syndel=1 upcfault=5 upc_busy=1 h2block=3 
+UPC 08:03:47 h2 ctr vfs.hammer2.chain_allocated=24 vfs.hammer2.chain_modified=10 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=9 
+UPC 08:03:47 h2 wq h2pmp_tr=1 upcio=1 h2syndel=1 upcfault=5 upc_busy=1 h2block=1 
+UPC 08:03:58 h2 ctr vfs.hammer2.chain_allocated=143 vfs.hammer2.chain_modified=128 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=9 
+UPC 08:04:00 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 h2block=3 
+UPC 08:04:12 h2 ctr vfs.hammer2.chain_allocated=146 vfs.hammer2.chain_modified=132 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=9 
+UPC 08:04:13 h2 wq h2pmp_tr=1 h2syndel=1 upcfault=6 h2vn_lk=1 upcfsync=1 
+UPC 08:04:24 h2 ctr vfs.hammer2.chain_allocated=144 vfs.hammer2.chain_modified=121 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=9 
+UPC 08:04:24 h2 wq upcfault=5 h2block=1 h2vn_lk=1 
+UPC 08:04:35 h2 ctr vfs.hammer2.chain_allocated=135 vfs.hammer2.chain_modified=119 vfs.hammer2.dio_allocated=926 vfs.hammer2.inode_allocated=9 
+UPC 08:04:35 h2 wq h2pmp_tr=3 h2syndel=1 upcfault=6 h2block=1 
+UPC 08:04:47 h2 ctr vfs.hammer2.chain_allocated=146 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=9 
+UPC 08:04:48 h2 wq h2pmp_tr=3 h2syndel=1 upcfault=6 h2block=1 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   13573
+hammer2_bulkfree_pass:     transition->staged 9493
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  1
+hammer2_bulkfree_pass:     ~4MB segs cleaned  12
+hammer2_bulkfree_pass:     linear adjusts     15
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 08:04:56 h2 bulkfree rc=0  df 351680K used 3621440K avail
+UPC 08:04:59 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=9 
+UPC 08:05:00 h2 wq upcio=2 upcfault=5 h2vn_lk=1 
+UPC 08:05:10 h2 ctr vfs.hammer2.chain_allocated=18 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=9 
+UPC 08:05:11 h2 wq upcfault=6 h2vn_lk=2 
+  OK redirty run 711802
+UPC 08:05:17 PASS redirty
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 32 indirect, 3153 data, 5 dirent), 193.54MBzone.2 exceeds volume size
+  fsck_hammer2         3289 blockref (11 inode, 32 indirect, 3238 data, 8 dirent), 194.62MB
+UPC 08:06:10 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 08:06:10 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  OK redirty verify 1048576
+UPC 08:06:11 PASS redirty-R
+UPC 08:06:11 RUN redirty_x: redirty -t 120 -j 4 -s 1 -x -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+UPC 08:06:21 h2 ctr vfs.hammer2.chain_allocated=116 vfs.hammer2.chain_modified=108 vfs.hammer2.dio_allocated=52 vfs.hammer2.inode_allocated=7 
+UPC 08:06:22 h2 wq h2pmp_tr=3 h2syndel=1 upcfault=7 h2block=1 
+UPC 08:06:33 h2 ctr vfs.hammer2.chain_allocated=134 vfs.hammer2.chain_modified=124 vfs.hammer2.dio_allocated=122 vfs.hammer2.inode_allocated=7 
+UPC 08:06:34 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=7 h2block=1 
+UPC 08:06:45 h2 ctr vfs.hammer2.chain_allocated=34 vfs.hammer2.chain_modified=27 vfs.hammer2.dio_allocated=174 vfs.hammer2.inode_allocated=7 
+UPC 08:06:46 h2 wq h2pmp_tr=2 upcio=1 h2syndel=1 upcfault=6 h2block=1 
+UPC 08:06:57 h2 ctr vfs.hammer2.chain_allocated=132 vfs.hammer2.chain_modified=122 vfs.hammer2.dio_allocated=226 vfs.hammer2.inode_allocated=7 
+UPC 08:06:59 h2 wq h2pmp_tr=3 h2syndel=1 upcfault=7 h2block=1 
+UPC 08:07:14 h2 ctr vfs.hammer2.chain_allocated=120 vfs.hammer2.chain_modified=110 vfs.hammer2.dio_allocated=275 vfs.hammer2.inode_allocated=7 
+UPC 08:07:14 h2 wq h2pmp_tr=3 h2syndel=1 upcfault=7 h2bfsync=1 
+UPC 08:07:27 h2 ctr vfs.hammer2.chain_allocated=59 vfs.hammer2.chain_modified=50 vfs.hammer2.dio_allocated=321 vfs.hammer2.inode_allocated=7 
+UPC 08:07:28 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=6 h2block=3 h2vn_lk=1 
+UPC 08:07:39 h2 ctr vfs.hammer2.chain_allocated=137 vfs.hammer2.chain_modified=127 vfs.hammer2.dio_allocated=391 vfs.hammer2.inode_allocated=7 
+UPC 08:07:40 h2 wq h2pmp_tr=2 h2syndel=1 upcfault=7 upc_busy=1 
+UPC 08:07:52 h2 ctr vfs.hammer2.chain_allocated=114 vfs.hammer2.chain_modified=105 vfs.hammer2.dio_allocated=470 vfs.hammer2.inode_allocated=7 
+UPC 08:07:52 h2 wq h2pmp_tr=3 h2syndel=1 upcfault=7 h2block=1 
+UPC 08:08:04 h2 ctr vfs.hammer2.chain_allocated=139 vfs.hammer2.chain_modified=129 vfs.hammer2.dio_allocated=544 vfs.hammer2.inode_allocated=7 
+UPC 08:08:05 h2 wq h2pmp_tr=3 upcio=1 h2syndel=1 upcfault=6 h2block=2 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   9493
+hammer2_bulkfree_pass:     transition->staged 2731
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  36
+hammer2_bulkfree_pass:     linear adjusts     2
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 08:08:14 h2 bulkfree rc=0  df 244736K used 3728384K avail
+  OK redirty run 67156
+UPC 08:08:15 PASS redirty_x
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 32 indirect, 3153 data, 5 dirent), 193.54MB        3300 blockref (12 inode, 33 indirect, 3249 data, 6 dirent), 194.65MB        3400 blockref (12 inode, 33 indirect, 3349 data, 6 dirent), 194.74MBzone.2 exceeds volume size
+  fsck_hammer2         3423 blockref (13 inode, 34 indirect, 3366 data, 10 dirent), 195.56MB
+UPC 08:09:16 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 08:09:16 RUN redirty_x-R: redirty -R -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  OK redirty verify 1048576
+UPC 08:09:17 PASS redirty_x-R
+UPC 08:09:17 RUN truncmap: truncmap -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/truncmap
+UPC 08:09:26 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=150 vfs.hammer2.inode_allocated=7 
+UPC 08:09:26 h2 wq 
+UPC 08:09:36 h2 ctr vfs.hammer2.chain_allocated=11 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=253 vfs.hammer2.inode_allocated=7 
+UPC 08:09:36 h2 wq 
+UPC 08:09:47 h2 ctr vfs.hammer2.chain_allocated=12 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=358 vfs.hammer2.inode_allocated=7 
+UPC 08:09:47 h2 wq 
+UPC 08:09:57 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=358 vfs.hammer2.inode_allocated=8 
+UPC 08:09:57 h2 wq 
+UPC 08:10:07 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=7 vfs.hammer2.dio_allocated=358 vfs.hammer2.inode_allocated=8 
+UPC 08:10:07 h2 wq 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   2731
+hammer2_bulkfree_pass:     transition->staged 1253
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  6
+hammer2_bulkfree_pass:     linear adjusts     5
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 08:10:16 h2 bulkfree rc=0  df 221120K used 3752000K avail
+UPC 08:10:17 h2 ctr vfs.hammer2.chain_allocated=17 vfs.hammer2.chain_modified=5 vfs.hammer2.dio_allocated=371 vfs.hammer2.inode_allocated=11 
+UPC 08:10:17 h2 wq upcfault=2 
+UPC 08:10:27 h2 ctr vfs.hammer2.chain_allocated=14 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=384 vfs.hammer2.inode_allocated=11 
+UPC 08:10:27 h2 wq upcfault=2 
+UPC 08:10:37 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=394 vfs.hammer2.inode_allocated=11 
+UPC 08:10:37 h2 wq upcfault=2 
+UPC 08:10:47 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=3 vfs.hammer2.dio_allocated=404 vfs.hammer2.inode_allocated=11 
+UPC 08:10:47 h2 wq upcfault=2 
+UPC 08:10:57 h2 ctr vfs.hammer2.chain_allocated=15 vfs.hammer2.chain_modified=2 vfs.hammer2.dio_allocated=415 vfs.hammer2.inode_allocated=11 
+UPC 08:10:57 h2 wq upcfault=2 
+UPC 08:11:07 h2 ctr vfs.hammer2.chain_allocated=16 vfs.hammer2.chain_modified=4 vfs.hammer2.dio_allocated=423 vfs.hammer2.inode_allocated=11 
+UPC 08:11:07 h2 wq upcfault=2 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000000ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 000000000c400c00-00000000ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   1245
+hammer2_bulkfree_pass:     transition->staged 268
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  2
+hammer2_bulkfree_pass:     linear adjusts     5
+hammer2_bulkfree_pass:     dedup factor       1
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 08:11:17 h2 bulkfree rc=0  df 205376K used 3767744K avail
+  OK truncmap sigbus 1
+  OK truncmap shrinkgrow 50067
+  OK truncmap pasteof 4
+  OK truncmap racemap 199114
+UPC 08:11:17 PASS truncmap
+  fsck_hammer2 zone.1 0000000080000010 (best)
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (5 inode, 3 indirect, 88 data, 4 dirent),   5.54MB        200 blockref (5 inode, 4 indirect, 187 data, 4 dirent),  11.74MB        300 blockref (5 inode, 5 indirect, 286 data, 4 dirent),  17.95MB        400 blockref (5 inode, 6 indirect, 385 data, 4 dirent),  24.15MB        500 blockref (5 inode, 6 indirect, 485 data, 4 dirent),  30.40MB        600 blockref (5 inode, 7 indirect, 584 data, 4 dirent),  36.60MB        700 blockref (5 inode, 8 indirect, 683 data, 4 dirent),  42.81MB        800 blockref (5 inode, 9 indirect, 782 data, 4 dirent),  49.01MB        900 blockref (5 inode, 9 indirect, 882 data, 4 dirent),  55.26MB        1000 blockref (5 inode, 10 indirect, 981 data, 4 dirent),  61.46MB        1100 blockref (5 inode, 11 indirect, 1080 data, 4 dirent),  67.67MB        1200 blockref (5 inode, 12 indirect, 1179 data, 4 dirent),  73.87MB        1300 blockref (5 inode, 12 indirect, 1279 data, 4 dirent),  80.12MB        1400 blockref (5 inode, 13 indirect, 1378 data, 4 dirent),  86.32MB        1500 blockref (5 inode, 14 indirect, 1477 data, 4 dirent),  92.52MB        1600 blockref (5 inode, 15 indirect, 1576 data, 4 dirent),  98.73MB        1700 blockref (5 inode, 16 indirect, 1675 data, 4 dirent), 104.93MB        1800 blockref (5 inode, 16 indirect, 1775 data, 4 dirent), 111.18MB        1900 blockref (5 inode, 17 indirect, 1874 data, 4 dirent), 117.38MB        2000 blockref (5 inode, 18 indirect, 1973 data, 4 dirent), 123.59MB        2100 blockref (5 inode, 19 indirect, 2072 data, 4 dirent), 129.79MB        2200 blockref (5 inode, 19 indirect, 2172 data, 4 dirent), 136.04MB        2300 blockref (5 inode, 20 indirect, 2271 data, 4 dirent), 142.24MB        2400 blockref (5 inode, 21 indirect, 2370 data, 4 dirent), 148.45MB        2500 blockref (5 inode, 22 indirect, 2469 data, 4 dirent), 154.65MB        2600 blockref (5 inode, 23 indirect, 2568 data, 4 dirent), 160.85MB        2700 blockref (5 inode, 23 indirect, 2668 data, 4 dirent), 167.10MB        2800 blockref (5 inode, 24 indirect, 2767 data, 4 dirent), 173.31MB        2900 blockref (5 inode, 25 indirect, 2866 data, 4 dirent), 179.51MB        3000 blockref (5 inode, 26 indirect, 2965 data, 4 dirent), 185.71MB        3100 blockref (5 inode, 26 indirect, 3065 data, 4 dirent), 191.96MB        3200 blockref (10 inode, 32 indirect, 3153 data, 5 dirent), 193.54MB        3300 blockref (12 inode, 33 indirect, 3249 data, 6 dirent), 194.65MB        3400 blockref (12 inode, 33 indirect, 3349 data, 6 dirent), 194.74MBzone.2 exceeds volume size
+  fsck_hammer2         3437 blockref (18 inode, 34 indirect, 3370 data, 15 dirent), 195.58MB
+UPC 08:12:19 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 08:12:19 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
+  OK truncmap verify 4
+UPC 08:12:19 PASS truncmap-R
+UPC 08:13:19 END rc=1
+starting local daemons: cron.
+Wed Dec 16 08:13:19 PST 2026
