@@ -1,0 +1,363 @@
+== phase h2indirect
+  UPC 00:25:42 BEGIN h2indirect rounds=6 files=6000 sparse=3000
+  UPC 00:25:42 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
+  UPC 00:25:42 ncpu 4 physmem 2130706432
+  UPC 00:25:42 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 00:25:44 PASS fsck_hammer2 after newfs sd1
+  UPC 00:25:44 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 00:25:54 h2 ctr vfs.hammer2.chain_allocated=5658 vfs.hammer2.chain_modified=3890 vfs.hammer2.dio_allocated=133 vfs.hammer2.inode_allocated=5631 
+  UPC 00:26:04 h2 ctr vfs.hammer2.chain_allocated=5081 vfs.hammer2.chain_modified=66 vfs.hammer2.dio_allocated=166 vfs.hammer2.inode_allocated=4971 
+  UPC 00:26:15 h2 ctr vfs.hammer2.chain_allocated=5693 vfs.hammer2.chain_modified=66 vfs.hammer2.dio_allocated=166 vfs.hammer2.inode_allocated=5579 
+  UPC 00:26:25 h2 ctr vfs.hammer2.chain_allocated=7416 vfs.hammer2.chain_modified=494 vfs.hammer2.dio_allocated=273 vfs.hammer2.inode_allocated=5580 
+  UPC 00:26:35 h2 ctr vfs.hammer2.chain_allocated=7282 vfs.hammer2.chain_modified=470 vfs.hammer2.dio_allocated=322 vfs.hammer2.inode_allocated=3769 
+  UPC 00:26:38 round 0: 2000 files, 29120K used
+  UPC 00:26:45 h2 ctr vfs.hammer2.chain_allocated=10908 vfs.hammer2.chain_modified=9752 vfs.hammer2.dio_allocated=556 vfs.hammer2.inode_allocated=5968 
+  UPC 00:26:55 h2 ctr vfs.hammer2.chain_allocated=3929 vfs.hammer2.chain_modified=89 vfs.hammer2.dio_allocated=644 vfs.hammer2.inode_allocated=3779 
+  UPC 00:27:05 h2 ctr vfs.hammer2.chain_allocated=5460 vfs.hammer2.chain_modified=89 vfs.hammer2.dio_allocated=644 vfs.hammer2.inode_allocated=5296 
+  UPC 00:27:15 h2 ctr vfs.hammer2.chain_allocated=6530 vfs.hammer2.chain_modified=89 vfs.hammer2.dio_allocated=644 vfs.hammer2.inode_allocated=5784 
+  UPC 00:27:25 h2 ctr vfs.hammer2.chain_allocated=8519 vfs.hammer2.chain_modified=156 vfs.hammer2.dio_allocated=660 vfs.hammer2.inode_allocated=5784 
+  UPC 00:27:33 round 1: 4000 files, 49536K used
+  UPC 00:27:35 h2 ctr vfs.hammer2.chain_allocated=4026 vfs.hammer2.chain_modified=2422 vfs.hammer2.dio_allocated=811 vfs.hammer2.inode_allocated=2730 
+  UPC 00:27:45 h2 ctr vfs.hammer2.chain_allocated=4512 vfs.hammer2.chain_modified=2576 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=4406 
+  UPC 00:27:55 h2 ctr vfs.hammer2.chain_allocated=4577 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=4376 
+  UPC 00:28:05 h2 ctr vfs.hammer2.chain_allocated=6034 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=5814 
+  UPC 00:28:15 h2 ctr vfs.hammer2.chain_allocated=7585 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=5815 
+  UPC 00:28:25 h2 ctr vfs.hammer2.chain_allocated=9805 vfs.hammer2.chain_modified=2284 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=4418 
+  UPC 00:28:31 round 2: 6000 files, 125440K used
+  UPC 00:28:35 h2 ctr vfs.hammer2.chain_allocated=5668 vfs.hammer2.chain_modified=4159 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=3468 
+  UPC 00:28:45 h2 ctr vfs.hammer2.chain_allocated=4739 vfs.hammer2.chain_modified=2071 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=4645 
+  UPC 00:28:55 h2 ctr vfs.hammer2.chain_allocated=4862 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=4653 
+  UPC 00:29:05 h2 ctr vfs.hammer2.chain_allocated=6120 vfs.hammer2.chain_modified=130 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=5898 
+  UPC 00:29:15 h2 ctr vfs.hammer2.chain_allocated=10454 vfs.hammer2.chain_modified=2989 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=5899 
+  UPC 00:29:25 h2 ctr vfs.hammer2.chain_allocated=13670 vfs.hammer2.chain_modified=4705 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=5523 
+  UPC 00:29:35 round 3: 8000 files, 264448K used
+  UPC 00:29:35 h2 ctr vfs.hammer2.chain_allocated=2618 vfs.hammer2.chain_modified=637 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=2147 
+  UPC 00:29:46 h2 ctr vfs.hammer2.chain_allocated=12892 vfs.hammer2.chain_modified=12106 vfs.hammer2.dio_allocated=933 vfs.hammer2.inode_allocated=6712 
+  UPC 00:29:56 h2 ctr vfs.hammer2.chain_allocated=4450 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=4251 
+  UPC 00:30:06 h2 ctr vfs.hammer2.chain_allocated=5877 vfs.hammer2.chain_modified=131 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=5662 
+  UPC 00:30:16 h2 ctr vfs.hammer2.chain_allocated=8207 vfs.hammer2.chain_modified=1820 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=5678 
+  UPC 00:30:26 h2 ctr vfs.hammer2.chain_allocated=12406 vfs.hammer2.chain_modified=3900 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=5678 
+  UPC 00:30:36 h2 ctr vfs.hammer2.chain_allocated=7097 vfs.hammer2.chain_modified=2727 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=1678 
+  UPC 00:30:43 round 4: 10000 files, 404096K used
+  UPC 00:30:46 h2 ctr vfs.hammer2.chain_allocated=4873 vfs.hammer2.chain_modified=3328 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=3028 
+  UPC 00:30:56 h2 ctr vfs.hammer2.chain_allocated=5980 vfs.hammer2.chain_modified=5074 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=5902 
+  UPC 00:31:06 h2 ctr vfs.hammer2.chain_allocated=4626 vfs.hammer2.chain_modified=175 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=4374 
+  UPC 00:31:16 h2 ctr vfs.hammer2.chain_allocated=6041 vfs.hammer2.chain_modified=176 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=5773 
+  UPC 00:31:26 h2 ctr vfs.hammer2.chain_allocated=9372 vfs.hammer2.chain_modified=2284 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=5774 
+  UPC 00:31:36 h2 ctr vfs.hammer2.chain_allocated=12959 vfs.hammer2.chain_modified=3474 vfs.hammer2.dio_allocated=926 vfs.hammer2.inode_allocated=5774 
+  UPC 00:31:46 h2 ctr vfs.hammer2.chain_allocated=2119 vfs.hammer2.chain_modified=137 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=1774 
+  UPC 00:31:51 round 5: 12000 files, 531200K used
+  UPC 00:34:49 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 00:34:59 h2 ctr vfs.hammer2.chain_allocated=1260 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=444 vfs.hammer2.inode_allocated=5 
+  UPC 00:35:09 h2 ctr vfs.hammer2.chain_allocated=6255 vfs.hammer2.chain_modified=67 vfs.hammer2.dio_allocated=933 vfs.hammer2.inode_allocated=5927 
+  UPC 00:35:19 h2 ctr vfs.hammer2.chain_allocated=8873 vfs.hammer2.chain_modified=272 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=8580 
+  UPC 00:38:15 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 00:38:25 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:38:35 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:38:45 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:38:55 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:39:05 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:39:15 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:39:25 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:39:35 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:39:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:39:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:40:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:40:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:40:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:40:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:40:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:40:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:41:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:41:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:41:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:41:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:41:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:41:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:42:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:42:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:42:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:42:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:42:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:42:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:43:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:43:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:43:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:43:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:43:47 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:43:57 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:44:07 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:44:17 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:44:27 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:44:37 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:44:47 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:44:57 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:45:07 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:45:17 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:45:27 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:45:37 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:45:47 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:45:57 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:46:07 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:46:17 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:46:27 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:46:37 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:46:47 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:46:57 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:47:07 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:47:17 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:47:27 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:47:37 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:47:47 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:47:58 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:48:08 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:48:18 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:48:28 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:48:38 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:48:48 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:48:58 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:49:08 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:49:18 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:49:28 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:49:38 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:49:48 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:49:58 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:50:08 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:50:18 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:50:28 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:50:38 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:50:48 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:50:58 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:51:08 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:51:18 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:51:28 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:51:38 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:51:48 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:51:59 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:52:09 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:52:19 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:52:29 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:52:39 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:52:49 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:52:59 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:53:09 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:53:19 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:53:29 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:53:39 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:53:49 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:53:59 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:54:09 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:54:19 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:54:29 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:54:39 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:54:49 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:54:59 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:55:09 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:55:19 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:55:29 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:55:39 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:55:49 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:55:59 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:56:10 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:56:20 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:56:30 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:56:40 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:56:50 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:57:00 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:57:10 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:57:20 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:57:30 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:57:40 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:57:50 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:58:00 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:58:10 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:58:20 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:58:30 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:58:40 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:58:50 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:59:00 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:59:10 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:59:20 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:59:30 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:59:40 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 00:59:50 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:00:00 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:00:10 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:00:21 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:00:31 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:00:41 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:00:51 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:01:01 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:01:11 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:01:21 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:01:31 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:01:41 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:01:51 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:02:01 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:02:11 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:02:21 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:02:31 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:02:41 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:02:51 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:03:01 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:03:11 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:03:21 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:03:31 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:03:41 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:03:51 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:04:01 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:04:11 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:04:21 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:04:31 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:04:42 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:04:52 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:05:02 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:05:12 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:05:22 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:05:32 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:05:42 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:05:52 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:06:02 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:06:12 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:06:22 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:06:32 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:06:42 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:06:52 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:07:02 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:07:12 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:07:22 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:07:32 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:07:42 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:07:52 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:08:02 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:08:12 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:08:22 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:08:32 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:08:42 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:08:52 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:09:02 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:09:12 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:09:23 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:09:33 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:09:43 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:09:53 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:10:03 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:10:13 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:10:23 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:10:33 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:10:43 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:10:53 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:11:03 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:11:13 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:11:23 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:11:33 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:11:43 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:11:53 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:12:03 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:12:13 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:12:23 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:12:33 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:12:43 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:12:53 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:13:03 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:13:13 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:13:23 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:13:34 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:13:44 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:13:54 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:14:04 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:14:14 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:14:24 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:14:34 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:14:44 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:14:54 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:15:04 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:15:14 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:15:24 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:15:34 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:15:44 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:15:54 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:16:04 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:16:14 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:16:24 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:16:34 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:16:44 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:16:54 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:17:04 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:17:14 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:17:24 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:17:34 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:17:45 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:17:55 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:18:05 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:18:15 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:18:25 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:18:35 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:18:45 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:18:55 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:19:05 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:19:15 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:19:25 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:19:35 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:19:45 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:19:55 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:20:05 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:20:15 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:20:25 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:20:35 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:20:45 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:20:55 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:21:05 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:21:15 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:21:25 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:21:35 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:21:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:21:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:22:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:22:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:22:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:22:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:22:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:22:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:23:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:23:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:23:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:23:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:23:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:23:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:24:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:24:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:24:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:24:36 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:24:46 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:24:56 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:25:06 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:25:16 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  UPC 01:25:26 h2 ctr vfs.hammer2.chain_allocated=3 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=2 vfs.hammer2.inode_allocated=3 
+  FAULT: UPCRUN HANG
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x17                /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x812                /home/greg/upck/tree/AH2/sys/dev/ic/com.c:1086
+  intr_handler+0x1ac           /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH2/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH2 suite=h2indirect fsck=clean log=/home/claude/upc-kasan/upc/logs/K2-AH2-indirect.log
