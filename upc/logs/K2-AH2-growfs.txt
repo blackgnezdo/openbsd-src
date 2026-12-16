@@ -1,0 +1,15 @@
+== phase h2growfs
+  UPC 23:24:14 BEGIN h2growfs
+  UPC 23:24:14 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
+  UPC 23:24:14 ncpu 4 physmem 2130706432
+  UPC 23:24:14 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 23:24:15 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 23:24:15 v1 before growfs: /dev/sd1a@DATA    978944         0    978944     0%    /mnt/t
+  UPC 23:24:17 v1 after growfs: /dev/sd1a@DATA   4116480     65728   4050752     2%    /mnt/t
+  UPC 23:24:26 PASS v1 remount after growfs: /dev/sd1a@DATA   4116480     82240   4034240     2%    /mnt/t
+  UPC 23:24:45 END rc=mountfail
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH2 suite=h2growfs fsck=clean log=/home/claude/upc-kasan/upc/logs/K2-AH2-growfs.log

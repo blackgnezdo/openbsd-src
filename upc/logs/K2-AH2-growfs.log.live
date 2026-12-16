@@ -93,3 +93,35 @@ upc_backing_alloc: km_alloc(kd_trylock) failed (n=1) size 16384 free 420949 free
 starting early daemons: syslogdDec 15 23:24:11 kasan syslogd[127]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+kern.witness.watch: 3 -> 2
+UPC 23:24:14 BEGIN h2growfs
+UPC 23:24:14 kernel OpenBSD 8.0-current (AH2) #0: Tue Dec 15 23:21:37 PST 2026 (AH2)
+UPC 23:24:14 ncpu 4 physmem 2130706432
+UPC 23:24:14 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+hammer2_read_volume_header: /dev/sd1a #1: bad magic
+UPC 23:24:15 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 23:24:15 v1 before growfs: /dev/sd1a@DATA    978944         0    978944     0%    /mnt/t
+hammer2_ioctl_growfs: growfs partition-auto to 00000000fff00000
+hammer2_ioctl_growfs: growfs - clear volhdr 1
+hammer2_ioctl_growfs: growfs - expand by 00000000bf800000 to 00000000ff800000 mtid 000000000000040c
+  growfs /mnt/t grown to 00000000ff800000
+UPC 23:24:17 v1 after growfs: /dev/sd1a@DATA   4116480     65728   4050752     2%    /mnt/t
+UPC 23:24:26 PASS v1 remount after growfs: /dev/sd1a@DATA   4116480     82240   4034240     2%    /mnt/t
+hammer2_chain_testcheck: failed: chain inode 000000000440040a de25e1c43fe18000/0 meth 30 mir 0000000000000010 mod 0000000000000000 flags 00540002
+mount_hammer2: /dev/sd1a@DATA on /mnt/t: Numerical argument out of domain
+  label boundend: 8388608
+  label 
+  label 16 partitions:
+  label #                size           offset  fstype [fsize bsize   cpg]
+  label   a:          8386560             2048  4.2BSD   2048 16384     1 
+  label   c:          8388608                0  unused                    
+UPC 23:24:45 END rc=mountfail
+starting local daemons: cron.
+Tue Dec 15 23:24:45 PST 2026
