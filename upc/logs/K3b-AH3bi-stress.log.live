@@ -839,3 +839,6 @@ UPC 09:12:09 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio
 UPC 09:12:09 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
   OK truncmap verify 4
 UPC 09:12:09 PASS truncmap-R
+UPC 09:13:09 END rc=1
+starting local daemons: cron.
+Wed Dec 16 09:13:10 PST 2026
