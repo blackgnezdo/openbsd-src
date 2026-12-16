@@ -1921,3 +1921,33 @@ sched/ (common/procsched.h)
 	(sys_process.c:518, the pair sched/ptsignal proves for
 	SIGKILL); drm's __set_current_state (drm_linux.c:129, unsleep
 	then SONPROC under SCHED_LOCK).
+
+    kern/
+	kern/fork_dirref	a child that fork copies a directory
+		reference into is not missed by checkdirs() of a
+		concurrent mount.  The real process_new(), fdcopy(),
+		fdinit(), fdshare() and checkdirs(); fork and mount are
+		locked syscalls and switch only where one sleeps, and the
+		checkdirs() walk does not sleep, so the harness runs the
+		walk whole before fork, at any one of fork's sleeps
+		(pool_get, mallocarray, fdplock's rw_enter_write,
+		sigactsinit, uvmspace_fork/share: replace models), or
+		after.  Parent and a bystander process with cwd in {OLD,
+		X} and root in {NULL, OLD, X}, parent fd_lastfile 0 or
+		NDFILE, FORK_SHAREFILES and FORK_SHAREVM either way.
+		Properties: no process on allprocess keeps the covered
+		vnode ("stale directory"), v_usecount of each vnode equals
+		its holders ("refcount"), vref only of a referenced vnode.
+		Check 2 s, 61k vars.  mutant_prefix_fdcopy/ (the
+		directory references taken before fdcopy's mallocarray),
+		mutant_prefix_fork/ (fdcopy/fdshare called before
+		sigactsinit) and mutant_prefix_both/ (the order before the
+		change) are VIOLATED on "stale directory: child keeps the
+		covered vnode" only: the old order loses no reference.
+		mutant_novref/ fails "refcount", mutant_norele/
+		(checkdirs keeps one reference of olddp) "refcount: OLD".
+		Needs common/once wrappers for sys/filedesc.h, sys/file.h
+		and sys/ktrace.h (three kernel files included).  Not
+		covered: chdir/fchdir/chroot by other threads of the
+		parent (NOLOCK, ordered with both only by fd_dirmtx), open
+		files, more than one mount or fork.

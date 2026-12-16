@@ -1,0 +1,10 @@
+kern_descrip.c:newfdp->fd_cdir = fdp->fd_cdir;
+kern_descrip.c:newfdp->fd_rdir = fdp->fd_rdir;
+kern_descrip.c:newfdp->fd_ofiles = mallocarray(i, OFILESIZE, M_FILEDESC,
+kern_fork.c:pr->ps_fd = fdshare(parent);
+kern_fork.c:pr->ps_fd = fdcopy(parent);
+kern_fork.c:pr->ps_vmspace = uvmspace_fork(parent);
+kern_fork.c:LIST_INSERT_HEAD(&allprocess, pr, ps_list);
+vfs_syscalls.c:fdp->fd_cdir = newdp;
+vfs_syscalls.c:fdp->fd_rdir = newdp;
+vfs_syscalls.c:vrele(olddp);

@@ -1,0 +1,8 @@
+pool_get:h_pool_get
+mallocarray:h_mallocarray
+rw_enter_write:h_rw_enter_write
+sigactsinit:h_sigactsinit
+uvmspace_fork:h_uvmspace_fork
+uvmspace_share:h_uvmspace_share
+vref:h_vref
+vrele:h_vrele
