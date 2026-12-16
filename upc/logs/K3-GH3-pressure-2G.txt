@@ -1,0 +1,54 @@
+== phase pressure
+  UPC 07:54:46 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 07:54:46 kernel OpenBSD 8.0-current (GH3) #0: Wed Dec 16 07:40:16 PST 2026 (GH3)
+  UPC 07:54:46 ncpu 4 physmem 2130706432
+  UPC 07:54:46 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 07:54:49 swap off /dev/sd0b
+  UPC 07:54:50 PASS fsck_hammer2 after newfs sd1
+  UPC 07:54:50 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 07:54:50 hb  4  69   33M   1810M 63077   0   0   0   0   0 4187  17 3462 75576 8862  5  8 86
+  UPC 07:54:50 wmesg probe: 65 sleeping threads: bored=30 kqread=9 sigsusp=5 nanoslp=4 piperd=3 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 07:54:50 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 07:54:50 ps  7755 40264 - memhog;72593 1080 kqread ntpd; 3929 1204 sigsusp sh;75948 844 sigsusp sh; 1019 1656 kqread syslogd;62681 136 nanoslp sleep;68924 132 nanoslp sleep;34004 136 nanoslp sleep;
+  UPC 07:54:50 ps wq old3=0 new=0 | | 
+    FAIL memhog W: pwrite: Input/output error
+  UPC 07:54:54 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: Input/output error
+  UPC 07:54:54 hog: HOGPAGES 1797436493 416405
+  UPC 07:55:20 FAIL umount /mnt/t
+  UPC 07:55:41 umount -f /mnt/t ok
+  UPC 07:55:41 fsck_hammer2 after umount -f: rc=0
+  UPC 07:55:41 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+    FAIL memhog W: pwrite: Input/output error
+  UPC 07:54:54 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: Input/output error
+  UPC 07:54:54 hog: HOGPAGES 1797436493 416405
+  UPC 07:55:20 FAIL umount /mnt/t
+  UPC 07:56:11 END rc=1
+  FAULT: Stopped at
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x14                /home/greg/upck/tree/GH3/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x2de                /home/greg/upck/tree/GH3/sys/dev/ic/com.c:1086
+  intr_handler+0xa4            /home/greg/upck/tree/GH3/sys/arch/amd64/amd64/intr.c:0
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  cpu_idle_cycle_hlt+0x11      ??:0
+  x86_ipi_db+0x16              /home/greg/upck/tree/GH3/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0x80         /home/greg/upck/tree/GH3/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x11      ??:0
+  x86_ipi_db+0x16              /home/greg/upck/tree/GH3/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0x80         /home/greg/upck/tree/GH3/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x11      ??:0
+  x86_ipi_db+0x16              /home/greg/upck/tree/GH3/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0x80         /home/greg/upck/tree/GH3/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x11      ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=GH3 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K3-GH3-pressure-2G.log
