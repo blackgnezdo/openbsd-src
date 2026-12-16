@@ -204,3 +204,53 @@ verification by the runtime tests:
   - T14 586588753903 (#1+#4) and T124 e4b66dc0fbe8, both on upck/o3e.
   - TH 8c65751dfdbe (HAMMER2, branch h2k1).
   - upc-complete-1+4 fa7e9cb36e8.
+
+## 7. Update 2026-12-16 midday: K1c, K1d, K2, K2b
+
+- **ENOMEM (H3).** The step that failed is km_alloc(kd_trylock) in
+  uvm_pc_backing_alloc, with 360k-490k pages free. It happens on KASAN (AH1d)
+  and GENERIC.MP (GH1d) alike (K1c). Fix A (k1-backing-waitva.diff, AH1e,
+  GH1e) removes it. With a real page shortage (free 65 pages) it is
+  uvm_pagealloc that fails, and HAMMER2 still turns that into EIO, lost
+  writes and an unmountable fs (K1d, K2 pressure).
+- **bulkfree EBUSY.** k2-bulkfree-waitbusy.diff fixes it: K1d had 5 ok and 8
+  busy; AH2 had 13/0 (fsx2big) and 30/0 (K2b bulkfree16g).
+- **bulkfree integrity (K2b, AH2, 16 GB disk, every 10 s).** 30 passes ran
+  under four writers. memhog -W, growwrite (append, holes, selfsrc), redirty
+  and their re-verify after remount all pass, with no testcheck message: no
+  sign of a live block freed.
+  - K2's own bulkfree step never ran one: lib.sh's H2_BULKFREE=60 overrode
+    the suite's 20, and the 4 GB disk filled first.
+  - At 4 GB with a 10 s interval it still fills, because copy-on-write
+    rewrites outrun two-pass reclaim.
+- **growwrite partialsrc.** The content mismatch is not HAMMER2's: FFS on UPC
+  (A, GU) fails it byte for byte the same way (offset 53718, 0x91 vs 0x61,
+  write returns EFAULT). It is item O1: the test's model assumes an EFAULT
+  write changes nothing, but OpenBSD keeps the bytes copied from the mapped
+  pages.
+- **KASAN, H4: use-after-free in the port's RB_SCAN** (K2-AH2-fsx2big, sync
+  during fsstress).
+  - hammer2_rb.h's RB_SCAN saves RB_NEXT(best) before the callback.
+    hammer2_flush_recurse releases the parent's spinlock and lock, holding a
+    ref only on the current child.
+  - Meanwhile hammer2_lookup -> hammer2_inode_repoint -> hammer2_chain_drop
+    removes and frees that next chain, and the scan then reads its RB link.
+  - DragonFly's RB_REMOVE advances in-progress scans (rbh_inprog). The port
+    copied the comment "Any item may be deleted while the scan is in
+    progress" but not the mechanism.
+- **growfs v2 control (testcheck, EDOM).** The cause is a stale volume header,
+  confirmed with suites/h2hdr.sh on AH2 and AH1e:
+  - after newfs -s 1G over a grown fs, fsck_hammer2 picks zone.1 (left by the
+    old fs) as best, and mount fails;
+  - after zeroing the zone headers, or with newfs without -s, it mounts.
+  - Not a kernel bug. The test should zero the headers. newfs_hammer2 could
+    clear the header copies past -s.
+- **growfs v1 (f99b7e78d).** It now remounts after growfs; AH1e failed with
+  "total size must be 0".
+- **indirect (241533f0c).** No collision/overlap panic on AH1e or AH2, and the
+  file count and sparse blocks verify after remount. Both runs then "hung"
+  with the kernel idle and no locks held: the suite shell was waiting on its
+  sampler loop. That is a harness problem, not yet fixed.
+- **LOR (H2).** It is still reported on AH2 through hammer2_lookup ->
+  hammer2_resolve -> hammer2_inode_lock. 08892d241 (igetv) does not cover
+  that path.
