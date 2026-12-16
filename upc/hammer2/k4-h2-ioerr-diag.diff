@@ -1,0 +1,57 @@
+diff -ru a/sys/hammer2/hammer2_vnops.c b/sys/hammer2/hammer2_vnops.c
+--- a/sys/hammer2/hammer2_vnops.c	2026-12-16 18:20:31.233683532 +0000
++++ b/sys/hammer2/hammer2_vnops.c	2026-12-16 18:20:31.249234865 +0000
+@@ -921,6 +921,23 @@
+ 	mtx_leave(&pool->lock);
+ }
+ 
++/* K4 diagnostic: which step of hammer2_upc_io() failed, and with what. */
++static void
++k4_ioerr(const char *what, hammer2_inode_t *ip, off_t off, int error)
++{
++	static struct timeval last;
++	static const struct timeval gap = { 1, 0 };
++	static unsigned int printed;
++
++	if (error == ENOMEM && !ratecheck(&last, &gap))
++		return;
++	if (error != ENOMEM && ++printed > 64 && !ratecheck(&last, &gap))
++		return;
++	hprintf("k4: %s failed inum %llu off %lld error %d thread %s\n", what,
++	    (unsigned long long)ip->meta.inum, (long long)off, error,
++	    curproc->p_p->ps_comm);
++}
++
+ /*
+  * Only the backing block is read here. Other dirty pages of this block
+  * remain in UVM. Their output takes the same lock and reads the result
+@@ -946,6 +963,7 @@
+ 		rw_enter_read(&ip->upc_lock);
+ 	if (off + len > ip->meta.size) {
+ 		error = EIO;
++		k4_ioerr("beyond EOF", ip, off, error);
+ 		goto out;
+ 	}
+ 	while (len != 0) {
+@@ -960,15 +978,19 @@
+ 		 */
+ 		if (src == NULL || pos != 0 || n < valid) {
+ 			error = hammer2_block_io(vp, base, block, 0);
+-			if (error)
++			if (error) {
++				k4_ioerr("rmw read", ip, base, error);
+ 				break;
++			}
+ 		}
+ 		if (src != NULL) {
+ 			memcpy(block + pos, src, n);
+ 			memset(block + valid, 0, HAMMER2_PBUFSIZE - valid);
+ 			error = hammer2_block_io(vp, base, block, 1);
+-			if (error)
++			if (error) {
++				k4_ioerr("write", ip, base, error);
+ 				break;
++			}
+ 			src += n;
+ 		} else {
+ 			memcpy(dst, block + pos, n);
