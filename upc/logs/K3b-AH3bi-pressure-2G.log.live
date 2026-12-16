@@ -82,4 +82,252 @@ Connected to /dev/ttyp5 (speed 115200)
 softraid0 at root
 scsibus4 at softraid0: 256 targets
 root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+kern.allowkmem: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 16 08:55:37 kasan syslogd[23001]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+kern.witness.watch: 3 -> 2
+UPC 08:55:41 BEGIN pressure t=600 j=4 z=192M swap=off
+UPC 08:55:41 kernel OpenBSD 8.0-current (AH3bi) #0: Wed Dec 16 08:08:41 PST 2026 (AH3bi)
+UPC 08:55:41 ncpu 4 physmem 2130706432
+UPC 08:55:41 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  Device      512-blocks     Used    Avail Capacity  Priority
+  /dev/sd0b      2097120        0  2097120     0%    0
+UPC 08:55:49 swap off /dev/sd0b
+  label   a:         16775168             2048  4.2BSD   2048 16384     1 
+  label   c:         16777216                0  unused                    
+  newfs_hammer2     clid 3c598228-739f-4f21-a11c-8c5c3442a0ca
+  newfs_hammer2     fsid 7da588c0-2f0d-4ebb-b721-9e3911329bb7
+  newfs_hammer2 PFS "DATA"
+  newfs_hammer2     clid 4e17a34e-afcc-48d8-98bb-2660b6a4b048
+  newfs_hammer2     fsid 484707ca-169c-41b6-8d8a-30950dfaaa4f
+UPC 08:55:51 PASS fsck_hammer2 after newfs sd1
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 08:55:51 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+UPC 08:55:51 hb  3  70   34M   1555M 27698   0   0   0   0   0 1855   8 1935 33548 4554  2 20 78
+UPC 08:55:51 wmesg probe: 63 sleeping threads: bored=30 kqread=9 sigsusp=5 piperd=4 nanoslp=3 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+UPC 08:55:51 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+UPC 08:55:51 ps 21748 15136 - memhog;23001 1648 kqread syslogd;56972 1452 kqread ntpd; 9672 1224 sigsusp sh;40286 932 sigsusp sh;69368 136 nanoslp sleep;97154 136 nanoslp sleep; 3029 132 nanoslp sleep;
+upc_backing_alloc: inject failed (n=1) size 65536 free 392425 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=2) size 65536 free 390750 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=3) size 65536 free 389908 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 08:55:51 ps wq old3=0 new=0 | | 
+upc_backing_alloc: inject failed (n=4) size 65536 free 388526 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=5) size 65536 free 387324 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=6) size 65536 free 385416 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=7) size 65536 free 384427 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=8) size 65536 free 383194 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=9) size 65536 free 382260 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=10) size 65536 free 381226 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=11) size 65536 free 380168 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=12) size 65536 free 378861 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=13) size 65536 free 377922 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=14) size 65536 free 376885 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=15) size 65536 free 375809 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=16) size 65536 free 374618 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=17) size 65536 free 373448 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=18) size 65536 free 372550 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=19) size 65536 free 371890 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=20) size 65536 free 370831 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=21) size 65536 free 369687 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=22) size 65536 free 368634 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=23) size 65536 free 367777 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=24) size 65536 free 366790 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=25) size 65536 free 365798 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=26) size 65536 free 364896 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=27) size 65536 free 363850 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=28) size 65536 free 363297 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=29) size 65536 free 362448 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=30) size 65536 free 361156 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=31) size 65536 free 360544 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=32) size 65536 free 359849 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=33) size 65536 free 358572 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=111) size 65536 free 298268 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=194) size 65536 free 238953 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=275) size 65536 free 179160 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=355) size 65536 free 123324 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 08:55:56 ps 21748 859252 - memhog;19849 1848 nanoslp memhog;23001 1648 kqread syslogd;56972 1452 kqread ntpd; 9672 1224 sigsusp sh;69368 136 nanoslp sleep;97154 136 nanoslp sleep; 3029 132 nanoslp sleep;
+UPC 08:55:56 ps wq old3=0 new=0 | | 
+upc_backing_alloc: inject failed (n=432) size 65536 free 67996 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=517) size 65536 free 19970 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=595) size 65536 free 20973 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=657) size 65536 free 21011 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+upc_backing_alloc: inject failed (n=714) size 65536 free 19066 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 08:56:01 h2 ctr vfs.hammer2.chain_allocated=9459 vfs.hammer2.chain_modified=9466 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=7 
+UPC 08:56:01 h2 wq h2block=3 
+UPC 08:56:02 ps 21748 969492 - memhog;19849 1076 nanoslp memhog;23001 1148 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;69368 72 nanoslp sleep;97154 72 nanoslp sleep;98460 132 nanoslp sleep;
+UPC 08:56:02 ps wq old3=0 new=0 | | 
+upc_backing_alloc: inject failed (n=770) size 65536 free 9903 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+hammer2_compress_and_write: block I/O error 12
+hammer2_chain_load_data: data blockref I/O error 12 at 000000003dd60010
+hammer2_chain_load_data: freemap_leaf blockref I/O error 12 at 000000000001000f
+hammer2_chain_load_data: data blockref I/O error 12 at 000000003dc50010
+hammer2_freemap_try_alloc: error 65536 at data_off 0000000000000010
+hammer2_chain_load_data: freemap_leaf blockref I/O error 12 at 000000000001000f
+hammer2_freemap_try_alloc: error 65536 at data_off 0000000000000010
+hammer2_chain_load_data: freemap_leaf blockref I/O error 12 at 000000000001000f
+hammer2_freemap_try_alloc: error 65536 at data_off 0000000000000010
+hammer2_chain_load_data: freemap_leaf blockref I/O error 12 at 000000000001000f
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_freemap_try_alloc: error 65536 at data_off 0000000000000010
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+upc_backing_alloc: uvm_pagealloc failed (n=36) size 65536 free 65 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: data blockref I/O error 12 at 000000003dca000f
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480000a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480080a
+hammer2_chain_load_data: inode blockref I/O error 12 at 000000001480040a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+hammer2_chain_load_data: inode blockref I/O error 12 at 0000000014800c0a
+upc_backing_alloc: uvm_pagealloc failed (n=67) size 65536 free 0 freemin 15813 reserve_kernel 64 reserve_pd 32 thread update reserve 1
+UVM: pid 21748 (memhog), uid 0 killed: out of swap
+upc_backing_alloc: inject failed (n=805) size 65536 free 168181 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 08:56:07 ps 19849 1028 nanoslp memhog;23001 1120 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;69368 72 nanoslp sleep;97154 72 nanoslp sleep;98460 72 nanoslp sleep;21748 0 - memhog;
+UPC 08:56:07 ps wq old3=0 new=0 | | 
+UPC 08:56:07 KILL UVM: pid 21748 (memhog), uid 0 killed: out of swap
+smr: dispatch took 2.499999s
+upc_backing_alloc: inject failed (n=839) size 65536 free 380535 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00140002
+upc: /dev/sd1a@DATA dev -1,-1 inode 1026 offset 165019648: writeback error 5
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00144002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00144002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00140002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00140002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00144002
+upc_backing_alloc: inject failed (n=930) size 65536 free 367102 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00140002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00144002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00144002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00140002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00140002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00144002
+hammer2_chain_testcheck: failed: chain data 000000003dd60010 0000000009d60000/16 meth 30 mir 0000000000000011 mod 0000000000002925 flags 00144002
+upc_backing_alloc: inject failed (n=1004) size 65536 free 353964 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 08:56:11 h2 ctr vfs.hammer2.chain_allocated=1857 vfs.hammer2.chain_modified=1839 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+UPC 08:56:11 h2 wq 
+UPC 08:56:12 ps 19849 1416 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;69368 72 nanoslp sleep;97154 72 nanoslp sleep;93097 132 nanoslp sleep;
+UPC 08:56:12 ps wq old3=0 new=0 | | 
+upc_backing_alloc: inject failed (n=1031) size 65536 free 189033 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_compress_and_write: block I/O error 12
+hammer2_compress_and_write: block I/O error 12
+hammer2_compress_and_write: block I/O error 12
+upc_backing_alloc: inject failed (n=1081) size 65536 free 180798 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00140002
+upc: /dev/sd1a@DATA dev -1,-1 inode 1026 offset 17059840: writeback error 5
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00144002
+upc_backing_alloc: inject failed (n=1164) size 65536 free 192288 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00144002
+upc_backing_alloc: inject failed (n=1278) size 65536 free 192362 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
+UPC 08:56:17 ps 19849 1744 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;69368 72 nanoslp sleep;97154 72 nanoslp sleep;93097 132 nanoslp sleep;
+UPC 08:56:17 ps wq old3=0 new=0 | | 
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00144002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00140002
+hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00000000000034bd flags 00144002
+upc_backing_alloc: inject failed (n=1365) size 65536 free 192348 freemin 15813 reserve_kernel 64 reserve_pd 32 thread upclogical reserve 0
 
