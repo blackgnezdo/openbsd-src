@@ -1,0 +1,108 @@
+== phase pressure
+  UPC 08:55:41 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 08:55:41 kernel OpenBSD 8.0-current (AH3bi) #0: Wed Dec 16 08:08:41 PST 2026 (AH3bi)
+  UPC 08:55:41 ncpu 4 physmem 2130706432
+  UPC 08:55:41 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 08:55:49 swap off /dev/sd0b
+  UPC 08:55:51 PASS fsck_hammer2 after newfs sd1
+  UPC 08:55:51 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 08:55:51 hb  3  70   34M   1555M 27698   0   0   0   0   0 1855   8 1935 33548 4554  2 20 78
+  UPC 08:55:51 wmesg probe: 63 sleeping threads: bored=30 kqread=9 sigsusp=5 piperd=4 nanoslp=3 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 08:55:51 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 08:55:51 ps 21748 15136 - memhog;23001 1648 kqread syslogd;56972 1452 kqread ntpd; 9672 1224 sigsusp sh;40286 932 sigsusp sh;69368 136 nanoslp sleep;97154 136 nanoslp sleep; 3029 132 nanoslp sleep;
+  UPC 08:55:51 ps wq old3=0 new=0 | | 
+  UPC 08:55:56 ps 21748 859252 - memhog;19849 1848 nanoslp memhog;23001 1648 kqread syslogd;56972 1452 kqread ntpd; 9672 1224 sigsusp sh;69368 136 nanoslp sleep;97154 136 nanoslp sleep; 3029 132 nanoslp sleep;
+  UPC 08:55:56 ps wq old3=0 new=0 | | 
+  UPC 08:56:01 h2 ctr vfs.hammer2.chain_allocated=9459 vfs.hammer2.chain_modified=9466 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=7 
+  UPC 08:56:01 h2 wq h2block=3 
+  UPC 08:56:02 ps 21748 969492 - memhog;19849 1076 nanoslp memhog;23001 1148 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;69368 72 nanoslp sleep;97154 72 nanoslp sleep;98460 132 nanoslp sleep;
+  UPC 08:56:02 ps wq old3=0 new=0 | | 
+  UPC 08:56:07 ps 19849 1028 nanoslp memhog;23001 1120 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;69368 72 nanoslp sleep;97154 72 nanoslp sleep;98460 72 nanoslp sleep;21748 0 - memhog;
+  UPC 08:56:07 ps wq old3=0 new=0 | | 
+  UPC 08:56:07 KILL UVM: pid 21748 (memhog), uid 0 killed: out of swap
+  UPC 08:56:11 h2 ctr vfs.hammer2.chain_allocated=1857 vfs.hammer2.chain_modified=1839 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+  UPC 08:56:11 h2 wq 
+  UPC 08:56:12 ps 19849 1416 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;69368 72 nanoslp sleep;97154 72 nanoslp sleep;93097 132 nanoslp sleep;
+  UPC 08:56:12 ps wq old3=0 new=0 | | 
+  UPC 08:56:17 ps 19849 1744 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;69368 72 nanoslp sleep;97154 72 nanoslp sleep;93097 132 nanoslp sleep;
+  UPC 08:56:17 ps wq old3=0 new=0 | | 
+  UPC 08:56:21 hb  5  70  410M    749M 18626 223   0  12   0 12935 652 839 2212 12692 11851  1 67 32
+  UPC 08:56:21 h2 ctr vfs.hammer2.chain_allocated=2833 vfs.hammer2.chain_modified=2731 vfs.hammer2.dio_allocated=23 vfs.hammer2.inode_allocated=7 
+  UPC 08:56:21 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 08:56:22 ps 19849 1744 nanoslp memhog;41334 556 - hammer2;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;30934 136 nanoslp sleep;88398 132 nanoslp sleep;
+  UPC 08:56:22 ps wq old3=0 new=0 | | 
+  UPC 08:56:23 h2 bulkfree rc=1 ioctl: Input/output error df 1210048K used 6809920K avail
+  UPC 08:56:27 ps 19849 1744 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;30934 136 nanoslp sleep;85952 136 nanoslp sleep;88398 132 nanoslp sleep;
+  UPC 08:56:27 ps wq old3=0 new=0 | | 
+  UPC 08:56:32 h2 ctr vfs.hammer2.chain_allocated=6234 vfs.hammer2.chain_modified=6129 vfs.hammer2.dio_allocated=17 vfs.hammer2.inode_allocated=7 
+  UPC 08:56:32 h2 wq h2block=1 
+  UPC 08:56:33 ps 19849 1744 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;30934 136 nanoslp sleep;85952 136 nanoslp sleep;43208 140 nanoslp sleep;
+  UPC 08:56:33 ps wq old3=0 new=0 | | 
+  UPC 08:56:38 ps 19849 1744 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;30934 136 nanoslp sleep;85952 136 nanoslp sleep;43208 140 nanoslp sleep;
+  UPC 08:56:38 ps wq old3=0 new=0 | | 
+  UPC 08:56:42 h2 ctr vfs.hammer2.chain_allocated=9555 vfs.hammer2.chain_modified=9449 vfs.hammer2.dio_allocated=10 vfs.hammer2.inode_allocated=7 
+  UPC 08:56:42 h2 wq upcdirt=1 
+  UPC 08:56:43 ps 19849 1744 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;30934 136 nanoslp sleep;85952 136 nanoslp sleep;35306 132 nanoslp sleep;
+  UPC 08:56:43 ps wq old3=0 new=0 | | 
+  UPC 08:56:48 ps 19849 1744 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;30934 136 nanoslp sleep;85952 136 nanoslp sleep;35306 132 nanoslp sleep;
+  UPC 08:56:48 ps wq old3=0 new=0 | | 
+  UPC 08:56:51 hb  6  69  827M    748M 11627 135   0   8   0 7829 396 1439 2283  8206 14631  1 79 20
+  UPC 08:56:52 h2 ctr vfs.hammer2.chain_allocated=11850 vfs.hammer2.chain_modified=11742 vfs.hammer2.dio_allocated=21 vfs.hammer2.inode_allocated=7 
+  UPC 08:56:52 h2 wq upcdirt=1 h2block=3 
+  UPC 08:56:53 ps 19849 1744 nanoslp memhog;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;40286 316 sigsusp sh;85952 136 nanoslp sleep;19064 136 nanoslp sleep;2319hammer2_chain_testcheck: failed: chain data 0000000048ce0010 0000000001040000/16 meth 30 mir 0000000000000013 mod 00
+  UPC 08:56:53 ps wq old3=0 new=0 | | 
+  UPC 08:56:58 ps 19849 1744 nanoslp memhog; 421 560 - hammer2;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;19064 136 nanoslp sleep;23199 132 nanoslp sleep;
+  UPC 08:56:58 ps wq old3=0 new=0 | | 
+  UPC 08:57:02 h2 ctr vfs.hammer2.chain_allocated=12042 vfs.hammer2.chain_modified=11934 vfs.hammer2.dio_allocated=13 vfs.hammer2.inode_allocated=7 
+  UPC 08:57:02 h2 wq upcdirt=1 h2ch=1 h2block=2 h2vn_lk=1 
+  UPC 08:57:03 ps 19849 1744 nanoslp memhog; 421 560 upcfsyn hammer2;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;23199 132 nanoslp sleep;19258 132 nanoslp sleep;
+  UPC 08:57:04 ps wq old3=0 new=0 | | 
+  UPC 08:57:09 ps 19849 1744 nanoslp memhog; 421 560 h2ch hammer2;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;23199 132 nanoslp sleep;19258 132 nanoslp sleep;
+  UPC 08:57:09 ps wq old3=0 new=0 | | 
+  UPC 08:57:12 h2 ctr vfs.hammer2.chain_allocated=12251 vfs.hammer2.chain_modified=12143 vfs.hammer2.dio_allocated=41 vfs.hammer2.inode_allocated=7 
+  UPC 08:57:12 h2 wq upcdirty=1 h2block=2 h2vn_lk=1 
+  UPC 08:57:14 ps 19849 1744 nanoslp memhog; 421 560 - hammer2;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;91365 132 nanoslp sleep;23199 132 nanoslp sleep;
+  UPC 08:57:14 ps wq old3=0 new=0 | | 
+  UPC 08:57:19 ps 19849 1748 nanoslp memhog; 421 560 - hammer2;23001 1156 kqread syslogd;56972 412 kqread ntpd; 9672 400 sigsusp sh;91365 132 nanoslp sleep;23199 132 nanoslp sleep;
+  UPC 08:57:19 ps wq old3=0 new=0 | | 
+  UPC 08:57:21 hb  0  72  828M    689M 8583  97   0   5   0 5613 284 1402 2318  6154 15366  1 83 16
+    FAIL memhog W: fsync: Input/output error
+  UPC 08:57:22 FAIL memhog-W exit 1
+  FAIL memhog W: fsync: Input/output error
+  UPC 08:57:22 h2 bulkfree rc=0  df 3631296K used 4388672K avail
+  UPC 08:57:22 hog: HOGPAGES 1797440164 386125
+    FAIL memhog W: fsync: Input/output error
+  UPC 08:57:22 FAIL memhog-W exit 1
+  FAIL memhog W: fsync: Input/output error
+  UPC 08:57:22 h2 bulkfree rc=0  df 3631296K used 4388672K avail
+  UPC 08:57:22 hog: HOGPAGES 1797440164 386125
+  UPC 08:58:24 FAIL guest fsck_hammer2 after umount
+  UPC 08:58:27 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 08:58:57 END rc=1
+  FAULT: Stopped at
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x17                /home/greg/upck/tree/AH3bi/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x812                /home/greg/upck/tree/AH3bi/sys/dev/ic/com.c:1086
+  intr_handler+0x1ac           /home/greg/upck/tree/AH3bi/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3bi/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3bi/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3bi/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3bi/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH3bi/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH3bi/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH3bi suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K3b-AH3bi-pressure-2G.log
