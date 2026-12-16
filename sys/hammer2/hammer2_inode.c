@@ -761,6 +761,7 @@ hammer2_igetv(hammer2_inode_t *ip, struct vnode **vpp)
 	hammer2_assert_inode_meta(ip);
 	*vpp = NULL;
 	mp = ip->pmp->mp;
+again:
 	while (ip->vp != NULL) {
 		error = hammer2_vget_existing(ip, vpp, 0);
 		if (error == 0)
@@ -769,10 +770,28 @@ hammer2_igetv(hammer2_inode_t *ip, struct vnode **vpp)
 			return (error);
 	}
 
-	/* Keep the vnode off the mount list until its lock is held. */
+	/*
+	 * Keep the vnode off the mount list until its lock is held.
+	 *
+	 * getnewvnode() may recycle a free vnode, and vclean() then takes
+	 * that vnode's lock (and, for a HAMMER2 vnode, its inode lock in
+	 * VOP_RECLAIM).  Do not hold this inode's lock across it, or the
+	 * inode lock is ordered before a vnode lock, the reverse of
+	 * VOP_INACTIVE and VOP_RECLAIM.  DragonFly likewise allocates the
+	 * vnode first and rechecks ip->vp once the inode is locked again.
+	 */
+	ostate = hammer2_inode_lock_temp_release(ip);
 	error = getnewvnode(VT_HAMMER2, NULL, &hammer2_vops, &vp);
+	hammer2_inode_lock_temp_restore(ip, ostate);
 	if (error)
 		return (error);
+	if (ip->vp != NULL) {
+		/* Lost a race: discard the unused vnode, it has no v_data. */
+		vp->v_op = &dead_vops;
+		vp->v_type = VBAD;
+		vrele(vp);
+		goto again;
+	}
 
 	hammer2_inode_ref(ip);
 	if (rrw_enter(&ip->vnlock, RW_WRITE | RW_NOSLEEP) != 0)
