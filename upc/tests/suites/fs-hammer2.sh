@@ -57,7 +57,10 @@ h2stop() {
 	kill $h2pids 2>/dev/null
 	( sleep 60
 	  say "h2stop: loops still running 60 s after kill:$h2pids"
-	  ps -o pid,ppid,stat,wchan,command -g $$ 2>/dev/null | sed 's/^/  h2stop /'
+	  # OpenBSD ps has no -g: show the loops and their children
+	  ps -ax -o pid,ppid,stat,wchan,command |
+	    awk -v p=" $h2pids " 'NR == 1 || index(p, " " $1 " ") || index(p, " " $2 " ")' |
+	    sed 's/^/  h2stop /'
 	  kill -9 $h2pids 2>/dev/null ) &
 	w=$!
 	wait $h2pids 2>/dev/null
