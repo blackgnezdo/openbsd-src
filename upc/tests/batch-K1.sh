@@ -13,7 +13,7 @@
 T=/home/claude/upc-kasan/upc/tests
 L=/home/claude/upc-kasan/upc/logs
 S=$L/summary-K1.txt
-G="--guest $HOME/upck/guest-h2.raw"
+G='--guest $HOME/upck/guest-h2.raw'
 H="--env UPC_FS=hammer2 --no-fsck"
 cd $T
 victim() {

@@ -13,6 +13,10 @@ git checkout -q -b h2k1 $base
 patch -p0 --dry-run -s < $D/HAMMER2-complete.diff
 patch -p0 -s < $D/HAMMER2-complete.diff
 git add -A sys sbin include distrib
+# patch leaves .orig backups of every file it touched, and the tree has an
+# untracked sys/kern/sysv_shm.c.orig: keep all of them out of the commit
+git diff --cached --name-only | grep -E "\.(orig|rej|patch)$" | while read f; do git rm -q --cached -f "$f"; [ "$f" = sys/kern/sysv_shm.c.orig ] || rm -f "$f"; done
+if git diff --cached --name-only | grep -E "\.(orig|rej|patch)$"; then echo "stray files staged"; exit 1; fi
 git commit -q -m "HAMMER2-complete.diff on $(git rev-parse --short $base) (UPC + #1+#4)"
 th=$(git rev-parse --short=12 HEAD)
 git checkout -q -
