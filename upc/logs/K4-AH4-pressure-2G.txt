@@ -1,0 +1,427 @@
+== phase pressure
+  UPC 13:24:30 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 13:24:30 kernel OpenBSD 8.0-current (AH4) #0: Wed Dec 16 13:19:57 PST 2026 (AH4)
+  UPC 13:24:30 ncpu 4 physmem 2130706432
+  UPC 13:24:30 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 13:24:37 swap off /dev/sd0b
+  UPC 13:24:40 PASS fsck_hammer2 after newfs sd1
+  UPC 13:24:40 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 13:24:40 hb  5  68   33M   1556M 29619   0   0   0   0   0 1883   8 2023 35803 4774  2 17 80
+  UPC 13:24:40 wmesg probe: 66 sleeping threads: bored=30 kqread=9 sigsusp=5 piperd=5 nanoslp=4 tmoslp=2 sbwait=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 13:24:40 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 13:24:40 ps  5539 17752 - memhog;32620 1632 kqread syslogd;44170 1040 kqread ntpd;45078 1216 sigsusp sh;30356 876 sigsusp sh;38677 136 nanoslp sleep;42222 132 nanoslp sleep;52128 132 nanoslp sleep;
+  UPC 13:24:40 ps wq old3=0 new=0 | | 
+  UPC 13:24:45 ps  5539 796256 - memhog;62872 1824 nanoslp memhog;32620 1632 kqread syslogd;44170 1040 kqread ntpd;45078 1216 sigsusp sh;38677 136 nanoslp sleep;42222 132 nanoslp sleep;52128 132 nanoslp sleep;
+  UPC 13:24:45 ps wq old3=0 new=0 | | 
+  UPC 13:24:50 h2 ctr vfs.hammer2.chain_allocated=9459 vfs.hammer2.chain_modified=9460 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=7 
+  UPC 13:24:50 h2 wq h2block=4 
+  UPC 13:24:50 ps  5539 963672 - memhog;62872 1096 nanoslp memhog;32620 1116 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;38677 72 nanoslp sleep;44220 132 nanoslp sleep;52128 72 nanoslp sleep;
+  UPC 13:24:50 ps wq old3=0 new=0 | | 
+  UPC 13:24:55 ps 62872 940 nanoslp memhog;32620 1132 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;38677 72 nanoslp sleep;44220 72 nanoslp sleep;52128 72 nanoslp sleep; 5539 0 - memhog;
+  UPC 13:24:55 ps wq old3=0 new=0 | | 
+  UPC 13:24:56 KILL UVM: pid 5539 (memhog), uid 0 killed: out of swap
+  UPC 13:25:00 h2 ctr vfs.hammer2.chain_allocated=535 vfs.hammer2.chain_modified=524 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=7 
+  UPC 13:25:00 h2 wq h2block=5 
+  UPC 13:25:01 ps 62872 1428 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;38677 72 nanoslp sleep;52128 72 nanoslp sleep;39773 136 nanoslp sleep;
+  UPC 13:25:01 ps wq old3=0 new=0 | | 
+  UPC 13:25:06 ps 62872 1732 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;38677 72 nanoslp sleep;52128 72 nanoslp sleep;39773 136 nanoslp sleep;
+  UPC 13:25:06 ps wq old3=0 new=0 | | 
+  UPC 13:25:10 hb 10  65  538M    691M 19064 228   0  12   0 13196 656 538 2153 13102 10993  1 63 36
+  UPC 13:25:10 h2 ctr vfs.hammer2.chain_allocated=6218 vfs.hammer2.chain_modified=6124 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=7 
+  UPC 13:25:10 h2 wq h2block=2 h2vn_lk=1 
+  UPC 13:25:11 ps 62872 1732 nanoslp memhog;97146 552 h2ch hammer2;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;81380 136 nanoslp sleep;61819 136 nanoslp sleep;
+  UPC 13:25:11 ps wq old3=0 new=0 | | 
+  UPC 13:25:16 ps 62872 1732 nanoslp memhog;97146 552 - hammer2;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;81380 136 nanoslp sleep;61819 136 nanoslp sleep;
+  UPC 13:25:16 ps wq old3=0 new=0 | | 
+  UPC 13:25:20 h2 ctr vfs.hammer2.chain_allocated=10606 vfs.hammer2.chain_modified=10510 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 13:25:20 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+  UPC 13:25:21 ps 62872 1732 nanoslp memhog;97146 552 - hammer2;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;73021 136 nanoslp sleep;81380 136 nanoslp sleep;
+  UPC 13:25:21 ps wq old3=0 new=0 | | 
+  UPC 13:25:27 ps 62872 1732 nanoslp memhog;97146 552 - hammer2;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;73021 136 nanoslp sleep;81380 136 nanoslp sleep;
+  UPC 13:25:27 ps wq old3=0 new=0 | | 
+  UPC 13:25:30 h2 ctr vfs.hammer2.chain_allocated=12399 vfs.hammer2.chain_modified=12301 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=7 
+  UPC 13:25:30 h2 wq h2block=1 h2vn_lk=1 
+  UPC 13:25:32 ps 62872 1736 nanoslp memhog;97146 552 - hammer2;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;81380 136 nanoslp sleep;76024 136 nanoslp sleep;
+  UPC 13:25:32 ps wq old3=0 new=0 | | 
+  UPC 13:25:35 h2 bulkfree rc=0  df 2480576K used 5539392K avail
+  UPC 13:25:37 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;24295 140 nanoslp sleep;81380 136 nanoslp sleep;76024 136 nanoslp sleep;
+  UPC 13:25:37 ps wq old3=0 new=0 | | 
+  UPC 13:25:40 hb  9  66  827M    690M 11641 135   0   7   0 7814 397 536 2155  8353 13639  1 72 27
+  UPC 13:25:40 h2 ctr vfs.hammer2.chain_allocated=1450 vfs.hammer2.chain_modified=1408 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=7 
+  UPC 13:25:40 h2 wq upcdirty=1 h2ch=1 h2block=2 
+  UPC 13:25:42 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;24295 140 nanoslp sleep;78133 136 nanoslp sleep;64104 132 nanoslp sleep;
+  UPC 13:25:42 ps wq old3=0 new=0 | | 
+  UPC 13:25:47 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;24295 140 nanoslp sleep;78133 136 nanoslp sleep;64104 132 nanoslp sleep;
+  UPC 13:25:47 ps wq old3=0 new=0 | | 
+  UPC 13:25:50 h2 ctr vfs.hammer2.chain_allocated=993 vfs.hammer2.chain_modified=944 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=7 
+  UPC 13:25:51 h2 wq h2ip=1 h2block=3 
+  UPC 13:25:52 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;24295 140 nanoslp sleep;78133 136 nanoslp sleep;18088 140 nanoslp sleep;
+  UPC 13:25:52 ps wq old3=0 new=0 | | 
+  UPC 13:25:57 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;24295 140 nanoslp sleep;78133 136 nanoslp sleep;18088 140 nanoslp sleep;
+  UPC 13:25:58 ps wq old3=0 new=0 | | 
+  UPC 13:26:01 h2 ctr vfs.hammer2.chain_allocated=3368 vfs.hammer2.chain_modified=3262 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 13:26:01 h2 wq h2ch=1 h2block=1 
+  UPC 13:26:03 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;24295 140 nanoslp sleep;78133 136 nanoslp sleep;58341 136 nanoslp sleep;
+  UPC 13:26:03 ps wq old3=0 new=0 | | 
+  UPC 13:26:08 ps 62872 1736 nanoslp memhog;50493 552 - hammer2;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;78133 136 nanoslp sleep;58341 136 nanoslp sleep;
+  UPC 13:26:08 ps wq old3=0 new=0 | | 
+  UPC 13:26:10 hb  2  72  828M    689M 8592  97   0   5   0 5602 285 549 2193  6393 15338  1 78 21
+  UPC 13:26:11 h2 ctr vfs.hammer2.chain_allocated=212 vfs.hammer2.chain_modified=144 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 13:26:11 h2 wq h2syndel=1 h2block=3 
+  UPC 13:26:11 h2 bulkfree rc=0  df 2533184K used 5486784K avail
+  UPC 13:26:13 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;78558 136 nanoslp sleep;33354 136 nanoslp sleep;22194 132 nanoslp sleep;
+  UPC 13:26:13 ps wq old3=0 new=0 | | 
+  UPC 13:26:18 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;78558 136 nanoslp sleep;33354 136 nanoslp sleep;22194 132 nanoslp sleep;
+  UPC 13:26:18 ps wq old3=0 new=0 | | 
+  UPC 13:26:21 h2 ctr vfs.hammer2.chain_allocated=4797 vfs.hammer2.chain_modified=4704 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=7 
+  UPC 13:26:21 h2 wq upcdirt=1 h2ch=1 h2block=2 
+  UPC 13:26:23 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;92762 132 nanoslp sleep;78558 136 nanoslp sleep;22194 132 nanoslp sleep;
+  UPC 13:26:23 ps wq old3=0 new=0 | | 
+  UPC 13:26:28 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 212 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;92762 132 nanoslp sleep;78558 136 nanoslp sleep;22194 132 nanoslp sleep;
+  UPC 13:26:28 ps wq old3=0 new=0 | | 
+  UPC 13:26:31 h2 ctr vfs.hammer2.chain_allocated=8509 vfs.hammer2.chain_modified=8402 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=7 
+  UPC 13:26:31 h2 wq upcdirt=1 h2block=2 
+  UPC 13:26:34 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;78558 136 nanoslp sleep;22194 132 nanoslp sleep;59447 132 nanoslp sleep;
+  UPC 13:26:34 ps wq old3=0 new=0 | | 
+  UPC 13:26:39 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;78558 136 nanoslp sleep;22194 132 nanoslp sleep;59447 132 nanoslp sleep;
+  UPC 13:26:39 ps wq old3=0 new=0 | | 
+  UPC 13:26:40 hb  6  69  828M    690M 6895  76   0   4   0 4366 222 509 2097  5310 16328  1 83 16
+  UPC 13:26:41 h2 ctr vfs.hammer2.chain_allocated=11148 vfs.hammer2.chain_modified=11042 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+  UPC 13:26:41 h2 wq upcdirt=1 
+  UPC 13:26:44 ps 62872 1736 nanoslp memhog;51689 556 - hammer2;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;44616 136 nanoslp sleep;83962 140 nanoslp sleep;
+  UPC 13:26:44 ps wq old3=0 new=0 | | 
+  UPC 13:26:49 ps 62872 1736 nanoslp memhog;51689 556 pageio hammer2;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;44616 136 nanoslp sleep;83962 140 nanoslp sleep;
+  UPC 13:26:49 ps wq old3=0 new=0 | | 
+  UPC 13:26:51 h2 ctr vfs.hammer2.chain_allocated=12369 vfs.hammer2.chain_modified=12262 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+  UPC 13:26:51 h2 wq h2block=2 h2vn_lk=1 
+  UPC 13:26:54 ps 62872 1736 nanoslp memhog;51689 556 - hammer2;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;49039 136 nanoslp sleep;44616 136 nanoslp sleep;
+  UPC 13:26:54 ps wq old3=0 new=0 | | 
+  UPC 13:27:00 ps 62872 1736 nanoslp memhog;51689 556 h2ch hammer2;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;49039 136 nanoslp sleep;44616 136 nanoslp sleep;
+  UPC 13:27:00 ps wq old3=0 new=0 | | 
+  UPC 13:27:01 h2 bulkfree rc=0  df 3081600K used 4938368K avail
+  UPC 13:27:02 h2 ctr vfs.hammer2.chain_allocated=372 vfs.hammer2.chain_modified=303 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=7 
+  UPC 13:27:02 h2 wq upcdirt=1 h2block=1 
+  UPC 13:27:05 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;54517 132 nanoslp sleep;44616 136 nanoslp sleep;84169 132 nanoslp sleep;
+  UPC 13:27:05 ps wq old3=0 new=0 | | 
+  UPC 13:27:10 hb  6  69  828M    691M 5792  62   0   3   0 3577 182 516 2129  4596 16754  1 84 15
+  UPC 13:27:10 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;54517 132 nanoslp sleep;84169 132 nanoslp sleep;
+  UPC 13:27:10 ps wq old3=0 new=0 | | 
+  UPC 13:27:12 h2 ctr vfs.hammer2.chain_allocated=112 vfs.hammer2.chain_modified=100 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=7 
+  UPC 13:27:12 h2 wq h2pmp_tr=1 upcdirty=2 h2block=3 h2vn_lk=1 h2pmp_xop=1 
+  UPC 13:27:15 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;54517 132 nanoslp sleep;63281 132 nanoslp sleep;53928 136 nanoslp sleep;
+  UPC 13:27:15 ps wq old3=0 new=0 | | 
+  UPC 13:27:20 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;54517 132 nanoslp sleep;63281 132 nanoslp sleep;53928 136 nanoslp sleep;
+  UPC 13:27:20 ps wq old3=0 new=0 | | 
+  UPC 13:27:22 h2 ctr vfs.hammer2.chain_allocated=2570 vfs.hammer2.chain_modified=2535 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
+  UPC 13:27:22 h2 wq upcdirt=1 h2block=2 
+  UPC 13:27:25 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;54517 132 nanoslp sleep;63281 132 nanoslp sleep;83745 132 nanoslp sleep;
+  UPC 13:27:26 ps wq old3=0 new=0 | | 
+  UPC 13:27:31 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;54517 132 nanoslp sleep;63281 132 nanoslp sleep;83745 132 nanoslp sleep;
+  UPC 13:27:31 ps wq old3=0 new=0 | | 
+  UPC 13:27:32 h2 ctr vfs.hammer2.chain_allocated=7214 vfs.hammer2.chain_modified=7137 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=7 
+  UPC 13:27:32 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 13:27:36 ps 62872 1736 nanoslp memhog;99708 552 - hammer2;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;20847 136 nanoslp sleep;63281 132 nanoslp sleep;
+  UPC 13:27:36 ps wq old3=0 new=0 | | 
+  UPC 13:27:40 hb  6  69  829M    690M 5038  52   0   3   0 3030 154 512 2090  4161 17053  1 86 13
+  UPC 13:27:41 ps 62872 1736 nanoslp memhog;99708 552 pageio hammer2;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;20847 136 nanoslp sleep;20003 132 nanoslp sleep;
+  UPC 13:27:41 ps wq old3=0 new=0 | | 
+  UPC 13:27:42 h2 ctr vfs.hammer2.chain_allocated=10690 vfs.hammer2.chain_modified=10584 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=7 
+  UPC 13:27:42 h2 wq upcdirt=1 h2vn_lk=1 
+  UPC 13:27:46 ps 62872 1736 nanoslp memhog;99708 552 - hammer2;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;20003 132 nanoslp sleep;40940 136 nanoslp sleep;
+  UPC 13:27:46 ps wq old3=0 new=0 | | 
+  UPC 13:27:51 ps 62872 1736 nanoslp memhog;99708 552 - hammer2;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;20003 132 nanoslp sleep;40940 136 nanoslp sleep;
+  UPC 13:27:51 ps wq old3=0 new=0 | | 
+  UPC 13:27:52 h2 ctr vfs.hammer2.chain_allocated=11874 vfs.hammer2.chain_modified=11767 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=7 
+  UPC 13:27:52 h2 wq h2block=2 h2vn_lk=1 
+  UPC 13:27:57 ps 62872 1736 nanoslp memhog;99708 552 - hammer2;32620 1180 - syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;20003 132 nanoslp sleep;68552 136 nanoslp sleep;
+  UPC 13:27:57 h2 bulkfree rc=0  df 3282496K used 4737472K avail
+  UPC 13:27:57 ps wq old3=0 new=0 | | 
+  UPC 13:28:02 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1088 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;20003 132 nanoslp sleep;68552 136 nanoslp sleep;41048 132 nanoslp sleep;
+  UPC 13:28:02 ps wq old3=0 new=0 | | 
+  UPC 13:28:02 h2 ctr vfs.hammer2.chain_allocated=794 vfs.hammer2.chain_modified=712 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=7 
+  UPC 13:28:02 h2 wq upcdirt=2 h2ch=1 h2vn_lk=1 
+  UPC 13:28:07 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;41564 136 nanoslp sleep;20003 132 nanoslp sleep;41048 132 nanoslp sleep;
+  UPC 13:28:07 ps wq old3=0 new=0 | | 
+  UPC 13:28:10 hb  7  68  829M    690M 4543  45   0   2   0 2628 136 516 2106  3831 17278  1 87 12
+  UPC 13:28:12 h2 ctr vfs.hammer2.chain_allocated=2692 vfs.hammer2.chain_modified=2639 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=7 
+  UPC 13:28:12 h2 wq upcdirt=1 h2block=2 
+  UPC 13:28:12 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;68521 128 nanoslp sleep;41048 132 nanoslp sleep;39425 132 nanoslp sleep;
+  UPC 13:28:13 ps wq old3=0 new=0 | | 
+  UPC 13:28:18 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;68521 128 nanoslp sleep;41048 132 nanoslp sleep;39425 132 nanoslp sleep;
+  UPC 13:28:18 ps wq old3=0 new=0 | | 
+  UPC 13:28:22 h2 ctr vfs.hammer2.chain_allocated=812 vfs.hammer2.chain_modified=770 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=7 
+  UPC 13:28:22 h2 wq upcdirt=1 h2block=3 
+  UPC 13:28:23 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;41048 132 nanoslp sleep;39425 132 nanoslp sleep;21541 136 nanoslp sleep;
+  UPC 13:28:23 ps wq old3=0 new=0 | | 
+  UPC 13:28:28 ps 62872 1736 nanoslp memhog; 2467 548 pageio hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;39425 132 nanoslp sleep;21541 136 nanoslp sleep;
+  UPC 13:28:28 ps wq old3=0 new=0 | | 
+  UPC 13:28:32 h2 bulkfree rc=0  df 2238080K used 5781888K avail
+  UPC 13:28:33 h2 ctr vfs.hammer2.chain_allocated=432 vfs.hammer2.chain_modified=393 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+  UPC 13:28:33 h2 wq upcdirt=1 h2block=3 
+  UPC 13:28:33 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;59708 136 nanoslp sleep;39425 132 nanoslp sleep;23440 132 nanoslp sleep;
+  UPC 13:28:33 ps wq old3=0 new=0 | | 
+  UPC 13:28:38 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;59708 136 nanoslp sleep;39425 132 nanoslp sleep;23440 132 nanoslp sleep;
+  UPC 13:28:38 ps wq old3=0 new=0 | | 
+  UPC 13:28:40 hb  6  69  830M    690M 4116  40   0   2   0 2320 120 500 2094  3551 17521  1 87 12
+  UPC 13:28:43 h2 ctr vfs.hammer2.chain_allocated=3328 vfs.hammer2.chain_modified=3228 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 13:28:43 h2 wq 
+  UPC 13:28:44 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;59708 136 nanoslp sleep;83754 128 nanoslp sleep;34150 132 nanoslp sleep;
+  UPC 13:28:44 ps wq old3=0 new=0 | | 
+  UPC 13:28:49 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;59708 136 nanoslp sleep;83754 128 nanoslp sleep;34150 132 nanoslp sleep;
+  UPC 13:28:49 ps wq old3=0 new=0 | | 
+  UPC 13:28:53 h2 ctr vfs.hammer2.chain_allocated=7555 vfs.hammer2.chain_modified=7452 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=7 
+  UPC 13:28:53 h2 wq h2ch=1 h2block=1 
+  UPC 13:28:54 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;59708 136 nanoslp sleep;83754 128 nanoslp sleep;70370 136 nanoslp sleep;
+  UPC 13:28:54 ps wq old3=0 new=0 | | 
+  UPC 13:28:59 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;59708 136 nanoslp sleep;83754 128 nanoslp sleep;70370 136 nanoslp sleep;
+  UPC 13:28:59 ps wq old3=0 new=0 | | 
+  UPC 13:29:03 h2 ctr vfs.hammer2.chain_allocated=11416 vfs.hammer2.chain_modified=11310 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+  UPC 13:29:03 h2 wq h2block=2 h2vn_lk=1 
+  UPC 13:29:04 ps 62872 1736 nanoslp memhog;41059 552 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;36854 136 nanoslp sleep;83754 128 nanoslp sleep;
+  UPC 13:29:04 ps wq old3=0 new=0 | | 
+  UPC 13:29:09 ps 62872 1736 nanoslp memhog;41059 552 h2ch hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;36854 136 nanoslp sleep;83754 128 nanoslp sleep;
+  UPC 13:29:10 ps wq old3=0 new=0 | | 
+  UPC 13:29:10 hb  6  69  830M    689M 3775  36   0   2   0 2076 107 499 2052  3326 17592  1 88 11
+  UPC 13:29:13 h2 ctr vfs.hammer2.chain_allocated=12212 vfs.hammer2.chain_modified=12105 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=7 
+  UPC 13:29:13 h2 wq h2ch=1 h2vn_lk=1 
+  UPC 13:29:15 ps 62872 1736 nanoslp memhog;41059 552 pageio hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;36047 136 nanoslp sleep;58858 132 nanoslp sleep;
+  UPC 13:29:15 ps wq old3=0 new=0 | | 
+  UPC 13:29:20 h2 bulkfree rc=0  df 2856832K used 5163136K avail
+  UPC 13:29:20 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh; 4501 136 nanoslp sleep;36047 136 nanoslp sleep;58858 132 nanoslp sleep;
+  UPC 13:29:20 ps wq old3=0 new=0 | | 
+  UPC 13:29:23 h2 ctr vfs.hammer2.chain_allocated=1925 vfs.hammer2.chain_modified=1875 vfs.hammer2.dio_allocated=928 vfs.hammer2.inode_allocated=7 
+  UPC 13:29:23 h2 wq upcdirt=1 h2ch=1 h2block=1 
+  UPC 13:29:25 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh; 4501 136 nanoslp sleep;36047 136 nanoslp sleep;97742 132 nanoslp sleep;
+  UPC 13:29:25 ps wq old3=0 new=0 | | 
+  UPC 13:29:30 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh; 4501 136 nanoslp sleep;36047 136 nanoslp sleep;97742 132 nanoslp sleep;
+  UPC 13:29:30 ps wq old3=0 new=0 | | 
+  UPC 13:29:33 h2 ctr vfs.hammer2.chain_allocated=6210 vfs.hammer2.chain_modified=6126 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+  UPC 13:29:33 h2 wq h2block=1 
+  UPC 13:29:35 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh; 4501 136 nanoslp sleep;36047 136 nanoslp sleep;85492 136 nanoslp sleep;
+  UPC 13:29:35 ps wq old3=0 new=0 | | 
+  UPC 13:29:40 hb  6  69  830M    689M 3491  33   0   2   0 1879  97 503 2051  3134 17685  1 89 10
+  UPC 13:29:40 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh; 4501 136 nanoslp sleep;85492 136 nanoslp sleep;37248 136 nanoslp sleep;
+  UPC 13:29:40 ps wq old3=0 new=0 | | 
+  UPC 13:29:43 h2 ctr vfs.hammer2.chain_allocated=8895 vfs.hammer2.chain_modified=8787 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+  UPC 13:29:43 h2 wq upcdirt=1 h2block=2 
+  UPC 13:29:46 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh; 4501 136 nanoslp sleep;99891 132 nanoslp sleep;37248 136 nanoslp sleep;
+  UPC 13:29:46 ps wq old3=0 new=0 | | 
+  UPC 13:29:51 ps 62872 1736 nanoslp memhog; 319 552 pageio hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;99891 132 nanoslp sleep;37248 136 nanoslp sleep;
+  UPC 13:29:51 ps wq old3=0 new=0 | | 
+  UPC 13:29:53 h2 ctr vfs.hammer2.chain_allocated=2398 vfs.hammer2.chain_modified=2313 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 13:29:54 h2 wq h2ch=1 h2block=2 h2vn_lk=1 
+  UPC 13:29:56 ps 62872 1736 nanoslp memhog; 319 552 pageio hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;37248 136 nanoslp sleep;31297 136 nanoslp sleep;
+  UPC 13:29:56 ps wq old3=0 new=0 | | 
+  UPC 13:30:01 ps 62872 1736 nanoslp memhog; 319 552 h2ch hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;37248 136 nanoslp sleep;31297 136 nanoslp sleep;
+  UPC 13:30:01 ps wq old3=0 new=0 | | 
+  UPC 13:30:04 h2 ctr vfs.hammer2.chain_allocated=134 vfs.hammer2.chain_modified=127 vfs.hammer2.dio_allocated=961 vfs.hammer2.inode_allocated=7 
+  UPC 13:30:04 h2 wq h2pmp_tr=1 h2block=3 h2vn_lk=2 h2pmp_xop=1 
+  UPC 13:30:06 h2 bulkfree rc=0  df 2799232K used 5220736K avail
+  UPC 13:30:06 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;91774 136 nanoslp sleep;42037 140 nanoslp sleep;37248 136 nanoslp sleep;
+  UPC 13:30:06 ps wq old3=0 new=0 | | 
+  UPC 13:30:10 hb  7  68  830M    690M 3267  30   0   2   0 1716  89 498 2062  2985 17694  1 89 10
+  UPC 13:30:11 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;91774 136 nanoslp sleep;42037 140 nanoslp sleep;15065 132 nanoslp sleep;
+  UPC 13:30:12 ps wq old3=0 new=0 | | 
+  UPC 13:30:14 h2 ctr vfs.hammer2.chain_allocated=3780 vfs.hammer2.chain_modified=3737 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
+  UPC 13:30:14 h2 wq upcdirt=1 
+  UPC 13:30:17 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;42037 140 nanoslp sleep;15065 132 nanoslp sleep;36260 136 nanoslp sleep;
+  UPC 13:30:17 ps wq old3=0 new=0 | | 
+  UPC 13:30:22 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;42037 140 nanoslp sleep;15065 132 nanoslp sleep;36260 136 nanoslp sleep;
+  UPC 13:30:22 ps wq old3=0 new=0 | | 
+  UPC 13:30:24 h2 ctr vfs.hammer2.chain_allocated=7806 vfs.hammer2.chain_modified=7722 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+  UPC 13:30:24 h2 wq h2block=2 
+  UPC 13:30:27 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;42037 140 nanoslp sleep;15065 132 nanoslp sleep;22261 128 nanoslp sleep;
+  UPC 13:30:27 ps wq old3=0 new=0 | | 
+  UPC 13:30:32 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;42037 140 nanoslp sleep;15065 132 nanoslp sleep;22261 128 nanoslp sleep;
+  UPC 13:30:32 ps wq old3=0 new=0 | | 
+  UPC 13:30:34 h2 ctr vfs.hammer2.chain_allocated=11493 vfs.hammer2.chain_modified=11385 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=7 
+  UPC 13:30:34 h2 wq upcdirty=1 h2block=1 
+  UPC 13:30:37 ps 62872 1736 nanoslp memhog;93944 556 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh; 2264 132 nanoslp sleep;15065 132 nanoslp sleep;
+  UPC 13:30:37 ps wq old3=0 new=0 | | 
+  UPC 13:30:40 hb  6  69  830M    689M 3075  27   0   1   0 1579  82 500 2035  2860 17694  1 90 10
+  UPC 13:30:43 ps 62872 1736 nanoslp memhog;93944 556 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh; 2264 132 nanoslp sleep;26050 128 nanoslp sleep;
+  UPC 13:30:43 ps wq old3=0 new=0 | | 
+  UPC 13:30:44 h2 ctr vfs.hammer2.chain_allocated=12278 vfs.hammer2.chain_modified=12170 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 13:30:44 h2 wq upcdirty=1 h2block=2 h2vn_lk=1 
+  UPC 13:30:48 ps 62872 1736 nanoslp memhog;93944 556 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;25858 140 nanoslp sleep;26050 128 nanoslp sleep;
+  UPC 13:30:48 ps wq old3=0 new=0 | | 
+  UPC 13:30:53 ps 62872 1736 nanoslp memhog;93944 556 pageio hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;25858 140 nanoslp sleep;26050 128 nanoslp sleep;
+  UPC 13:30:53 ps wq old3=0 new=0 | | 
+  UPC 13:30:54 h2 ctr vfs.hammer2.chain_allocated=6820 vfs.hammer2.chain_modified=6733 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=7 
+  UPC 13:30:54 h2 wq h2sync=2 upcdirty=1 h2block=3 h2vn_lk=1 h2pmp_xop=1 
+  UPC 13:30:58 h2 bulkfree rc=0  df 3027648K used 4992320K avail
+  UPC 13:30:58 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;27706 140 nanoslp sleep;26050 128 nanoslp sleep;52610 132 nanoslp sleep;
+  UPC 13:30:58 ps wq old3=0 new=0 | | 
+  UPC 13:31:03 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;27706 140 nanoslp sleep;26050 128 nanoslp sleep;52610 132 nanoslp sleep;
+  UPC 13:31:03 ps wq old3=0 new=0 | | 
+  UPC 13:31:04 h2 ctr vfs.hammer2.chain_allocated=3639 vfs.hammer2.chain_modified=3548 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+  UPC 13:31:04 h2 wq upcdirt=1 h2block=2 
+  UPC 13:31:08 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;27706 140 nanoslp sleep;81237 136 nanoslp sleep;26050 128 nanoslp sleep;
+  UPC 13:31:08 ps wq old3=0 new=0 | | 
+  UPC 13:31:10 hb  7  68  830M    691M 2914  25   0   1   0 1463  76 491 2029  2755 17704  1 90 10
+  UPC 13:31:14 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;27706 140 nanoslp sleep;81237 136 nanoslp sleep;74834 132 nanoslp sleep;
+  UPC 13:31:14 ps wq old3=0 new=0 | | 
+  UPC 13:31:14 h2 ctr vfs.hammer2.chain_allocated=97 vfs.hammer2.chain_modified=79 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+  UPC 13:31:14 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 13:31:19 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;27706 140 nanoslp sleep;78502 140 nanoslp sleep;74834 132 nanoslp sleep;
+  UPC 13:31:19 ps wq old3=0 new=0 | | 
+  UPC 13:31:24 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;27706 140 nanoslp sleep;78502 140 nanoslp sleep;74834 132 nanoslp sleep;
+  UPC 13:31:24 ps wq old3=0 new=0 | | 
+  UPC 13:31:25 h2 ctr vfs.hammer2.chain_allocated=4797 vfs.hammer2.chain_modified=4733 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 13:31:25 h2 wq upcdirt=1 h2ch=1 h2block=1 
+  UPC 13:31:29 ps 62872 1736 nanoslp memhog;71820 552 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;98611 140 nanoslp sleep;74834 132 nanoslp sleep;
+  UPC 13:31:29 ps wq old3=0 new=0 | | 
+  UPC 13:31:34 ps 62872 1736 nanoslp memhog;71820 552 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;98611 140 nanoslp sleep;74834 132 nanoslp sleep;
+  UPC 13:31:34 ps wq old3=0 new=0 | | 
+  UPC 13:31:35 h2 ctr vfs.hammer2.chain_allocated=938 vfs.hammer2.chain_modified=834 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=7 
+  UPC 13:31:35 h2 wq h2block=2 h2vn_lk=1 
+  UPC 13:31:40 ps 62872 1736 nanoslp memhog;71820 552 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;35778 136 nanoslp sleep;74834 132 nanoslp sleep;
+  UPC 13:31:40 ps wq old3=0 new=0 | | 
+  UPC 13:31:40 hb  0  72  830M    690M 2774  24   0   1   0 1362  70 486 2039  2670 17701  1 89 10
+  UPC 13:31:42 h2 bulkfree rc=0  df 2645696K used 5374272K avail
+  UPC 13:31:45 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;35778 136 nanoslp sleep;11011 132 nanoslp sleep;23468 128 nanoslp sleep;
+  UPC 13:31:45 ps wq old3=0 new=0 | | 
+  UPC 13:31:45 h2 ctr vfs.hammer2.chain_allocated=474 vfs.hammer2.chain_modified=390 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 13:31:45 h2 wq upcdirt=1 h2block=1 
+  UPC 13:31:50 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh; 3355 132 nanoslp sleep;11011 132 nanoslp sleep;23468 128 nanoslp sleep;
+  UPC 13:31:50 ps wq old3=0 new=0 | | 
+  UPC 13:31:55 h2 ctr vfs.hammer2.chain_allocated=581 vfs.hammer2.chain_modified=515 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+  UPC 13:31:55 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 13:31:55 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;11011 132 nanoslp sleep;23468 128 nanoslp sleep;55351 140 nanoslp sleep;
+  UPC 13:31:55 ps wq old3=0 new=0 | | 
+  UPC 13:32:00 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;11011 132 nanoslp sleep;23468 128 nanoslp sleep;55351 140 nanoslp sleep;
+  UPC 13:32:00 ps wq old3=0 new=0 | | 
+  UPC 13:32:05 h2 ctr vfs.hammer2.chain_allocated=2648 vfs.hammer2.chain_modified=2596 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=7 
+  UPC 13:32:05 h2 wq upcdirt=1 h2block=2 
+  UPC 13:32:05 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;11011 132 nanoslp sleep;23468 128 nanoslp sleep;74739 136 nanoslp sleep;
+  UPC 13:32:05 ps wq old3=0 new=0 | | 
+  UPC 13:32:10 hb  7  68  830M    692M 2646  22   0   1   0 1274  66 489 2035  2583 17756  1 90 10
+  UPC 13:32:11 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;23468 128 nanoslp sleep;74739 136 nanoslp sleep;92865 136 nanoslp sleep;
+  UPC 13:32:11 ps wq old3=0 new=0 | | 
+  UPC 13:32:15 h2 ctr vfs.hammer2.chain_allocated=6425 vfs.hammer2.chain_modified=6347 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 13:32:15 h2 wq h2block=1 h2vn_lk=1 
+  UPC 13:32:16 ps 62872 1736 nanoslp memhog;53374 556 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;62586 132 nanoslp sleep;92865 136 nanoslp sleep;
+  UPC 13:32:16 ps wq old3=0 new=0 | | 
+  UPC 13:32:21 h2 bulkfree rc=0  df 2472576K used 5547392K avail
+  UPC 13:32:21 ps 62872 1736 nanoslp memhog;32620 1180 - syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;62586 132 nanoslp sleep;21794 136 nanoslp sleep;92865 136 nanoslp sleep;
+  UPC 13:32:21 ps wq old3=0 new=0 | | 
+  UPC 13:32:25 h2 ctr vfs.hammer2.chain_allocated=1733 vfs.hammer2.chain_modified=1671 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 13:32:25 h2 wq upcdirt=1 h2block=3 
+  UPC 13:32:26 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;21794 136 nanoslp sleep;92865 136 nanoslp sleep;65247 140 nanoslp sleep;
+  UPC 13:32:26 ps wq old3=0 new=0 | | 
+  UPC 13:32:31 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;21794 136 nanoslp sleep;92865 136 nanoslp sleep;65247 140 nanoslp sleep;
+  UPC 13:32:31 ps wq old3=0 new=0 | | 
+  UPC 13:32:35 h2 ctr vfs.hammer2.chain_allocated=5917 vfs.hammer2.chain_modified=5810 vfs.hammer2.dio_allocated=939 vfs.hammer2.inode_allocated=7 
+  UPC 13:32:35 h2 wq h2block=1 
+  UPC 13:32:36 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;21794 136 nanoslp sleep;99562 136 nanoslp sleep;92865 136 nanoslp sleep;
+  UPC 13:32:36 ps wq old3=0 new=0 | | 
+  UPC 13:32:40 hb  5  70  830M    692M 2540  21   0   1   0 1197  62 489 2039  2511 17825  1 90  9
+  UPC 13:32:42 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;21794 136 nanoslp sleep;99562 136 nanoslp sleep;34292 136 nanoslp sleep;
+  UPC 13:32:42 ps wq old3=0 new=0 | | 
+  UPC 13:32:45 h2 ctr vfs.hammer2.chain_allocated=2919 vfs.hammer2.chain_modified=2831 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+  UPC 13:32:45 h2 wq h2block=2 
+  UPC 13:32:47 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;21794 136 nanoslp sleep;30700 136 nanoslp sleep;34292 136 nanoslp sleep;
+  UPC 13:32:47 ps wq old3=0 new=0 | | 
+  UPC 13:32:52 ps 62872 1736 nanoslp memhog;57308 552 h2ch hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30700 136 nanoslp sleep;34292 136 nanoslp sleep;
+  UPC 13:32:52 ps wq old3=0 new=0 | | 
+  UPC 13:32:56 h2 ctr vfs.hammer2.chain_allocated=440 vfs.hammer2.chain_modified=409 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=7 
+  UPC 13:32:56 h2 wq h2pmp_tr=1 h2syndel=1 upcdirty=1 h2block=3 h2vn_lk=1 
+  UPC 13:32:57 ps 62872 1736 nanoslp memhog;57308 552 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;34292 136 nanoslp sleep;81532 132 nanoslp sleep;
+  UPC 13:32:57 ps wq old3=0 new=0 | | 
+  UPC 13:33:01 h2 bulkfree rc=0  df 2468224K used 5551744K avail
+  UPC 13:33:02 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;34292 136 nanoslp sleep;81532 132 nanoslp sleep;99263 132 nanoslp sleep;
+  UPC 13:33:02 ps wq old3=0 new=0 | | 
+  UPC 13:33:06 h2 ctr vfs.hammer2.chain_allocated=583 vfs.hammer2.chain_modified=542 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=7 
+  UPC 13:33:06 h2 wq upcdirty=1 h2ch=1 h2block=2 h2vn_lk=1 
+  UPC 13:33:07 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;38847 136 nanoslp sleep;34292 136 nanoslp sleep;99263 132 nanoslp sleep;
+  UPC 13:33:08 ps wq old3=0 new=0 | | 
+  UPC 13:33:10 hb  7  68  830M    692M 2447  20   0   1   0 1129  58 487 2038  2450 17868  1 90  9
+  UPC 13:33:13 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;38847 136 nanoslp sleep;99263 132 nanoslp sleep;87241 132 nanoslp sleep;
+  UPC 13:33:13 ps wq old3=0 new=0 | | 
+  UPC 13:33:16 h2 ctr vfs.hammer2.chain_allocated=140 vfs.hammer2.chain_modified=110 vfs.hammer2.dio_allocated=927 vfs.hammer2.inode_allocated=7 
+  UPC 13:33:16 h2 wq h2block=2 
+  UPC 13:33:18 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;58862 140 nanoslp sleep;99263 132 nanoslp sleep;87241 132 nanoslp sleep;
+  UPC 13:33:18 ps wq old3=0 new=0 | | 
+  UPC 13:33:23 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;58862 140 nanoslp sleep;99263 132 nanoslp sleep;87241 132 nanoslp sleep;
+  UPC 13:33:23 ps wq old3=0 new=0 | | 
+  UPC 13:33:26 h2 ctr vfs.hammer2.chain_allocated=1133 vfs.hammer2.chain_modified=1091 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=7 
+  UPC 13:33:26 h2 wq h2ch=1 
+  UPC 13:33:28 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;99263 132 nanoslp sleep;87241 132 nanoslp sleep;86295 136 nanoslp sleep;
+  UPC 13:33:28 ps wq old3=0 new=0 | | 
+  UPC 13:33:33 ps 62872 1736 nanoslp memhog;17428 548 pageio hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;87241 132 nanoslp sleep;86295 136 nanoslp sleep;
+  UPC 13:33:33 ps wq old3=0 new=0 | | 
+  UPC 13:33:36 h2 ctr vfs.hammer2.chain_allocated=5451 vfs.hammer2.chain_modified=5345 vfs.hammer2.dio_allocated=937 vfs.hammer2.inode_allocated=7 
+  UPC 13:33:36 h2 wq h2ch=1 h2block=1 h2vn_lk=1 
+  UPC 13:33:38 ps 62872 1736 nanoslp memhog;17428 548 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;87241 132 nanoslp sleep;71835 136 nanoslp sleep;
+  UPC 13:33:39 ps wq old3=0 new=0 | | 
+  UPC 13:33:40 hb  5  70  830M    691M 2362  18   0   1   0 1068  55 492 2032  2393 17847  1 90  9
+  UPC 13:33:44 ps 62872 1736 nanoslp memhog;17428 548 h2bfsyn hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;43991 140 nanoslp sleep;71835 136 nanoslp sleep;
+  UPC 13:33:44 ps wq old3=0 new=0 | | 
+  UPC 13:33:46 h2 ctr vfs.hammer2.chain_allocated=8967 vfs.hammer2.chain_modified=8862 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=7 
+  UPC 13:33:46 h2 wq upcdirt=1 h2block=1 h2vn_lk=1 
+  UPC 13:33:49 ps 62872 1736 nanoslp memhog;17428 548 - hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;43991 140 nanoslp sleep;30149 140 nanoslp sleep;
+  UPC 13:33:49 ps wq old3=0 new=0 | | 
+  UPC 13:33:51 h2 bulkfree rc=0  df 2922304K used 5097664K avail
+  UPC 13:33:54 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;43991 140 nanoslp sleep;30149 140 nanoslp sleep;85863 128 nanoslp sleep;
+  UPC 13:33:54 ps wq old3=0 new=0 | | 
+  UPC 13:33:56 h2 ctr vfs.hammer2.chain_allocated=2711 vfs.hammer2.chain_modified=2623 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=7 
+  UPC 13:33:56 h2 wq h2block=1 
+  UPC 13:33:59 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;43991 140 nanoslp sleep;85863 128 nanoslp sleep;85762 136 nanoslp sleep;
+  UPC 13:33:59 ps wq old3=0 new=0 | | 
+  UPC 13:34:04 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;43991 140 nanoslp sleep;85863 128 nanoslp sleep;85762 136 nanoslp sleep;
+  UPC 13:34:04 ps wq old3=0 new=0 | | 
+  UPC 13:34:06 h2 ctr vfs.hammer2.chain_allocated=262 vfs.hammer2.chain_modified=229 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+  UPC 13:34:06 h2 wq h2block=1 
+  UPC 13:34:09 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;43991 140 nanoslp sleep;32443 136 nanoslp sleep;85863 128 nanoslp sleep;
+  UPC 13:34:10 ps wq old3=0 new=0 | | 
+  UPC 13:34:11 hb  9  66  830M    692M 2286  18   0   1   0 1013  52 486 2032  2343 17928  1 90  9
+  UPC 13:34:15 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;32443 136 nanoslp sleep;85863 128 nanoslp sleep;54477 136 nanoslp sleep;
+  UPC 13:34:15 ps wq old3=0 new=0 | | 
+  UPC 13:34:16 h2 ctr vfs.hammer2.chain_allocated=4977 vfs.hammer2.chain_modified=4909 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+  UPC 13:34:17 h2 wq h2block=1 
+  UPC 13:34:20 ps 62872 1736 nanoslp memhog;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;30356 316 sigsusp sh;85863 128 nanoslp sleep;54477 136 nanoslp sleep;37524 132 nanoslp sleep;
+  UPC 13:34:20 ps wq old3=0 new=0 | | 
+  UPC 13:34:25 ps 62872 1736 nanoslp memhog;29468 548 pageio hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;54477 136 nanoslp sleep;37524 132 nanoslp sleep;
+  UPC 13:34:25 ps wq old3=0 new=0 | | 
+  UPC 13:34:27 h2 ctr vfs.hammer2.chain_allocated=172 vfs.hammer2.chain_modified=115 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+  UPC 13:34:27 h2 wq h2pmp_tr=2 h2syndel=1 upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 13:34:30 ps 62872 1736 nanoslp memhog;29468 548 upcfsyn hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;27316 132 nanoslp sleep;54477 136 nanoslp sleep;
+  UPC 13:34:30 ps wq old3=0 new=0 | | 
+  UPC 13:34:35 ps 62872 1736 nanoslp memhog;29468 548 h2ch hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;27316 132 nanoslp sleep;54477 136 nanoslp sleep;
+  UPC 13:34:35 ps wq old3=0 new=0 | | 
+  UPC 13:34:37 h2 ctr vfs.hammer2.chain_allocated=1796 vfs.hammer2.chain_modified=1713 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+  UPC 13:34:37 h2 wq h2vn_lk=1 
+  UPC 13:34:41 ps 62872 1744 nanoslp memhog;29468 548 pageio hammer2;32620 1180 kqread syslogd;44170 1240 kqread ntpd;45078 400 sigsusp sh;54477 136 nanoslp sleep;52538 132 nanoslp sleep;
+  UPC 13:34:41 hb  5  69  748M    773M 2214  17   0   1   0 964  50 483 2036  2297 17879  1 90  9
+  UPC 13:34:41 ps wq old3=0 new=0 | | 
+  UPC 13:34:44 PASS memhog-W
+  UPC 13:34:44 hog: HOGPAGES 1797456294 385622
+  UPC 13:34:54 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 13:35:31 END rc=0
+  FAULT: Stopped at
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x17                /home/greg/upck/tree/AH4/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x812                /home/greg/upck/tree/AH4/sys/dev/ic/com.c:1086
+  intr_handler+0x1ac           /home/greg/upck/tree/AH4/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH4/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH4/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH4/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH4/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH4/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH4/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x6       ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K4-AH4-pressure-2G.log
