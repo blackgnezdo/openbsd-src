@@ -258,4 +258,115 @@ Stopped at      db_enter+0x14:  popq    %rbp
 end trace frame: 0x0, count: -4
 ddb{1}> mach ddbcpu 2
 Stopped at      x86_ipi_db+0x16:        leave
-ddb{2}> 
+ddb{2}> trace
+x86_ipi_db(ffff80002afd5ff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{3}> trace
+x86_ipi_db(ffff80002afdeff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{3}> mach ddbcpu 0
+Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> c
+umount: /mnt/t: Input/output error
+UPC 22:31:52 FAIL umount /mnt/t
+hammer2_unmount: forced unmount after sync error 5; uncommitted data may be lost
+UPC 22:31:52 umount -f /mnt/t ok
+UPC 22:31:52 fsck_hammer2 after umount -f: rc=0
+  fsck_hammer2 -f checkvolu header 0 00000001ff800000/00000001fff00000
+  fsck_hammer2 -f volume header
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f freemap
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B        0 blockref (0 node, 0 leaf),   0.00B
+  fsck_hammer2 -f volume
+  fsck_hammer2 -f zone.0 0000000000000010 (best)
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.1 0000000080000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.2 0000000100000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 -f zone.3 0000000180000010
+  fsck_hammer2 -f         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+UPC 22:31:52 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> 
+ps
+ps /o
+show uvmexp
+trace
+mach ddbcpu 1
+trace
+mach ddbcpu 2
+trace
+mach ddbcpu 3
+trace
+mach ddbcpu 0
+UPC 22:32:52 END rc=1
+starting local daemons: cron.
+Tue Dec 15 22:32:52 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: c
+Password:Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> 
+
+Login incorrect
+login: ps /o
+Password:
+Login incorrect
+login: trace
+Password:
+Login incorrect
+login: trace
+Password:
+Login incorrect
+login: trace
+Password:
+Login incorrect
+login: trace
+Password:
+Login incorrect
+login: c
+Password:Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> 
+
+Login incorrect
+login: ps
+Password:
+Login incorrect
+login: show uvmexp
+Password:
+Login incorrect
+login: trace
+Password:
+Login incorrect
+trace
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: trace
+Password:
+Login incorrect
+login: trace
+Password:
