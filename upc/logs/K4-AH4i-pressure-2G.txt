@@ -1,0 +1,267 @@
+== phase pressure
+  UPC 13:38:30 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 13:38:30 kernel OpenBSD 8.0-current (AH4i) #0: Wed Dec 16 13:23:55 PST 2026 (AH4i)
+  UPC 13:38:30 ncpu 4 physmem 2130706432
+  UPC 13:38:31 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 13:38:39 swap off /dev/sd0b
+  UPC 13:38:41 PASS fsck_hammer2 after newfs sd1
+  UPC 13:38:41 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 13:38:41 hb  1  69   32M   1557M 27631   0   0   0   0   0 1782   7 1904 33512 4469  2 20 78
+  UPC 13:38:41 wmesg probe: 64 sleeping threads: bored=29 kqread=9 piperd=6 sigsusp=5 nanoslp=4 tmoslp=2 sbwait=2 wait=1 upcfault=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 pause=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 13:38:41 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 13:38:41 ps 69373 18088 - memhog;47053 1628 kqread syslogd; 4066 1056 kqread ntpd;47525 1208 sigsusp sh;59063 904 sigsusp sh;70451 136 nanoslp sleep;29370 140 nanoslp sleep;89182 140 nanoslp sleep;
+  UPC 13:38:41 ps wq old3=0 new=0 | | 
+  UPC 13:38:46 ps 69373 651884 - memhog; 9346 1824 nanoslp memhog;47053 1628 kqread syslogd; 4066 1056 kqread ntpd;47525 1208 sigsusp sh;70451 136 nanoslp sleep;29370 140 nanoslp sleep;89182 140 nanoslp sleep;
+  UPC 13:38:47 ps wq old3=0 new=0 | | 
+  UPC 13:38:51 h2 ctr vfs.hammer2.chain_allocated=8814 vfs.hammer2.chain_modified=8817 vfs.hammer2.dio_allocated=16 vfs.hammer2.inode_allocated=7 
+  UPC 13:38:51 h2 wq h2ch=1 h2block=4 
+  UPC 13:38:52 ps 69373 1010508 - memhog; 9346 1068 nanoslp memhog;47053 1172 kqread syslogd; 4066 208 kqread ntpd;47525 400 sigsusp sh;70451 72 nanoslp sleep;89182 72 nanoslp sleep;32195 136 nanoslp sleep;
+  UPC 13:38:52 ps wq old3=0 new=0 | | 
+  UPC 13:39:01 h2 ctr vfs.hammer2.chain_allocated=12397 vfs.hammer2.chain_modified=12395 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=7 
+  UPC 13:39:01 h2 wq h2vn_lk=1 
+  UPC 13:39:11 hb  9  64  334M    748M 18379 224   0   6   0 12473 643 820 2185 12523 10263  1 66 33
+  UPC 13:39:12 h2 ctr vfs.hammer2.chain_allocated=173 vfs.hammer2.chain_modified=119 vfs.hammer2.dio_allocated=79 vfs.hammer2.inode_allocated=7 
+  UPC 13:39:12 h2 wq h2syndel=1 upcdirty=1 h2block=1 h2vn_lk=1 
+  UPC 13:39:22 h2 ctr vfs.hammer2.chain_allocated=4324 vfs.hammer2.chain_modified=4222 vfs.hammer2.dio_allocated=14 vfs.hammer2.inode_allocated=7 
+  UPC 13:39:22 h2 wq h2block=3 h2vn_lk=1 
+  UPC 13:39:32 h2 ctr vfs.hammer2.chain_allocated=8691 vfs.hammer2.chain_modified=8592 vfs.hammer2.dio_allocated=36 vfs.hammer2.inode_allocated=7 
+  UPC 13:39:32 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+  UPC 13:39:41 hb  6  67  835M    748M 11210 135   0   4   0 7550 392 1064 2126  7974 12312  1 78 21
+  UPC 13:40:02 h2 ctr vfs.hammer2.chain_allocated=10524 vfs.hammer2.chain_modified=10418 vfs.hammer2.dio_allocated=23 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:02 h2 wq h2block=2 h2vn_lk=1 
+  UPC 13:39:12 h2 ctr vfs.hammer2.chain_allocated=173 vfs.hammer2.chain_modified=119 vfs.hammer2.dio_allocated=79 vfs.hammer2.inode_allocated=7 
+  UPC 13:39:12 h2 wq h2syndel=1 upcdirty=1 h2block=1 h2vn_lk=1 
+  UPC 13:39:22 h2 ctr vfs.hammer2.chain_allocated=4324 vfs.hammer2.chain_modified=4222 vfs.hammer2.dio_allocated=14 vfs.hammer2.inode_allocated=7 
+  UPC 13:39:22 h2 wq h2block=3 h2vn_lk=1 
+  UPC 13:39:32 h2 ctr vfs.hammer2.chain_allocated=8691 vfs.hammer2.chain_modified=8592 vfs.hammer2.dio_allocated=36 vfs.hammer2.inode_allocated=7 
+  UPC 13:39:32 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+  UPC 13:40:05 h2 bulkfree rc=0  df 2401152K used 5618816K avail
+  UPC 13:40:11 hb  7  66  835M    749M 8072  97   0   3   0 5413 282 857 1780  5779 10678  1 83 16
+  UPC 13:40:12 h2 ctr vfs.hammer2.chain_allocated=3218 vfs.hammer2.chain_modified=3180 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:12 h2 wq h2block=2 
+  UPC 13:40:22 h2 ctr vfs.hammer2.chain_allocated=7574 vfs.hammer2.chain_modified=7502 vfs.hammer2.dio_allocated=9 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:22 h2 wq upcdirt=1 h2block=1 
+  UPC 13:40:32 h2 ctr vfs.hammer2.chain_allocated=3404 vfs.hammer2.chain_modified=3301 vfs.hammer2.dio_allocated=20 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:32 h2 wq 
+  UPC 13:40:41 hb  8  65  836M    748M 6342  76   0   2   0 4219 220 976 1870  4722 12231  1 86 14
+  UPC 13:40:43 h2 ctr vfs.hammer2.chain_allocated=7119 vfs.hammer2.chain_modified=7013 vfs.hammer2.dio_allocated=17 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:43 h2 wq upcdirt=1 h2block=1 h2vn_lk=1 
+  UPC 13:40:48 h2 bulkfree rc=0  df 2388800K used 5631168K avail
+  UPC 13:40:53 h2 ctr vfs.hammer2.chain_allocated=1529 vfs.hammer2.chain_modified=1424 vfs.hammer2.dio_allocated=11 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:53 h2 wq h2block=1 
+  UPC 13:41:03 h2 ctr vfs.hammer2.chain_allocated=4310 vfs.hammer2.chain_modified=4202 vfs.hammer2.dio_allocated=9 vfs.hammer2.inode_allocated=7 
+  UPC 13:41:03 h2 wq upcdirty=1 h2block=2 
+  UPC 13:41:11 hb  8  65  836M    749M 5210  62   0   2   0 3436 181 1109 1913  4005 13070  1 87 12
+  UPC 13:41:13 h2 ctr vfs.hammer2.chain_allocated=6907 vfs.hammer2.chain_modified=6799 vfs.hammer2.dio_allocated=19 vfs.hammer2.inode_allocated=7 
+  UPC 13:41:13 h2 wq upcdirty=1 h2block=1 
+  UPC 13:41:23 h2 ctr vfs.hammer2.chain_allocated=9175 vfs.hammer2.chain_modified=9072 vfs.hammer2.dio_allocated=28 vfs.hammer2.inode_allocated=7 
+  UPC 13:41:23 h2 wq upcdirty=1 h2block=2 h2vn_lk=1 
+  UPC 13:41:33 h2 ctr vfs.hammer2.chain_allocated=11666 vfs.hammer2.chain_modified=11559 vfs.hammer2.dio_allocated=28 vfs.hammer2.inode_allocated=7 
+  UPC 13:41:33 h2 wq upcdirt=1 h2ch=1 h2block=2 h2vn_lk=1 
+  UPC 13:41:41 hb  6  67  837M    747M 4513  52   0   1   0 2913 156 1152 1914  3575 13499  1 89 11
+  UPC 13:41:43 h2 ctr vfs.hammer2.chain_allocated=12404 vfs.hammer2.chain_modified=12296 vfs.hammer2.dio_allocated=20 vfs.hammer2.inode_allocated=7 
+  UPC 13:41:43 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+  UPC 13:41:53 h2 ctr vfs.hammer2.chain_allocated=3564 vfs.hammer2.chain_modified=3484 vfs.hammer2.dio_allocated=30 vfs.hammer2.inode_allocated=7 
+  UPC 13:41:53 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 h2pmp_xop=1 
+  UPC 13:41:55 h2 bulkfree rc=0  df 3180800K used 4839168K avail
+  UPC 13:42:04 h2 ctr vfs.hammer2.chain_allocated=397 vfs.hammer2.chain_modified=294 vfs.hammer2.dio_allocated=11 vfs.hammer2.inode_allocated=7 
+  UPC 13:42:04 h2 wq h2block=1 
+  UPC 13:42:12 hb  8  65  836M    748M 3950  45   0   1   0 2528 135 1219 1975  3165 14247  1 89 10
+  UPC 13:42:14 h2 ctr vfs.hammer2.chain_allocated=1860 vfs.hammer2.chain_modified=1752 vfs.hammer2.dio_allocated=16 vfs.hammer2.inode_allocated=7 
+  UPC 13:42:14 h2 wq upcdirt=1 h2block=1 
+  UPC 13:42:24 h2 ctr vfs.hammer2.chain_allocated=1043 vfs.hammer2.chain_modified=1024 vfs.hammer2.dio_allocated=10 vfs.hammer2.inode_allocated=7 
+  UPC 13:42:24 h2 wq upcdirt=1 h2block=1 
+  UPC 13:42:32 h2 bulkfree rc=0  df 2033408K used 5986560K avail
+  UPC 13:42:34 h2 ctr vfs.hammer2.chain_allocated=644 vfs.hammer2.chain_modified=628 vfs.hammer2.dio_allocated=34 vfs.hammer2.inode_allocated=7 
+  UPC 13:42:34 h2 wq h2block=3 h2vn_lk=1 
+  UPC 13:42:42 hb  7  66  836M    749M 3518  40   0   1   0 2233 119 1226 1999  2905 14681  1 90 10
+  UPC 13:42:44 h2 ctr vfs.hammer2.chain_allocated=1022 vfs.hammer2.chain_modified=998 vfs.hammer2.dio_allocated=12 vfs.hammer2.inode_allocated=7 
+  UPC 13:42:44 h2 wq h2ch=2 h2block=1 
+  UPC 13:42:54 h2 ctr vfs.hammer2.chain_allocated=4422 vfs.hammer2.chain_modified=4318 vfs.hammer2.dio_allocated=11 vfs.hammer2.inode_allocated=7 
+  UPC 13:42:54 h2 wq upcdirt=1 h2block=2 
+  UPC 13:43:04 h2 ctr vfs.hammer2.chain_allocated=7107 vfs.hammer2.chain_modified=7002 vfs.hammer2.dio_allocated=10 vfs.hammer2.inode_allocated=7 
+  UPC 13:43:04 h2 wq upcdirty=1 h2block=2 h2vn_lk=1 
+  UPC 13:43:12 hb  5  68  837M    748M 3174  36   0   1   0 1999 107 1272 1994  2699 14921  1 91  9
+  UPC 13:43:14 h2 ctr vfs.hammer2.chain_allocated=2306 vfs.hammer2.chain_modified=2198 vfs.hammer2.dio_allocated=17 vfs.hammer2.inode_allocated=7 
+  UPC 13:43:14 h2 wq h2sync=2 h2block=2 h2vn_lk=1 
+  UPC 13:43:16 h2 bulkfree rc=0  df 2291072K used 5728896K avail
+  UPC 13:43:24 h2 ctr vfs.hammer2.chain_allocated=2726 vfs.hammer2.chain_modified=2621 vfs.hammer2.dio_allocated=17 vfs.hammer2.inode_allocated=7 
+  UPC 13:43:24 h2 wq upcdirt=1 h2ch=1 h2block=2 
+  UPC 13:43:35 h2 ctr vfs.hammer2.chain_allocated=5549 vfs.hammer2.chain_modified=5443 vfs.hammer2.dio_allocated=24 vfs.hammer2.inode_allocated=7 
+  UPC 13:43:35 h2 wq upcdirty=1 h2block=2 
+  UPC 13:43:42 hb  8  65  836M    749M 2898  32   0   1   0 1810  97 1313 2019  2530 15224  1 91  8
+  UPC 13:43:45 h2 ctr vfs.hammer2.chain_allocated=8192 vfs.hammer2.chain_modified=8087 vfs.hammer2.dio_allocated=7 vfs.hammer2.inode_allocated=7 
+  UPC 13:43:45 h2 wq upcdirt=1 h2block=1 
+  UPC 13:40:12 h2 ctr vfs.hammer2.chain_allocated=3218 vfs.hammer2.chain_modified=3180 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:12 h2 wq h2block=2 
+  UPC 13:40:22 h2 ctr vfs.hammer2.chain_allocated=7574 vfs.hammer2.chain_modified=7502 vfs.hammer2.dio_allocated=9 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:22 h2 wq upcdirt=1 h2block=1 
+  UPC 13:40:32 h2 ctr vfs.hammer2.chain_allocated=3404 vfs.hammer2.chain_modified=3301 vfs.hammer2.dio_allocated=20 vfs.hammer2.inode_allocated=7 
+  UPC 13:40:32 h2 wq 
+  UPC 13:43:54 h2 bulkfree rc=0  df 2097728K used 5922240K avail
+  UPC 13:43:55 h2 ctr vfs.hammer2.chain_allocated=355 vfs.hammer2.chain_modified=338 vfs.hammer2.dio_allocated=21 vfs.hammer2.inode_allocated=7 
+  UPC 13:43:55 h2 wq upcdirt=1 h2block=1 
+  UPC 13:44:05 h2 ctr vfs.hammer2.chain_allocated=184 vfs.hammer2.chain_modified=150 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=7 
+  UPC 13:44:05 h2 wq h2pmp_tr=2 upcdirty=1 h2block=3 h2vn_lk=1 h2pmp_xop=1 
+  UPC 13:44:12 hb  6  67  837M    750M 2669  30   0   1   0 1653  88 1315 2043  2394 15608  1 91  9
+  UPC 13:44:15 h2 ctr vfs.hammer2.chain_allocated=3321 vfs.hammer2.chain_modified=3213 vfs.hammer2.dio_allocated=20 vfs.hammer2.inode_allocated=7 
+  UPC 13:44:15 h2 wq upcdirt=1 h2block=1 
+  UPC 13:44:25 h2 ctr vfs.hammer2.chain_allocated=6484 vfs.hammer2.chain_modified=6379 vfs.hammer2.dio_allocated=21 vfs.hammer2.inode_allocated=7 
+  UPC 13:44:25 h2 wq h2block=3 h2vn_lk=1 
+  UPC 13:44:35 h2 ctr vfs.hammer2.chain_allocated=9516 vfs.hammer2.chain_modified=9410 vfs.hammer2.dio_allocated=27 vfs.hammer2.inode_allocated=7 
+  UPC 13:44:35 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 13:44:42 hb  5  68  837M    748M 2475  27   0   1   0 1522  81 1360 2041  2261 15653  1 91  8
+  UPC 13:44:45 h2 ctr vfs.hammer2.chain_allocated=11306 vfs.hammer2.chain_modified=11197 vfs.hammer2.dio_allocated=31 vfs.hammer2.inode_allocated=7 
+  UPC 13:44:45 h2 wq h2ch=1 h2block=1 h2vn_lk=1 
+  UPC 13:44:55 h2 ctr vfs.hammer2.chain_allocated=11802 vfs.hammer2.chain_modified=11692 vfs.hammer2.dio_allocated=31 vfs.hammer2.inode_allocated=7 
+  UPC 13:44:55 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 13:45:06 h2 ctr vfs.hammer2.chain_allocated=12316 vfs.hammer2.chain_modified=12203 vfs.hammer2.dio_allocated=34 vfs.hammer2.inode_allocated=7 
+  UPC 13:45:06 h2 wq h2block=3 h2vn_lk=1 
+  UPC 13:45:12 hb  7  66  837M    749M 2309  25   0   1   0 1410  75 1354 2028  2161 15629  1 92  8
+  UPC 13:45:16 h2 ctr vfs.hammer2.chain_allocated=10199 vfs.hammer2.chain_modified=10084 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=7 
+  UPC 13:45:16 h2 wq h2sync=3 h2block=2 h2vn_lk=1 
+  UPC 13:45:19 h2 bulkfree rc=0  df 3800832K used 4219136K avail
+  UPC 13:45:26 h2 ctr vfs.hammer2.chain_allocated=2599 vfs.hammer2.chain_modified=2492 vfs.hammer2.dio_allocated=17 vfs.hammer2.inode_allocated=7 
+  UPC 13:45:26 h2 wq upcdirty=1 h2block=1 
+  UPC 13:45:36 h2 ctr vfs.hammer2.chain_allocated=6127 vfs.hammer2.chain_modified=6023 vfs.hammer2.dio_allocated=10 vfs.hammer2.inode_allocated=7 
+  UPC 13:45:36 h2 wq upcdirty=1 h2block=2 
+  UPC 13:45:42 hb  7  66  837M    750M 2167  24   0   1   0 1313  70 1380 2048  2061 15827  1 92  8
+  UPC 13:45:46 h2 ctr vfs.hammer2.chain_allocated=201 vfs.hammer2.chain_modified=147 vfs.hammer2.dio_allocated=18 vfs.hammer2.inode_allocated=7 
+  UPC 13:45:46 h2 wq h2syndel=1 h2ch=2 h2block=1 
+  UPC 13:45:56 h2 ctr vfs.hammer2.chain_allocated=814 vfs.hammer2.chain_modified=808 vfs.hammer2.dio_allocated=782 vfs.hammer2.inode_allocated=7 
+  UPC 13:45:56 h2 wq h2syndel=1 h2block=2 h2vn_lk=1 
+  UPC 13:46:06 h2 ctr vfs.hammer2.chain_allocated=4306 vfs.hammer2.chain_modified=4261 vfs.hammer2.dio_allocated=35 vfs.hammer2.inode_allocated=7 
+  UPC 13:46:06 h2 wq h2block=2 h2vn_lk=1 
+  UPC 13:46:12 hb  6  67  837M    749M 2043  22   0   1   0 1229  66 1350 2049  1990 15947  1 92  8
+  UPC 13:46:16 h2 ctr vfs.hammer2.chain_allocated=7687 vfs.hammer2.chain_modified=7600 vfs.hammer2.dio_allocated=20 vfs.hammer2.inode_allocated=7 
+  UPC 13:46:17 h2 wq upcdirt=1 h2ch=1 h2block=2 h2vn_lk=1 
+  UPC 13:46:27 h2 ctr vfs.hammer2.chain_allocated=10248 vfs.hammer2.chain_modified=10146 vfs.hammer2.dio_allocated=19 vfs.hammer2.inode_allocated=7 
+  UPC 13:46:27 h2 wq h2ch=1 h2block=2 h2vn_lk=1 
+  UPC 13:46:35 h2 bulkfree rc=0  df 3475968K used 4544000K avail
+  UPC 13:46:37 h2 ctr vfs.hammer2.chain_allocated=197 vfs.hammer2.chain_modified=120 vfs.hammer2.dio_allocated=16 vfs.hammer2.inode_allocated=7 
+  UPC 13:46:37 h2 wq upcdirty=1 h2block=1 
+  UPC 13:46:42 hb  8  65  836M    751M 1934  21   0   1   0 1154  62 1358 2058  1924 16007  1 92  8
+  UPC 13:46:47 h2 ctr vfs.hammer2.chain_allocated=3531 vfs.hammer2.chain_modified=3425 vfs.hammer2.dio_allocated=13 vfs.hammer2.inode_allocated=7 
+  UPC 13:46:47 h2 wq upcdirt=1 h2block=2 
+  UPC 13:46:57 h2 ctr vfs.hammer2.chain_allocated=6489 vfs.hammer2.chain_modified=6381 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=7 
+  UPC 13:46:57 h2 wq upcdirt=1 
+  UPC 13:47:07 h2 ctr vfs.hammer2.chain_allocated=8825 vfs.hammer2.chain_modified=8721 vfs.hammer2.dio_allocated=46 vfs.hammer2.inode_allocated=7 
+  UPC 13:47:07 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+  UPC 13:47:11 h2 bulkfree rc=0  df 1970944K used 6049024K avail
+  UPC 13:47:12 hb  7  66  837M    751M 1839  20   0   1   0 1089  58 1383 2068  1860 16096  1 92  7
+  UPC 13:47:17 h2 ctr vfs.hammer2.chain_allocated=2410 vfs.hammer2.chain_modified=2358 vfs.hammer2.dio_allocated=11 vfs.hammer2.inode_allocated=7 
+  UPC 13:47:17 h2 wq h2block=1 
+  UPC 13:47:27 h2 ctr vfs.hammer2.chain_allocated=3985 vfs.hammer2.chain_modified=3917 vfs.hammer2.dio_allocated=16 vfs.hammer2.inode_allocated=7 
+  UPC 13:47:27 h2 wq h2sync=1 upcdirt=1 h2block=2 h2vn_lk=1 h2pmp_xop=1 
+  UPC 13:47:37 h2 ctr vfs.hammer2.chain_allocated=586 vfs.hammer2.chain_modified=525 vfs.hammer2.dio_allocated=20 vfs.hammer2.inode_allocated=7 
+  UPC 13:47:37 h2 wq h2block=1 
+  UPC 13:47:42 hb  0  70  837M    745M 1752  18   0   1   0 1030  55 1390 2075  1804 16201  0 92  7
+  UPC 13:47:48 h2 ctr vfs.hammer2.chain_allocated=660 vfs.hammer2.chain_modified=560 vfs.hammer2.dio_allocated=135 vfs.hammer2.inode_allocated=7 
+  UPC 13:47:48 h2 wq h2block=2 h2vn_lk=1 
+  UPC 13:47:54 h2 bulkfree rc=0  df 2273792K used 5746176K avail
+  UPC 13:47:58 h2 ctr vfs.hammer2.chain_allocated=1062 vfs.hammer2.chain_modified=956 vfs.hammer2.dio_allocated=20 vfs.hammer2.inode_allocated=7 
+  UPC 13:47:58 h2 wq h2block=1 
+  UPC 13:48:08 h2 ctr vfs.hammer2.chain_allocated=4164 vfs.hammer2.chain_modified=4058 vfs.hammer2.dio_allocated=10 vfs.hammer2.inode_allocated=7 
+  UPC 13:48:08 h2 wq upcdirt=1 h2block=3 
+  UPC 13:48:12 hb  8  65  836M    751M 1675  18   0   0   0 977  52 1397 2076  1761 16264  1 92  7
+  UPC 13:48:18 h2 ctr vfs.hammer2.chain_allocated=7618 vfs.hammer2.chain_modified=7512 vfs.hammer2.dio_allocated=15 vfs.hammer2.inode_allocated=7 
+  UPC 13:48:18 h2 wq h2block=1 
+  UPC 13:48:28 h2 ctr vfs.hammer2.chain_allocated=10015 vfs.hammer2.chain_modified=9911 vfs.hammer2.dio_allocated=20 vfs.hammer2.inode_allocated=7 
+  UPC 13:48:28 h2 wq upcdirty=1 h2ch=1 h2block=2 h2vn_lk=1 upcfsync=1 
+  UPC 13:48:38 h2 ctr vfs.hammer2.chain_allocated=5632 vfs.hammer2.chain_modified=5557 vfs.hammer2.dio_allocated=7 vfs.hammer2.inode_allocated=7 
+  UPC 13:48:38 h2 wq h2sync=2 upcdirt=1 h2block=4 h2vn_lk=1 
+  UPC 13:48:41 h2 bulkfree rc=0  df 2389376K used 5630592K avail
+  UPC 13:48:42 hb  1  70  740M    836M 1606  17   0   0   0 930  50 1388 2076  1721 16255  1 92  7
+  UPC 13:48:45 PASS memhog-W
+  UPC 13:48:45 hog: HOGPAGES 1797457136 385241
+  UPC 13:49:24 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 13:49:54 END rc=0
+  FAULT: Stopped at
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x17                /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x812                /home/greg/upck/tree/AH4i/sys/dev/ic/com.c:1086
+  intr_handler+0x1ac           /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/intr.c:564
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  __asan_load4_noabort+0x5e    /home/greg/upck/tree/AH4i/sys/kern/subr_kasan.c:1007
+  __mp_lock+0x27a              /home/greg/upck/tree/AH4i/sys/kern/kern_lock.c:142
+  vfs_kernel_enter+0x56        /home/greg/upck/tree/AH4i/sys/kern/vfs_subr.c:303
+  hammer2_io_free_pages+0x72   /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_io.c:187
+  hammer2_io_hash_cleanup+0x3d7 /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_io.c:464
+  hammer2_io_get+0x3f9         /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_os.h:0
+  hammer2_io_newnz+0x4d        /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_io.c:440
+  hammer2_xop_strategy_write+0x13c3 /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_strategy.c:847
+  hammer2_xop_start+0x1db      /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_admin.c:0
+  hammer2_block_io+0x492       /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_strategy.c:83
+  hammer2_upc_io+0x432         /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_vnops.c:989
+  hammer2_page_writev+0x12c    /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_vnops.c:1077
+  uvm_pc_pageout_cluster+0x1062 /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_io.c:1388
+  uvm_pc_worker_io+0x212       /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_worker.c:2447
+  uvm_pc_job_run+0x2051        /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_worker.c:2765
+  uvm_pc_worker+0x6a9          /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_worker.c:3261
+  taskq_thread+0x21a           /home/greg/upck/tree/AH4i/sys/kern/kern_task.c:470
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  __sanitizer_cov_trace_const_cmp4+0xdb /home/greg/upck/tree/AH4i/sys/dev/kcov.c:231
+  kasan_track_alloc+0x3e       /home/greg/upck/tree/AH4i/sys/kern/subr_kasan.c:558
+  pool_get+0x7c7               /home/greg/upck/tree/AH4i/sys/kern/subr_pool.c:834
+  uvm_pc_map_reserve+0x100     /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_io.c:127
+  uvm_pc_getrange_internal+0xf19 /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc.c:2554
+  uvm_pc_getrange_cred+0xca    /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc.c:2887
+  hammer2_write+0x44e          /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_vnops.c:1334
+  vn_write_dispatch+0x7a0      /home/greg/upck/tree/AH4i/sys/kern/vfs_vops.c:1115
+  vn_write_chunk+0x339         /home/greg/upck/tree/AH4i/sys/kern/vfs_vnops.c:2010
+  vn_write_user+0xf1e          /home/greg/upck/tree/AH4i/sys/kern/vfs_vnops.c:2337
+  vn_io_user+0xa65             /home/greg/upck/tree/AH4i/sys/kern/vfs_vnops.c:0
+  vn_write+0xab8               /home/greg/upck/tree/AH4i/sys/kern/vfs_vnops.c:3164
+  dofilewritev+0x423           /home/greg/upck/tree/AH4i/sys/kern/sys_generic.c:388
+  sys_pwrite+0x171             /home/greg/upck/tree/AH4i/sys/kern/vfs_syscalls.c:3661
+  syscall+0x118e               /home/greg/upck/tree/AH4i/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  __mp_lock+0x275              /home/greg/upck/tree/AH4i/sys/kern/kern_lock.c:142
+  vfs_kernel_enter+0x56        /home/greg/upck/tree/AH4i/sys/kern/vfs_subr.c:303
+  hammer2_io_alloc_pages+0x26  /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_io.c:201
+  hammer2_io_get+0x353         /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_io.c:245
+  hammer2_io_read+0x4d         /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_io.c:448
+  hammer2_chain_load_data+0x33f /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_chain.c:887
+  hammer2_chain_lock+0x52c     /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_chain.c:0
+  hammer2_chain_lookup+0xa6d   /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_chain.c:2291
+  hammer2_xop_strategy_read+0x13e /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_strategy.c:0
+  hammer2_xop_start+0x1db      /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_admin.c:0
+  hammer2_block_io+0x492       /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_strategy.c:83
+  hammer2_upc_io+0x388         /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_vnops.c:980
+  hammer2_page_writev+0x12c    /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_vnops.c:1077
+  uvm_pc_pageout_cluster+0x1062 /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_io.c:1388
+  uvm_pc_worker_io+0x212       /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_worker.c:2447
+  uvm_pc_job_run+0x2051        /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_worker.c:2765
+  uvm_pc_worker+0x6a9          /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_worker.c:3261
+  taskq_thread+0x21a           /home/greg/upck/tree/AH4i/sys/kern/kern_task.c:470
+  x86_ipi_db+0x1f              /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0xfd         /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  mtx_enter+0x63d              /home/greg/upck/tree/AH4i/sys/kern/kern_lock.c:480
+  pmap_page_remove+0xc5        /home/greg/upck/tree/AH4i/sys/arch/amd64/amd64/pmap.c:2144
+  uvm_pc_page_unmap+0x10c      /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc_resource.c:903
+  uvm_pc_getrange_internal+0x2e58 /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc.c:2729
+  uvm_pc_getrange_cred+0xca    /home/greg/upck/tree/AH4i/sys/uvm/uvm_pc.c:2887
+  hammer2_write+0x44e          /home/greg/upck/tree/AH4i/sys/hammer2/hammer2_vnops.c:1334
+  vn_write_dispatch+0x7a0      /home/greg/upck/tree/AH4i/sys/kern/vfs_vops.c:1115
+  vn_write_chunk+0x339         /home/greg/upck/tree/AH4i/sys/kern/vfs_vnops.c:2010
+  vn_write_user+0xf1e          /home/greg/upck/tree/AH4i/sys/kern/vfs_vnops.c:2337
+  vn_io_user+0xa65             /home/greg/upck/tree/AH4i/sys/kern/vfs_vnops.c:0
+  vn_write+0xab8               /home/greg/upck/tree/AH4i/sys/kern/vfs_vnops.c:3164
+  dofilewritev+0x423           /home/greg/upck/tree/AH4i/sys/kern/sys_generic.c:388
+  sys_pwrite+0x171             /home/greg/upck/tree/AH4i/sys/kern/vfs_syscalls.c:3661
+  syscall+0x118e               /home/greg/upck/tree/AH4i/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH4i suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K4-AH4i-pressure-2G.log
