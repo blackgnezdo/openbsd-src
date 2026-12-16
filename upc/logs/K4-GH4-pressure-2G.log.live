@@ -505,4 +505,58 @@ Stopped at      db_enter+0x14:  popq    %rbp
      0       0     -1     0  3  0x10010000      0x200 scheduler swapper
 ddb{0}> ps /o
     TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
-ddb{0}> 
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  499342 VM pages: 15906 active, 1334 inactive, 113 wired, 454108 free (56949 zero)
+  freemin=16644, free-target=22192, inactive-target=151912, wired-max=166447
+  faults=1784502, traps=1059863, intrs=367660, ctxswitch=7960352 fpuswitch=0
+  softint=201123, syscalls=824047, kmapent=9
+  fault counts:
+    noram=1413, noanon=0, noamap=0, pgwait=0, pgrele=0
+    relocks=912(9), upgrades=21549(9) anget(retries)=1145569(0), amapcopy=53756
+    neighbor anon/obj pg=49768/249869, gets(lock/unlock)=122810/921
+    cases: anon=1128510, anoncow=17059, obj=99616, prcopy=8536, przero=530775
+  daemon and swap counts:
+    woke=2672, revs=5417, scans=847302, obscans=26420, anscans=375173
+    busy=4, freed=24280, reactivate=10237, deactivate=641516
+    pageouts=928, pending=1, nswget=0
+    nswapdev=0, swpskip=0
+    swpages=0, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff82d285c8
+ddb{0}> trace
+db_enter() at db_enter+0x14
+comintr(ffff800000059000) at comintr+0x2de
+intr_handler(ffff80002b056020,ffff800000058f80) at intr_handler+0xa4
+Xintr_ioapic_edge16_untramp() at Xintr_ioapic_edge16_untramp+0x18f
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -5
+ddb{0}> mach ddbcpu 1
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{1}> trace
+x86_ipi_db(ffff80002afccff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{1}> mach ddbcpu 2
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{2}> trace
+x86_ipi_db(ffff80002afd5ff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0x16:        leave
+ddb{3}> trace
+x86_ipi_db(ffff80002afdeff0) at x86_ipi_db+0x16
+x86_ipi_handler() at x86_ipi_handler+0x80
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x11
+end trace frame: 0x0, count: -4
+ddb{3}> mach ddbcpu 0
+Stopped at      db_enter+0x14:  popq    %rbp
+ddb{0}> c
+UPC 13:37:56 END rc=1

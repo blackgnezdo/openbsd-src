@@ -1,0 +1,88 @@
+== phase pressure
+  UPC 13:36:06 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 13:36:06 kernel OpenBSD 8.0-current (GH4) #0: Wed Dec 16 13:21:50 PST 2026 (GH4)
+  UPC 13:36:06 ncpu 4 physmem 2130706432
+  UPC 13:36:06 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 13:36:09 swap off /dev/sd0b
+  UPC 13:36:10 PASS fsck_hammer2 after newfs sd1
+  UPC 13:36:10 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 13:36:10 hb  2  68   32M   1810M 63015   0   0   0   0   0 3990  16 3348 75546 8834  4  8 88
+  UPC 13:36:10 wmesg probe: 64 sleeping threads: bored=30 kqread=9 sigsusp=5 piperd=3 nanoslp=3 tmoslp=2 sbwait=2 pageio=2 wait=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 13:36:10 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 13:36:10 ps  1831 27560 - memhog; 8956 1068 kqread ntpd;46407 1224 sigsusp sh;66265 908 sigsusp sh;51971 1632 kqread syslogd;38249 132 nanoslp sleep;48637 132 nanoslp sleep;32464 136 nanoslp sleep;
+  UPC 13:36:10 ps wq old3=0 new=0 | | 
+  UPC 13:36:15 ps 69735 1008 nanoslp memhog; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;51971 1028 kqread syslogd;38249 72 nanoslp sleep;48637 72 nanoslp sleep;32464 72 nanoslp sleep; 1831 0 - memhog;
+  UPC 13:36:15 ps wq old3=0 new=0 | | 
+  UPC 13:36:15 KILL UVM: pid 1831 (memhog), uid 0 killed: out of swap
+  UPC 13:36:20 h2 ctr vfs.hammer2.chain_allocated=12401 vfs.hammer2.chain_modified=12399 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 13:36:20 h2 wq h2block=2 
+  UPC 13:36:20 ps 69735 1724 nanoslp memhog; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;51971 1028 kqread syslogd;38249 72 nanoslp sleep;32464 72 nanoslp sleep;68610 132 nanoslp sleep;
+  UPC 13:36:20 ps wq old3=0 new=0 | | 
+  UPC 13:36:25 ps 69735 1724 nanoslp memhog; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;51971 1064 kqread syslogd;38249 72 nanoslp sleep;32464 72 nanoslp sleep;68610 132 nanoslp sleep;
+  UPC 13:36:25 ps wq old3=0 new=0 | | 
+  UPC 13:36:30 h2 ctr vfs.hammer2.chain_allocated=12403 vfs.hammer2.chain_modified=12401 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=7 
+  UPC 13:36:30 h2 wq upcdirt=1 h2block=2 
+  UPC 13:36:31 ps 69735 1724 nanoslp memhog; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;51971 1064 kqread syslogd;38249 72 nanoslp sleep;32464 72 nanoslp sleep;19844 132 nanoslp sleep;
+  UPC 13:36:31 ps wq old3=0 new=0 | | 
+  UPC 13:36:36 ps 69735 1728 nanoslp memhog; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;51971 1116 kqread syslogd;38249 72 nanoslp sleep;32464 72 nanoslp sleep;19844 132 nanoslp sleep;
+  UPC 13:36:36 ps wq old3=0 new=0 | | 
+  UPC 13:36:40 hb  8  67  831M    944M 24816 277   0  25   0 22900 807 1483 4487 17046 110974  2 63 35
+  UPC 13:36:40 h2 ctr vfs.hammer2.chain_allocated=8360 vfs.hammer2.chain_modified=8260 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+  UPC 13:36:40 h2 wq h2block=1 h2vn_lk=1 
+  UPC 13:36:41 ps 69735 1728 nanoslp memhog;81375 560 pageio hammer2; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;58826 136 nanoslp sleep;88545 136 nanoslp sleep;
+  UPC 13:36:41 ps wq old3=0 new=0 | | 
+  UPC 13:36:46 ps 69735 1728 nanoslp memhog;81375 560 pageio hammer2; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;58826 136 nanoslp sleep;88545 136 nanoslp sleep;
+  UPC 13:36:46 ps wq old3=0 new=0 | | 
+  UPC 13:36:50 h2 ctr vfs.hammer2.chain_allocated=3012 vfs.hammer2.chain_modified=2971 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=7 
+  UPC 13:36:50 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 h2pmp_xop=1 
+  UPC 13:36:51 ps 69735 1728 nanoslp memhog;81375 560 - hammer2; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;22592 132 nanoslp sleep;58826 136 nanoslp sleep;
+  UPC 13:36:51 ps wq old3=0 new=0 | | 
+  UPC 13:36:51 h2 bulkfree rc=0  df 5802944K used 2217024K avail
+  UPC 13:36:56 ps 69735 1728 nanoslp memhog; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;51971 1116 kqread syslogd;22592 132 nanoslp sleep;88032 132 nanoslp sleep;58826 136 nanoslp sleep;
+  UPC 13:36:56 ps wq old3=0 new=0 | | 
+  UPC 13:37:00 h2 ctr vfs.hammer2.chain_allocated=583 vfs.hammer2.chain_modified=554 vfs.hammer2.dio_allocated=955 vfs.hammer2.inode_allocated=7 
+  UPC 13:37:00 h2 wq h2sync=2 h2block=3 h2vn_lk=1 h2pmp_xop=1 
+  UPC 13:37:01 ps 69735 1728 nanoslp memhog; 8956 212 kqread ntpd;46407 400 sigsusp sh;66265 316 sigsusp sh;51971 1116 kqread syslogd;88032 132 nanoslp sleep;69720 140 nanoslp sleep;58826 136 nanoslp sleep;
+  UPC 13:37:01 ps wq old3=0 new=0 | | 
+    FAIL memhog W: pwrite: No space left on device
+    FAIL memhog W: pwrite: No space left on device
+  UPC 13:37:05 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: No space left on device
+  FAIL memhog W: pwrite: No space left on device
+  UPC 13:37:05 hog: HOGPAGES 1797456974 450013
+  UPC 13:37:26 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+    FAIL memhog W: pwrite: No space left on device
+    FAIL memhog W: pwrite: No space left on device
+  UPC 13:37:05 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: No space left on device
+  FAIL memhog W: pwrite: No space left on device
+  UPC 13:37:05 hog: HOGPAGES 1797456974 450013
+  UPC 13:37:26 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 13:37:56 END rc=1
+  FAULT: Stopped at
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x14                /home/greg/upck/tree/GH4/sys/arch/amd64/amd64/db_interface.c:462
+  comintr+0x2de                /home/greg/upck/tree/GH4/sys/dev/ic/com.c:1086
+  intr_handler+0xa4            /home/greg/upck/tree/GH4/sys/arch/amd64/amd64/intr.c:0
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  cpu_idle_cycle_hlt+0x11      ??:0
+  x86_ipi_db+0x16              /home/greg/upck/tree/GH4/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0x80         /home/greg/upck/tree/GH4/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x11      ??:0
+  x86_ipi_db+0x16              /home/greg/upck/tree/GH4/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0x80         /home/greg/upck/tree/GH4/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x11      ??:0
+  x86_ipi_db+0x16              /home/greg/upck/tree/GH4/sys/arch/amd64/amd64/db_interface.c:417
+  x86_ipi_handler+0x80         /home/greg/upck/tree/GH4/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x11      ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=GH4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K4-GH4-pressure-2G.log
