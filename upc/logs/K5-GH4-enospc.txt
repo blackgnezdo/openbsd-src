@@ -1,30 +1,48 @@
-tar: Failed write to file tools/fsstress.c: No space left on device
-tar: Failed write to file tools/lwtest.c: No space left on device
-tar: Failed write to file tools/compat/global.h: No space left on device
-tar: Failed write to file tools/compat/statx.h: No space left on device
-tar: Failed write to file tools/compat/sys/xattr.h: No space left on device
-tar: Failed write to file tools/compat/xfs_stub.h: No space left on device
-tar: Failed write to file tools/compat/openbsd.h: No space left on device
-tar: Failed write to file tools/Makefile: No space left on device
-tar: Failed write to file tools/fsx.c: No space left on device
-tar: Failed write to file tools/fsstress-ext2: No space left on device
-tar: Failed write to file suites/bench.sh: No space left on device
-tar: Failed write to file suites/lw.sh: No space left on device
-tar: Failed write to file suites/readall.sh: No space left on device
-tar: Failed write to file suites/fsx.sh: No space left on device
-tar: Failed write to file suites/regress.sh: No space left on device
-tar: Failed write to file suites/lib.sh: No space left on device
-tar: Failed write to file suites/xfstests.sh: No space left on device
-Traceback (most recent call last):
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 340, in <module>
-    sys.exit(main())
-             ^^^^^^
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 265, in main
-    sync_tree()
-  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 58, in sync_tree
-    e2run.sync_tree()
-  File "/home/claude/e2fstest/e2run.py", line 58, in sync_tree
-    subprocess.run(remote.ssh_argv(
-  File "/usr/lib/python3.12/subprocess.py", line 571, in run
-    raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/e2fstest/disks && tar -C $HOME/e2fstest -xf - && make -s -C $HOME/e2fstest/tools >/dev/null 2>&1']' returned non-zero exit status 1.
+== phase pressure
+  UPC 20:12:45 BEGIN pressure t=600 j=4 z=192M swap=off
+  UPC 20:12:45 kernel OpenBSD 8.0-current (GH4) #0: Wed Dec 16 13:21:50 PST 2026 (GH4)
+  UPC 20:12:45 ncpu 4 physmem 2130706432
+  UPC 20:12:45 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 20:12:48 swap off /dev/sd0b
+  UPC 20:12:49 PASS fsck_hammer2 after newfs sd1
+  UPC 20:12:49 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 20:12:49 hb  2  67   33M   1810M 68139   0   0   0   0   0 4464  12 3544 87875 9509  5  9 86
+  UPC 20:12:49 wmesg probe: 63 sleeping threads: bored=30 kqread=9 sigsusp=4 piperd=3 tmoslp=2 sbwait=2 nanoslp=2 wait=1 upcfault=1 syncer=1 scheduler=1 reaper=1 pgzero=1 pgdaemon=1 cleaner=1 bpf=1 aiodoned=1 acpi0=1 
+  UPC 20:12:49 RUN memhog-W: memhog -W -t 600 -j 4 -z 192 /mnt/t
+  UPC 20:12:49 ps 40790 36744 - memhog;26365 1056 kqread ntpd;42664 1220 sigsusp sh;21314 932 sigsusp sh; 9846 1644 kqread syslogd;58313 132 nanoslp sleep;76794 136 nanoslp sleep;
+  UPC 20:12:49 ps wq old3=0 new=0 | | 
+  UPC 20:12:54 ps 45866 540 nanoslp memhog;26365 204 kqread ntpd;42664 396 sigsusp sh;21314 312 sigsusp sh; 9846 1036 kqread syslogd;58313 72 nanoslp sleep;76794 72 nanoslp sleep;40790 0 - memhog;
+  UPC 20:12:54 ps wq old3=0 new=0 | | 
+  UPC 20:12:54 KILL UVM: pid 40790 (memhog), uid 0 killed: out of swap
+  UPC 20:12:59 h2 ctr vfs.hammer2.chain_allocated=12401 vfs.hammer2.chain_modified=12399 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=7 
+  UPC 20:12:59 h2 wq h2ch=1 h2block=1 
+  UPC 20:12:59 ps 45866 1704 nanoslp memhog;26365 204 kqread ntpd;42664 396 sigsusp sh;21314 312 sigsusp sh; 9846 1036 kqread syslogd;76794 72 nanoslp sleep;38403 132 nanoslp sleep;
+  UPC 20:12:59 ps wq old3=0 new=0 | | 
+  UPC 20:13:04 ps 45866 1704 nanoslp memhog;26365 204 kqread ntpd;42664 396 sigsusp sh;21314 312 sigsusp sh; 9846 1076 kqread syslogd;76794 72 nanoslp sleep;38403 132 nanoslp sleep;
+  UPC 20:13:04 ps wq old3=0 new=0 | | 
+  UPC 20:13:09 h2 ctr vfs.hammer2.chain_allocated=12402 vfs.hammer2.chain_modified=12400 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+  UPC 20:13:09 h2 wq upcdirt=1 h2block=1 
+  UPC 20:13:09 ps 45866 1704 nanoslp memhog;26365 204 kqread ntpd;42664 396 sigsusp sh;21314 312 sigsusp sh; 9846 1076 kqread syslogd;76794 72 nanoslp sleep;91914 136 nanoslp sleep;
+  UPC 20:13:09 ps wq old3=0 new=0 | | 
+  UPC 20:13:14 ps 45866 1708 nanoslp memhog;26365 204 kqread ntpd;42664 396 sigsusp sh;21314 312 sigsusp sh; 9846 1076 kqread syslogd;76794 72 nanoslp sleep;91914 136 nanoslp sleep;
+  UPC 20:13:14 ps wq old3=0 new=0 | | 
+  UPC 20:13:19 hb  8  65  827M    945M 24601 285   0  24   0 17080 817 1157 3985 17401 106374  2 65 33
+  UPC 20:13:19 h2 ctr vfs.hammer2.chain_allocated=5900 vfs.hammer2.chain_modified=5793 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+  UPC 20:13:19 h2 wq upcdirt=1 h2block=2 
+  UPC 20:13:19 ps 45866 1708 nanoslp memhog;26365 204 kqread ntpd;42664 396 sigsusp sh;21314 312 sigsusp sh; 9846 1132 kqread syslogd;19206 136 nanoslp sleep; 9239 132 nanoslp sleep;
+  UPC 20:13:19 ps wq old3=0 new=0 | | 
+    FAIL memhog W: pwrite: No space left on device
+    FAIL memhog W: pwrite: No space left on device
+    FAIL memhog W: pwrite: No space left on device
+  UPC 20:13:19 FAIL memhog-W exit 1
+  FAIL memhog W: pwrite: No space left on device
+  FAIL memhog W: pwrite: No space left on device
+  FAIL memhog W: pwrite: No space left on device
+  UPC 20:13:19 hog: HOGPAGES 1797480773 449546
+  UPC 20:13:24 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 20:13:24 END rc=1
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=GH4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K5-GH4-enospc.log
