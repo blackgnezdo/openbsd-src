@@ -1,0 +1,84 @@
+== phase forkmount
+  UPC 20:45:26 BEGIN forkmount secs=600 fds='0 32' forkers=4 churn=2
+  UPC 20:45:26 kernel OpenBSD 8.0-current (AF0) #0: Wed Dec 16 20:42:20 PST 2026 (AF0)
+  UPC 20:45:26 ncpu 4 physmem 2130706432
+  UPC 20:45:26 upc active 
+  UPC 20:45:35 kern.maxproc 1310 nprocs 59
+  UPC 20:45:35 RUN forkmount-fd0: forkmount -t 600 -f 4 -c 2 -n 0 -v /dev/vnd2a /var/tmp/fmdir
+  KASAN: invalid read of 4 bytes at 0xffff80002af472c8 from pc 0xffffffff834f6e46
+  KASAN: first bad byte at 0xffff80002af472c8 (+0); shadow 0xfd: pool use-after-free (or unallocated item)
+  KASAN: 0xffff80002af472c8 is 120 bytes inside the 584-byte item [0xffff80002af47250..0xffff80002af47498) in pool 'fdescpl'
+  KASAN: allocated at:
+  KASAN: freed at:
+  KASAN: pc: witness_checkorder+0x106
+  KASAN: call trace:
+  KASAN: shadow of 0xffff80002af47180..0xffff80002af47400 (1 cell = 8 bytes):
+  KASAN: legend: 00 valid; 01..07 partial; fb malloc redzone; fc malloc freed; fd pool freed; fe kmem; fa global; f1..f4/f8 stack/scope
+  FAULT: KASAN: 
+== failure summary ==
+KASAN: invalid read of 4 bytes at 0xffff80002af472c8 from pc 0xffffffff834f6e46
+KASAN: first bad byte at 0xffff80002af472c8 (+0); shadow 0xfd: pool use-after-free (or unallocated item)
+KASAN: 0xffff80002af472c8 is 120 bytes inside the 584-byte item [0xffff80002af47250..0xffff80002af47498) in pool 'fdescpl'
+KASAN: allocated at:
+#0  pool_get+0x7c7
+#1  fdcopy+0x5c
+#2  process_new+0x5d2
+#3  fork1+0x589
+#4  syscall+0x118e
+#5  Xsyscall+0x128
+KASAN: freed at:
+#0  pool_put+0x7d
+#1  exit1+0x7fe
+#2  sys_exit+0x4a
+#3  syscall+0x118e
+#4  Xsyscall+0x128
+KASAN: pc: witness_checkorder+0x106
+KASAN: call trace:
+#0  __asan_load4_noabort+0x82
+#1  witness_checkorder+0x106
+#2  mtx_enter+0x128
+#3  checkdirs+0x85
+#4  sys_mount+0x16a2
+#5  syscall+0x118e
+#6  Xsyscall+0x128
+KASAN: shadow of 0xffff80002af47180..0xffff80002af47400 (1 cell = 8 bytes):
+ 0xffff80002af47180: 08 08 08 08 08 08 08 08 08 08 08 08 08 08 08 08
+ 0xffff80002af47200: 08 08 08 08 08 08 08 08 08 08 fd fd fd fd fd fd
+>0xffff80002af47280: fd fd fd fd fd fd fd fd fd[fd]fd fd fd fd fd fd
+ 0xffff80002af47300: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+ 0xffff80002af47380: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+KASAN: legend: 00 valid; 01..07 partial; fb malloc redzone; fc malloc freed; fd pool freed; fe kmem; fa global; f1..f4/f8 stack/scope
+panic: Caught invalid memory access at ffff80002af472c8 size 4 op 0
+Stopped at      db_enter+0x17:  popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+   3908  89148     83   0x1100012          0    1  ntpd
+*464367   1722      0         0x3          0    3K forkmount
+ 211460  55862      0     0x14000      0x200    0  systq
+db_enter() at db_enter+0x17
+panic(ffffffff84997661) at panic+0x296
+__asan_load4_noabort(ffff80002af472c8) at __asan_load4_noabort+0xa3
+witness_checkorder(ffff80002af472a8,9,0) at witness_checkorder+0x106
+mtx_enter(ffff80002af47298) at mtx_enter+0x128
+checkdirs(ffff80002b062458,ffff80002b3a4848) at checkdirs+0x85
+sys_mount(ffff80002ae50000,ffff80002b05f5d0,ffff80002b05f540) at sys_mount+0x16a2
+syscall(ffff80002b05f5d0) at syscall+0x118e
+Xsyscall() at Xsyscall+0x128
+end of kernel
+end trace frame: 0x7c5d8f4dcc80, count: 6
+
+== symbolized backtrace ==
+  0xffffffff834f6e46           /home/greg/upck/tree/AF0/sys/kern/subr_witness.c:779
+  db_enter+0x17                /home/greg/upck/tree/AF0/sys/arch/amd64/amd64/db_interface.c:462
+  panic+0x296                  /home/greg/upck/tree/AF0/sys/kern/subr_prf.c:198
+  __asan_load4_noabort+0xa3    /home/greg/upck/tree/AF0/sys/kern/subr_kasan.c:1020
+  witness_checkorder+0x106     /home/greg/upck/tree/AF0/sys/kern/subr_witness.c:779
+  mtx_enter+0x128              /home/greg/upck/tree/AF0/sys/kern/kern_lock.c:406
+  checkdirs+0x85               /home/greg/upck/tree/AF0/sys/kern/vfs_syscalls.c:417
+  sys_mount+0x16a2             /home/greg/upck/tree/AF0/sys/kern/vfs_syscalls.c:376
+  syscall+0x118e               /home/greg/upck/tree/AF0/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: FAIL kern=AF0 suite=forkmount fsck=clean log=/home/claude/upc-kasan/upc/logs/F1-AF0-forkmount.log
