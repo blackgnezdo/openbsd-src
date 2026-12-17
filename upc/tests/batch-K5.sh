@@ -25,7 +25,7 @@ for s in $steps; do case $s in
 pressure-AH)	for n in 1 2; do r K5-AH4-pressure-2G-$n AH4 pressure $H $W --disk 8192 --env H2_BULKFREE=30 $P; done ;;
 # GH4 wrote ~8 GB in 55 s; bulkfree only stages a block on one pass and
 # frees it on the next, so give it 16 GB and a pass every 10 s
-pressure-GH)	for n in 1 2; do r K5-GH4-pressure-2G-$n GH4 pressure $H $W --disk 16384 --env H2_BULKFREE=10 $P; done ;;
+pressure-GH)	for n in ${GH_RUNS:-1 2}; do r K5-GH4-pressure-2G-$n GH4 pressure $H $W --disk 16384 --env H2_BULKFREE=10 $P; done ;;
 inject-pressure) r K5-AH4i-pressure-2G AH4i pressure $H $W --disk 8192 --env H2_BULKFREE=30 $P ;;
 # deliberate disk full: memhog-W fails with ENOSPC by design; the check is
 # the umount (no -f), guest fsck_hammer2 and no testcheck afterwards
