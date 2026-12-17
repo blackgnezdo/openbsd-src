@@ -12,3 +12,5 @@
 05:13:29 K5-GH4-enospc: UPCRUN STATUS: FAIL kern=GH4 suite=pressure fsck=clean log=/home/claude/upc-kasan/upc/logs/K5-GH4-enospc.log fails=1 passes=1 stalls=0 END rc=1 FAIL memhog W: pwrite: No space left on device FAIL memhog-W exit 1 UVM: pid 40790 (memhog)  k4lines=2 diag=[km_alloc 16384 dhcpleased r0 lines=2 max_n=2 min_free=485340; km_alloc 16384 resolvd r0 lines=1 max_n=3 min_free=484793; uvm_pagealloc 65536 upclogical r0 lines=30 max_n=30 min_free=40; ]
 05:13:29 K5 DONE pressure-GH inject-pressure enospc-GH
 17:07:02 K5 start: growfs; AH4  GH4  AH4i 
+17:08:03 K5-AH4-growfs: UPCRUN STATUS: PASS kern=AH4 suite=h2growfs fsck=clean log=/home/claude/upc-kasan/upc/logs/K5-AH4-growfs.log fails=0 passes=2 stalls=0 END rc=0  k4lines=0 diag=[km_alloc 16384 cat r0 lines=1 max_n=4 min_free=420835; km_alloc 16384 dhcpleased r0 lines=2 max_n=3 min_free=420915; km_alloc 16384 ksh r0 lines=1 max_n=1 min_free=421107; ]
+17:08:03 K5 DONE growfs
