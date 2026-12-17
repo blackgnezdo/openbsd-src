@@ -228,6 +228,8 @@ typedef struct hammer2_reptrack hammer2_reptrack_t;
 struct hammer2_chain_core {
 	hammer2_reptrack_t	*reptrack;
 	hammer2_chain_tree_t	rbtree;		/* sub-chains */
+	/* RB scans in progress on rbtree, protected by spin */
+	struct hammer2_chain_tree_scan_info *rbinprog;
 	hammer2_spin_t		spin;
 	int			live_zero;	/* blockref array opt */
 	unsigned int		live_count;	/* live (not deleted) chains in tree */

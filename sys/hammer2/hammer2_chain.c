@@ -198,6 +198,7 @@ void
 hammer2_chain_init(hammer2_chain_t *chain)
 {
 	RB_INIT(&chain->core.rbtree);
+	chain->core.rbinprog = NULL;
 	hammer2_mtx_init_recurse(&chain->lock, "h2ch");
 	hammer2_mtx_init(&chain->diolk, "h2ch_dio");
 	hammer2_lk_init(&chain->inp_lock, "h2ch_inp");
@@ -560,7 +561,8 @@ hammer2_chain_lastdrop(hammer2_chain_t *chain, int depth)
 			if ((parent->flags & HAMMER2_CHAIN_COUNTEDBREFS) &&
 			    (chain->flags & HAMMER2_CHAIN_BLKMAPPED) == 0)
 				atomic_add_int(&parent->core.live_count, -1);
-			RB_REMOVE(hammer2_chain_tree, &parent->core.rbtree,
+			RB_REMOVE_INPROG(hammer2_chain_tree,
+			    &parent->core.rbtree, &parent->core.rbinprog,
 			    chain);
 			atomic_clear_int(&chain->flags, HAMMER2_CHAIN_ONRBTREE);
 			--parent->core.chain_count;
@@ -1654,8 +1656,9 @@ hammer2_chain_find(hammer2_chain_t *parent, hammer2_key_t *key_nextp,
 	info.key_end = key_end;
 	info.key_next = *key_nextp;
 
-	RB_SCAN(hammer2_chain_tree, &parent->core.rbtree,
-	    hammer2_chain_find_cmp, hammer2_chain_find_callback, &info);
+	RB_SCAN_INPROG(hammer2_chain_tree, &parent->core.rbtree,
+	    &parent->core.rbinprog, hammer2_chain_find_cmp,
+	    hammer2_chain_find_callback, &info);
 	*key_nextp = info.key_next;
 
 	return (info.best);
@@ -3039,7 +3042,8 @@ hammer2_chain_detach(hammer2_chain_t *parent, hammer2_chain_t *chain,
 		atomic_set_int(&chain->flags, HAMMER2_CHAIN_DELETED);
 		atomic_add_int(&parent->core.live_count, -1);
 		++parent->core.generation;
-		RB_REMOVE(hammer2_chain_tree, &parent->core.rbtree, chain);
+		RB_REMOVE_INPROG(hammer2_chain_tree, &parent->core.rbtree,
+		    &parent->core.rbinprog, chain);
 		atomic_clear_int(&chain->flags, HAMMER2_CHAIN_ONRBTREE);
 		--parent->core.chain_count;
 		chain->parent = NULL;
@@ -3097,7 +3101,8 @@ hammer2_chain_detach(hammer2_chain_t *parent, hammer2_chain_t *chain,
 		atomic_set_int(&chain->flags, HAMMER2_CHAIN_DELETED);
 		atomic_add_int(&parent->core.live_count, -1);
 		++parent->core.generation;
-		RB_REMOVE(hammer2_chain_tree, &parent->core.rbtree, chain);
+		RB_REMOVE_INPROG(hammer2_chain_tree, &parent->core.rbtree,
+		    &parent->core.rbinprog, chain);
 		atomic_clear_int(&chain->flags, HAMMER2_CHAIN_ONRBTREE);
 		--parent->core.chain_count;
 		chain->parent = NULL;

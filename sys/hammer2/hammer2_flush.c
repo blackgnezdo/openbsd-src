@@ -462,12 +462,18 @@ hammer2_flush_core(hammer2_flush_info_t *info, hammer2_chain_t *chain,
 		 * block maintenance that occurs.
 		 */
 		hammer2_spin_ex(&chain->core.spin);
-		RB_SCAN(hammer2_chain_tree, &chain->core.rbtree, NULL,
-		    hammer2_flush_recurse, info);
+		/*
+		 * hammer2_flush_recurse() drops the spinlock. A concurrent
+		 * hammer2_chain_drop() can then remove and free the next
+		 * child; RB_REMOVE_INPROG moves this scan past it.
+		 */
+		RB_SCAN_INPROG(hammer2_chain_tree, &chain->core.rbtree,
+		    &chain->core.rbinprog, NULL, hammer2_flush_recurse, info);
 		if (chain->flags & HAMMER2_CHAIN_ONFLUSH) {
 			atomic_clear_int(&chain->flags, HAMMER2_CHAIN_ONFLUSH);
-			RB_SCAN(hammer2_chain_tree, &chain->core.rbtree, NULL,
-			    hammer2_flush_recurse, info);
+			RB_SCAN_INPROG(hammer2_chain_tree, &chain->core.rbtree,
+			    &chain->core.rbinprog, NULL, hammer2_flush_recurse,
+			    info);
 		}
 		hammer2_spin_unex(&chain->core.spin);
 		info->parent = parent;

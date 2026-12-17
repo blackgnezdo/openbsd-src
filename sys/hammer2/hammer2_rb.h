@@ -52,9 +52,15 @@ struct name##_scan_info {						\
 	_RB_PROTOTYPE_SCAN(name, type, field, __unused static)
 
 #define _RB_PROTOTYPE_SCAN(name, type, field, STORQUAL)			\
+RB_SCAN_INFO(name, type);						\
 STORQUAL int name##_RB_SCAN(struct name *, int (*)(struct type *, void *),\
 			int (*)(struct type *, void *), void *);	\
-RB_SCAN_INFO(name, type)
+STORQUAL int name##_RB_SCAN_INPROG(struct name *,			\
+			struct name##_scan_info **,			\
+			int (*)(struct type *, void *),			\
+			int (*)(struct type *, void *), void *);	\
+STORQUAL struct type *name##_RB_REMOVE_INPROG(struct name *,		\
+			struct name##_scan_info **, struct type *)
 
 /* generate */
 #define RB_GENERATE_SCAN(name, type, field)				\
@@ -67,8 +73,15 @@ RB_SCAN_INFO(name, type)
 /*									\
  * Issue a callback for all matching items.  The scan function must	\
  * return < 0 for items below the desired range, 0 for items within	\
- * the range, and > 0 for items beyond the range.   Any item may be	\
- * deleted while the scan is in progress.				\
+ * the range, and > 0 for items beyond the range.			\
+ *									\
+ * OpenBSD's RB_HEAD has no list of scans in progress (DragonFly's	\
+ * rbh_inprog), so the caller supplies one.  With the _INPROG		\
+ * variants, any item may be removed while the scan is in progress,	\
+ * including while the callback has dropped the tree's lock, provided	\
+ * every removal uses name##_RB_REMOVE_INPROG with the same list and	\
+ * the list, the scan's steps and the removals are serialized by the	\
+ * same lock.  Plain name##_RB_SCAN does not allow that.		\
  */									\
 static int								\
 name##_SCANCMP_ALL(struct type *type __unused, void *data __unused)	\
@@ -78,11 +91,12 @@ name##_SCANCMP_ALL(struct type *type __unused, void *data __unused)	\
 									\
 static __inline int							\
 _##name##_RB_SCAN(struct name *head,					\
+		struct name##_scan_info **inprog,			\
 		int (*scancmp)(struct type *, void *),			\
 		int (*callback)(struct type *, void *),			\
 		void *data)						\
 {									\
-	struct name##_scan_info info;					\
+	struct name##_scan_info info, **infopp;				\
 	struct type *best;						\
 	struct type *tmp;						\
 	int count;							\
@@ -112,12 +126,22 @@ _##name##_RB_SCAN(struct name *head,					\
 	count = 0;							\
 	if (best) {							\
 		info.node = RB_NEXT(name, head, best);			\
+		if (inprog != NULL) {					\
+			info.link = *inprog;				\
+			*inprog = &info;				\
+		}							\
 		while ((comp = callback(best, data)) >= 0) {		\
 			count += comp;					\
 			best = info.node;				\
 			if (best == NULL || scancmp(best, data) != 0)	\
 				break;					\
 			info.node = RB_NEXT(name, head, best);		\
+		}							\
+		if (inprog != NULL) {					\
+			for (infopp = inprog; *infopp != &info;		\
+			    infopp = &(*infopp)->link)			\
+				;					\
+			*infopp = info.link;				\
 		}							\
 		if (comp < 0)	/* error or termination */		\
 			count = comp;					\
@@ -131,10 +155,38 @@ name##_RB_SCAN(struct name *head,					\
 		int (*callback)(struct type *, void *),			\
 		void *data)						\
 {									\
-	return _##name##_RB_SCAN(head, scancmp, callback, data);	\
+	return _##name##_RB_SCAN(head, NULL, scancmp, callback, data);	\
+}									\
+									\
+STORQUAL int								\
+name##_RB_SCAN_INPROG(struct name *head,				\
+		struct name##_scan_info **inprog,			\
+		int (*scancmp)(struct type *, void *),			\
+		int (*callback)(struct type *, void *),			\
+		void *data)						\
+{									\
+	return _##name##_RB_SCAN(head, inprog, scancmp, callback, data); \
+}									\
+									\
+/* Advance every scan in progress that would resume at elm. */		\
+STORQUAL struct type *							\
+name##_RB_REMOVE_INPROG(struct name *head,				\
+		struct name##_scan_info **inprog, struct type *elm)	\
+{									\
+	struct name##_scan_info *info;					\
+									\
+	for (info = *inprog; info != NULL; info = info->link) {		\
+		if (info->node == elm)					\
+			info->node = RB_NEXT(name, head, elm);		\
+	}								\
+	return (RB_REMOVE(name, head, elm));				\
 }
 
 #define RB_SCAN(name, root, cmp, callback, data) 			\
 				name##_RB_SCAN(root, cmp, callback, data)
+#define RB_SCAN_INPROG(name, root, inprog, cmp, callback, data)		\
+			name##_RB_SCAN_INPROG(root, inprog, cmp, callback, data)
+#define RB_REMOVE_INPROG(name, root, inprog, elm)			\
+				name##_RB_REMOVE_INPROG(root, inprog, elm)
 
 #endif /* !_FS_HAMMER2_RB_H_ */
