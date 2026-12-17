@@ -68,7 +68,9 @@ say "gate B: no stale child in the old order (power not shown); stage 1 F1c"
 
 # stage 1
 for k in AF0c GF0c AF1c GF1c; do
-	[ -f ~/upck/kern/$k/bsd ] || stop "STOP stage 1: kernel $k not built (RUNBOOK-F1c.md)"
+	# the kernels live on home, not on this box
+	ssh -o BatchMode=yes home "test -s upck/kern/$k/bsd" ||
+		stop "STOP stage 1: kernel $k not built (RUNBOOK-F1c.md)"
 done
 sh ./batch-F1c.sh old-AF0c new-AF1c new-GF1c old-GF0c
 for g in F1c-AF0c-forkmount F1c-GF0c-forkmount F1c-AF1c-forkmount F1c-GF1c-forkmount; do
