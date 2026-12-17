@@ -106,3 +106,54 @@ UPC 20:50:01 ncpu 4 physmem 2130706432
 UPC 20:50:01 upc active 
 UPC 20:50:11 kern.maxproc 1310 nprocs 59
 UPC 20:50:11 RUN forkmount-fd0: forkmount -t 600 -f 4 -c 2 -n 0 -v /dev/vnd2a /var/tmp/fmdir
+KASAN: invalid read of 4 bytes at 0xffff80002ae51758 from pc 0xffffffff82d2b556
+KASAN: first bad byte at 0xffff80002ae51758 (+0); shadow 0xfd: pool use-after-free (or unallocated item)
+KASAN: 0xffff80002ae51758 is 120 bytes inside the 584-byte item [0xffff80002ae516e0..0xffff80002ae51928) in pool 'fdescpl'
+KASAN: allocated at:
+#0  pool_get+0x7c7
+#1  fdcopy+0x60
+#2  process_new+0x819
+#3  fork1+0x589
+#4  syscall+0x118e
+#5  Xsyscall+0x128
+KASAN: freed at:
+#0  pool_put+0x7d
+#1  exit1+0x7fe
+#2  sys_exit+0x4a
+#3  syscall+0x118e
+#4  Xsyscall+0x128
+KASAN: pc: witness_checkorder+0x106
+KASAN: call trace:
+#0  __asan_load4_noabort+0x82
+#1  witness_checkorder+0x106
+#2  mtx_enter+0x128
+#3  checkdirs+0xa5
+#4  sys_mount+0x16a2
+#5  syscall+0x118e
+#6  Xsyscall+0x128
+KASAN: shadow of 0xffff80002ae51600..0xffff80002ae51880 (1 cell = 8 bytes):
+ 0xffff80002ae51600: 08 08 08 08 08 08 08 08 08 08 08 08 08 08 08 08
+ 0xffff80002ae51680: 08 08 08 08 08 08 08 08 08 08 08 08 fd fd fd fd
+>0xffff80002ae51700: fd fd fd fd fd fd fd fd fd fd fd[fd]fd fd fd fd
+ 0xffff80002ae51780: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+ 0xffff80002ae51800: fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd fd
+KASAN: legend: 00 valid; 01..07 partial; fb malloc redzone; fc malloc freed; fd pool freed; fe kmem; fa global; f1..f4/f8 stack/scope
+panic: Caught invalid memory access at ffff80002ae51758 size 4 op 0
+Stopped at      db_enter+0x17:  popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+ 312584  81227     83   0x1100012          0    2  ntpd
+*139560  67536      0         0x3          0    3K forkmount
+db_enter() at db_enter+0x17
+panic(ffffffff84995d1e) at panic+0x296
+__asan_load4_noabort(ffff80002ae51758) at __asan_load4_noabort+0xa3
+witness_checkorder(ffff80002ae51738,9,0) at witness_checkorder+0x106
+mtx_enter(ffff80002ae51728) at mtx_enter+0x128
+checkdirs(ffff80002b02cc80,ffff80002b31aae8) at checkdirs+0xa5
+sys_mount(ffff80002ae59010,ffff80002b05fdf0,ffff80002b05fd60) at sys_mount+0x16a2
+syscall(ffff80002b05fdf0) at syscall+0x118e
+Xsyscall() at Xsyscall+0x128
+end of kernel
+end trace frame: 0x75d3e40ec9e0, count: 6
+https://www.openbsd.org/ddb.html describes the minimum info required in bug
+reports.  Insufficient info makes it difficult to find and fix bugs.
+ddb{3}> 
