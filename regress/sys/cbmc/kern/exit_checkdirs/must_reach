@@ -1,0 +1,5 @@
+kern_descrip.c:pool_put(&fdesc_pool, fdp);
+kern_descrip.c:vrele(fdp->fd_rdir);
+vfs_syscalls.c:fdp->fd_cdir = newdp;
+vfs_syscalls.c:fdp->fd_rdir = newdp;
+vfs_syscalls.c:vrele(olddp);

@@ -1951,3 +1951,19 @@ sched/ (common/procsched.h)
 		covered: chdir/fchdir/chroot by other threads of the
 		parent (NOLOCK, ordered with both only by fd_dirmtx), open
 		files, more than one mount or fork.
+	kern/exit_checkdirs	checkdirs() of a mount does not use the
+		filedesc of a process exit1() is tearing down.  Real
+		fdfree() and checkdirs(); the walk runs before the exit,
+		at a sleep of it (vrele of a last reference, uvm_purge()
+		with the kernel lock released) or after it.  The process
+		has PS_EXITING (exit1() sets it before fdfree()).  Found by
+		KASAN in the F1 runtime batch: checkdirs -> mtx_enter on a
+		filedesc freed by exit1() (fdfree() clears only p->p_fd and
+		exit1() unlocks before LIST_REMOVE(pr, ps_list)).
+		mutant_prefix/ (checkdirs() without the PS_EXITING skip)
+		is VIOLATED on the pointer checks of fdp->fd_cdir/fd_rdir
+		and, with the uvm_purge() sleep taken out, still on
+		"refcount: OLD"/"refcount: NEW": a walk during fdfree()'s
+		vrele of the last reference of rdir moves the cwd fdfree()
+		already released (a second vrele of the covered vnode, the
+		new root's reference leaked).  Check 1 s, 23k vars.
