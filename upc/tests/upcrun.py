@@ -105,7 +105,25 @@ STALL_CMDS = ["ps", "ps /o", "show uvmexp", "trace", "mach ddbcpu 1", "trace",
               "mach ddbcpu 0"]
 # the suite finished (the stall capture itself prints ddb prompts, so not MARKERS)
 SUITE_END_RE = re.compile(r"UPC \S* ?END rc=\S+|login:")
-HB_RE = re.compile(r"UPC \d\d:\d\d:\d\d (hb|ps) ")
+# K5: the HAMMER2 sampler (h2 ctr/wq, every H2_SAMPLE s) counts too: under
+# swap-off pressure the out-of-swap killer may take the ps sampler, which
+# left only the 30 s hb loop against a 30 s stall limit (K4 AH4i)
+HB_RE = re.compile(r"UPC \d\d:\d\d:\d\d (hb|ps|h2) ")
+# a --stall-ddb capture that the guest survived: its ddb prompts and
+# traces are not a fault (a stall that never continues ends as UPCRUN
+# HANG).  The guest may keep running while the capture waits for ddb (K4
+# AH4i: 3 min), so console lines in the block are still checked.
+STALL_BLOCK_RE = re.compile(r"==== UPCRUN STALL (\d+): ([^=]*?), ddb then continue ====.*?"
+                            r"==== UPCRUN STALL \1: continued ====", re.S)
+DDB_LINE_RE = re.compile(r"^\s*(ddb\{|Stopped at|\S+\(.*\) at \S+\+0x|end trace frame|"
+                         r"end of kernel|--db_more--)")
+
+
+def unstall(text):
+    """text with the ddb output of continued stall captures removed"""
+    return STALL_BLOCK_RE.sub(
+        lambda m: "\n".join(l for l in m.group(0).splitlines()
+                            if not DDB_LINE_RE.match(l)), text)
 WANT_RE = re.compile(r"UPC \d\d:\d\d:\d\d WANTDDB ")
 
 
@@ -291,11 +309,14 @@ def main():
         killed = i == 0 and a.kill_on
         m = END.search(text)
         rc = m.group(1) if m else None
-        fault = (FAULT_NOLOR_RE if a.lor_ok else FAULT_RE).search(text)
+        stalls = [m.group(2) for m in STALL_BLOCK_RE.finditer(text)]
+        fault = (FAULT_NOLOR_RE if a.lor_ok else FAULT_RE).search(unstall(text))
         print(f"== phase {suite}")
         for line in text.splitlines():
             if line.startswith("UPC ") or "FAIL" in line or "KASAN" in line:
                 print("  " + line[:300])
+        for n, why in enumerate(stalls, 1):
+            print(f"  STALL {n} (continued, not a fault): {why}")
         if fault:
             print(f"  FAULT: {fault.group(0)}")
             kernel.report_fault(text, f"{kern}/bsd.gdb")

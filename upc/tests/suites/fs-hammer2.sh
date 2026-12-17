@@ -54,6 +54,10 @@ mnt() {
 h2stop() {
 	local w
 	rm -f $h2run
+	# K5: a loop in "sleep $H2_BULKFREE" only sees the kill once the
+	# sleep ends (up to H2_BULKFREE s, 37 s of silence after K4's
+	# pressure run): end the sleeps first
+	for p in $h2pids; do pkill -x -P $p sleep 2>/dev/null; done
 	kill $h2pids 2>/dev/null
 	( sleep 60
 	  say "h2stop: loops still running 60 s after kill:$h2pids"
