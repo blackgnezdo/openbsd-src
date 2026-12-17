@@ -33,6 +33,7 @@
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/malloc.h>
+#include <sys/proc.h>
 #include <sys/atomic.h>
 #include <sys/buf.h>
 #include <sys/vnode.h>
@@ -115,6 +116,7 @@ upc_backing_alloc(size_t size, struct rwlock *owner, int wait)
 	struct uvm_pc_backing *ub;
 	struct vm_page *pg;
 	unsigned int i;
+	int paging, pgaflags = 0;
 
 	KERNEL_ASSERT_LOCKED();
 	KASSERT(owner != NULL && rw_write_held(owner));
@@ -124,9 +126,12 @@ upc_backing_alloc(size_t size, struct rwlock *owner, int wait)
 	 * Paging threads keep the trylock: a map lock holder may itself be
 	 * waiting for them.
 	 */
-	if (wait && curproc != uvm.pagedaemon_proc &&
-	    !uvm_pc_reclaim_worker_p(curproc))
+	paging = curproc == uvm.pagedaemon_proc ||
+	    uvm_pc_reclaim_worker_p(curproc);
+	if (wait && !paging)
 		kd = &kd_nowait;
+	if (wait && (paging || curproc == syncerproc))
+		pgaflags = UVM_PGA_USERESERVE;
 	if (uvm_pc_backing_charge(size) == 0)
 		return NULL;
 	ub = malloc(sizeof(*ub), M_TEMP, M_NOWAIT | M_ZERO);
@@ -149,7 +154,7 @@ upc_backing_alloc(size_t size, struct rwlock *owner, int wait)
 		goto fail;
 
 	for (i = 0; i < ub->ub_npages; i++) {
-		pg = uvm_pagealloc(&ub->ub_obj, ptoa(i), NULL, 0);
+		pg = uvm_pagealloc(&ub->ub_obj, ptoa(i), NULL, pgaflags);
 		if (pg == NULL)
 			goto fail;
 		ub->ub_pages[i] = pg;
@@ -181,7 +186,10 @@ uvm_pc_backing_alloc(size_t size, struct rwlock *owner)
 /*
  * The allocation fails only for lack of free pages or kernel VA, not
  * because another thread holds the kernel_map lock.  The page daemon
- * and reclaim workers still never wait for the map lock.
+ * and reclaim workers still never wait for the map lock.  The caller
+ * needs the backing to make progress, so a thread that may use the
+ * page daemon's reserve in uvm_pmr_getpages() (the page daemon,
+ * reclaim workers and the syncer) takes the pages from the reserve.
  */
 struct uvm_pc_backing *
 uvm_pc_backing_alloc_wait(size_t size, struct rwlock *owner)
