@@ -1,2 +1,8 @@
 07:38:08 PLAN-F start
 08:10:17 PLAN-F start
+08:19:17 F1b F1b-AF0b-forkmount[runs=4 ok=708746 stale=0 stat/marker=0/0 other=0 parent_stale=0 bad=no]
+08:19:17 F1b F1b-GF0b-forkmount[runs=6 ok=2453766 stale=35811 stat/marker=0/35811 other=0 parent_stale=0 bad=no]
+08:19:17 F1b F1b-AF1b-forkmount[runs=4 ok=699460 stale=0 stat/marker=0/0 other=0 parent_stale=0 bad=no]
+08:19:17 F1b F1b-GF1b-forkmount[runs=4 ok=1356666 stale=0 stat/marker=0/0 other=0 parent_stale=0 bad=no]
+08:19:17 F1b F1b-AF1b-stress[runs=0 ok=0 stale=0 stat/marker=0/0 other=0 parent_stale=0 bad=no]
+08:19:17 gate B: power shown (old order stale=35811, stat/marker AF0b=0/0 GF0b=0/35811), but AF1b/GF1b ran without the marker check (stat(".") only): their clean result does not count; F1c not needed, stage 2 F1d
