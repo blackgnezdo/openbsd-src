@@ -105,3 +105,35 @@ UPC 22:28:54 ncpu 4 physmem 2130706432
 UPC 22:28:54 upc active 
 UPC 22:28:57 kern.maxproc 1310 nprocs 59
 UPC 22:28:57 RUN forkmount-fd0: forkmount -t 600 -f 4 -c 2 -n 0 -v /dev/vnd2a /var/tmp/fmdir
+  INFO forkmount forkers=4 churners=2 extra_fds=0 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO round 1000 forks 42871 stale 0 ok 42871
+  INFO round 2000 forks 85210 stale 0 ok 85210
+  INFO round 3000 forks 126901 stale 0 ok 126901
+  INFO round 4000 forks 168319 stale 0 ok 168319
+  INFO round 5000 forks 209226 stale 0 ok 209226
+  INFO round 6000 forks 250677 stale 0 ok 250677
+  INFO round 7000 forks 292300 stale 0 ok 292300
+  INFO round 8000 forks 334162 stale 0 ok 334162
+  INFO round 9000 forks 375324 stale 0 ok 375324
+  INFO rounds=9682 forks=398700 forkerr=0 forks_per_round=4..389 ok=398700 stale=0 other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+  OK forkmount rounds=9682 children=398700 stale=0
+UPC 22:38:57 PASS forkmount-fd0
+  INFO forkmount forkers=4 churners=2 extra_fds=0 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO rounds=9682 forks=398700 forkerr=0 forks_per_round=4..389 ok=398700 stale=0 other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+UPC 22:38:57 RUN forkmount-fd32: forkmount -t 600 -f 4 -c 2 -n 32 -v /dev/vnd2a /var/tmp/fmdir
+  INFO forkmount forkers=4 churners=2 extra_fds=32 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO round 1000 forks 35065 stale 0 ok 35065
+  INFO round 2000 forks 69139 stale 0 ok 69139
+  INFO round 3000 forks 108051 stale 0 ok 108051
+  INFO round 4000 forks 143185 stale 0 ok 143185
+  INFO round 5000 forks 177373 stale 0 ok 177373
+  INFO round 6000 forks 216338 stale 0 ok 216338
+  INFO round 7000 forks 250652 stale 0 ok 250652
+  INFO rounds=7856 forks=279633 forkerr=0 forks_per_round=4..394 ok=279633 stale=0 other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+  OK forkmount rounds=7856 children=279633 stale=0
+UPC 22:48:57 PASS forkmount-fd32
+  INFO forkmount forkers=4 churners=2 extra_fds=32 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO rounds=7856 forks=279633 forkerr=0 forks_per_round=4..394 ok=279633 stale=0 other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+UPC 22:48:57 END rc=0
+starting local daemons: cron.
+Wed Dec 16 22:48:57 PST 2026
