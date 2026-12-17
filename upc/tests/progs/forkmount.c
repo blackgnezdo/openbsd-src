@@ -23,6 +23,13 @@
  * -n opens that many extra descriptors first: with fd_lastfile >= NDFILE
  * (20) fdcopy() allocates a larger table (a sleep inside fdcopy).
  *
+ * Two independent checks of a child's cwd: stat(".") against the covered
+ * directory's and the new root's identity, and a lookup of the file
+ * COVERED, which forkmount creates in DIR before the first mount (a
+ * component lookup in the covered directory finds it; the new root has
+ * none).  "stale" counts children either check puts on the covered
+ * directory; stale_stat and stale_marker say which.
+ *
  * Exit 0 and "OK forkmount" if no process kept the covered directory;
  * "FAIL forkmount stale=N" otherwise.
  */
@@ -51,6 +58,7 @@ struct shared {
 	volatile dev_t	cov_dev, new_dev;
 	volatile ino_t	cov_ino, new_ino;
 	volatile unsigned long stale, ok, other, nomount, staterr;
+	volatile unsigned long stale_stat, stale_marker;
 };
 
 static struct shared *sh;
@@ -72,7 +80,7 @@ static void
 child(void)
 {
 	struct stat st;
-	int i;
+	int i, covs, covm;
 
 	for (i = 0; sh->phase < PH_MOUNTED; i++) {
 		if (i > 5000) {		/* 5 s */
@@ -86,9 +94,17 @@ child(void)
 		__sync_fetch_and_add(&sh->nomount, 1);
 		_exit(0);
 	}
-	if (stat(".", &st) == -1)
+	if (stat(".", &st) == -1) {
 		__sync_fetch_and_add(&sh->staterr, 1);
-	else if (st.st_dev == sh->cov_dev && st.st_ino == sh->cov_ino)
+		_exit(0);
+	}
+	covs = st.st_dev == sh->cov_dev && st.st_ino == sh->cov_ino;
+	covm = access("COVERED", F_OK) == 0;
+	if (covs)
+		__sync_fetch_and_add(&sh->stale_stat, 1);
+	if (covm)
+		__sync_fetch_and_add(&sh->stale_marker, 1);
+	if (covs || covm)
 		__sync_fetch_and_add(&sh->stale, 1);
 	else if (st.st_dev == sh->new_dev && st.st_ino == sh->new_ino)
 		__sync_fetch_and_add(&sh->ok, 1);
@@ -192,6 +208,14 @@ main(int argc, char *argv[])
 			return 2;
 		}
 	srandom(getpid());
+	if (chdir(dir) == -1 || (i = open("COVERED", O_WRONLY | O_CREAT,
+	    0644)) == -1) {
+		perror("create DIR/COVERED");
+		return 2;
+	}
+	close(i);
+	if (chdir("/") == -1)
+		return 2;
 
 	th = calloc(nforkers + nchurn, sizeof(*th));
 	for (i = 0; i < nforkers; i++)
@@ -238,8 +262,9 @@ main(int argc, char *argv[])
 
 			msleep_us(1000 + random() % 2000);
 			/* the mounting process's own cwd */
-			if (stat(".", &st) == 0 && st.st_dev == sh->cov_dev &&
-			    st.st_ino == sh->cov_ino) {
+			if ((stat(".", &st) == 0 && st.st_dev == sh->cov_dev &&
+			    st.st_ino == sh->cov_ino) ||
+			    access("COVERED", F_OK) == 0) {
 				pstale++;
 				printf("FAIL parent cwd stale in round %d\n",
 				    sh->round);
@@ -286,10 +311,11 @@ main(int argc, char *argv[])
 	unmount(dir, 0);
 
 	printf("INFO rounds=%lu forks=%lu forkerr=%lu forks_per_round=%lu..%lu "
-	    "ok=%lu stale=%lu other=%lu nomount=%lu staterr=%lu "
-	    "parent_stale=%lu unmount_busy=%lu mount_fail=%lu\n",
+	    "ok=%lu stale=%lu (stat %lu marker %lu) other=%lu nomount=%lu "
+	    "staterr=%lu parent_stale=%lu unmount_busy=%lu mount_fail=%lu\n",
 	    rounds, nforks, forkerr, minforks == (unsigned long)-1 ? 0 :
-	    minforks, maxforks, sh->ok, sh->stale, sh->other, sh->nomount,
+	    minforks, maxforks, sh->ok, sh->stale, sh->stale_stat,
+	    sh->stale_marker, sh->other, sh->nomount,
 	    sh->staterr, pstale, busy, mfail);
 	if (rounds == 0 || mfail > 20 || sh->ok == 0) {
 		printf("FAIL forkmount no valid rounds (mount_fail=%lu)\n",
