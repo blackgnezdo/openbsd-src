@@ -92,3 +92,67 @@ starting network
 starting early daemons: syslogdDec 16 21:34:26 kasan syslogd[1504]: priv_open_log "/var/log/daemon": No such file or directory
  pflogd ntpd.
 starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+kern.witness.watch: 3 -> 2
+UPC 21:34:30 BEGIN stress 'warmread growwrite redirty redirty_x truncmap' t=120 j=8
+UPC 21:34:30 kernel OpenBSD 8.0-current (AF1) #0: Wed Dec 16 20:39:59 PST 2026 (AF1)
+UPC 21:34:30 ncpu 4 physmem 2130706432
+UPC 21:34:30 upc active 
+UPC 21:34:39 RUN warmread: warmread -t 120 -j 8 -s 1 /mnt/t/warmread
+  OK warmread rw 1276817
+  OK warmread rw_mmapread 674028
+  OK warmread rw_proc 688700
+  OK warmread trunc 1856297
+UPC 21:36:40 PASS warmread
+UPC 21:36:40 RUN growwrite: growwrite -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/growwrite
+  OK growwrite append 10658
+  OK growwrite holes 922
+  OK growwrite selfsrc 2841
+  FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+UPC 21:38:15 FAIL growwrite exit 1
+OK growwrite append 10658
+OK growwrite holes 922
+OK growwrite selfsrc 2841
+partialsrc: old 0 off 0 write returned r=-1 (errno 14)
+partialsrc: old 117155 off 53718 write returned r=-1 (errno 14)
+FAIL growwrite partialsrc: partialsrc: content: file /mnt/t/growwrite/growwrite.partialsrc.dat off 0 len 117155: first mismatch at file off 53718 expected 0x91 observed 0x61
+UPC 21:38:16 RUN growwrite-R: growwrite -R -M /var/tmp/upcmodel /mnt/t/growwrite
+  OK growwrite append reverify
+  OK growwrite holes reverify
+  OK growwrite selfsrc reverify
+  FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 21:38:46 FAIL growwrite-R exit 1
+OK growwrite append reverify
+OK growwrite holes reverify
+OK growwrite selfsrc reverify
+FAIL growwrite partialsrc: cannot read model /var/tmp/upcmodel/growwrite.partialsrc.model: No such file or directory
+UPC 21:38:46 RUN redirty: redirty -t 120 -j 4 -s 1 -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  OK redirty run 1234884
+UPC 21:40:48 PASS redirty
+UPC 21:40:50 RUN redirty-R: redirty -R -M /var/tmp/upcmodel/redirty.model /mnt/t/redirty
+  OK redirty verify 1048576
+UPC 21:40:52 PASS redirty-R
+UPC 21:40:53 RUN redirty_x: redirty -t 120 -j 4 -s 1 -x -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  OK redirty run 1309765
+UPC 21:42:55 PASS redirty_x
+UPC 21:42:56 RUN redirty_x-R: redirty -R -M /var/tmp/upcmodel/redirty_x.model /mnt/t/redirty_x
+  OK redirty verify 1048576
+UPC 21:43:01 PASS redirty_x-R
+UPC 21:43:01 RUN truncmap: truncmap -t 120 -j 4 -s 1 -K -M /var/tmp/upcmodel /mnt/t/truncmap
+  OK truncmap sigbus 1
+  OK truncmap shrinkgrow 148811
+  OK truncmap pasteof 4
+  OK truncmap racemap 2685079
+UPC 21:45:02 PASS truncmap
+UPC 21:45:02 RUN truncmap-R: truncmap -R -M /var/tmp/upcmodel /mnt/t/truncmap
+  OK truncmap verify 4
+UPC 21:45:03 PASS truncmap-R
+UPC 21:45:03 END rc=1
+starting local daemons: cron.
+Wed Dec 16 21:45:04 PST 2026
