@@ -309,3 +309,879 @@ hammer2_bulkfree_pass: bulkfree buffer 1MB
 UPC 19:52:07 h2 bulkfree rc=0  df 3185088K used 13190720K avail
 UPC 19:52:08 ps  8190 1744 nanoslp memhog;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1056 kqread syslogd;52477 72 nanoslp sleep;11225 136 nanoslp sleep;23352 136 nanoslp sleep;
 UPC 19:52:08 ps wq old3=0 new=0 | | 
+UPC 19:52:13 hb  5  70  827M    944M 25529 283   0  29   0 18134 824 1471 4530 16740 126358  2 56 42
+UPC 19:52:13 h2 ctr vfs.hammer2.chain_allocated=10252 vfs.hammer2.chain_modified=10147 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=7 
+UPC 19:52:13 h2 wq h2ch=1 h2block=1 
+UPC 19:52:13 ps  8190 1744 nanoslp memhog;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;23352 136 nanoslp sleep;79515 132 nanoslp sleep;88501 136 nanoslp sleep;
+UPC 19:52:13 ps wq old3=0 new=0 | | 
+UPC 19:52:18 ps  8190 1744 nanoslp memhog; 8089 548 pageio hammer2;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;79515 132 nanoslp sleep;88501 136 nanoslp sleep;
+UPC 19:52:18 ps wq old3=0 new=0 | | 
+UPC 19:52:23 h2 ctr vfs.hammer2.chain_allocated=12404 vfs.hammer2.chain_modified=12298 vfs.hammer2.dio_allocated=958 vfs.hammer2.inode_allocated=7 
+UPC 19:52:23 h2 wq h2block=1 h2vn_lk=1 
+UPC 19:52:23 ps  8190 1744 nanoslp memhog; 8089 548 pageio hammer2;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;79515 132 nanoslp sleep;33208 136 nanoslp sleep;
+UPC 19:52:23 ps wq old3=0 new=0 | | 
+UPC 19:52:28 ps  8190 1744 nanoslp memhog; 8089 548 h2ch hammer2;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;79515 132 nanoslp sleep;33208 136 nanoslp sleep;
+UPC 19:52:28 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   149812
+hammer2_bulkfree_pass:     transition->staged 239029
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  425
+hammer2_bulkfree_pass:     linear adjusts     51
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:52:32 h2 bulkfree rc=0  df 4612544K used 11763264K avail
+UPC 19:52:33 h2 ctr vfs.hammer2.chain_allocated=1606 vfs.hammer2.chain_modified=1579 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+UPC 19:52:33 h2 wq upcdirty=1 h2block=3 
+UPC 19:52:33 ps  8190 1744 nanoslp memhog;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;78355 132 nanoslp sleep;79515 132 nanoslp sleep;51019 132 nanoslp sleep;
+UPC 19:52:33 ps wq old3=0 new=0 | | 
+UPC 19:52:38 ps  8190 1744 nanoslp memhog;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;78355 132 nanoslp sleep;79515 132 nanoslp sleep;51019 132 nanoslp sleep;
+UPC 19:52:38 ps wq old3=0 new=0 | | 
+UPC 19:52:43 hb  3  71  827M    943M 14319 154   0  16   0 9891 454 1506 4440 10825 143735  2 62 35
+UPC 19:52:43 h2 ctr vfs.hammer2.chain_allocated=12406 vfs.hammer2.chain_modified=12298 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+UPC 19:52:43 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+UPC 19:52:43 ps  8190 1744 nanoslp memhog;69763 556 - hammer2;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;96876 136 nanoslp sleep;29796 136 nanoslp sleep;
+UPC 19:52:44 ps wq old3=0 new=0 | | 
+UPC 19:52:49 ps  8190 1744 nanoslp memhog;69763 556 h2ch hammer2;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;96876 136 nanoslp sleep;29796 136 nanoslp sleep;
+UPC 19:52:49 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   239029
+hammer2_bulkfree_pass:     transition->staged 170841
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  982
+hammer2_bulkfree_pass:     linear adjusts     6
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:52:52 h2 bulkfree rc=0  df 3522112K used 12853696K avail
+UPC 19:52:53 h2 ctr vfs.hammer2.chain_allocated=989 vfs.hammer2.chain_modified=948 vfs.hammer2.dio_allocated=959 vfs.hammer2.inode_allocated=7 
+UPC 19:52:53 h2 wq upcdirty=1 h2ch=1 h2block=1 
+UPC 19:52:54 ps  8190 1744 nanoslp memhog;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;96876 136 nanoslp sleep;97638 128 nanoslp sleep;17414 132 nanoslp sleep;
+UPC 19:52:54 ps wq old3=0 new=0 | | 
+UPC 19:52:59 ps  8190 1744 nanoslp memhog;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;96876 136 nanoslp sleep;97638 128 nanoslp sleep;17414 132 nanoslp sleep;
+UPC 19:52:59 ps wq old3=0 new=0 | | 
+UPC 19:53:03 h2 ctr vfs.hammer2.chain_allocated=10483 vfs.hammer2.chain_modified=10378 vfs.hammer2.dio_allocated=950 vfs.hammer2.inode_allocated=7 
+UPC 19:53:03 h2 wq h2ch=1 h2block=2 h2vn_lk=1 
+UPC 19:53:04 ps  8190 1744 nanoslp memhog;22257 548 pageio hammer2;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;96876 136 nanoslp sleep;55032 136 nanoslp sleep;
+UPC 19:53:04 ps wq old3=0 new=0 | | 
+UPC 19:53:09 ps  8190 1744 nanoslp memhog;22257 548 - hammer2;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;96876 136 nanoslp sleep;55032 136 nanoslp sleep;
+UPC 19:53:09 ps wq old3=0 new=0 | | 
+UPC 19:53:13 hb  2  72  827M    943M 10113 106   0  11   0 6800 313 1520 4537  8605 152672  2 64 34
+UPC 19:53:13 h2 ctr vfs.hammer2.chain_allocated=12163 vfs.hammer2.chain_modified=12054 vfs.hammer2.dio_allocated=957 vfs.hammer2.inode_allocated=7 
+UPC 19:53:13 h2 wq h2sync=2 upcdirty=1 h2block=3 h2vn_lk=1 
+UPC 19:53:14 ps  8190 1744 nanoslp memhog;22257 548 - hammer2;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;41012 132 nanoslp sleep;19969 136 nanoslp sleep;
+UPC 19:53:14 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   170841
+hammer2_bulkfree_pass:     transition->staged 220517
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  588
+hammer2_bulkfree_pass:     linear adjusts     23
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:53:15 h2 bulkfree rc=0  df 4316864K used 12058944K avail
+UPC 19:53:19 ps  8190 1744 nanoslp memhog;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;41012 132 nanoslp sleep;19969 136 nanoslp sleep;83447 140 nanoslp sleep;
+UPC 19:53:19 ps wq old3=0 new=0 | | 
+UPC 19:53:23 h2 ctr vfs.hammer2.chain_allocated=5107 vfs.hammer2.chain_modified=5029 vfs.hammer2.dio_allocated=933 vfs.hammer2.inode_allocated=7 
+UPC 19:53:23 h2 wq upcdirt=1 h2block=1 
+UPC 19:53:24 ps  8190 1744 nanoslp memhog;24851 208 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;44411 140 nanoslp sleep;41012 132 nanoslp sleep;83447 140 nanoslp sleep;
+UPC 19:53:24 ps wq old3=0 new=0 | | 
+UPC 19:53:29 ps  8190 1744 nanoslp memhog;56554 560 - hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;44411 140 nanoslp sleep;41012 132 nanoslp sleep;
+UPC 19:53:29 ps wq old3=0 new=0 | | 
+UPC 19:53:33 h2 ctr vfs.hammer2.chain_allocated=6626 vfs.hammer2.chain_modified=6536 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+UPC 19:53:33 h2 wq h2ch=1 h2block=1 h2vn_lk=1 
+UPC 19:53:34 ps  8190 1744 nanoslp memhog;56554 560 pageio hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;41012 132 nanoslp sleep;94156 132 nanoslp sleep;
+UPC 19:53:34 ps wq old3=0 new=0 | | 
+UPC 19:53:39 ps  8190 1744 nanoslp memhog;56554 560 pageio hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;41012 132 nanoslp sleep;94156 132 nanoslp sleep;
+UPC 19:53:39 ps wq old3=0 new=0 | | 
+UPC 19:53:43 hb  0  72  828M    945M 7911  81   0   8   0 5181 239 1460 4410  7223 153551  2 63 35
+UPC 19:53:43 h2 ctr vfs.hammer2.chain_allocated=6488 vfs.hammer2.chain_modified=6419 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+UPC 19:53:43 h2 wq h2sync=2 upcdirty=1 h2block=3 h2vn_lk=1 h2pmp_xop=1 
+UPC 19:53:44 ps  8190 1744 nanoslp memhog;56554 560 pageio hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;91290 132 nanoslp sleep;13536 136 nanoslp sleep;
+UPC 19:53:44 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   220517
+hammer2_bulkfree_pass:     transition->staged 210661
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  721
+hammer2_bulkfree_pass:     linear adjusts     140
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:53:45 h2 bulkfree rc=0  df 4159232K used 12216576K avail
+UPC 19:53:49 ps  8190 1744 nanoslp memhog;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;91290 132 nanoslp sleep;40284 132 nanoslp sleep;13536 136 nanoslp sleep;
+UPC 19:53:49 ps wq old3=0 new=0 | | 
+UPC 19:53:53 h2 ctr vfs.hammer2.chain_allocated=1230 vfs.hammer2.chain_modified=1144 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
+UPC 19:53:53 h2 wq h2ch=1 h2block=1 
+UPC 19:53:54 ps  8190 1744 nanoslp memhog;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;40284 132 nanoslp sleep;13536 136 nanoslp sleep;99983 132 nanoslp sleep;
+UPC 19:53:54 ps wq old3=0 new=0 | | 
+UPC 19:53:59 ps  8190 1744 nanoslp memhog;53965 560 - hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;13536 136 nanoslp sleep;99983 132 nanoslp sleep;
+UPC 19:53:59 ps wq old3=0 new=0 | | 
+UPC 19:54:03 h2 ctr vfs.hammer2.chain_allocated=12315 vfs.hammer2.chain_modified=12207 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=7 
+UPC 19:54:03 h2 wq h2ch=1 h2block=2 h2vn_lk=1 
+UPC 19:54:04 ps  8190 1744 nanoslp memhog;53965 560 pageio hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;13536 136 nanoslp sleep; 5505 140 nanoslp sleep;
+UPC 19:54:04 ps wq old3=0 new=0 | | 
+UPC 19:54:09 ps  8190 1744 nanoslp memhog;53965 560 pageio hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;13536 136 nanoslp sleep; 5505 140 nanoslp sleep;
+UPC 19:54:09 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   210661
+hammer2_bulkfree_pass:     transition->staged 222490
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  802
+hammer2_bulkfree_pass:     linear adjusts     119
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:54:10 h2 bulkfree rc=0  df 4348416K used 12027392K avail
+UPC 19:54:13 hb  7  68  828M    945M 6561  65   0   7   0 4185 193 1384 4506  6571 153818  2 63 35
+UPC 19:54:13 h2 ctr vfs.hammer2.chain_allocated=4975 vfs.hammer2.chain_modified=4899 vfs.hammer2.dio_allocated=961 vfs.hammer2.inode_allocated=7 
+UPC 19:54:13 h2 wq upcdirt=1 h2ch=1 
+UPC 19:54:14 ps  8190 1744 nanoslp memhog;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;58700 136 nanoslp sleep;94238 132 nanoslp sleep;18287 132 nanoslp sleep;
+UPC 19:54:14 ps wq old3=0 new=0 | | 
+UPC 19:54:19 ps  8190 1744 nanoslp memhog;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;58700 136 nanoslp sleep;94238 132 nanoslp sleep;18287 132 nanoslp sleep;
+UPC 19:54:19 ps wq old3=0 new=0 | | 
+UPC 19:54:23 h2 ctr vfs.hammer2.chain_allocated=4497 vfs.hammer2.chain_modified=4419 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=7 
+UPC 19:54:23 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+UPC 19:54:24 ps  8190 1744 nanoslp memhog;32642 552 h2ch hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;94238 132 nanoslp sleep;53863 136 nanoslp sleep;
+UPC 19:54:24 ps wq old3=0 new=0 | | 
+UPC 19:54:29 ps  8190 1744 nanoslp memhog;32642 552 h2ch hammer2;24851 928 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;94238 132 nanoslp sleep;53863 136 nanoslp sleep;
+UPC 19:54:29 ps wq old3=0 new=0 | | 
+UPC 19:54:33 h2 ctr vfs.hammer2.chain_allocated=12297 vfs.hammer2.chain_modified=12189 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=7 
+UPC 19:54:33 h2 wq upcfault=1 h2block=3 h2vn_lk=1 
+UPC 19:54:34 ps  8190 1744 nanoslp memhog;43421 5448 sbwait ntpd;84926 5436 sbwait ntpd;36586 5420 sbwait ntpd;32642 552 h2ch hammer2;94238 132 nanoslp sleep;92122 136 nanoslp sleep;
+UPC 19:54:34 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   222490
+hammer2_bulkfree_pass:     transition->staged 230821
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  899
+hammer2_bulkfree_pass:     linear adjusts     127
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:54:37 h2 bulkfree rc=0  df 4481536K used 11894272K avail
+UPC 19:54:39 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;94238 132 nanoslp sleep; 6892 140 nanoslp sleep;92122 136 nanoslp sleep;
+UPC 19:54:39 ps wq old3=0 new=0 | | 
+UPC 19:54:43 hb  5  70  829M    944M 5709  55   0   6   0 3510 165 1380 4552  6117 154265  2 63 35
+UPC 19:54:43 h2 ctr vfs.hammer2.chain_allocated=1907 vfs.hammer2.chain_modified=1799 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+UPC 19:54:43 h2 wq upcdirty=1 h2block=1 
+UPC 19:54:44 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd; 6892 140 nanoslp sleep;27389 136 nanoslp sleep;60605 140 nanoslp sleep;
+UPC 19:54:44 ps wq old3=0 new=0 | | 
+UPC 19:54:49 ps  8190 1744 nanoslp memhog;52254 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;27389 136 nanoslp sleep;60605 140 nanoslp sleep;
+UPC 19:54:49 ps wq old3=0 new=0 | | 
+UPC 19:54:53 h2 ctr vfs.hammer2.chain_allocated=12272 vfs.hammer2.chain_modified=12165 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=7 
+UPC 19:54:53 h2 wq h2block=2 h2vn_lk=1 
+UPC 19:54:54 ps  8190 1744 nanoslp memhog;52254 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;27389 136 nanoslp sleep;75123 136 nanoslp sleep;
+UPC 19:54:55 ps wq old3=0 new=0 | | 
+UPC 19:55:00 ps  8190 1744 nanoslp memhog;52254 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;27389 136 nanoslp sleep;75123 136 nanoslp sleep;
+UPC 19:55:00 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   230821
+hammer2_bulkfree_pass:     transition->staged 212396
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  1046
+hammer2_bulkfree_pass:     linear adjusts     44
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:55:00 h2 bulkfree rc=0  df 4186624K used 12189184K avail
+UPC 19:55:03 h2 ctr vfs.hammer2.chain_allocated=3249 vfs.hammer2.chain_modified=3180 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+UPC 19:55:03 h2 wq upcdirt=1 h2ch=1 h2block=1 
+UPC 19:55:05 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;27389 136 nanoslp sleep;68302 132 nanoslp sleep;41049 132 nanoslp sleep;
+UPC 19:55:05 ps wq old3=0 new=0 | | 
+UPC 19:55:10 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;27389 136 nanoslp sleep;68302 132 nanoslp sleep;41049 132 nanoslp sleep;
+UPC 19:55:10 ps wq old3=0 new=0 | | 
+UPC 19:55:13 hb  4  71  829M    942M 5036  47   0   5   0 3022 142 1360 4542  5778 155248  2 63 35
+UPC 19:55:13 h2 ctr vfs.hammer2.chain_allocated=9248 vfs.hammer2.chain_modified=9148 vfs.hammer2.dio_allocated=938 vfs.hammer2.inode_allocated=7 
+UPC 19:55:13 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+UPC 19:55:15 ps  8190 1744 nanoslp memhog;81930 548 h2ch hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;32976 128 nanoslp sleep;58228 132 nanoslp sleep;
+UPC 19:55:15 ps wq old3=0 new=0 | | 
+UPC 19:55:20 ps  8190 1744 nanoslp memhog;81930 548 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;32976 128 nanoslp sleep;58228 132 nanoslp sleep;
+UPC 19:55:20 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   212396
+hammer2_bulkfree_pass:     transition->staged 184984
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  638
+hammer2_bulkfree_pass:     linear adjusts     141
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:55:23 h2 bulkfree rc=0  df 3748288K used 12627520K avail
+UPC 19:55:23 h2 ctr vfs.hammer2.chain_allocated=1569 vfs.hammer2.chain_modified=1503 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=7 
+UPC 19:55:23 h2 wq h2ch=2 h2block=1 
+UPC 19:55:25 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;32976 128 nanoslp sleep;71306 136 nanoslp sleep; 1043 132 nanoslp sleep;
+UPC 19:55:25 ps wq old3=0 new=0 | | 
+UPC 19:55:30 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;32976 128 nanoslp sleep;71306 136 nanoslp sleep; 1043 132 nanoslp sleep;
+UPC 19:55:30 ps wq old3=0 new=0 | | 
+UPC 19:55:33 h2 ctr vfs.hammer2.chain_allocated=2482 vfs.hammer2.chain_modified=2395 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+UPC 19:55:33 h2 wq h2block=2 h2vn_lk=1 
+UPC 19:55:35 ps  8190 1744 nanoslp memhog;31517 556 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;32976 128 nanoslp sleep;25897 136 nanoslp sleep;
+UPC 19:55:35 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   184980
+hammer2_bulkfree_pass:     transition->staged 117462
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  4
+hammer2_bulkfree_pass:     ~4MB segs cleaned  797
+hammer2_bulkfree_pass:     linear adjusts     101
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:55:37 h2 bulkfree rc=0  df 2667968K used 13707840K avail
+UPC 19:55:40 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;32976 128 nanoslp sleep;25897 136 nanoslp sleep;38619 132 nanoslp sleep;
+UPC 19:55:40 ps wq old3=0 new=0 | | 
+UPC 19:55:43 hb  6  69  829M    944M 4531  41   0   4   0 2654 125 1369 4577  5496 154839  2 63 34
+UPC 19:55:43 h2 ctr vfs.hammer2.chain_allocated=7993 vfs.hammer2.chain_modified=7892 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+UPC 19:55:43 h2 wq upcdirt=1 h2ch=1 h2block=1 
+UPC 19:55:45 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;38619 132 nanoslp sleep;73515 136 nanoslp sleep;80555 136 nanoslp sleep;
+UPC 19:55:45 ps wq old3=0 new=0 | | 
+UPC 19:55:50 ps  8190 1744 nanoslp memhog;73183 560 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;73515 136 nanoslp sleep;80555 136 nanoslp sleep;
+UPC 19:55:50 ps wq old3=0 new=0 | | 
+UPC 19:55:54 h2 ctr vfs.hammer2.chain_allocated=1152 vfs.hammer2.chain_modified=1104 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+UPC 19:55:54 h2 wq h2sync=1 h2block=3 h2vn_lk=2 h2pmp_xop=1 
+UPC 19:55:55 ps  8190 1744 nanoslp memhog;73183 560 h2ch hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;34967 132 nanoslp sleep;73515 136 nanoslp sleep;
+UPC 19:55:55 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   117462
+hammer2_bulkfree_pass:     transition->staged 164404
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  492
+hammer2_bulkfree_pass:     linear adjusts     77
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:55:56 h2 bulkfree rc=0  df 3419136K used 12956672K avail
+UPC 19:56:00 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;34967 132 nanoslp sleep;35913 132 nanoslp sleep;73515 136 nanoslp sleep;
+UPC 19:56:00 ps wq old3=0 new=0 | | 
+UPC 19:56:04 h2 ctr vfs.hammer2.chain_allocated=6215 vfs.hammer2.chain_modified=6133 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=7 
+UPC 19:56:04 h2 wq h2block=2 
+UPC 19:56:05 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;35913 132 nanoslp sleep;82697 136 nanoslp sleep;73515 136 nanoslp sleep;
+UPC 19:56:05 ps wq old3=0 new=0 | | 
+UPC 19:56:10 ps  8190 1744 nanoslp memhog;57707 560 h2synde hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;82697 136 nanoslp sleep;73515 136 nanoslp sleep;
+UPC 19:56:10 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   164328
+hammer2_bulkfree_pass:     transition->staged 118605
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  76
+hammer2_bulkfree_pass:     ~4MB segs cleaned  580
+hammer2_bulkfree_pass:     linear adjusts     109
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:56:11 h2 bulkfree rc=0  df 2686272K used 13689536K avail
+UPC 19:56:13 hb  6  69  829M    944M 4136  37   0   4   0 2365 111 1368 4602  5268 154271  2 64 34
+UPC 19:56:14 h2 ctr vfs.hammer2.chain_allocated=3666 vfs.hammer2.chain_modified=3576 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+UPC 19:56:14 h2 wq upcdirt=1 h2block=1 
+UPC 19:56:15 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;42229 140 nanoslp sleep;87606 136 nanoslp sleep; 2680 132 nanoslp sleep;
+UPC 19:56:15 ps wq old3=0 new=0 | | 
+UPC 19:56:20 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;42229 140 nanoslp sleep;87606 136 nanoslp sleep; 2680 132 nanoslp sleep;
+UPC 19:56:20 ps wq old3=0 new=0 | | 
+UPC 19:56:24 h2 ctr vfs.hammer2.chain_allocated=3010 vfs.hammer2.chain_modified=2922 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+UPC 19:56:24 h2 wq upcdirt=2 h2block=2 h2vn_lk=1 
+UPC 19:56:25 ps  8190 1744 nanoslp memhog;66394 552 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;42229 140 nanoslp sleep; 4081 132 nanoslp sleep;
+UPC 19:56:25 ps wq old3=0 new=0 | | 
+UPC 19:56:30 ps  8190 1744 nanoslp memhog;66394 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;42229 140 nanoslp sleep; 4081 132 nanoslp sleep;
+UPC 19:56:30 ps wq old3=0 new=0 | | 
+UPC 19:56:34 h2 ctr vfs.hammer2.chain_allocated=10807 vfs.hammer2.chain_modified=10699 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+UPC 19:56:34 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+UPC 19:56:35 ps  8190 1744 nanoslp memhog;66394 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;42229 140 nanoslp sleep;48909 132 nanoslp sleep;
+UPC 19:56:35 ps wq old3=0 new=0 | | 
+UPC 19:56:40 ps  8190 1744 nanoslp memhog;66394 552 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;42229 140 nanoslp sleep;48909 132 nanoslp sleep;
+UPC 19:56:40 ps wq old3=0 new=0 | | 
+UPC 19:56:43 hb  0  72  829M    943M 3812  33   0   3   0 2133 100 1411 4648  5077 153332  2 63 35
+UPC 19:56:44 h2 ctr vfs.hammer2.chain_allocated=837 vfs.hammer2.chain_modified=752 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+UPC 19:56:44 h2 wq upcdirt=1 h2ch=2 h2block=2 h2vn_lk=1 
+UPC 19:56:45 ps  8190 1744 nanoslp memhog;66394 552 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;83416 132 nanoslp sleep;66378 132 nanoslp sleep;
+UPC 19:56:45 ps wq old3=0 new=0 | | 
+UPC 19:56:50 ps  8190 1744 nanoslp memhog;66394 552 upcfsyn hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;83416 132 nanoslp sleep;66378 132 nanoslp sleep;
+UPC 19:56:50 ps wq old3=0 new=0 | | 
+UPC 19:56:54 h2 ctr vfs.hammer2.chain_allocated=6393 vfs.hammer2.chain_modified=6322 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=7 
+UPC 19:56:54 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+UPC 19:56:55 ps  8190 1744 nanoslp memhog;66394 552 h2synde hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;83416 132 nanoslp sleep;43430 132 nanoslp sleep;
+UPC 19:56:55 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   118605
+hammer2_bulkfree_pass:     transition->staged 408753
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  508
+hammer2_bulkfree_pass:     linear adjusts     67
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:56:56 h2 bulkfree rc=0  df 7328640K used 9047168K avail
+UPC 19:57:00 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;83416 132 nanoslp sleep;43430 132 nanoslp sleep;97956 132 nanoslp sleep;
+UPC 19:57:00 ps wq old3=0 new=0 | | 
+UPC 19:57:04 h2 ctr vfs.hammer2.chain_allocated=11097 vfs.hammer2.chain_modified=10989 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=7 
+UPC 19:57:04 h2 wq h2block=2 
+UPC 19:57:05 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;83416 132 nanoslp sleep;97956 132 nanoslp sleep;62249 136 nanoslp sleep;
+UPC 19:57:05 ps wq old3=0 new=0 | | 
+UPC 19:57:10 ps  8190 1744 nanoslp memhog;22862 560 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;83416 132 nanoslp sleep;62249 136 nanoslp sleep;
+UPC 19:57:10 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   408753
+hammer2_bulkfree_pass:     transition->staged 160693
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  1547
+hammer2_bulkfree_pass:     linear adjusts     130
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:57:13 h2 bulkfree rc=0  df 3359936K used 13015872K avail
+UPC 19:57:13 hb  7  68  829M    945M 3551  30   0   3   0 1943  91 1429 4691  4947 152435  2 63 35
+UPC 19:57:14 h2 ctr vfs.hammer2.chain_allocated=786 vfs.hammer2.chain_modified=700 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+UPC 19:57:14 h2 wq upcdirt=1 h2block=2 
+UPC 19:57:16 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;43102 136 nanoslp sleep;48747 132 nanoslp sleep;66620 136 nanoslp sleep;
+UPC 19:57:16 ps wq old3=0 new=0 | | 
+UPC 19:57:21 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;43102 136 nanoslp sleep;48747 132 nanoslp sleep;66620 136 nanoslp sleep;
+UPC 19:57:21 ps wq old3=0 new=0 | | 
+UPC 19:57:24 h2 ctr vfs.hammer2.chain_allocated=11961 vfs.hammer2.chain_modified=11853 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+UPC 19:57:24 h2 wq h2block=2 h2vn_lk=1 
+UPC 19:57:26 ps  8190 1744 nanoslp memhog;37353 556 h2ch hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;35353 136 nanoslp sleep;48747 132 nanoslp sleep;
+UPC 19:57:26 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+UPC 19:57:31 ps  8190 1744 nanoslp memhog;37353 556 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;353hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   160693
+hammer2_bulkfree_pass:     transition->staged 146635
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  594
+hammer2_bulkfree_pass:     linear adjusts     161
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+53 136 nanoslp sleep;48747 132 nanoslp sleep;
+UPC 19:57:31 ps wq old3=0 new=0 | | 
+UPC 19:57:31 h2 bulkfree rc=0  df 3134912K used 13240896K avail
+UPC 19:57:34 h2 ctr vfs.hammer2.chain_allocated=2624 vfs.hammer2.chain_modified=2538 vfs.hammer2.dio_allocated=948 vfs.hammer2.inode_allocated=7 
+UPC 19:57:34 h2 wq h2block=2 
+UPC 19:57:36 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;89609 132 nanoslp sleep;48747 132 nanoslp sleep;29039 128 nanoslp sleep;
+UPC 19:57:36 ps wq old3=0 new=0 | | 
+UPC 19:57:41 ps  8190 1744 nanoslp memhog;77196 552 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;48747 132 nanoslp sleep;29039 128 nanoslp sleep;
+UPC 19:57:41 ps wq old3=0 new=0 | | 
+UPC 19:57:43 hb  4  71  829M    944M 3331  28   0   3   0 1784  84 1419 4679  4825 152114  2 64 34
+UPC 19:57:44 h2 ctr vfs.hammer2.chain_allocated=5862 vfs.hammer2.chain_modified=5795 vfs.hammer2.dio_allocated=953 vfs.hammer2.inode_allocated=7 
+UPC 19:57:44 h2 wq upcdirt=1 h2block=3 h2vn_lk=1 
+UPC 19:57:46 ps  8190 1744 nanoslp memhog;77196 552 h2ch hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;33089 140 nanoslp sleep;57236 132 nanoslp sleep;
+UPC 19:57:46 ps wq old3=0 new=0 | | 
+UPC 19:57:51 ps  8190 1744 nanoslp memhog;77196 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;33089 140 nanoslp sleep;57236 132 nanoslp sleep;
+UPC 19:57:51 ps wq old3=0 new=0 | | 
+UPC 19:57:54 h2 ctr vfs.hammer2.chain_allocated=12389 vfs.hammer2.chain_modified=12281 vfs.hammer2.dio_allocated=941 vfs.hammer2.inode_allocated=7 
+UPC 19:57:54 h2 wq upcdirty=1 h2block=1 h2vn_lk=1 
+UPC 19:57:56 ps  8190 1744 nanoslp memhog;77196 552 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;33089 140 nanoslp sleep;34497 132 nanoslp sleep;
+UPC 19:57:56 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   146635
+hammer2_bulkfree_pass:     transition->staged 231326
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  588
+hammer2_bulkfree_pass:     linear adjusts     109
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:57:58 h2 bulkfree rc=0  df 4489792K used 11886016K avail
+UPC 19:58:01 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;33089 140 nanoslp sleep;34497 132 nanoslp sleep;92607 136 nanoslp sleep;
+UPC 19:58:01 ps wq old3=0 new=0 | | 
+UPC 19:58:04 h2 ctr vfs.hammer2.chain_allocated=7953 vfs.hammer2.chain_modified=7872 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=7 
+UPC 19:58:04 h2 wq h2block=2 
+UPC 19:58:06 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;33089 140 nanoslp sleep;92607 136 nanoslp sleep; 2204 132 nanoslp sleep;
+UPC 19:58:06 ps wq old3=0 new=0 | | 
+UPC 19:58:11 ps  8190 1744 nanoslp memhog;65898 556 h2ch hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;33089 140 nanoslp sleep; 2204 132 nanoslp sleep;
+UPC 19:58:11 ps wq old3=0 new=0 | | 
+UPC 19:58:13 hb  2  72  829M    944M 3144  26   0   3   0 1649  78 1420 4664  4724 152046  2 64 34
+UPC 19:58:14 h2 ctr vfs.hammer2.chain_allocated=10723 vfs.hammer2.chain_modified=10617 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=7 
+UPC 19:58:14 h2 wq upcdirty=1 h2ch=1 h2block=1 h2vn_lk=1 
+UPC 19:58:16 ps  8190 1744 nanoslp memhog;65898 556 h2ch hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh; 8113 136 nanoslp sleep;22114 144 nanoslp sleep;
+UPC 19:58:16 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   231326
+hammer2_bulkfree_pass:     transition->staged 189018
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  1082
+hammer2_bulkfree_pass:     linear adjusts     35
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:58:21 h2 bulkfree rc=0  df 3812608K used 12563200K avail
+UPC 19:58:21 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd; 8113 136 nanoslp sleep;22114 144 nanoslp sleep;94337 140 nanoslp sleep;
+UPC 19:58:21 ps wq old3=0 new=0 | | 
+UPC 19:58:24 h2 ctr vfs.hammer2.chain_allocated=3517 vfs.hammer2.chain_modified=3458 vfs.hammer2.dio_allocated=956 vfs.hammer2.inode_allocated=7 
+UPC 19:58:24 h2 wq h2block=3 
+UPC 19:58:26 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd; 8113 136 nanoslp sleep;94337 140 nanoslp sleep;25724 132 nanoslp sleep;
+UPC 19:58:26 ps wq old3=0 new=0 | | 
+UPC 19:58:31 ps  8190 1744 nanoslp memhog;64666 552 upcfsyn hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh; 8113 136 nanoslp sleep;25724 132 nanoslp sleep;
+UPC 19:58:31 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   189002
+hammer2_bulkfree_pass:     transition->staged 94290
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  16
+hammer2_bulkfree_pass:     ~4MB segs cleaned  607
+hammer2_bulkfree_pass:     linear adjusts     70
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:58:33 h2 bulkfree rc=0  df 2297280K used 14078528K avail
+UPC 19:58:34 h2 ctr vfs.hammer2.chain_allocated=321 vfs.hammer2.chain_modified=286 vfs.hammer2.dio_allocated=952 vfs.hammer2.inode_allocated=7 
+UPC 19:58:34 h2 wq upcdirt=1 h2io=1 h2block=2 h2vn_lk=1 
+UPC 19:58:36 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd; 8113 136 nanoslp sleep; 8285 132 nanoslp sleep;80382 132 nanoslp sleep;
+UPC 19:58:36 ps wq old3=0 new=0 | | 
+UPC 19:58:41 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd; 8113 136 nanoslp sleep; 8285 132 nanoslp sleep;80382 132 nanoslp sleep;
+UPC 19:58:41 ps wq old3=0 new=0 | | 
+UPC 19:58:43 hb  4  71  830M    944M 2979  24   0   2   0 1529  72 1406 4639  4623 150971  2 64 34
+UPC 19:58:44 h2 ctr vfs.hammer2.chain_allocated=11721 vfs.hammer2.chain_modified=11613 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=7 
+UPC 19:58:44 h2 wq upcdirt=1 h2block=2 h2vn_lk=1 
+UPC 19:58:46 ps  8190 1744 nanoslp memhog;13898 552 h2ch hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;38331 132 nanoslp sleep;22984 136 nanoslp sleep;
+UPC 19:58:46 ps wq old3=0 new=0 | | 
+UPC 19:58:51 ps  8190 1744 nanoslp memhog;13898 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;38331 132 nanoslp sleep;22984 136 nanoslp sleep;
+UPC 19:58:51 ps wq old3=0 new=0 | | 
+UPC 19:58:54 h2 ctr vfs.hammer2.chain_allocated=1295 vfs.hammer2.chain_modified=1266 vfs.hammer2.dio_allocated=929 vfs.hammer2.inode_allocated=7 
+UPC 19:58:54 h2 wq h2sync=1 upcdirty=2 h2block=3 h2vn_lk=1 h2pmp_xop=1 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   94290
+hammer2_bulkfree_pass:     transition->staged 176245
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  397
+hammer2_bulkfree_pass:     linear adjusts     144
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:58:55 h2 bulkfree rc=0  df 3608256K used 12767552K avail
+UPC 19:58:56 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;38331 132 nanoslp sleep;18655 136 nanoslp sleep;32665 136 nanoslp sleep;
+UPC 19:58:56 ps wq old3=0 new=0 | | 
+UPC 19:59:01 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;38331 132 nanoslp sleep;18655 136 nanoslp sleep;32665 136 nanoslp sleep;
+UPC 19:59:01 ps wq old3=0 new=0 | | 
+UPC 19:59:04 h2 ctr vfs.hammer2.chain_allocated=4091 vfs.hammer2.chain_modified=3999 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+UPC 19:59:04 h2 wq h2ch=2 
+UPC 19:59:06 ps  8190 1744 nanoslp memhog;14026 556 upcfsyn hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;16049 140 nanoslp sleep;38331 132 nanoslp sleep;
+UPC 19:59:06 ps wq old3=0 new=0 | | 
+UPC 19:59:11 ps  8190 1744 nanoslp memhog;14026 556 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;16049 140 nanoslp sleep;38331 132 nanoslp sleep;
+UPC 19:59:11 ps wq old3=0 new=0 | | 
+UPC 19:59:13 hb  2  72  830M    944M 2840  22   0   2   0 1429  67 1400 4594  4521 150611  2 64 34
+UPC 19:59:14 h2 ctr vfs.hammer2.chain_allocated=11871 vfs.hammer2.chain_modified=11764 vfs.hammer2.dio_allocated=954 vfs.hammer2.inode_allocated=7 
+UPC 19:59:14 h2 wq h2block=2 h2vn_lk=1 
+UPC 19:59:16 ps  8190 1744 nanoslp memhog;14026 556 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;92114 128 nanoslp sleep;23108 140 nanoslp sleep;
+UPC 19:59:16 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   176245
+hammer2_bulkfree_pass:     transition->staged 186882
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  721
+hammer2_bulkfree_pass:     linear adjusts     40
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:59:19 h2 bulkfree rc=0  df 3778304K used 12597504K avail
+UPC 19:59:21 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;92114 128 nanoslp sleep;23108 140 nanoslp sleep;61970 128 nanoslp sleep;
+UPC 19:59:21 ps wq old3=0 new=0 | | 
+UPC 19:59:24 h2 ctr vfs.hammer2.chain_allocated=5679 vfs.hammer2.chain_modified=5598 vfs.hammer2.dio_allocated=949 vfs.hammer2.inode_allocated=7 
+UPC 19:59:24 h2 wq upcdirt=1 h2block=1 
+UPC 19:59:26 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd; 5512 132 nanoslp sleep;92114 128 nanoslp sleep;61970 128 nanoslp sleep;
+UPC 19:59:27 ps wq old3=0 new=0 | | 
+UPC 19:59:32 ps  8190 1744 nanoslp memhog;70777 552 h2ch hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh; 5512 132 nanoslp sleep;92114 128 nanoslp sleep;
+UPC 19:59:32 ps wq old3=0 new=0 | | 
+UPC 19:59:34 h2 ctr vfs.hammer2.chain_allocated=6205 vfs.hammer2.chain_modified=6122 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+UPC 19:59:34 h2 wq h2block=3 h2vn_lk=1 
+UPC 19:59:37 ps  8190 1744 nanoslp memhog;70777 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;92114 128 nanoslp sleep;94794 128 nanoslp sleep;
+UPC 19:59:37 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   186882
+hammer2_bulkfree_pass:     transition->staged 142061
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  597
+hammer2_bulkfree_pass:     linear adjusts     174
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:59:37 h2 bulkfree rc=0  df 3061760K used 13314048K avail
+UPC 19:59:42 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;92114 128 nanoslp sleep;94794 128 nanoslp sleep;81008 136 nanoslp sleep;
+UPC 19:59:42 ps wq old3=0 new=0 | | 
+UPC 19:59:43 hb  7  68  829M    945M 2721  21   0   2   0 1341  63 1383 4586  4444 150124  2 64 33
+UPC 19:59:44 h2 ctr vfs.hammer2.chain_allocated=9583 vfs.hammer2.chain_modified=9480 vfs.hammer2.dio_allocated=946 vfs.hammer2.inode_allocated=7 
+UPC 19:59:44 h2 wq h2block=2 
+UPC 19:59:47 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;25187 140 nanoslp sleep;81008 136 nanoslp sleep;18350 136 nanoslp sleep;
+UPC 19:59:47 ps wq old3=0 new=0 | | 
+UPC 19:59:52 ps  8190 1744 nanoslp memhog;88599 552 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;25187 140 nanoslp sleep;18350 136 nanoslp sleep;
+UPC 19:59:52 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   142061
+hammer2_bulkfree_pass:     transition->staged 135775
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  641
+hammer2_bulkfree_pass:     linear adjusts     111
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 19:59:53 h2 bulkfree rc=0  df 2961024K used 13414784K avail
+UPC 19:59:54 h2 ctr vfs.hammer2.chain_allocated=767 vfs.hammer2.chain_modified=682 vfs.hammer2.dio_allocated=930 vfs.hammer2.inode_allocated=7 
+UPC 19:59:54 h2 wq h2block=3 
+UPC 19:59:57 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;25187 140 nanoslp sleep; 7060 136 nanoslp sleep;34225 128 nanoslp sleep;
+UPC 19:59:57 ps wq old3=0 new=0 | | 
+UPC 20:00:02 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;25187 140 nanoslp sleep; 7060 136 nanoslp sleep;34225 128 nanoslp sleep;
+UPC 20:00:02 ps wq old3=0 new=0 | | 
+UPC 20:00:04 h2 ctr vfs.hammer2.chain_allocated=7799 vfs.hammer2.chain_modified=7691 vfs.hammer2.dio_allocated=945 vfs.hammer2.inode_allocated=7 
+UPC 20:00:04 h2 wq upcdirt=1 h2ch=2 h2block=2 h2vn_lk=1 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   135775
+hammer2_bulkfree_pass:     transition->staged 97861
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  475
+hammer2_bulkfree_pass:     linear adjusts     115
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 20:00:07 h2 bulkfree rc=0  df 2354496K used 14021312K avail
+UPC 20:00:07 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;25187 140 nanoslp sleep;38012 140 nanoslp sleep;51488 136 nanoslp sleep;
+UPC 20:00:07 ps wq old3=0 new=0 | | 
+UPC 20:00:12 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;25187 140 nanoslp sleep;38012 140 nanoslp sleep;51488 136 nanoslp sleep;
+UPC 20:00:12 ps wq old3=0 new=0 | | 
+UPC 20:00:13 hb  1  71  829M    945M 2615  20   0   2   0 1263  60 1370 4594  4376 149010  2 64 33
+UPC 20:00:14 h2 ctr vfs.hammer2.chain_allocated=1766 vfs.hammer2.chain_modified=1721 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=7 
+UPC 20:00:14 h2 wq h2sync=1 h2block=1 h2vn_lk=1 h2pmp_xop=1 
+UPC 20:00:17 ps  8190 1744 nanoslp memhog;86024 552 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;45065 136 nanoslp sleep;47473 136 nanoslp sleep;
+UPC 20:00:17 ps wq old3=0 new=0 | | 
+UPC 20:00:22 ps  8190 1744 nanoslp memhog;86024 552 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;45065 136 nanoslp sleep;47473 136 nanoslp sleep;
+UPC 20:00:22 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   97861
+hammer2_bulkfree_pass:     transition->staged 118145
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  428
+hammer2_bulkfree_pass:     linear adjusts     109
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 20:00:23 h2 bulkfree rc=0  df 2678976K used 13696832K avail
+UPC 20:00:24 h2 ctr vfs.hammer2.chain_allocated=2034 vfs.hammer2.chain_modified=1987 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+UPC 20:00:24 h2 wq upcdirt=1 h2block=2 
+UPC 20:00:27 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;45065 136 nanoslp sleep;72595 140 nanoslp sleep;18277 132 nanoslp sleep;
+UPC 20:00:27 ps wq old3=0 new=0 | | 
+UPC 20:00:32 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;45065 136 nanoslp sleep;72595 140 nanoslp sleep;18277 132 nanoslp sleep;
+UPC 20:00:32 ps wq old3=0 new=0 | | 
+UPC 20:00:34 h2 ctr vfs.hammer2.chain_allocated=12222 vfs.hammer2.chain_modified=12114 vfs.hammer2.dio_allocated=959 vfs.hammer2.inode_allocated=7 
+UPC 20:00:34 h2 wq upcdirt=1 h2block=2 h2bfsync=1 
+UPC 20:00:37 ps  8190 1744 nanoslp memhog;53184 556 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;45065 136 nanoslp sleep;20120 140 nanoslp sleep;
+UPC 20:00:37 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   118037
+hammer2_bulkfree_pass:     transition->staged 123843
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  108
+hammer2_bulkfree_pass:     ~4MB segs cleaned  644
+hammer2_bulkfree_pass:     linear adjusts     22
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 20:00:39 h2 bulkfree rc=0  df 2769920K used 13605888K avail
+UPC 20:00:42 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;45065 136 nanoslp sleep;20120 140 nanoslp sleep;34848 132 nanoslp sleep;
+UPC 20:00:42 ps wq old3=0 new=0 | | 
+UPC 20:00:43 hb  7  68  829M    945M 2521  19   0   2   0 1193  56 1341 4565  4324 148192  2 64 33
+UPC 20:00:44 h2 ctr vfs.hammer2.chain_allocated=4665 vfs.hammer2.chain_modified=4571 vfs.hammer2.dio_allocated=934 vfs.hammer2.inode_allocated=7 
+UPC 20:00:44 h2 wq h2block=2 
+UPC 20:00:47 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;60625 144 nanoslp sleep;34848 132 nanoslp sleep;87960 136 nanoslp sleep;
+UPC 20:00:47 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   122411
+hammer2_bulkfree_pass:     transition->staged 72434
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  1432
+hammer2_bulkfree_pass:     ~4MB segs cleaned  287
+hammer2_bulkfree_pass:     linear adjusts     127
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 20:00:52 h2 bulkfree rc=0  df 1947648K used 14428160K avail
+UPC 20:00:52 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;60625 144 nanoslp sleep;87960 136 nanoslp sleep;64059 136 nanoslp sleep;
+UPC 20:00:52 ps wq old3=0 new=0 | | 
+UPC 20:00:54 h2 ctr vfs.hammer2.chain_allocated=2688 vfs.hammer2.chain_modified=2580 vfs.hammer2.dio_allocated=944 vfs.hammer2.inode_allocated=7 
+UPC 20:00:54 h2 wq upcdirt=2 h2block=2 
+UPC 20:00:57 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;60625 144 nanoslp sleep;64059 136 nanoslp sleep;72794 128 nanoslp sleep;
+UPC 20:00:57 ps wq old3=0 new=0 | | 
+UPC 20:01:02 ps  8190 1744 nanoslp memhog;84025 556 pageio hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;60625 144 nanoslp sleep;72794 128 nanoslp sleep;
+UPC 20:01:02 ps wq old3=0 new=0 | | 
+UPC 20:01:04 h2 ctr vfs.hammer2.chain_allocated=11985 vfs.hammer2.chain_modified=11877 vfs.hammer2.dio_allocated=942 vfs.hammer2.inode_allocated=7 
+UPC 20:01:04 h2 wq upcdirt=1 h2ch=1 h2block=1 h2vn_lk=1 
+UPC 20:01:07 ps  8190 1744 nanoslp memhog;84025 556 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;60625 144 nanoslp sleep;70595 132 nanoslp sleep;
+UPC 20:01:07 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   72434
+hammer2_bulkfree_pass:     transition->staged 140685
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  253
+hammer2_bulkfree_pass:     linear adjusts     173
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 20:01:10 h2 bulkfree rc=0  df 3039616K used 13336192K avail
+UPC 20:01:12 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;60625 144 nanoslp sleep;95333 136 nanoslp sleep;70595 132 nanoslp sleep;
+UPC 20:01:12 ps wq old3=0 new=0 | | 
+UPC 20:01:13 hb  5  70  829M    945M 2437  18   0   2   0 1131  53 1332 4534  4257 147472  2 65 33
+UPC 20:01:14 h2 ctr vfs.hammer2.chain_allocated=3666 vfs.hammer2.chain_modified=3578 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=7 
+UPC 20:01:14 h2 wq upcdirt=1 h2block=2 
+UPC 20:01:17 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;95333 136 nanoslp sleep;36995 136 nanoslp sleep;19714 136 nanoslp sleep;
+UPC 20:01:17 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   139441
+hammer2_bulkfree_pass:     transition->staged 79840
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  1244
+hammer2_bulkfree_pass:     ~4MB segs cleaned  544
+hammer2_bulkfree_pass:     linear adjusts     140
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 20:01:22 h2 bulkfree rc=0  df 2065664K used 14310144K avail
+UPC 20:01:22 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;36995 136 nanoslp sleep;19714 136 nanoslp sleep; 4034 136 nanoslp sleep;
+UPC 20:01:22 ps wq old3=0 new=0 | | 
+UPC 20:01:24 h2 ctr vfs.hammer2.chain_allocated=2854 vfs.hammer2.chain_modified=2803 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=7 
+UPC 20:01:24 h2 wq h2ch=1 h2block=1 
+UPC 20:01:27 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;29594 136 nanoslp sleep;19714 136 nanoslp sleep; 4034 136 nanoslp sleep;
+UPC 20:01:27 ps wq old3=0 new=0 | | 
+UPC 20:01:32 ps  8190 1744 nanoslp memhog;65022 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;29594 136 nanoslp sleep;19714 136 nanoslp sleep;
+UPC 20:01:32 ps wq old3=0 new=0 | | 
+UPC 20:01:34 h2 ctr vfs.hammer2.chain_allocated=12166 vfs.hammer2.chain_modified=12058 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=7 
+UPC 20:01:34 h2 wq h2ch=2 h2block=1 h2vn_lk=1 
+UPC 20:01:37 ps  8190 1744 nanoslp memhog;65022 552 - hammer2;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;71941 132 nanoslp sleep;19714 136 nanoslp sleep;
+UPC 20:01:37 ps wq old3=0 new=0 | | 
+hammer2_bulkfree_pass: bulkfree buffer 1MB
+hammer2_bulkfree_pass: pass 0000000000000000-00000003ff800000 (all media)
+hammer2_bulkfree_scan: scanning DATA
+hammer2_bulkfree_scan: scanning LOCAL
+hammer2_bulkfree_pass: lastdrop refs 1 chain_count 0
+h2_bulkfree_sync: range 0000000014400c00-00000003ff800000
+hammer2_bulkfree_pass: bulkfree pass statistics (100.00% storage processed):
+hammer2_bulkfree_pass:     transition->free   79840
+hammer2_bulkfree_pass:     transition->staged 120879
+hammer2_bulkfree_pass:     ERR(00)->allocated 0
+hammer2_bulkfree_pass:     ERR(01)->allocated 0
+hammer2_bulkfree_pass:     staged->allocated  0
+hammer2_bulkfree_pass:     ~4MB segs cleaned  331
+hammer2_bulkfree_pass:     linear adjusts     147
+hammer2_bulkfree_pass:     dedup factor       0
+hammer2_bulkfree_pass:     max saved chains   0
+UPC 20:01:38 h2 bulkfree rc=0  df 2722688K used 13653120K avail
+UPC 20:01:43 ps  8190 1744 nanoslp memhog;24851 1160 kqread ntpd;12895 400 sigsusp sh;85536 316 sigsusp sh;90707 1112 kqread syslogd;71941 132 nanoslp sleep;64902 136 nanoslp sleep;19714 136 nanoslp sleep;
+UPC 20:01:43 ps wq old3=0 new=0 | | 
+UPC 20:01:43 hb  0  72  829M    946M 2361  17   0   2   0 1076  51 1326 4511  4190 146970  2 65 33
+UPC 20:01:44 h2 ctr vfs.hammer2.chain_allocated=2850 vfs.hammer2.chain_modified=2795 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=7 
+UPC 20:01:44 h2 wq h2vn_lk=2 
+  OK memhog W 272 passes
+UPC 20:01:45 PASS memhog-W
+Killed 
+UPC 20:01:45 hog: HOGPAGES 1797479506 445379
+  UVM: pid 14661 (memhog), uid 0 killed: out of swap
+  vmstat <      465303 pages free
+  vmstat >      439289 pages free
+  vmstat <       14907 resident file cache pages
+  vmstat <          31 file pages charged to dirty budget
+  vmstat >       14734 resident file cache pages
+  vmstat >           1 file pages charged to dirty budget
+  vmstat <           0 waits for file dirty budget
+  vmstat <           0 clean file pages reclaimed
+  vmstat <       12743 resident executable file pages
+  vmstat <        2164 resident other file pages
+  vmstat <           0 file pages read back within 30 seconds
+  vmstat <           0 file pages entered in eviction history
+  vmstat >    45783662 waits for file dirty budget
+  vmstat >      123142 clean file pages reclaimed
+  vmstat >       12805 resident executable file pages
+  vmstat >        1929 resident other file pages
+  vmstat >       25836 file pages read back within 30 seconds
+  vmstat >      123139 file pages entered in eviction history
+  vmstat <           0 number of times the pagedaemon scanned for free pages
+  vmstat <           0 pages freed by pagedaemon
+  vmstat >        3227 number of times the pagedaemon scanned for free pages
+  vmstat >       15668 pages freed by pagedaemon
+Terminated 
+Terminated 
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        3 blockref (3 inode, 0 indirect, 0 data, 0 dirent),   3.00KB
+  fsck_hammer2 zone.3 0000000180000010
+  fsck_hammer2         0 blockref (0 inode, 0 indirect, 0 data, 0 dirent),   0.00B        100 blockref (3 inode, 3 indirect, 94 data, 0 dirent),   5.91MB        200 blockref (3 inode, 4 indirect, 193 data, 0 dirent),  12.12MB        300 blockref (3 inode, 5 indirect, 292 data, 0 dirent),  18.32MB        400 blockref (3 inode, 6 indirect, 391 data, 0 dirent),  24.52MB        500 blockref (3 inode, 6 indirect, 491 data, 0 dirent),  30.77MB        600 blockref (3 inode, 7 indirect, 590 data, 0 dirent),  36.98MB        700 blockref (3 inode, 8 indirect, 689 data, 0 dirent),  43.18MB        800 blockref (3 inode, 9 indirect, 788 data, 0 dirent),  49.38MB        900 blockref (3 inode, 9 indirect, 888 data, 0 dirent),  55.63MB        1000 blockref (3 inode, 10 indirect, 987 data, 0 dirent),  61.83MB        1100 blockref (3 inode, 11 indirect, 1086 data, 0 dirent),  68.04MB        1200 blockref (3 inode, 12 indirect, 1185 data, 0 dirent),  74.24MB        1300 blockref (3 inode, 13 indirect, 1284 data, 0 dirent),  80.44MB        1400 blockref (3 inode, 13 indirect, 1384 data, 0 dirent),  86.69MB        1500 blockref (3 inode, 14 indirect, 1483 data, 0 dirent),  92.90MB        1600 blockref (3 inode, 15 indirect, 1582 data, 0 dirent),  99.10MB        1700 blockref (3 inode, 16 indirect, 1681 data, 0 dirent), 105.30MB        1800 blockref (3 inode, 16 indirect, 1781 data, 0 dirent), 111.55MB        1900 blockref (3 inode, 17 indirect, 1880 data, 0 dirent), 117.76MB        2000 blockref (3 inode, 18 indirect, 1979 data, 0 dirent), 123.96MB        2100 blockref (3 inode, 19 indirect, 2078 data, 0 dirent), 130.16MB        2200 blockref (3 inode, 20 indirect, 2177 data, 0 dirent), 136.37MB        2300 blockref (3 inode, 20 indirect, 2277 data, 0 dirent), 142.62MB        2400 blockref (3 inode, 21 indirect, 2376 data, 0 dirent), 148.82MB        2500 blockref (3 inode, 22 indirect, 2475 data, 0 dirent), 155.02MB        2600 blockref (3 inode, 23 indirect, 2574 data, 0 dirent), 161.23MB        2700 blockref (3 inode, 23 indirect, 2674 data, 0 dirent), 167.48MB        2800 blockref (3 inode, 24 indirect, 2773 data, 0 dirent), 173.68MB        2900 blockref (3 inode, 25 indirect, 2872 data, 0 dirent), 179.88MB        3000 blockref (3 inode, 26 indirect, 2971 data, 0 dirent), 186.08MB        3100 blockref (3 inode, 26 indirect, 3071 data, 0 dirent), 192.33MB        3200 blockref (4 inode, 28 indirect, 3168 data, 0 dirent), 198.43MB        3300 blockref (4 inode, 29 indirect, 3267 data, 0 dirent), 204.63MB        3400 blockref (4 inode, 30 indirect, 3366 data, 0 dirent), 210.84MB        3500 blockref (4 inode, 31 indirect, 3465 data, 0 dirent), 217.04MB        3600 blockref (4 inode, 31 indirect, 3565 data, 0 dirent), 223.29MB        3700 blockref (4 inode, 32 indirect, 3664 data, 0 dirent), 229.49MB        3800 blockref (4 inode, 33 indirect, 3763 data, 0 dirent), 235.70MB        3900 blockref (4 inode, 34 indirect, 3862 data, 0 dirent), 241.90MB        4000 blockref (4 inode, 34 indirect, 3962 data, 0 dirent), 248.15MB        4100 blockref (4 inode, 35 indirect, 4061 data, 0 dirent), 254.35MB        4200 blockref (4 inode, 36 indirect, 4160 data, 0 dirent), 260.55MB        4300 blockref (4 inode, 37 indirect, 4259 data, 0 dirent), 266.76MB        4400 blockref (4 inode, 38 indirect, 4358 data, 0 dirent), 272.96MB        4500 blockref (4 inode, 38 indirect, 4458 data, 0 dirent), 279.21MB        4600 blockref (4 inode, 39 indirect, 4557 data, 0 dirent), 285.41MB        4700 blockref (4 inode, 40 indirect, 4656 data, 0 dirent), 291.62MB        4800 blockref (4 inode, 41 indirect, 4755 data, 0 dirent), 297.82MB        4900 blockref (4 inode, 41 indirect, 4855 data, 0 dirent), 304.07MB        5000 blockref (4 inode, 42 indirect, 4954 data, 0 dirent), 310.27MB        5100 blockref (4 inode, 43 indirect, 5053 data, 0 dirent), 316.48MB        5200 blockref (4 inode, 44 indirect, 5152 data, 0 dirent), 322.68MB        5300 blockref (4 inode, 45 indirect, 5251 data, 0 dirent), 328.88MB        5400 blockref (4 inode, 45 indirect, 5351 data, 0 dirent), 335.13MB        5500 blockref (4 inode, 46 indirect, 5450 data, 0 dirent), 341.34MB        5600 blockref (4 inode, 47 indirect, 5549 data, 0 dirent), 347.54MB        5700 blockref (4 inode, 48 indirect, 5648 data, 0 dirent), 353.74MB        5800 blockref (4 inode, 48 indirect, 5748 data, 0 dirent), 359.99MB        5900 blockref (4 inode, 49 indirect, 5847 data, 0 dirent), 366.20MB        6000 blockref (4 inode, 50 indirect, 5946 data, 0 dirent), 372.40MB        6100 blockref (4 inode, 51 indirect, 6045 data, 0 dirent), 378.60MB        6200 blockref (5 inode, 51 indirect, 6144 data, 0 dirent), 384.79MB        6300 blockref (5 inode, 53 indirect, 6242 data, 0 dirent), 390.95MB        6400 blockref (5 inode, 54 indirect, 6341 data, 0 dirent), 397.15MB        6500 blockref (5 inode, 55 indirect, 6440 data, 0 dirent), 403.35MB        6600 blockref (5 inode, 56 indirect, 6539 data, 0 dirent), 409.56MB        6700 blockref (5 inode, 56 indirect, 6639 data, 0 dirent), 415.81MB        6800 blockref (5 inode, 57 indirect, 6738 data, 0 dirent), 422.01MB        6900 blockref (5 inode, 58 indirect, 6837 data, 0 dirent), 428.21MB        7000 blockref (5 inode, 59 indirect, 6936 data, 0 dirent), 434.42MB        7100 blockref (5 inode, 59 indirect, 7036 data, 0 dirent), 440.67MB        7200 blockref (5 inode, 60 indirect, 7135 data, 0 dirent), 446.87MB        7300 blockref (5 inode, 61 indirect, 7234 data, 0 dirent), 453.07MB        7400 blockref (5 inode, 62 indirect, 7333 data, 0 dirent), 459.27MB        7500 blockref (5 inode, 63 indirect, 7432 data, 0 dirent), 465.48MB        7600 blockref (5 inode, 63 indirect, 7532 data, 0 dirent), 471.73MB        7700 blockref (5 inode, 64 indirect, 7631 data, 0 dirent), 477.93MB        7800 blockref (5 inode, 65 indirect, 7730 data, 0 dirent), 484.13MB        7900 blockref (5 inode, 66 indirect, 7829 data, 0 dirent), 490.34MB        8000 blockref (5 inode, 66 indirect, 7929 data, 0 dirent), 496.59MB        8100 blockref (5 inode, 67 indirect, 8028 data, 0 dirent), 502.79MB        8200 blockref (5 inode, 68 indirect, 8127 data, 0 dirent), 508.99MB        8300 blockref (5 inode, 69 indirect, 8226 data, 0 dirent),   0.50GB        8400 blockref (5 inode, 70 indirect, 8325 data, 0 dirent),   0.51GB        8500 blockref (5 inode, 70 indirect, 8425 data, 0 dirent),   0.52GB        8600 blockref (5 inode, 71 indirect, 8524 data, 0 dirent),   0.52GB        8700 blockref (5 inode, 72 indirect, 8623 data, 0 dirent),   0.53GB        8800 blockref (5 inode, 73 indirect, 8722 data, 0 dirent),   0.53GB        8900 blockref (5 inode, 73 indirect, 8822 data, 0 dirent),   0.54GB        9000 blockref (5 inode, 74 indirect, 8921 data, 0 dirent),   0.55GB        9100 blockref (5 inode, 75 indirect, 9020 data, 0 dirent),   0.55GB        9200 blockref (5 inode, 76 indirect, 9119 data, 0 dirent),   0.56GB        9300 blockref (6 inode, 78 indirect, 9216 data, 0 dirent),   0.56GB        9400 blockref (6 inode, 78 indirect, 9316 data, 0 dirent),   0.57GB        9500 blockref (6 inode, 79 indirect, 9415 data, 0 dirent),   0.58GB        9600 blockref (6 inode, 80 indirect, 9514 data, 0 dirent),   0.58GB        9700 blockref (6 inode, 81 indirect, 9613 data, 0 dirent),   0.59GB        9800 blockref (6 inode, 81 indirect, 9713 data, 0 dirent),   0.59GB        9900 blockref (6 inode, 82 indirect, 9812 data, 0 dirent),   0.60GB        10000 blockref (6 inode, 83 indirect, 9911 data, 0 dirent),   0.61GB        10100 blockref (6 inode, 84 indirect, 10010 data, 0 dirent),   0.61GB        10200 blockref (6 inode, 84 indirect, 10110 data, 0 dirent),   0.62GB        10300 blockref (6 inode, 85 indirect, 10209 data, 0 dirent),   0.62GB        10400 blockref (6 inode, 86 indirect, 10308 data, 0 dirent),   0.63GB        10500 blockref (6 inode, 87 indirect, 10407 data, 0 dirent),   0.64GB        10600 blockref (6 inode, 88 indirect, 10506 data, 0 dirent),   0.64GB        10700 blockref (6 inode, 88 indirect, 10606 data, 0 dirent),   0.65GB        10800 blockref (6 inode, 89 indirect, 10705 data, 0 dirent),   0.65GB        10900 blockref (6 inode, 90 indirect, 10804 data, 0 dirent),   0.66GB        11000 blockref (6 inode, 91 indirect, 10903 data, 0 dirent),   0.67GB        11100 blockref (6 inode, 91 indirect, 11003 data, 0 dirent),   0.67GB        11200 blockref (6 inode, 92 indirect, 11102 data, 0 dirent),   0.68GB        11300 blockref (6 inode, 93 indirect, 11201 data, 0 dirent),   0.69GB        11400 blockref (6 inode, 94 indirect, 11300 data, 0 dirent),   0.69GB        11500 blockref (6 inode, 95 indirect, 11399 data, 0 dirent),   0.70GB        11600 blockref (6 inode, 95 indirect, 11499 data, 0 dirent),   0.70GB        11700 blockref (6 inode, 96 indirect, 11598 data, 0 dirent),   0.71GB        11800 blockref (6 inode, 97 indirect, 11697 data, 0 dirent),   0.72GB        11900 blockref (6 inode, 98 indirect, 11796 data, 0 dirent),   0.72GB        12000 blockref (6 inode, 98 indirect, 11896 data, 0 dirent),   0.73GB        12100 blockref (6 inode, 99 indirect, 11995 data, 0 dirent),   0.73GB        12200 blockref (6 inode, 100 indirect, 12094 data, 0 dirent),   0.74GB        12300 blockref (6 inode, 101 indirect, 12193 data, 0 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12400 blockref (6 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB        12401 blockref (7 inode, 102 indirect, 12288 data, 4 dirent),   0.75GB
+UPC 20:01:49 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+Terminated 
+Terminated 
+UPC 20:01:49 END rc=0
