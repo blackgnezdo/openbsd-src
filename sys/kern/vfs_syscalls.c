@@ -412,6 +412,12 @@ checkdirs(struct vnode *olddp, struct vnode *newdp)
 	u_int  free_count = 0;
 
 	LIST_FOREACH(pr, &allprocess, ps_list) {
+		/*
+		 * exit1() frees the filedesc of an exiting process and may
+		 * sleep before it leaves allprocess.
+		 */
+		if (pr->ps_flags & PS_EXITING)
+			continue;
 		fdp = pr->ps_fd;
 		mtx_enter(&fdp->fd_dirmtx);
 		if (fdp->fd_cdir == olddp) {
