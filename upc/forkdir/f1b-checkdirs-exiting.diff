@@ -1,0 +1,15 @@
+diff --git a/sys/kern/vfs_syscalls.c b/sys/kern/vfs_syscalls.c
+index 9f4915976..2354677e9 100644
+--- a/sys/kern/vfs_syscalls.c
++++ b/sys/kern/vfs_syscalls.c
+@@ -413,4 +413,10 @@ checkdirs(struct vnode *olddp, struct vnode *newdp)
+ 
+ 	LIST_FOREACH(pr, &allprocess, ps_list) {
++		/*
++		 * exit1() frees the filedesc of an exiting process and may
++		 * sleep before it leaves allprocess.
++		 */
++		if (pr->ps_flags & PS_EXITING)
++			continue;
+ 		fdp = pr->ps_fd;
+ 		mtx_enter(&fdp->fd_dirmtx);
