@@ -1,0 +1,16 @@
+== phase forkmount
+  UPC 23:19:26 BEGIN forkmount secs=600 fds='0 32' forkers=4 churn=2
+  UPC 23:19:26 kernel OpenBSD 8.0-current (AF1b) #0: Wed Dec 16 21:38:45 PST 2026 (AF1b)
+  UPC 23:19:26 ncpu 4 physmem 2130706432
+  UPC 23:19:26 upc active 
+  UPC 23:19:34 kern.maxproc 1310 nprocs 59
+  UPC 23:19:34 RUN forkmount-fd0: forkmount -t 600 -f 4 -c 2 -n 0 -v /dev/vnd2a /var/tmp/fmdir
+  UPC 23:29:34 PASS forkmount-fd0
+  UPC 23:29:34 RUN forkmount-fd32: forkmount -t 600 -f 4 -c 2 -n 32 -v /dev/vnd2a /var/tmp/fmdir
+  UPC 23:39:34 PASS forkmount-fd32
+  UPC 23:39:34 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=AF1b suite=forkmount fsck=clean log=/home/claude/upc-kasan/upc/logs/F1d-AF1b-forkmount.log
