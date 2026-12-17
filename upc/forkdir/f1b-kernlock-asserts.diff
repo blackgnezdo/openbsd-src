@@ -31,4 +31,3 @@ diff -ru a/sys/kern/vfs_syscalls.c b/sys/kern/vfs_syscalls.c
  	LIST_FOREACH(pr, &allprocess, ps_list) {
  		/*
  		 * exit1() frees the filedesc of an exiting process and may
-Only in b/sys/kern: vfs_syscalls.c.orig

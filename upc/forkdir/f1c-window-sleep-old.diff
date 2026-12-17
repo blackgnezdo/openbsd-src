@@ -1,0 +1,16 @@
+diff -ru a/sys/kern/kern_fork.c b/sys/kern/kern_fork.c
+--- a/sys/kern/kern_fork.c	2026-12-17 06:32:26.127379833 +0000
++++ b/sys/kern/kern_fork.c	2026-12-17 06:32:26.145174023 +0000
+@@ -278,6 +278,12 @@
+ 	else
+ 		pr->ps_fd = fdcopy(parent);
+ 	pr->ps_sigacts = sigactsinit(parent);
++	/*
++	 * F1c test only, never land: widen the old order's window.  A fork by
++	 * forkmount sleeps here with the kernel lock released.
++	 */
++	if (strcmp(parent->ps_comm, "forkmount") == 0)
++		tsleep_nsec(&parent->ps_comm, PWAIT, "f1win", MSEC_TO_NSEC(2));
+ 	if (flags & FORK_SHAREVM)
+ 		pr->ps_vmspace = uvmspace_share(parent);
+ 	else
