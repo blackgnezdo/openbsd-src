@@ -1,0 +1,1 @@
+05:45:14 F1 start: old-AF0 new-AF1 new-GU5 old-GF0 stress-AF1; AF0  AF1  GF0  GU5 
