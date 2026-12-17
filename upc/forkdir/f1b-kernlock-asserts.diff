@@ -1,0 +1,34 @@
+diff -ru a/sys/kern/kern_descrip.c b/sys/kern/kern_descrip.c
+--- a/sys/kern/kern_descrip.c	2026-12-17 05:06:38.000000000 +0000
++++ b/sys/kern/kern_descrip.c	2026-12-17 05:07:04.927951281 +0000
+@@ -1245,6 +1245,7 @@
+ 	 * Directory references are copied after the last allocation that can
+ 	 * sleep.
+ 	 */
++	KERNEL_ASSERT_LOCKED();		/* F1: checkdirs is serialised by it */
+ 	mtx_enter(&fdp->fd_dirmtx);
+ 	if (fdp->fd_cdir) {
+ 		vref(fdp->fd_cdir);
+diff -ru a/sys/kern/kern_fork.c b/sys/kern/kern_fork.c
+--- a/sys/kern/kern_fork.c	2026-12-17 05:06:38.000000000 +0000
++++ b/sys/kern/kern_fork.c	2026-12-17 05:07:04.928291238 +0000
+@@ -303,6 +303,7 @@
+ 	membar_producer();
+ 
+ 	/* it's sufficiently inited to be globally visible */
++	KERNEL_ASSERT_LOCKED();		/* F1: checkdirs is serialised by it */
+ 	LIST_INSERT_HEAD(&allprocess, pr, ps_list);
+ 
+ 	return pr;
+diff -ru a/sys/kern/vfs_syscalls.c b/sys/kern/vfs_syscalls.c
+--- a/sys/kern/vfs_syscalls.c	2026-12-17 05:06:38.000000000 +0000
++++ b/sys/kern/vfs_syscalls.c	2026-12-17 05:07:04.928729783 +0000
+@@ -411,6 +411,7 @@
+ 	struct process *pr;
+ 	u_int  free_count = 0;
+ 
++	KERNEL_ASSERT_LOCKED();		/* F1: fork's insertion is serialised by it */
+ 	LIST_FOREACH(pr, &allprocess, ps_list) {
+ 		/*
+ 		 * exit1() frees the filedesc of an exiting process and may
+Only in b/sys/kern: vfs_syscalls.c.orig
