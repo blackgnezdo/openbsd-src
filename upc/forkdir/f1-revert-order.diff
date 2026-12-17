@@ -1,0 +1,75 @@
+diff -ru a/sys/kern/kern_descrip.c b/sys/kern/kern_descrip.c
+--- a/sys/kern/kern_descrip.c	2026-12-17 00:45:07.000000000 +0000
++++ b/sys/kern/kern_descrip.c	2026-12-17 02:16:14.615090293 +0000
+@@ -1184,6 +1184,18 @@
+ 	newfdp = fdinit();
+ 
+ 	fdplock(fdp);
++	/* F1 revert: directory references before the sleeping allocations (old order) */
++	mtx_enter(&fdp->fd_dirmtx);
++	if (fdp->fd_cdir) {
++		vref(fdp->fd_cdir);
++		newfdp->fd_cdir = fdp->fd_cdir;
++	}
++	if (fdp->fd_rdir) {
++		vref(fdp->fd_rdir);
++		newfdp->fd_rdir = fdp->fd_rdir;
++	}
++	newfdp->fd_cmask = fdp->fd_cmask;
++	mtx_leave(&fdp->fd_dirmtx);
+ 
+ 	/*
+ 	 * If the number of open files fits in the internal arrays
+@@ -1241,21 +1253,6 @@
+ 			fd_used(newfdp, i);
+ 		}
+ 	}
+-	/*
+-	 * Directory references are copied after the last allocation that can
+-	 * sleep.
+-	 */
+-	mtx_enter(&fdp->fd_dirmtx);
+-	if (fdp->fd_cdir) {
+-		vref(fdp->fd_cdir);
+-		newfdp->fd_cdir = fdp->fd_cdir;
+-	}
+-	if (fdp->fd_rdir) {
+-		vref(fdp->fd_rdir);
+-		newfdp->fd_rdir = fdp->fd_rdir;
+-	}
+-	newfdp->fd_cmask = fdp->fd_cmask;
+-	mtx_leave(&fdp->fd_dirmtx);
+ 	fdpunlock(fdp);
+ 
+ 	return (newfdp);
+diff -ru a/sys/kern/kern_fork.c b/sys/kern/kern_fork.c
+--- a/sys/kern/kern_fork.c	2026-12-17 00:45:07.000000000 +0000
++++ b/sys/kern/kern_fork.c	2026-12-17 02:16:14.591090292 +0000
+@@ -272,6 +272,11 @@
+ 	 * Duplicate sub-structures as needed.
+ 	 * Increase reference counts on shared objects.
+ 	 */
++	/* F1 revert: fdcopy/fdshare before the sleeping allocations (old order) */
++	if (flags & FORK_SHAREFILES)
++		pr->ps_fd = fdshare(parent);
++	else
++		pr->ps_fd = fdcopy(parent);
+ 	pr->ps_sigacts = sigactsinit(parent);
+ 	if (flags & FORK_SHAREVM)
+ 		pr->ps_vmspace = uvmspace_share(parent);
+@@ -290,15 +295,6 @@
+ 	/* mark as embryo to protect against others */
+ 	pr->ps_flags |= PS_EMBRYO;
+ 
+-	/*
+-	 * The child's directory references must be in ps_fd when it enters
+-	 * allprocess, so checkdirs can find and update them.
+-	 */
+-	if (flags & FORK_SHAREFILES)
+-		pr->ps_fd = fdshare(parent);
+-	else
+-		pr->ps_fd = fdcopy(parent);
+-
+ 	/* Force visibility of all of the above changes */
+ 	membar_producer();
+ 
