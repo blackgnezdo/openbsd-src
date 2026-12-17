@@ -105,3 +105,65 @@ UPC 22:49:10 ncpu 4 physmem 2130706432
 UPC 22:49:10 upc active 
 UPC 22:49:18 kern.maxproc 1310 nprocs 59
 UPC 22:49:18 RUN forkmount-fd0: forkmount -t 600 -f 4 -c 2 -n 0 -v /dev/vnd2a /var/tmp/fmdir
+  INFO forkmount forkers=4 churners=2 extra_fds=0 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO round 1000 forks 38442 stale 576 ok 37866
+  INFO round 2000 forks 73111 stale 1182 ok 71929
+  INFO round 3000 forks 111702 stale 1780 ok 109922
+  INFO round 4000 forks 155357 stale 2382 ok 152975
+  INFO round 5000 forks 199939 stale 3047 ok 196892
+  INFO round 6000 forks 244981 stale 3680 ok 241301
+  INFO round 7000 forks 289585 stale 4288 ok 285297
+  INFO round 8000 forks 333032 stale 4939 ok 328093
+  INFO round 9000 forks 377982 stale 5558 ok 372424
+  INFO rounds=9028 forks=379424 forkerr=0 forks_per_round=4..210 ok=373844 stale=5580 (stat 0 marker 5580) other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+  FAIL forkmount stale=5580 parent_stale=0 other=0
+UPC 22:59:18 FAIL forkmount-fd0 exit 1
+INFO forkmount forkers=4 churners=2 extra_fds=0 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+INFO round 1000 forks 38442 stale 576 ok 37866
+INFO round 2000 forks 73111 stale 1182 ok 71929
+INFO round 3000 forks 111702 stale 1780 ok 109922
+INFO round 4000 forks 155357 stale 2382 ok 152975
+INFO round 5000 forks 199939 stale 3047 ok 196892
+INFO round 6000 forks 244981 stale 3680 ok 241301
+INFO round 7000 forks 289585 stale 4288 ok 285297
+INFO round 8000 forks 333032 stale 4939 ok 328093
+INFO round 9000 forks 377982 stale 5558 ok 372424
+INFO rounds=9028 forks=379424 forkerr=0 forks_per_round=4..210 ok=373844 stale=5580 (stat 0 marker 5580) other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+FAIL forkmount stale=5580 parent_stale=0 other=0
+  INFO forkmount forkers=4 churners=2 extra_fds=0 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO rounds=9028 forks=379424 forkerr=0 forks_per_round=4..210 ok=373844 stale=5580 (stat 0 marker 5580) other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+UPC 22:59:18 RUN forkmount-fd32: forkmount -t 600 -f 4 -c 2 -n 32 -v /dev/vnd2a /var/tmp/fmdir
+  INFO forkmount forkers=4 churners=2 extra_fds=32 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO round 1000 forks 45355 stale 641 ok 44714
+  INFO round 2000 forks 89572 stale 1298 ok 88274
+  INFO round 3000 forks 135603 stale 1944 ok 133659
+  INFO round 4000 forks 181611 stale 2599 ok 179012
+  INFO round 5000 forks 227245 stale 3226 ok 224019
+  INFO round 6000 forks 272165 stale 3818 ok 268347
+  INFO round 7000 forks 316642 stale 4452 ok 312190
+  INFO round 8000 forks 361879 stale 5098 ok 356781
+  INFO round 9000 forks 406196 stale 5726 ok 400470
+  INFO rounds=9967 forks=450435 forkerr=0 forks_per_round=4..164 ok=444078 stale=6357 (stat 0 marker 6357) other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+  FAIL forkmount stale=6357 parent_stale=0 other=0
+UPC 23:09:18 FAIL forkmount-fd32 exit 1
+INFO forkmount forkers=4 churners=2 extra_fds=32 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+INFO round 1000 forks 45355 stale 641 ok 44714
+INFO round 2000 forks 89572 stale 1298 ok 88274
+INFO round 3000 forks 135603 stale 1944 ok 133659
+INFO round 4000 forks 181611 stale 2599 ok 179012
+INFO round 5000 forks 227245 stale 3226 ok 224019
+INFO round 6000 forks 272165 stale 3818 ok 268347
+INFO round 7000 forks 316642 stale 4452 ok 312190
+INFO round 8000 forks 361879 stale 5098 ok 356781
+INFO round 9000 forks 406196 stale 5726 ok 400470
+INFO rounds=9967 forks=450435 forkerr=0 forks_per_round=4..164 ok=444078 stale=6357 (stat 0 marker 6357) other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+FAIL forkmount stale=6357 parent_stale=0 other=0
+  INFO forkmount forkers=4 churners=2 extra_fds=32 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO rounds=9967 forks=450435 forkerr=0 forks_per_round=4..164 ok=444078 stale=6357 (stat 0 marker 6357) other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+UPC 23:09:18 END rc=1
+starting local daemons: cron.
+Wed Dec 16 23:09:18 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 
