@@ -105,3 +105,41 @@ UPC 20:53:59 ncpu 4 physmem 2130706432
 UPC 20:53:59 upc active 
 UPC 20:54:02 kern.maxproc 1310 nprocs 59
 UPC 20:54:02 RUN forkmount-fd0: forkmount -t 600 -f 4 -c 2 -n 0 -v /dev/vnd2a /var/tmp/fmdir
+  INFO forkmount forkers=4 churners=2 extra_fds=0 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO round 1000 forks 40942 stale 0 ok 40942
+  INFO round 2000 forks 82723 stale 0 ok 82723
+  INFO round 3000 forks 124733 stale 0 ok 124733
+  INFO round 4000 forks 165853 stale 0 ok 165853
+  INFO round 5000 forks 207434 stale 0 ok 207434
+  INFO round 6000 forks 249860 stale 0 ok 249860
+  INFO round 7000 forks 291919 stale 0 ok 291919
+  INFO round 8000 forks 335112 stale 0 ok 335112
+  INFO round 9000 forks 376867 stale 0 ok 376867
+  INFO rounds=9924 forks=415467 forkerr=0 forks_per_round=4..122 ok=415467 stale=0 other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+  OK forkmount rounds=9924 children=415467 stale=0
+UPC 21:04:02 PASS forkmount-fd0
+  INFO forkmount forkers=4 churners=2 extra_fds=0 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO rounds=9924 forks=415467 forkerr=0 forks_per_round=4..122 ok=415467 stale=0 other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+UPC 21:04:02 RUN forkmount-fd32: forkmount -t 600 -f 4 -c 2 -n 32 -v /dev/vnd2a /var/tmp/fmdir
+  INFO forkmount forkers=4 churners=2 extra_fds=32 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO round 1000 forks 39600 stale 0 ok 39600
+  INFO round 2000 forks 78465 stale 0 ok 78465
+  INFO round 3000 forks 117696 stale 0 ok 117696
+  INFO round 4000 forks 157510 stale 0 ok 157510
+  INFO round 5000 forks 197967 stale 0 ok 197967
+  INFO round 6000 forks 238492 stale 0 ok 238492
+  INFO round 7000 forks 278688 stale 0 ok 278688
+  INFO round 8000 forks 319439 stale 0 ok 319439
+  INFO round 9000 forks 360661 stale 0 ok 360661
+  INFO rounds=9946 forks=398918 forkerr=0 forks_per_round=4..150 ok=398918 stale=0 other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+  OK forkmount rounds=9946 children=398918 stale=0
+UPC 21:14:02 PASS forkmount-fd32
+  INFO forkmount forkers=4 churners=2 extra_fds=32 secs=600 dev=/dev/vnd2a dir=/var/tmp/fmdir
+  INFO rounds=9946 forks=398918 forkerr=0 forks_per_round=4..150 ok=398918 stale=0 other=0 nomount=0 staterr=0 parent_stale=0 unmount_busy=0 mount_fail=0
+UPC 21:14:02 END rc=0
+starting local daemons: cron.
+Wed Dec 16 21:14:02 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 
