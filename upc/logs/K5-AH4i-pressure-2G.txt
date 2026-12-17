@@ -1,0 +1,30 @@
+tar: Failed write to file tools/fsstress.c: No space left on device
+tar: Failed write to file tools/lwtest.c: No space left on device
+tar: Failed write to file tools/compat/global.h: No space left on device
+tar: Failed write to file tools/compat/statx.h: No space left on device
+tar: Failed write to file tools/compat/sys/xattr.h: No space left on device
+tar: Failed write to file tools/compat/xfs_stub.h: No space left on device
+tar: Failed write to file tools/compat/openbsd.h: No space left on device
+tar: Failed write to file tools/Makefile: No space left on device
+tar: Failed write to file tools/fsx.c: No space left on device
+tar: Failed write to file tools/fsstress-ext2: No space left on device
+tar: Failed write to file suites/bench.sh: No space left on device
+tar: Failed write to file suites/lw.sh: No space left on device
+tar: Failed write to file suites/readall.sh: No space left on device
+tar: Failed write to file suites/fsx.sh: No space left on device
+tar: Failed write to file suites/regress.sh: No space left on device
+tar: Failed write to file suites/lib.sh: No space left on device
+tar: Failed write to file suites/xfstests.sh: No space left on device
+Traceback (most recent call last):
+  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 340, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 265, in main
+    sync_tree()
+  File "/home/claude/upc-kasan/upc/tests/./upcrun.py", line 58, in sync_tree
+    e2run.sync_tree()
+  File "/home/claude/e2fstest/e2run.py", line 58, in sync_tree
+    subprocess.run(remote.ssh_argv(
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['ssh', '-o', 'BatchMode=yes', 'home', 'mkdir -p $HOME/e2fstest/disks && tar -C $HOME/e2fstest -xf - && make -s -C $HOME/e2fstest/tools >/dev/null 2>&1']' returned non-zero exit status 1.
