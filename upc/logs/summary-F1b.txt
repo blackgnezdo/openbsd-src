@@ -1,0 +1,1 @@
+06:47:57 F1b start: old-AF0b new-AF1b new-GF1b old-GF0b stress-AF1b; AF0b  AF1b  GF0b  GF1b 
