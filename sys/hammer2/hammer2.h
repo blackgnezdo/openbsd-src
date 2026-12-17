@@ -346,6 +346,7 @@ struct hammer2_chain {
 #define HAMMER2_ERROR_EOF		0x00002000	/* end of scan */
 #define HAMMER2_ERROR_EINVAL		0x00004000	/* catch-all */
 #define HAMMER2_ERROR_EEXIST		0x00008000	/* entry exists */
+#define HAMMER2_ERROR_ENOMEM		0x00010000	/* transient shortage */
 #define HAMMER2_ERROR_EOPNOTSUPP	0x10000000	/* unsupported */
 
 /*
@@ -1249,6 +1250,8 @@ hammer2_error_to_errno(int error)
 		return (EDOM);
 	else if (error & HAMMER2_ERROR_BADBREF)
 		return (EIO); /* no EBADBREF */
+	else if (error & HAMMER2_ERROR_ENOMEM)
+		return (ENOMEM);
 	else if (error & HAMMER2_ERROR_ENOSPC)
 		return (ENOSPC);
 	else if (error & HAMMER2_ERROR_ENOENT)
@@ -1275,6 +1278,17 @@ hammer2_error_to_errno(int error)
 		return (EDOM);
 }
 
+/*
+ * True if the only failure recorded in a HAMMER2 error is a memory
+ * shortage.  Such an error is transient: the data stays dirty and the
+ * operation is retried, so it must not be turned into EIO or latched.
+ */
+static __inline int
+hammer2_error_nomem(int error)
+{
+	return (error != 0 && (error & ~HAMMER2_ERROR_ENOMEM) == 0);
+}
+
 static __inline int
 hammer2_errno_to_error(int error)
 {
@@ -1282,6 +1296,7 @@ hammer2_errno_to_error(int error)
 	case 0:
 		return (0);
 	case ENOMEM:
+		return (HAMMER2_ERROR_ENOMEM);
 	case EIO:
 		return (HAMMER2_ERROR_EIO);
 	case EDOM:

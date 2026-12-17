@@ -81,8 +81,9 @@ hammer2_block_io(struct vnode *vp, off_t base, void *data, int write)
 	hammer2_xop_start(&xop->head, write ? &hammer2_strategy_write_desc :
 	    &hammer2_strategy_read_desc);
 	error = xop->error;
+	/* wsync errors are permanent; ENOMEM leaves the data dirty. */
 	if (xop->wref != NULL)
-		hammer2_wref_complete(xop->wref, error);
+		hammer2_wref_complete(xop->wref, error == ENOMEM ? 0 : error);
 	hammer2_xop_retire(&xop->head, HAMMER2_XOPMASK_VOP);
 	if (write) {
 		hammer2_trans_done(pmp, 0);
@@ -224,7 +225,8 @@ hammer2_xop_strategy_read(hammer2_xop_t *arg, void *scratch, int clindex)
 		xop->error = 0;
 		break;
 	default:
-		xop->error = EIO;
+		/* An RMW read that ran out of memory is retried, not failed. */
+		xop->error = hammer2_error_nomem(error) ? ENOMEM : EIO;
 		break;
 	}
 }
@@ -386,7 +388,9 @@ hammer2_xop_strategy_write(hammer2_xop_t *arg, void *scratch, int clindex)
 	    pblksize <= HAMMER2_PBUFSIZE) {
 		hammer2_write_file_core(xop->data, ip, &parent, lbase,
 		    pblksize, xop->head.mtid, &error, &xop->wref);
-	} else
+	} else if (parent != NULL && (parent->error & HAMMER2_ERROR_ENOMEM))
+		error = HAMMER2_ERROR_ENOMEM;
+	else
 		error = HAMMER2_ERROR_EIO;
 	if (parent) {
 		hammer2_chain_unlock(parent);
@@ -399,7 +403,11 @@ hammer2_xop_strategy_write(hammer2_xop_t *arg, void *scratch, int clindex)
 	if (error == HAMMER2_ERROR_ENOENT)
 		error = 0;
 	xop->error = hammer2_error_to_errno(error);
-	if (error)
+	/*
+	 * A memory shortage is not a media error. The caller keeps the
+	 * data dirty and retries, so do not latch it in the PFS.
+	 */
+	if (error && xop->error != ENOMEM)
 		hammer2_pfs_record_error(ip->pmp, xop->error);
 	else if ((READ_ONCE(ip->flags) & HAMMER2_INODE_NOSIDEQ) == 0) {
 		/* Mapped stores can reach the device without a write syscall. */
@@ -415,6 +423,57 @@ hammer2_bioq_sync(hammer2_pfs_t *pmp)
 {
 
 	hammer2_bioq_wait(pmp, 0);
+}
+
+/*
+ * A data write moves the block before the data reaches the media: the
+ * chain gets its new location (and size) from hammer2_chain_create(),
+ * hammer2_chain_resize() or hammer2_chain_modify(), and only then is the
+ * device buffer allocated and filled.  If that fails for lack of memory
+ * the write is retried later, so put the old location back.  Otherwise
+ * a flush before the retry commits a block reference to a block that
+ * was never written (bad check code), and the retry's read-modify-write
+ * reads that block instead of the old data.
+ */
+#define HAMMER2_WUNDO_NONE	0
+#define HAMMER2_WUNDO_MOVED	1	/* existing chain, bref saved */
+#define HAMMER2_WUNDO_CREATED	2	/* new chain over a hole */
+
+struct hammer2_wundo {
+	hammer2_blockref_t	bref;
+	int			initial;
+	int			state;
+};
+
+static void
+hammer2_write_undo(hammer2_chain_t *parent, hammer2_chain_t *chain,
+    struct hammer2_wundo *undo, hammer2_tid_t mtid)
+{
+	int error, radix;
+
+	if (chain == NULL)
+		return;
+	switch (undo->state) {
+	case HAMMER2_WUNDO_MOVED:
+		chain->bref.data_off = undo->bref.data_off;
+		chain->bref.methods = undo->bref.methods;
+		chain->bref.check = undo->bref.check;
+		radix = (int)(undo->bref.data_off & HAMMER2_OFF_MASK_RADIX);
+		chain->bytes = radix ? 1U << radix : 0;
+		if (undo->initial)
+			atomic_set_int(&chain->flags, HAMMER2_CHAIN_INITIAL);
+		else
+			atomic_clear_int(&chain->flags, HAMMER2_CHAIN_INITIAL);
+		break;
+	case HAMMER2_WUNDO_CREATED:
+		/* Never block-mapped, so this does not modify the parent. */
+		error = hammer2_chain_delete(parent, chain, mtid, 0);
+		if (error)
+			hprintf("cannot undo new data chain %016llx: %d\n",
+			    (long long)chain->bref.key, error);
+		break;
+	}
+	undo->state = HAMMER2_WUNDO_NONE;
 }
 
 /*
@@ -438,7 +497,7 @@ hammer2_bioq_sync(hammer2_pfs_t *pmp)
 static hammer2_chain_t *
 hammer2_assign_physical(hammer2_inode_t *ip, hammer2_chain_t **parentp,
     hammer2_key_t lbase, int pblksize, hammer2_tid_t mtid, char **datap,
-    int check_algo, int *errorp)
+    int check_algo, int *errorp, struct hammer2_wundo *undo)
 {
 	hammer2_chain_t *chain;
 	hammer2_key_t key_dummy;
@@ -447,6 +506,7 @@ hammer2_assign_physical(hammer2_inode_t *ip, hammer2_chain_t **parentp,
 
 	KKASSERT(pblksize >= HAMMER2_ALLOC_MIN);
 	pradix = hammer2_getradix(pblksize);
+	undo->state = HAMMER2_WUNDO_NONE;
 
 	/*
 	 * Locate the chain associated with lbase and return it locked.
@@ -486,6 +546,7 @@ hammer2_assign_physical(hammer2_inode_t *ip, hammer2_chain_t **parentp,
 		    dedup_off, 0);
 		if (chain == NULL)
 			goto failed;
+		undo->state = HAMMER2_WUNDO_CREATED;
 	} else if (chain->error == 0) {
 		switch (chain->bref.type) {
 		case HAMMER2_BREF_TYPE_INODE:
@@ -496,6 +557,10 @@ hammer2_assign_physical(hammer2_inode_t *ip, hammer2_chain_t **parentp,
 			*errorp |= hammer2_chain_modify_ip(ip, chain, mtid, 0);
 			break;
 		case HAMMER2_BREF_TYPE_DATA:
+			/* Resize and modify move the block: keep the old one. */
+			undo->bref = chain->bref;
+			undo->initial = chain->flags & HAMMER2_CHAIN_INITIAL;
+			undo->state = HAMMER2_WUNDO_MOVED;
 			dedup_off = hammer2_dedup_lookup(chain->hmp, datap,
 			    pblksize);
 			if (chain->bytes != (unsigned int)pblksize) {
@@ -522,6 +587,8 @@ hammer2_assign_physical(hammer2_inode_t *ip, hammer2_chain_t **parentp,
 	}
 	atomic_set_int(&ip->flags, HAMMER2_INODE_DIRTYDATA);
 failed:
+	if (hammer2_error_nomem(*errorp))
+		hammer2_write_undo(*parentp, chain, undo, mtid);
 	return (chain);
 }
 
@@ -538,6 +605,7 @@ hammer2_write_file_core(char *data, hammer2_inode_t *ip,
 {
 	hammer2_chain_t *chain;
 	hammer2_inode_data_t *wipdata;
+	struct hammer2_wundo undo;
 	char *bdata;
 	int comp_algo, check_algo;
 
@@ -553,7 +621,7 @@ hammer2_write_file_core(char *data, hammer2_inode_t *ip,
 		 */
 		bdata = data;
 		chain = hammer2_assign_physical(ip, parentp, lbase, pblksize,
-		    mtid, &bdata, check_algo, errorp);
+		    mtid, &bdata, check_algo, errorp, &undo);
 		if (*errorp) {
 			/* Skip modifications. */
 		} else if (chain->bref.type == HAMMER2_BREF_TYPE_INODE) {
@@ -571,6 +639,9 @@ hammer2_write_file_core(char *data, hammer2_inode_t *ip,
 		} else {
 			hammer2_write_block(chain, data, pblksize, mtid,
 			    errorp, check_algo, wrefp);
+			if (hammer2_error_nomem(*errorp))
+				hammer2_write_undo(*parentp, chain, &undo,
+				    mtid);
 		}
 		if (chain) {
 			hammer2_chain_unlock(chain);
@@ -605,6 +676,7 @@ hammer2_compress_and_write(char *data, hammer2_inode_t *ip,
 {
 	hammer2_chain_t *chain;
 	hammer2_inode_data_t *wipdata;
+	struct hammer2_wundo undo;
 	hammer2_io_t *dio;
 	z_stream strm_compress;
 	char *comp_buffer, *bdata;
@@ -737,7 +809,7 @@ hammer2_compress_and_write(char *data, hammer2_inode_t *ip,
 	 */
 	bdata = comp_size ? comp_buffer : data;
 	chain = hammer2_assign_physical(ip, parentp, lbase, comp_block_size,
-	    mtid, &bdata, check_algo, errorp);
+	    mtid, &bdata, check_algo, errorp, &undo);
 	if (*errorp)
 		goto done;
 	if (chain->bref.type == HAMMER2_BREF_TYPE_INODE) {
@@ -819,6 +891,8 @@ hammer2_compress_and_write(char *data, hammer2_inode_t *ip,
 			break;
 		}
 	}
+	if (hammer2_error_nomem(*errorp))
+		hammer2_write_undo(*parentp, chain, &undo, mtid);
 done:
 	if (chain) {
 		hammer2_chain_unlock(chain);
@@ -839,6 +913,7 @@ hammer2_zero_check_and_write(char *data, hammer2_inode_t *ip,
     hammer2_wref_t **wrefp)
 {
 	hammer2_chain_t *chain;
+	struct hammer2_wundo undo;
 	char *bdata;
 
 	if (check_algo != HAMMER2_CHECK_NONE &&
@@ -856,12 +931,15 @@ hammer2_zero_check_and_write(char *data, hammer2_inode_t *ip,
 		/* Normal write (bdata set to NULL if de-duplicated). */
 		bdata = data;
 		chain = hammer2_assign_physical(ip, parentp, lbase, pblksize,
-		    mtid, &bdata, check_algo, errorp);
+		    mtid, &bdata, check_algo, errorp, &undo);
 		if (*errorp) {
 			/* Do nothing. */
 		} else if (bdata) {
 			hammer2_write_block(chain, data, pblksize, mtid,
 			    errorp, check_algo, wrefp);
+			if (hammer2_error_nomem(*errorp))
+				hammer2_write_undo(*parentp, chain, &undo,
+				    mtid);
 		} else {
 			/* Dedup occurred. */
 			chain->bref.methods =

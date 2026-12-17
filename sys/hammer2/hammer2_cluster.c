@@ -171,7 +171,8 @@ hammer2_cluster_check(hammer2_cluster_t *cluster, hammer2_key_t key, int flags)
 	}
 
 	if (cluster->focus == NULL)
-		return (HAMMER2_ERROR_EIO);
+		return (hammer2_error_nomem(cluster->error) ? cluster->error :
+		    HAMMER2_ERROR_EIO);
 
 	for (i = 0; i < cluster->nchains; ++i) {
 		chain = cluster->array[i].chain;

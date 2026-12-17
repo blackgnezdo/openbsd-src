@@ -1182,6 +1182,9 @@ hammer2_unmount(struct mount *mp, int mntflags, struct proc *p)
 		}
 		for (i = 0; i < 3; ++i) {
 			sync_error = hammer2_sync(mp, MNT_WAIT, 0, NULL, NULL);
+			/* A later pass retries what a memory shortage left. */
+			if (error == ENOMEM)
+				error = 0;
 			if (sync_error && error == 0)
 				error = sync_error;
 		}
@@ -1264,14 +1267,19 @@ hammer2_pfs_schedule_sync(hammer2_pfs_t *pmp)
 	vfs_mount_read_leave(mp);
 }
 
-/* Never clear a failed backend transaction just because a later flush succeeds. */
+/*
+ * Never clear a failed backend transaction just because a later flush
+ * succeeds.  A memory shortage is not a failed transaction: the flush
+ * leaves the chains flagged and the volume header unwritten, and UPC
+ * keeps the pages dirty, so the next sync retries.
+ */
 void
 hammer2_pfs_record_error(hammer2_pfs_t *pmp, int error)
 {
 	hammer2_dev_t *hmp;
 	int i;
 
-	if (error == 0)
+	if (error == 0 || error == ENOMEM)
 		return;
 	(void)atomic_cas_uint(&pmp->write_error, 0, error);
 	/* PFSs share a volume root: another PFS must not publish failed state. */

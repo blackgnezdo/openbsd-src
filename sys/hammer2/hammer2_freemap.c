@@ -312,7 +312,8 @@ hammer2_freemap_try_alloc(hammer2_chain_t **parentp, hammer2_blockref_t *bref,
 		/* Error during lookup. */
 		hprintf("error %d at data_off %016llx\n",
 		    chain->error, (long long)bref->data_off);
-		error = HAMMER2_ERROR_EIO;
+		error = hammer2_error_nomem(chain->error) ? chain->error :
+		    HAMMER2_ERROR_EIO;
 	} else if ((chain->bref.check.freemap.bigmask &
 	    ((size_t)1 << radix)) == 0) {
 		/* Already flagged as not having enough space. */

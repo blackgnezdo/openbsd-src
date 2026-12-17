@@ -759,6 +759,13 @@ hammer2_chain_lock(hammer2_chain_t *chain, int how)
 	case HAMMER2_RESOLVE_NEVER:
 		return (0);
 	case HAMMER2_RESOLVE_MAYBE:
+		/*
+		 * A load that failed for lack of memory left chain->error
+		 * set. Retry it, or callers that never resolve this chain
+		 * (data chains) would see the error forever.
+		 */
+		if (READ_ONCE(chain->error) == HAMMER2_ERROR_ENOMEM)
+			break;
 		if (chain->flags & HAMMER2_CHAIN_INITIAL)
 			return (0);
 		if (chain->bref.type == HAMMER2_BREF_TYPE_DATA)
@@ -883,7 +890,8 @@ again:
 		hprintf("%s blockref I/O error %d at %016llx\n",
 		    hammer2_breftype_to_str(bref->type), error,
 		    (long long)bref->data_off);
-		chain->error = HAMMER2_ERROR_EIO;
+		chain->error = error == ENOMEM ? HAMMER2_ERROR_ENOMEM :
+		    HAMMER2_ERROR_EIO;
 		hammer2_io_putblk(&dio);
 		goto done;
 	}
@@ -1555,11 +1563,11 @@ failed:
 			    hammer2_breftype_to_str(chain->bref.type), error,
 			    (long long)chain->bref.data_off);
 			hammer2_io_putblk(&dio);
-			if (flags & HAMMER2_MODIFY_KEEPDATA) {
-				error = HAMMER2_ERROR_EIO;
+			error = error == ENOMEM ? HAMMER2_ERROR_ENOMEM :
+			    HAMMER2_ERROR_EIO;
+			if (flags & HAMMER2_MODIFY_KEEPDATA)
 				goto failed;
-			}
-			chain->error = HAMMER2_ERROR_EIO;
+			chain->error = error;
 			hammer2_chain_set_data(chain, NULL, NULL, 0);
 			break;
 		}

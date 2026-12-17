@@ -1027,10 +1027,21 @@ hammer2_page_release(void *cookie)
 {
 }
 
+/*
+ * EAGAIN asks UPC to keep the pages dirty and retry later. Use it for a
+ * memory shortage, which is not a writeback error.
+ */
+static int
+hammer2_pageout_error(int error)
+{
+	return (error == ENOMEM ? EAGAIN : error);
+}
+
 static int
 hammer2_page_write(void *cookie, const void *data, off_t off, size_t len)
 {
-	return (hammer2_upc_io(cookie, off, NULL, data, len));
+	return (hammer2_pageout_error(hammer2_upc_io(cookie, off, NULL, data,
+	    len)));
 }
 
 static int
@@ -1041,7 +1052,8 @@ hammer2_page_writev(void *const *cookies, const void *data, off_t off,
 
 	for (i = 1; i < npages; i++)
 		KASSERT(cookies[i] == cookies[0]);
-	return (hammer2_upc_io(cookies[0], off, NULL, data, len));
+	return (hammer2_pageout_error(hammer2_upc_io(cookies[0], off, NULL,
+	    data, len)));
 }
 
 static const struct vnode_pageout_ops hammer2_pageops = {
