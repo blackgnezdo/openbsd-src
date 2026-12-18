@@ -1265,6 +1265,10 @@ retry:
 	/* Read in the disk contents for the inode, copy into the inode. */
 	error = bread(ump->um_devvp, fsbtodb(fs, ino_to_fsba(fs, ino)),
 	    (int)fs->fs_bsize, &bp);
+	if (error == 0 && bp->b_resid != 0) {
+		bp->b_flags |= B_INVAL;
+		error = EIO;
+	}
 	if (error) {
 		/*
 		 * The inode does not contain anything useful, so it would
