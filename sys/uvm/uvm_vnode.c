@@ -1026,7 +1026,9 @@ uvn_get(struct uvm_object *uobj, voff_t offset, struct vm_page **pps,
 
 				/* out of RAM? */
 				if (ptmp == NULL) {
+					rw_exit(uobj->vmobjlock);
 					uvm_wait("uvn_getpage");
+					rw_enter(uobj->vmobjlock, RW_WRITE);
 
 					/* goto top of pps while loop */
 					continue;
