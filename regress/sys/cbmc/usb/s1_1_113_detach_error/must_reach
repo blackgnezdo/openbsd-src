@@ -1,0 +1,6 @@
+umass_scsi.c:rv = config_detach(scbus->sc_child, flags);
+umass_scsi.c:return (rv);
+umass_scsi.c:free(scbus, M_USBDEV, sizeof(*scbus));
+umass_scsi.c:sc->bus = NULL;
+umass.c:umass_disco(sc);
+umass.c:sc->transfer_cb(sc, sc->transfer_priv,

@@ -1,0 +1,3 @@
+ahci.c:sc->sc_ports[i]->ap_state = AP_S_FATAL_ERROR;
+ahci.c:rv = config_activate_children(self, act);
+ahci.c:ahci_write(sc, AHCI_REG_GHC, AHCI_REG_GHC_AE | AHCI_REG_GHC_IE);

@@ -1,0 +1,2 @@
+ahci_detach:model_ahci_detach
+bus_space_unmap:model_unmap

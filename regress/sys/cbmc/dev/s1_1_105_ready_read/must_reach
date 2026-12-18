@@ -1,0 +1,4 @@
+nvme.c:if (csts == 0xffffffff)
+nvme.c:if ((csts & NVME_CSTS_RDY) == rdy)
+nvme.c:if (i++ > sc->sc_rdy_to)
+nvme.c:nvme_barrier(sc, NVME_CSTS, 4, BUS_SPACE_BARRIER_READ);

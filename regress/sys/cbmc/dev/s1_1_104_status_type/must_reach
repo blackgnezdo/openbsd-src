@@ -1,0 +1,5 @@
+nvme.c:xs->error = (NVME_CQE_SCT(ccb->ccb_cqe_flags) ==
+nvme.c:scsi_done(xs);
+nvme.c:q->q_cq_phase ^= NVME_CQE_PHASE;
+nvme.c:if (NVME_CQE_SCT(flags) != NVME_CQE_SCT_GENERIC ||
+nvme.c:return (EIO);

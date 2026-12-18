@@ -1,0 +1,6 @@
+nvme.c:ccb->ccb_done = nvme_poll_done;
+nvme.c:state->c.flags = ccb->ccb_cqe_flags;
+nvme.c:flags = ccb->ccb_cqe_flags & ~NVME_CQE_PHASE;
+nvme.c:ccb->ccb_done = done;
+nvme.c:done(sc, ccb);
+nvme.c:return (flags);

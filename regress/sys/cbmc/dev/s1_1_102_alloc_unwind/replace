@@ -1,0 +1,5 @@
+nvme_dmamem_alloc:model_dmamem_alloc
+nvme_dmamem_free:model_dmamem_free
+nvme_poll:model_poll
+scsi_io_get:model_io_get
+scsi_io_put:model_io_put

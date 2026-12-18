@@ -1,0 +1,3 @@
+atascsi.c:free(ap, M_DEVBUF, sizeof(*ap));
+atascsi.c:free(ahp, M_DEVBUF, sizeof(*ahp));
+atascsi.c:as->as_host_ports[port] = NULL;

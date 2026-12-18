@@ -1,0 +1,4 @@
+ahci_pci.c:ahci_unmap_regs(psc);
+ahci_pci.c:pci_intr_disestablish(psc->psc_pc, sc->sc_ih);
+ahci_pci.c:if (ahci_attach(sc) != 0) {
+ahci_pci.c:return (error);

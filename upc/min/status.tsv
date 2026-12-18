@@ -8,7 +8,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.12	ffs	ffs-mark-the-filesystem-dirty-before-enabling-writes	1.11	yes	yes	yes	no	yes	17f503c4a3b	reviewed	-	lib/libc/sys/mount.2,sys/ufs/ffs/ffs_vfsops.c
 1.13	fork	fork-take-directory-references-after-sleeping-allocations	-	yes	-	-	-	-	upstream 24655421c0e	committed	2026-12-18	sys/kern/kern_descrip.c,sys/kern/kern_fork.c
 1.14	vfs	vfs-handle-vfs-root-errors-on-a-new-mount	-	yes	unclear	concern	no	no	1f119636e5b	reviewed	-	lib/libc/sys/mount.2,sys/kern/vfs_syscalls.c
-1.21	nvme	nvme-bound-the-identify-transfer-size-calculation	-	no	yes	yes	candidate	no	1d817e28fa3	reviewed	-	sys/dev/ic/nvme.c
+1.21	nvme	nvme-bound-the-identify-transfer-size-calculation	-	no	yes	yes	dev/s1_1_21_identify_mdts patched=VERIFIED prepatch=VIOLATED	no	1d817e28fa3	cbmc-ok	-	sys/dev/ic/nvme.c
 1.22	hibernate	hibernate-wake-devices-after-an-aborted-resume	-	yes	yes	yes	no	no	f1882cf86fc	reviewed	-	sys/kern/subr_hibernate.c
 1.24	vnd	vnd-count-active-transfers-before-clearing-configuration	-	no	yes	yes	no	no	a1258e2324a	reviewed	-	sys/dev/vnd.c
 1.25	nfs	nfs-report-mode-size-and-directory-errors-through-nfsv3	-	yes	yes	yes	nfs/s1_1_25_errmap patched=VERIFIED prepatch=VIOLATED	yes	4bfec1b9411	cbmc-ok	-	regress/sys/ffs/nfs/Makefile,regress/sys/ffs/tests/chmod/11.t,sys/nfs/nfs_subs.c
@@ -29,7 +29,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.86	nfs	nfs-release-the-source-lookup-on-rename-decode-errors	-	yes	yes	yes	nfs/s1_1_86_rename_decode patched=VERIFIED prepatch=VIOLATED	yes	88bffe7c984	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.87	ffs	ffs-retain-blocks-after-failed-truncate-pointer-updates	1.06	yes	yes	yes	ffs/s1_1_87_truncate_release patched=VERIFIED prepatch=VIOLATED	no	733b2528129	cbmc-ok	-	sys/ufs/ffs/ffs_inode.c
 1.88	uvm	uvm-retain-wires-across-private-and-vnode-faults	1.30	no	yes	concern	no	yes	5de0db27aeb	reviewed	-	sys/uvm/uvm_fault.c,sys/uvm/uvm_fault.h,sys/uvm/uvm_map.c
-1.90	mpii	mpii-timeout	-	yes	yes	yes	candidate	no	492cfa1a290	reviewed	-	sys/dev/pci/mpii.c
+1.90	mpii	mpii-timeout	-	yes	yes	yes	dev/s1_1_90_mpii_tmo_queue patched=VERIFIED prepatch=VIOLATED	no	492cfa1a290	cbmc-ok	-	sys/dev/pci/mpii.c
 1.92	vfs	vfs-retain-the-mount-across-quota-operations	-	yes	yes	yes	no	no	94127d00ee7	reviewed	-	sys/kern/vfs_subr.c,sys/kern/vfs_syscalls.c,sys/sys/mount.h
 1.93	exec	exec-exclude-writers-during-image-preparation	-	yes	yes	concern	no	yes	662706046a6	reviewed	-	sys/kern/exec_elf.c,sys/kern/exec_subr.c,sys/kern/kern_exec.c,sys/kern/vfs_subr.c,sys/kern/vfs_vnops.c,sys/nfs/nfs_serv.c,sys/sys/vnode.h,sys/uvm/uvm_vnode.c
 1.94	dt	dt-correct-the-buffer-cache-probe-arguments	-	no	yes	yes	no	yes	a16a97a767b	reviewed	-	sys/dev/dt/dt_prov_static.c
@@ -39,27 +39,27 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.98	vfs	vfs-honor-nowait-while-a-vnode-is-being-reclaimed	-	no	yes	yes	vfs/s1_1_98_vn_lock patched=VERIFIED prepatch=VIOLATED	no	922f88441ef	cbmc-ok	-	sys/kern/vfs_vnops.c
 1.99	vfs	vfs-count-a-lock-attempt-through-its-rollback	1.98	no	yes	yes	vfs/s1_1_98_vn_lock patched=VERIFIED prepatch=VIOLATED	no	24741110bc6	cbmc-ok	-	sys/kern/vfs_vnops.c
 1.100	uvm	uvm-reject-an-unmapped-start-in-map-cleaning	-	no	yes	yes	no	yes	cbe3d0670ae	reviewed	-	sys/uvm/uvm_map.c
-1.102	nvme	nvme-allocation	-	no	yes	yes	candidate	no	b57ad255455	reviewed	-	sys/dev/ic/nvme.c
+1.102	nvme	nvme-allocation	-	no	yes	yes	dev/s1_1_102_alloc_unwind patched=VERIFIED prepatch=VIOLATED	no	b57ad255455	cbmc-ok	-	sys/dev/ic/nvme.c
 1.103	nvme	nvme-control-pool	-	yes	yes	yes	no	no	a9bee79f72d	reviewed	-	sys/dev/ic/nvme.c
-1.104	nvme	nvme-status-type	-	no	yes	yes	candidate	no	df98fe3c98b	reviewed	-	sys/dev/ic/nvme.c
-1.105	nvme	nvme-ready-read	-	no	yes	yes	candidate	no	1a781f7dfb4	reviewed	-	sys/dev/ic/nvme.c
+1.104	nvme	nvme-status-type	-	no	yes	yes	dev/s1_1_104_status_type patched=VERIFIED prepatch=VIOLATED	no	df98fe3c98b	cbmc-ok	-	sys/dev/ic/nvme.c
+1.105	nvme	nvme-ready-read	-	no	yes	yes	dev/s1_1_105_ready_read patched=VERIFIED prepatch=VIOLATED	no	1a781f7dfb4	cbmc-ok	-	sys/dev/ic/nvme.c
 1.106	vioblk	vioblk-segment-size	-	no	unclear	yes	no	no	741ea5bd9b8	reviewed	-	sys/dev/pv/vioblk.c
 1.107	mfii	mfii-pci-context	-	yes	yes	yes	no	no	f73bb263aee	reviewed	-	sys/dev/pci/mfii.c
 1.108	mfii	mfii-abort-link	-	no	yes	yes	no	no	6e1e7fcdd96	reviewed	-	sys/dev/pci/mfii.c
 1.109	mfii	mfii-abort-target	1.108	no	yes	yes	no	no	1ed5571c901	reviewed	-	sys/dev/pci/mfii.c
-1.110	atascsi	atascsi-missing-port	-	yes	yes	yes	candidate	yes	8194dc0a8a4	reviewed	-	sys/dev/ata/atascsi.c
-1.111	atascsi	atascsi-port-array	-	no	yes	yes	candidate	yes	0c15446b9d4	reviewed	-	sys/dev/ata/atascsi.c
+1.110	atascsi	atascsi-missing-port	-	yes	yes	yes	atascsi/s1_1_110_missing_port patched=VERIFIED prepatch=VIOLATED	yes	8194dc0a8a4	cbmc-ok	-	sys/dev/ata/atascsi.c
+1.111	atascsi	atascsi-port-array	-	no	yes	yes	atascsi/s1_1_111_port_array patched=VERIFIED prepatch=VIOLATED	yes	0c15446b9d4	cbmc-ok	-	sys/dev/ata/atascsi.c
 1.112	atascsi	atascsi-nosleep	-	no	unclear	yes	no	no	05eeba3e0da	reviewed	-	sys/dev/ata/atascsi.c
-1.113	umass	umass-detach-error	-	no	unclear	concern	candidate	no	27f87208b2f	reviewed	-	sys/dev/usb/umass_scsi.c
+1.113	umass	umass-detach-error	-	no	unclear	concern	usb/s1_1_113_detach_error patched=unfinished prepatch=not	no	27f87208b2f	reviewed	-	sys/dev/usb/umass_scsi.c
 1.114	mpath	mpath-status-cancel	-	yes	unclear	yes	no	no	7d548e34765	reviewed	-	sys/scsi/mpath_emc.c,sys/scsi/mpath_hds.c
 1.115	mpii	mpii-reset-reply	-	yes	yes	yes	no	no	158e16ba1a8	reviewed	-	sys/dev/pci/mpii.c
 1.116	softraid	softraid-crypto-failure	-	no	unclear	concern	no	no	e9b567f9771	reviewed	-	sys/dev/softraid_crypto.c,sys/dev/softraid_raid1c.c
 1.117	scsi	scsi-detach-children	1.10	yes	yes	yes	no	no	1769f4d6851	reviewed	-	sys/dev/pci/arc.c,sys/dev/pci/mpi_pci.c,sys/dev/pci/mpii.c,sys/dev/pci/qle.c
-1.118	ahci	ahci-pci-unwind	-	no	yes	yes	candidate	no	5b8dfa84644	reviewed	-	sys/dev/pci/ahci_pci.c
-1.119	ahci	ahci-command-maps	-	no	unclear	yes	candidate	no	b25f050796c	reviewed	-	sys/dev/ic/ahci.c
-1.120	ahci	ahci-ncq-map	-	yes	unclear	yes	candidate	no	674afdaf8d9	reviewed	-	sys/dev/ic/ahci.c
-1.121	ahci	ahci-ncq-tag	-	yes	yes	concern	candidate	no	c1d6aebb9cc	needs-fix	-	sys/dev/ic/ahci.c
-1.122	mfii	mfii-reply-depth	-	yes	yes	yes	candidate	no	2d7a0e54b08	reviewed	-	sys/dev/pci/mfii.c
+1.118	ahci	ahci-pci-unwind	-	no	yes	yes	ahci/s1_1_118_pci_unwind patched=VERIFIED prepatch=VIOLATED	no	5b8dfa84644	cbmc-ok	-	sys/dev/pci/ahci_pci.c
+1.119	ahci	ahci-command-maps	-	no	unclear	yes	ahci/s1_1_119_command_maps patched=VERIFIED prepatch=VIOLATED	no	b25f050796c	cbmc-ok	-	sys/dev/ic/ahci.c
+1.120	ahci	ahci-ncq-map	-	yes	unclear	yes	ahci/s1_1_120_ncq_map patched=VERIFIED prepatch=VIOLATED	no	674afdaf8d9	cbmc-ok	-	sys/dev/ic/ahci.c
+1.121	ahci	ahci-ncq-tag	-	yes	yes	concern	ahci/s1_1_121_ncq_tag patched=VIOLATED prepatch=VIOLATED	no	c1d6aebb9cc	cbmc-finding	-	sys/dev/ic/ahci.c
+1.122	mfii	mfii-reply-depth	-	yes	yes	yes	dev/s1_1_122_mfii_replyq patched=unfinished prepatch=not	no	2d7a0e54b08	reviewed	-	sys/dev/pci/mfii.c
 1.123	mfii	mfii-missing-bus	-	yes	yes	yes	no	no	2f75d81fd42	reviewed	-	sys/dev/pci/mfii.c
 1.124	mpii	mpii-dma-sync	-	no	yes	yes	no	no	32d28e43777	reviewed	-	sys/dev/pci/mpii.c
 1.125	softraid	softraid-rebuild-start	-	no	yes	yes	no	yes	84b97f73b6f	reviewed	-	sys/dev/softraid.c
@@ -87,9 +87,9 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.151	nfs	nfs-keep-the-mount-during-file-handle-lookup	1.82	no	yes	concern	no	no	a6c282f9244	reviewed	-	sys/nfs/nfs_srvsubs.c
 1.156	nvme	nvme-reset-dma	-	no	unclear	yes	no	no	be503d5495b	reviewed	-	sys/dev/ic/nvme.c
 1.159	mpi	mpi-attach-cleanup	1.117	no	yes	yes	no	no	daaeff11438	reviewed	-	sys/dev/ic/mpi.c,sys/dev/ic/mpivar.h,sys/dev/pci/mpi_pci.c
-1.160	nvme	nvme-poll-result	-	no	unclear	yes	candidate	no	cdbb032a2cf	reviewed	-	sys/dev/ic/nvme.c
-1.161	nvme	nvme-poll-timeout	-	no	unclear	yes	candidate	no	47da5d38cce	reviewed	-	sys/dev/ic/nvme.c
-1.162	ahci	ahci-resume-failure	-	no	yes	concern	candidate	no	d0073523d66	reviewed	-	sys/dev/ic/ahci.c
+1.160	nvme	nvme-poll-result	-	no	unclear	yes	dev/s1_1_160_poll_result patched=VERIFIED prepatch=VIOLATED	no	cdbb032a2cf	cbmc-finding	-	sys/dev/ic/nvme.c
+1.161	nvme	nvme-poll-timeout	-	no	unclear	yes	dev/s1_1_161_poll_timeout patched=VERIFIED prepatch=VIOLATED	no	47da5d38cce	cbmc-ok	-	sys/dev/ic/nvme.c
+1.162	ahci	ahci-resume-failure	-	no	yes	concern	ahci/s1_1_162_resume_port_init patched=VERIFIED prepatch=VIOLATED	no	d0073523d66	cbmc-finding	-	sys/dev/ic/ahci.c
 1.164	ffs	ffs-reject-a-short-inode-block-read	-	no	unclear	yes	no	no	2709e8aa1de	reviewed	-	sys/ufs/ffs/ffs_vfsops.c
 1.170	ufs	ufs-release-the-parent-when-a-rename-source-disappears	-	no	yes	yes	no	no	5600331c174	reviewed	-	sys/ufs/ufs/ufs_vnops.c
 1.171	ufs	ufs-recheck-the-link-source-after-locking-it	-	no	yes	yes	ufs/s1_1_171_link_recheck patched=VERIFIED prepatch=VIOLATED	no	469b8d0e651	cbmc-ok	-	sys/ufs/ufs/ufs_vnops.c
@@ -121,7 +121,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.211	ffs	ffs-complete-inode-block-initialization-before-allocation	-	no	yes	yes	ffs/s1_1_211_nodealloc_write patched=VERIFIED prepatch=VIOLATED	no	b93e75160a5	cbmc-ok	-	sys/ufs/ffs/ffs_alloc.c
 1.212	ffs	ffs-return-fragment-extension-write-errors	-	no	yes	yes	no	yes	a1b6289b889	reviewed	-	sys/ufs/ffs/ffs_balloc.c
 1.214	ffs	ffs-keep-failed-clean-transitions-read-only	1.12	no	yes	concern	no	yes	1e67b2b56a5	reviewed	-	sys/kern/vfs_syscalls.c,sys/sys/mount.h,sys/ufs/ffs/ffs_vfsops.c
-1.221	ahci	ahci-fdt-detach	-	no	unclear	yes	candidate	no	2b0e524aac2	reviewed	-	sys/dev/fdt/ahci_fdt.c
+1.221	ahci	ahci-fdt-detach	-	no	unclear	yes	ahci/s1_1_221_fdt_detach patched=VERIFIED prepatch=VIOLATED	no	2b0e524aac2	cbmc-ok	-	sys/dev/fdt/ahci_fdt.c
 1.225	vfs	vfs-reject-negative-vnode-io-lengths	-	no	unclear	yes	vfs/s1_1_225_vn_rdwr_neg patched=VERIFIED prepatch=VIOLATED	no	3c3422dce10	cbmc-ok	-	sys/kern/vfs_vnops.c
 1.227	mpii	mpii-device-handle	-	no	yes	yes	no	no	50cec6c1155	reviewed	-	sys/dev/pci/mpii.c
 1.230	ufs	ufs-serialize-directory-ancestry-checks-and-updates	-	no	yes	concern	no	yes	281febd349c	reviewed	-	sys/ufs/ffs/ffs_vfsops.c,sys/ufs/ufs/ufs_vnops.c,sys/ufs/ufs/ufsmount.h

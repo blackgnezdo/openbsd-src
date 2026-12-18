@@ -1,0 +1,2 @@
+nvme_ccbs_alloc.function_pointer_call.1/model_dmamap_create
+nvme_ccbs_free.function_pointer_call.1/model_dmamap_destroy

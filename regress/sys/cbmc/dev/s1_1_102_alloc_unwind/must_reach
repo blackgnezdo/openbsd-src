@@ -1,0 +1,6 @@
+nvme.c:if (sc->sc_ccb_prpls == NULL) {
+nvme.c:free(sc->sc_ccbs, M_DEVBUF, nccbs * sizeof(*ccb));
+nvme.c:scsi_io_put(&sc->sc_iopool, ccb);
+nvme.c:nvme_ccb_put(sc, ccb);
+nvme.c:prpl = NVME_DMA_KVA(sc->sc_ccb_prpls);
+nvme.c:rv = ENXIO;

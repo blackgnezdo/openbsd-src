@@ -1,0 +1,4 @@
+ahci_write
+ahci_read
+ahci_pwrite
+ahci_pread

@@ -1,0 +1,5 @@
+mfii.c:sc->sc_max_cmds = min(sc->sc_max_fw_cmds, 1024) - 1;
+mfii.c:sc->sc_reply_postq_depth = roundup(sc->sc_max_cmds + 1, 16);
+mfii.c:if (sc->sc_reply_postq == NULL)
+mfii.c:sc->sc_sense = mfii_dmamem_alloc(sc, sc->sc_max_cmds * MFI_SENSE_SIZE);
+mfii.c:printf("%s: invalid firmware command limit\n", DEVNAME(sc));

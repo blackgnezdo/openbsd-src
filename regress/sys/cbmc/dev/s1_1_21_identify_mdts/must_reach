@@ -1,0 +1,4 @@
+nvme.c:if (identify->mdts > 0) {
+nvme.c:sc->sc_max_prpl = sc->sc_mdts / sc->sc_mps;
+nvme.c:memcpy(&sc->sc_identify, identify, sizeof(sc->sc_identify));
+nvme.c:nvme_ccb_put(sc, ccb);

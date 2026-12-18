@@ -1,0 +1,4 @@
+ahci.c:if (ahci_load_prdt(ccb) != 0) {
+ahci.c:ccb->ccb_xa.state = ATA_S_PENDING;
+ahci.c:ahci_put_err_ccb(ccb);
+ahci.c:rc = ENOMEM;

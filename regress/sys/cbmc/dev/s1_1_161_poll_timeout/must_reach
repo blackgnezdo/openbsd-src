@@ -1,0 +1,4 @@
+nvme.c:for (us = (int64_t)ms * 1000; ms == 0 || us > 0;
+nvme.c:state->c.flags = ccb->ccb_cqe_flags;
+nvme.c:done(sc, ccb);
+nvme.c:return (flags);

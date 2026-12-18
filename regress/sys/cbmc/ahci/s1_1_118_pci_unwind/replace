@@ -1,0 +1,9 @@
+ahci_lookup_device:model_lookup
+pci_intr_map_msi:model_intr_map_msi
+pci_intr_map:model_intr_map
+pci_mapreg_map:model_mapreg_map
+pci_intr_establish:model_intr_establish
+pci_intr_disestablish:model_intr_disestablish
+bus_space_unmap:model_unmap
+ahci_attach:model_ahci_attach
+ahci_detach:model_ahci_detach

@@ -1,0 +1,3 @@
+nvme_dmamem_alloc:model_dmamem_alloc
+nvme_poll:model_poll
+nvme_dmamem_free:model_dmamem_free

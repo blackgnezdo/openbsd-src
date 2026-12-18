@@ -1,0 +1,2 @@
+ahci_pread:model_pread
+ahci_poll:model_poll

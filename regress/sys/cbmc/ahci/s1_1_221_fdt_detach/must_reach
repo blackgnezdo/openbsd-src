@@ -1,0 +1,3 @@
+ahci_fdt.c:error = ahci_detach(sc, flags);
+ahci_fdt.c:bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);
+ahci_fdt.c:return (error);

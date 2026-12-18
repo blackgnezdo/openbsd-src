@@ -1,0 +1,3 @@
+ahci.c:bus_dmamap_destroy(sc->sc_dmat, ccb->ccb_dmamap);
+ahci.c:ahci_put_ccb(ap->ap_ccb_err);
+ahci.c:free(ap->ap_ccbs, M_DEVBUF, sc->sc_ncmds * sizeof(*ccb));
