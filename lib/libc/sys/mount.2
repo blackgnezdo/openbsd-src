@@ -318,7 +318,7 @@ Not enough memory was available to read the cylinder
 group information for the filesystem.
 .It Bq Er EIO
 An I/O error occurred while reading the super block or
-cylinder group information.
+cylinder group information, or while writing them for a writable mount.
 .It Bq Er EFAULT
 .Fa fspec
 points outside the process's allocated address space.
