@@ -328,14 +328,14 @@ vfs_getcwd_common(struct vnode *lvp, struct vnode *rvp, char **bpp, char *bufp,
 			tvp = lvp;
 			lvp = lvp->v_mount->mnt_vnodecovered;
 
+			if (lvp != NULL)
+				vref(lvp);
 			vput(tvp);
 
 			if (lvp == NULL) {
 				error = ENOENT;
 				goto out;
 			}
-
-			vref(lvp);
 
 			error = vn_lock(lvp, LK_EXCLUSIVE | LK_RETRY);
 			if (error) {

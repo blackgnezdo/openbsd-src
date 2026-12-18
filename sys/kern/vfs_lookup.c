@@ -586,10 +586,14 @@ dirloop:
 			if ((dp->v_flag & VROOT) == 0 ||
 			    (cnp->cn_flags & NOCROSSMOUNT))
 				break;
-			tdp = dp;
-			dp = dp->v_mount->mnt_vnodecovered;
-			vput(tdp);
-			vref(dp);
+			tdp = dp->v_mount->mnt_vnodecovered;
+			if (tdp == NULL) {
+				error = ENOENT;
+				goto bad;
+			}
+			vref(tdp);
+			vput(dp);
+			dp = tdp;
 			unveil_check_component(curproc, ndp, dp);
 			vn_lock(dp, LK_EXCLUSIVE | LK_RETRY);
 		}
