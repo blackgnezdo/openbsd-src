@@ -576,8 +576,10 @@ nfs_doio(struct buf *bp, struct proc *p)
 	    case VREG:
 		uiop->uio_offset = ((off_t)bp->b_blkno) << DEV_BSHIFT;
 		nfsstats.read_bios++;
-		bcstats.pendingreads++;
-		bcstats.numreads++;
+		if (!ISSET(bp->b_flags, B_RAW)) {
+		    bcstats.pendingreads++;
+		    bcstats.numreads++;
+		}
 		error = nfs_readrpc(vp, uiop);
 		if (!error) {
 		    bp->b_validoff = 0;
@@ -609,8 +611,10 @@ nfs_doio(struct buf *bp, struct proc *p)
 	    case VLNK:
 		uiop->uio_offset = (off_t)0;
 		nfsstats.readlink_bios++;
-		bcstats.pendingreads++;
-		bcstats.numreads++;
+		if (!ISSET(bp->b_flags, B_RAW)) {
+		    bcstats.pendingreads++;
+		    bcstats.numreads++;
+		}
 		error = nfs_readlinkrpc(vp, uiop, curproc->p_ucred);
 		break;
 	    default:
@@ -629,8 +633,10 @@ nfs_doio(struct buf *bp, struct proc *p)
 	    io.iov_base = (char *)bp->b_data + bp->b_dirtyoff;
 	    uiop->uio_rw = UIO_WRITE;
 	    nfsstats.write_bios++;
-	    bcstats.pendingwrites++;
-	    bcstats.numwrites++;
+	    if (!ISSET(bp->b_flags, B_RAW)) {
+		bcstats.pendingwrites++;
+		bcstats.numwrites++;
+	    }
 	    if ((bp->b_flags & (B_ASYNC | B_NEEDCOMMIT | B_NOCACHE)) == B_ASYNC)
 		iomode = NFSV3WRITE_UNSTABLE;
 	    else
