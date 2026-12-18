@@ -709,9 +709,13 @@ mountnfs(struct nfs_args *argp, struct mount *mp, struct mbuf *nam,
 
 	return (0);
 bad:
+	(void)vflush(mp, NULL, FORCECLOSE);
 	nfs_disconnect(nmp);
-	free(nmp, M_NFSMNT, sizeof(*nmp));
 	m_freem(nam);
+	mp->mnt_data = NULL;
+	timeout_del(&nmp->nm_rtimeout);
+	timeout_set_proc(&nmp->nm_rtimeout, nfs_reaper, nmp);
+	timeout_add(&nmp->nm_rtimeout, 0);
 	return (error);
 }
 
