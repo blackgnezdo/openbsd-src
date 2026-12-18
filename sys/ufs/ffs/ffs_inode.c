@@ -168,7 +168,6 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	if (length > fs->fs_maxfilesize)
 		return (EFBIG);
 
-	uvm_vnp_setsize(ovp, length);
 	oip->i_ci.ci_lasta = oip->i_ci.ci_clen 
 	    = oip->i_ci.ci_cstart = oip->i_ci.ci_lastw = 0;
 
@@ -197,7 +196,6 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		error = UFS_UPDATE(oip, 1);
 		return (allerror ? allerror : error);
 	}
-	uvm_vnp_setsize(ovp, length);
 
 	/*
 	 * Shorten the size of the file. If the file is not being
@@ -210,6 +208,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	offset = blkoff(fs, length);
 	if (offset == 0) {
 		DIP_ASSIGN(oip, size, length);
+		uvm_vnp_setsize(ovp, length);
 	} else {
 		lbn = lblkno(fs, length);
 		aflags = B_CLRBUF;
@@ -220,6 +219,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		if (error)
 			return (error);
 		DIP_ASSIGN(oip, size, length);
+		uvm_vnp_setsize(ovp, length);
 		size = blksize(fs, oip, lbn);
 		(void) uvm_vnp_uncache(ovp);
 		if (ovp->v_type != VDIR)
