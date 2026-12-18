@@ -839,6 +839,7 @@ dqget(struct vnode *vp, u_long id, struct ufsmount *ump, int type,
 	struct uio auio;
 	int error;
 
+retry:
 	dqvp = ump->um_quotas[type];
 	if (dqvp == NULL || (ump->um_qflags[type] & QTF_CLOSING)) {
 		*dqp = NODQUOT;
@@ -856,6 +857,12 @@ dqget(struct vnode *vp, u_long id, struct ufsmount *ump, int type,
 		if (dq->dq_id != id ||
 		    dq->dq_vp != dqvp)
 			continue;
+		/* A read in progress may still fail. */
+		if ((dq->dq_flags & (DQ_LOCK | DQ_MOD)) == DQ_LOCK) {
+			dq->dq_flags |= DQ_WANT;
+			tsleep_nsec(dq, PINOD + 2, "dqget", INFSLP);
+			goto retry;
+		}
 		/*
 		 * Cache hit with no references.  Take
 		 * the structure off the free list.
@@ -911,19 +918,20 @@ dqget(struct vnode *vp, u_long id, struct ufsmount *ump, int type,
 	auio.uio_rw = UIO_READ;
 	auio.uio_procp = NULL;
 	error = VOP_READ(dqvp, &auio, 0, dq->dq_cred);
-	if (auio.uio_resid == sizeof(struct dqblk) && error == 0)
-		memset(&dq->dq_dqb, 0, sizeof(struct dqblk));
+	if (error == 0) {
+		if (auio.uio_resid == sizeof(struct dqblk))
+			memset(&dq->dq_dqb, 0, sizeof(struct dqblk));
+		else if (auio.uio_resid != 0)
+			error = EIO;
+	}
 	if (vp != dqvp)
 		VOP_UNLOCK(dqvp);
 	if (dq->dq_flags & DQ_WANT)
 		wakeup(dq);
 	dq->dq_flags = 0;
-	/*
-	 * I/O error in reading quota file, release
-	 * quota structure and reflect problem to caller.
-	 */
 	if (error) {
-		LIST_REMOVE(dq, dq_hash);
+		/* Invalidate the key. Reuse removes the hash entry. */
+		dq->dq_vp = NULL;
 		dqrele(vp, dq);
 		*dqp = NODQUOT;
 		return (error);
