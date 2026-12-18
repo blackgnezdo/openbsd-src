@@ -55,6 +55,10 @@
 #include <sys/specdev.h>
 #include <sys/unistd.h>
 
+#include <uvm/uvm_extern.h>
+#include <uvm/uvm_object.h>
+#include <uvm/uvm_vnode.h>
+
 int vn_read(struct file *, struct uio *, int);
 int vn_write(struct file *, struct uio *, int);
 int vn_kqfilter(struct file *, struct knote *);
@@ -236,7 +240,8 @@ vn_writechk(struct vnode *vp)
 	 * the vnode, try to free it up once.  If
 	 * we fail, we can't allow writing.
 	 */
-	if ((vp->v_flag & VTEXT) && !uvm_vnp_uncache(vp))
+	if (vp->v_exec_refs != 0 ||
+	    ((vp->v_flag & VTEXT) && !uvm_vnp_uncache(vp)))
 		return (ETXTBSY);
 
 	return (0);
@@ -276,12 +281,71 @@ vn_fsizechk(struct vnode *vp, struct uio *uio, int ioflag, ssize_t *overrun)
 
 
 /*
+ * Exec preparation and vnode-backed vmcmds hold an executable-image reference
+ * in addition to the caller's vnode reference. The kernel lock protects the
+ * count and VTEXT. The vnode lock serializes the first reference with open
+ * for writing. Drop it before argument faults, interpreter lookup or
+ * attaching VM.
+ */
+int
+vn_exec_hold(struct vnode *vp)
+{
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
+
+	if (vp->v_type != VREG)
+		return (EACCES);
+	if (vp->v_writecount != 0)
+		return (ETXTBSY);
+	if (vp->v_exec_refs == UINT_MAX)
+		return (EAGAIN);
+
+	vp->v_exec_refs++;
+	return (0);
+}
+
+void
+vn_exec_ref(struct vnode *vp)
+{
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(vp->v_exec_refs != 0 && vp->v_exec_refs != UINT_MAX);
+	vp->v_exec_refs++;
+}
+
+/*
  * Mark a vnode as being the text image of a running process.
  */
 void
-vn_marktext(struct vnode *vp)
+vn_exec_mapped(struct vnode *vp)
 {
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(vp->v_exec_refs != 0);
+	/* A script or failed preparation must not mark unrelated mmap refs. */
 	vp->v_flag |= VTEXT;
+}
+
+void
+vn_exec_rele(struct vnode *vp)
+{
+	struct uvm_vnode *uvn;
+
+	KERNEL_ASSERT_LOCKED();
+	KASSERT(vp->v_exec_refs != 0);
+
+	if (--vp->v_exec_refs != 0)
+		return;
+
+	uvn = vp->v_uvm;
+	if (uvn == NULL) {
+		vp->v_flag &= ~VTEXT;
+		return;
+	}
+
+	/* The last preparation may fail without ever creating a mapping. */
+	rw_enter(uvn->u_obj.vmobjlock, RW_READ);
+	if (uvn->u_obj.uo_refs == 0)
+		vp->v_flag &= ~VTEXT;
+	rw_exit(uvn->u_obj.vmobjlock);
 }
 
 /*

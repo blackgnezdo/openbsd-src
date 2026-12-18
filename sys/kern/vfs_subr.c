@@ -473,6 +473,7 @@ getnewvnode(enum vtagtype tag, struct mount *mp, const struct vops *vops,
 			panic("Clean vnode has pending I/O's");
 		splx(s);
 #endif
+		KASSERT(vp->v_exec_refs == 0);
 		vp->v_flag = 0;
 		vp->v_socket = NULL;
 	}

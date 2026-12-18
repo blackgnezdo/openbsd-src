@@ -298,10 +298,11 @@ uvn_detach(struct uvm_object *uobj)
 	vp = uvn->u_vnode;
 
 	/*
-	 * clear VTEXT flag now that there are no mappings left (VTEXT is used
-	 * to keep an active text file from being overwritten).
+	 * clear VTEXT flag when no mappings or exec references remain
+	 * (VTEXT is used to keep an active text file from being overwritten).
 	 */
-	vp->v_flag &= ~VTEXT;
+	if (vp->v_exec_refs == 0)
+		vp->v_flag &= ~VTEXT;
 
 	/*
 	 * we just dropped the last reference to the uvn.   see if we can

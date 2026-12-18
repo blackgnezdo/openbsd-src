@@ -102,6 +102,7 @@ struct vnode {
 	u_int   v_usecount;		/* reference count of users */
 	u_int   v_uvcount;		/* unveil references */
 	u_int   v_writecount;		/* reference count of writers */
+	u_int	v_exec_refs;		/* Exec preparation holds these references. */
 	u_int	v_lockcount;		/* [V] # threads waiting on lock */
 
 	u_int   v_bioflag;		/* [B] flags accessed in interrupts */
@@ -630,7 +631,10 @@ int	vn_lock(struct vnode *, int);
 int	vn_writechk(struct vnode *);
 int	vn_fsizechk(struct vnode *, struct uio *, int, ssize_t *);
 int	vn_ioctl(struct file *, u_long, caddr_t, struct proc *);
-void	vn_marktext(struct vnode *);
+int	vn_exec_hold(struct vnode *);
+void	vn_exec_ref(struct vnode *);
+void	vn_exec_mapped(struct vnode *);
+void	vn_exec_rele(struct vnode *);
 
 /* vfs_sync.c */
 void	syncer_thread(void *);

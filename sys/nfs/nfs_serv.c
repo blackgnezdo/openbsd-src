@@ -3123,8 +3123,8 @@ nfsrv_access(struct vnode *vp, int flags, struct ucred *cred, int rdonly,
 		 * the inode, try to free it up once.  If
 		 * we fail, we can't allow writing.
 		 */
-		if ((vp->v_flag & VTEXT) && !uvm_vnp_uncache(vp))
-			return (ETXTBSY);
+		if ((error = vn_writechk(vp)) != 0)
+			return (error);
 	}
 	error = VOP_ACCESS(vp, flags, cred, p);
 	/*

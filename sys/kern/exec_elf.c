@@ -340,7 +340,7 @@ bad:
 int
 elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 {
-	int error, i;
+	int error, i, textheld = 0;
 	struct nameidata nd;
 	Elf_Ehdr eh;
 	Elf_Phdr *ph = NULL, *syscall_ph = NULL;
@@ -378,6 +378,9 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 	}
 	if ((error = VOP_ACCESS(vp, VREAD, p->p_ucred, p)) != 0)
 		goto bad1;
+	if ((error = vn_exec_hold(vp)) != 0)
+		goto bad1;
+	textheld = 1;
 	if ((error = elf_read_from(p, nd.ni_vp, 0, &eh, sizeof(eh))) != 0)
 		goto bad1;
 
@@ -584,9 +587,9 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 		goto bad1;
 	}
 
-	vn_marktext(nd.ni_vp);
-
 bad1:
+	if (textheld)
+		vn_exec_rele(vp);
 	VOP_CLOSE(nd.ni_vp, FREAD, p->p_ucred, p);
 bad:
 	free(ph, M_TEMP, phsize);
@@ -622,17 +625,7 @@ exec_elf_makecmds(struct proc *p, struct exec_package *epp)
 	   (eh->e_type != ET_EXEC && eh->e_type != ET_DYN))
 		return (ENOEXEC);
 
-	/*
-	 * check if vnode is in open for writing, because we want to demand-
-	 * page out of it.  if it is, don't do it, for various reasons.
-	 */
-	if (epp->ep_vp->v_writecount != 0) {
-#ifdef DIAGNOSTIC
-		if (epp->ep_vp->v_flag & VTEXT)
-			panic("exec: a VTEXT vnode has writecount != 0");
-#endif
-		return (ETXTBSY);
-	}
+	KASSERT(epp->ep_vp->v_exec_refs != 0);
 	/*
 	 * Allocate space to hold all the program headers, and read them
 	 * from the file
@@ -902,7 +895,6 @@ exec_elf_makecmds(struct proc *p, struct exec_package *epp)
 	epp->ep_interpaddr = exe_base;
 
 	free(ph, M_TEMP, phsize);
-	vn_marktext(epp->ep_vp);
 	return (exec_setup_stack(p, epp));
 
 bad:

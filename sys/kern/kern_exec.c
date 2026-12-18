@@ -223,6 +223,17 @@ check_exec(struct proc *p, struct exec_package *epp)
 	if ((error = VOP_OPEN(vp, FREAD, p->p_ucred, p)) != 0)
 		goto bad1;
 
+	/*
+	 * check if vnode is in open for writing, because we want to demand-
+	 * page out of it.  if it is, don't do it, for various reasons.
+	 */
+	/* The exec reference spans recursive interpreter lookup. */
+	if ((error = vn_exec_hold(vp)) != 0) {
+		VOP_CLOSE(vp, FREAD, p->p_ucred, p);
+		goto bad1;
+	}
+	vref(vp);
+
 	/* unlock vp, we need it unlocked from here */
 	VOP_UNLOCK(vp);
 
@@ -248,7 +259,7 @@ check_exec(struct proc *p, struct exec_package *epp)
 		if (!newerror || error == ENOEXEC)
 			error = newerror;
 		if (epp->ep_flags & EXEC_DESTR && error != 0)
-			return (error);
+			goto textout;
 	}
 	if (!error) {
 		/* check that entry point is sane */
@@ -262,7 +273,7 @@ check_exec(struct proc *p, struct exec_package *epp)
 			error = ENOMEM;
 
 		if (!error)
-			return (0);
+			goto textout;
 	}
 
 	/*
@@ -276,8 +287,12 @@ bad2:
 	/*
 	 * close the vnode, free the pathname buf, and punt.
 	 */
-	vn_close(vp, FREAD, p->p_ucred, p);
+	/* A successful interpreter lookup may have replaced ep_vp. */
+	vn_close(epp->ep_vp, FREAD, p->p_ucred, p);
 	pool_put(&namei_pool, ndp->ni_cnd.cn_pnbuf);
+textout:
+	vn_exec_rele(vp);
+	vrele(vp);
 	return (error);
 
 bad1:
