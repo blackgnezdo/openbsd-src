@@ -210,6 +210,7 @@ void
 taskq_create_thread(void *arg)
 {
 	struct taskq *tq = arg;
+	unsigned int i = 0;
 	int rv;
 
 	mtx_enter(&tq->tq_mtx);
@@ -228,6 +229,9 @@ taskq_create_thread(void *arg)
 		panic("unexpected %s tq state %d", tq->tq_name, tq->tq_state);
 	}
 
+	/* Keep the queue while kthread_create() can sleep. */
+	tq->tq_running++;
+
 	do {
 		tq->tq_running++;
 		mtx_leave(&tq->tq_mtx);
@@ -240,14 +244,13 @@ taskq_create_thread(void *arg)
 			    tq->tq_name);
 
 			tq->tq_running--;
-			/* could have been destroyed during kthread_create */
-			if (tq->tq_state == TQ_S_DESTROYED &&
-			    tq->tq_running == 0)
-				wakeup_one(&tq->tq_running);
 			break;
 		}
-	} while (tq->tq_running < tq->tq_nthreads);
+	} while (++i < tq->tq_nthreads && tq->tq_state == TQ_S_RUNNING);
 
+	/* could have been destroyed during kthread_create */
+	if (--tq->tq_running == 0 && tq->tq_state == TQ_S_DESTROYED)
+		wakeup_one(&tq->tq_running);
 	mtx_leave(&tq->tq_mtx);
 }
 
@@ -425,9 +428,9 @@ taskq_thread(void *xtq)
 	struct taskq_thread self = { .tt_thread = curproc };
 	struct taskq *tq = xtq;
 	struct task work;
-	int last;
+	int mpsafe = ISSET(tq->tq_flags, TASKQ_MPSAFE);
 
-	if (ISSET(tq->tq_flags, TASKQ_MPSAFE))
+	if (mpsafe)
 		KERNEL_UNLOCK();
 
 	mtx_enter(&tq->tq_mtx);
@@ -451,14 +454,12 @@ taskq_thread(void *xtq)
 
 	mtx_enter(&tq->tq_mtx);
 	SLIST_REMOVE(&tq->tq_threads, &self, taskq_thread, tt_entry);
-	last = (--tq->tq_running == 0);
+	if (--tq->tq_running == 0)
+		wakeup_one(&tq->tq_running);
 	mtx_leave(&tq->tq_mtx);
 
-	if (ISSET(tq->tq_flags, TASKQ_MPSAFE))
+	if (mpsafe)
 		KERNEL_LOCK();
-
-	if (last)
-		wakeup_one(&tq->tq_running);
 
 	kthread_exit(0);
 }
