@@ -918,6 +918,8 @@ nfsrv_write(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 	    uiop->uio_procp = NULL;
 	    uiop->uio_offset = off;
 	    error = VOP_WRITE(vp, uiop, ioflags, cred);
+	    if (error == 0 && uiop->uio_resid != 0)
+		error = EIO;
 	    nfsstats.srvvop_writes++;
 	    free(iv, M_TEMP, ivlen);
 	}
