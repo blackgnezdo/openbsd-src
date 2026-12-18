@@ -475,6 +475,10 @@ sdclose(dev_t dev, int flag, int fmt, struct proc *p)
 	link = sc->sc_link;
 
 	disk_lock_nointr(&sc->sc_dk);
+	if (ISSET(sc->flags, SDF_DYING)) {
+		error = ENXIO;
+		goto die;
+	}
 
 	disk_closepart(&sc->sc_dk, part, fmt);
 
