@@ -567,7 +567,8 @@ format_hammer2(hammer2_ondisk_t *fso, hammer2_mkfs_options_t *opt, int index)
 	hammer2_blockset_t sroot_blockset;
 	hammer2_off_t boot_base = HAMMER2_ZONE_SEG;
 	hammer2_off_t aux_base = boot_base + opt->BootAreaSize;
-	hammer2_off_t alloc_base;
+	hammer2_off_t alloc_base, mediasize;
+	char *zbuf = NULL;
 	size_t n;
 	int i;
 
@@ -664,17 +665,36 @@ format_hammer2(hammer2_ondisk_t *fso, hammer2_mkfs_options_t *opt, int index)
 
 	/*
 	 * Write the volume header and all alternates.
+	 *
+	 * The kernel reads every header slot that fits on the media and
+	 * mounts the one with the highest mirror_tid.  Slots past the end
+	 * of a filesystem made smaller than the media can still hold a
+	 * valid header from an earlier, larger filesystem, so erase them.
 	 */
+	mediasize = check_volume(vol->fd);
 	for (i = 0; i < HAMMER2_NUM_VOLHDRS; ++i) {
-		if (i * HAMMER2_ZONE_BYTES64 >= vol->size)
-			break;
-		n = pwrite(vol->fd, buf, HAMMER2_PBUFSIZE,
-			   i * HAMMER2_ZONE_BYTES64);
+		hammer2_off_t off = i * HAMMER2_ZONE_BYTES64;
+
+		if (off >= vol->size) {
+			if (off + HAMMER2_VOLUME_BYTES > mediasize)
+				break;
+			if (zbuf == NULL && (zbuf = calloc(1,
+			    HAMMER2_VOLUME_BYTES)) == NULL)
+				err(1, "calloc");
+			n = pwrite(vol->fd, zbuf, HAMMER2_VOLUME_BYTES, off);
+			if (n != HAMMER2_VOLUME_BYTES) {
+				perror("write");
+				exit(1);
+			}
+			continue;
+		}
+		n = pwrite(vol->fd, buf, HAMMER2_PBUFSIZE, off);
 		if (n != HAMMER2_PBUFSIZE) {
 			perror("write");
 			exit(1);
 		}
 	}
+	free(zbuf);
 	fsync(vol->fd);
 
 	/*
