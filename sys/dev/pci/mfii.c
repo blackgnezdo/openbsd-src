@@ -2142,12 +2142,12 @@ mfii_initialise_firmware(struct mfii_softc *sc)
 	    BUS_DMASYNC_PREREAD);
 
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(m),
-	    0, sizeof(*iiq), BUS_DMASYNC_PREREAD);
+	    0, sizeof(*iiq), BUS_DMASYNC_PREREAD | BUS_DMASYNC_PREWRITE);
 
 	rv = mfii_mfa_poll(sc, ccb);
 
 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(m),
-	    0, sizeof(*iiq), BUS_DMASYNC_POSTREAD);
+	    0, sizeof(*iiq), BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
 
 	scsi_io_put(&sc->sc_iopool, ccb);
 	mfii_dmamem_free(sc, m);
