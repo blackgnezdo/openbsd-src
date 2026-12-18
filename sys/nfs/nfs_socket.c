@@ -1782,7 +1782,7 @@ nfsrv_getstream(struct nfssvc_sock *slp, int waitflag)
 		while (*mpp)
 			mpp = &((*mpp)->m_next);
 		*mpp = recm;
-		if (slp->ns_flag & SLP_LASTFRAG) {
+		if ((slp->ns_flag & SLP_LASTFRAG) && slp->ns_frag != NULL) {
 			if (slp->ns_recend)
 			    slp->ns_recend->m_nextpkt = slp->ns_frag;
 			else
