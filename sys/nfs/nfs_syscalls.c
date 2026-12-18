@@ -517,6 +517,7 @@ nfsrv_zapsock(struct nfssvc_sock *slp)
 		if (slp->ns_nam)
 	    		m = m_free(slp->ns_nam);
 		m_freem(slp->ns_raw);
+		m_freem(slp->ns_frag);
 		m = slp->ns_rec;
 		while (m) {
 			n = m->m_nextpkt;
