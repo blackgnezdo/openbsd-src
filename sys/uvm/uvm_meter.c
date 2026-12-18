@@ -116,7 +116,8 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		if (rv) {
 			return rv;
 		}
-		if (t + uvmexp.vtextminpct + uvmexp.vnodeminpct > 95 || t < 0) {
+		if (t < 0 || t > 95 ||
+		    t + uvmexp.vtextminpct + uvmexp.vnodeminpct > 95) {
 			return EINVAL;
 		}
 		uvmexp.anonminpct = t;
@@ -129,7 +130,8 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		if (rv) {
 			return rv;
 		}
-		if (uvmexp.anonminpct + t + uvmexp.vnodeminpct > 95 || t < 0) {
+		if (t < 0 || t > 95 ||
+		    uvmexp.anonminpct + t + uvmexp.vnodeminpct > 95) {
 			return EINVAL;
 		}
 		uvmexp.vtextminpct = t;
@@ -142,7 +144,8 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		if (rv) {
 			return rv;
 		}
-		if (uvmexp.anonminpct + uvmexp.vtextminpct + t > 95 || t < 0) {
+		if (t < 0 || t > 95 ||
+		    uvmexp.anonminpct + uvmexp.vtextminpct + t > 95) {
 			return EINVAL;
 		}
 		uvmexp.vnodeminpct = t;
