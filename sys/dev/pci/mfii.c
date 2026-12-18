@@ -945,6 +945,7 @@ mfii_syspd(struct mfii_softc *sc)
 
 free_pdsc:
 	free(sc->sc_pd, M_DEVBUF, sizeof(*sc->sc_pd));
+	sc->sc_pd = NULL;
 	return (1);
 }
 
@@ -1298,6 +1299,9 @@ mfii_aen_pd_insert(struct mfii_softc *sc,
 	    lemtoh64(&pd->sas_addr[1]));
 #endif
 
+	if (sc->sc_pd == NULL || sc->sc_pd->pd_scsibus == NULL)
+		return;
+
 	if (mfii_dev_handles_update(sc) != 0) /* refresh map */
 		return;
 
@@ -1319,6 +1323,9 @@ mfii_aen_pd_remove(struct mfii_softc *sc,
 #endif
 	uint16_t target = lemtoh16(&pd->device_id);
 
+	if (sc->sc_pd == NULL || sc->sc_pd->pd_scsibus == NULL)
+		return;
+
 	scsi_activate(sc->sc_pd->pd_scsibus, target, -1, DVACT_DEACTIVATE);
 
 	/* the firmware will abort outstanding commands for us */
@@ -1331,6 +1338,9 @@ mfii_aen_pd_state_change(struct mfii_softc *sc,
     const struct mfi_evtarg_pd_state *state)
 {
 	uint16_t target = lemtoh16(&state->pd.mep_device_id);
+
+	if (sc->sc_pd == NULL || sc->sc_pd->pd_scsibus == NULL)
+		return;
 
 	if (state->prev_state == htole32(MFI_PD_SYSTEM) &&
 	    state->new_state != htole32(MFI_PD_SYSTEM)) {
@@ -1355,6 +1365,9 @@ mfii_aen_ld_update(struct mfii_softc *sc)
 {
 	int i, state, target, old, nld;
 	int newlds[MFII_MAX_LD];
+
+	if (sc->sc_scsibus == NULL)
+		return;
 
 	if (mfii_get_cfg(sc) != 0) {
 		DNPRINTF(MFII_D_MISC, "%s: could not retrieve controller configuration\n",
