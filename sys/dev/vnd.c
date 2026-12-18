@@ -654,17 +654,22 @@ fail:
 	case DIOCRLDINFO:
 		if ((sc->sc_flags & VNF_HAVELABEL) == 0)
 			return (ENOTTY);
+		sc->sc_active++;
 		lp = malloc(sizeof(*lp), M_TEMP, M_WAITOK);
-		vndgetdisklabel(dev, sc, lp, 0);
-		*(sc->sc_dk.dk_label) = *lp;
+		error = vndgetdisklabel(dev, sc, lp, 0);
+		if (error == 0)
+			*(sc->sc_dk.dk_label) = *lp;
 		free(lp, M_TEMP, sizeof(*lp));
-		return (0);
+		sc->sc_active--;
+		return (error);
 
 	case DIOCGPDINFO:
 		if ((sc->sc_flags & VNF_HAVELABEL) == 0)
 			return (ENOTTY);
-		vndgetdisklabel(dev, sc, (struct disklabel *)addr, 1);
-		return (0);
+		sc->sc_active++;
+		error = vndgetdisklabel(dev, sc, (struct disklabel *)addr, 1);
+		sc->sc_active--;
+		return (error);
 
 	case DIOCGDINFO:
 		if ((sc->sc_flags & VNF_HAVELABEL) == 0)
@@ -689,6 +694,10 @@ fail:
 
 		if ((error = disk_lock(&sc->sc_dk)) != 0)
 			return (error);
+		if ((sc->sc_flags & VNF_HAVELABEL) == 0) {
+			disk_unlock(&sc->sc_dk);
+			return (ENOTTY);
+		}
 
 		error = setdisklabel(sc->sc_dk.dk_label,
 		    (struct disklabel *)addr, /* sc->sc_dk.dk_openmask */ 0);
