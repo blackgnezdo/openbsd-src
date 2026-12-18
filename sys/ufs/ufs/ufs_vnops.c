@@ -621,6 +621,12 @@ ufs_link(void *v)
 		VOP_ABORTOP(dvp, cnp);
 		goto out2;
 	}
+	if (vp->v_mount != dvp->v_mount || vp->v_data == NULL ||
+	    vp->v_op->vop_lock != ufs_lock) {
+		error = ENOENT;
+		VOP_ABORTOP(dvp, cnp);
+		goto out1;
+	}
 	ip = VTOI(vp);
 	if ((nlink_t) DIP(ip, nlink) >= LINK_MAX) {
 		VOP_ABORTOP(dvp, cnp);
