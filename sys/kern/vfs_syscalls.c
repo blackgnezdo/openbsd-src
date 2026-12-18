@@ -252,6 +252,8 @@ update:
 		mp->mnt_stat.f_ctime = gettime();
 	}
 	if (mp->mnt_flag & MNT_UPDATE) {
+		if (mp->mnt_flag & MNT_KEEPRDONLY)
+			mntflag |= MNT_RDONLY;
 		vfs_unbusy(vp->v_mount);
 		vput(vp);
 		if (mp->mnt_flag & MNT_WANTRDWR)

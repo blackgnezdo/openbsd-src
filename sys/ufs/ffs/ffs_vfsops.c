@@ -368,6 +368,8 @@ success:
 	if (path && (mp->mnt_flag & MNT_UPDATE)) {
 		/* Update clean flag after changing read-onlyness. */
 		fs = ump->um_fs;
+		if (ronly && fs->fs_ronly)
+			return (0);
 		if (!ronly && fs->fs_ronly) {
 			u_int8_t *dirs;
 
@@ -383,11 +385,17 @@ success:
 		} else {
 			if (ronly && !fs->fs_ronly) {
 				fs->fs_ronly = 1;
+				fs->fs_fmod = 0;
 				fs->fs_clean = (fs->fs_flags & FS_UNCLEAN) == 0;
 				free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
 				fs->fs_contigdirs = NULL;
 			}
-			ffs_sbupdate(ump, MNT_WAIT);
+			error = ffs_sbupdate(ump, MNT_WAIT);
+			if (error) {
+				if (ronly)
+					mp->mnt_flag |= MNT_KEEPRDONLY;
+				return (error);
+			}
 		}
 #if 0
 		if (ronly) {
@@ -960,7 +968,11 @@ ffs_unmount(struct mount *mp, int mntflags, struct proc *p)
 		error = ffs_sbupdate(ump, MNT_WAIT);
 		/* ignore write errors if mounted RW on read-only device */
 		if (error && error != EROFS) {
-			fs->fs_clean = 0;
+			fs->fs_ronly = 1;
+			fs->fs_fmod = 0;
+			free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+			fs->fs_contigdirs = NULL;
+			mp->mnt_flag |= MNT_RDONLY;
 			return (error);
 		}
 		free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
