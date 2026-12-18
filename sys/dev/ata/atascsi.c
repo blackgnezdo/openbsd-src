@@ -218,7 +218,7 @@ atascsi_lookup_port(struct scsi_link *link)
 		return (NULL);
 
 	ahp = as->as_host_ports[link->target];
-	if (link->lun >= ahp->ahp_nports)
+	if (ahp == NULL || link->lun >= ahp->ahp_nports)
 		return (NULL);
 
 	return (ahp->ahp_ports[link->lun]);
@@ -244,7 +244,8 @@ atascsi_probe(struct scsi_link *link)
 
 	/* if this is a PMP port, check it's valid */
 	if (link->lun > 0) {
-		if (link->lun >= as->as_host_ports[port]->ahp_nports)
+		if (as->as_host_ports[port] == NULL ||
+		    link->lun >= as->as_host_ports[port]->ahp_nports)
 			return (ENXIO);
 	}
 
