@@ -256,6 +256,12 @@ still active.
 Active special devices continue to work,
 but any further accesses to any other active files result in errors
 even if the filesystem is later remounted.
+.Pp
+If a newly mounted filesystem cannot supply its root vnode,
+.Fn mount
+attempts to undo the mount and returns the root lookup error on success.
+If the filesystem cannot be unmounted, it remains mounted and the
+kernel reports both errors.
 .Sh RETURN VALUES
 .Rv -std
 .Sh ERRORS

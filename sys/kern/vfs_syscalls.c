@@ -63,7 +63,8 @@
 
 static int change_dir(struct nameidata *, struct proc *);
 
-void checkdirs(struct vnode *);
+static void checkdirs(struct vnode *, struct vnode *);
+static int mount_abort(struct mount *, struct proc *);
 
 int copyout_statfs(struct statfs *, void *, struct proc *);
 
@@ -104,9 +105,9 @@ sys_mount(struct proc *p, void *v, register_t *retval)
 		syscallarg(int) flags;
 		syscallarg(void *) data;
 	} */ *uap = v;
-	struct vnode *vp;
+	struct vnode *vp, *newdp = NULL;
 	struct mount *mp;
-	int error, mntflag = 0;
+	int error, mntflag = 0, undo;
 	char fstypename[MFSNAMELEN];
 	char fspath[MNAMELEN];
 	struct nameidata nd;
@@ -273,15 +274,34 @@ update:
 	}
 
 	mp->mnt_flag &= ~MNT_OP_FLAGS;
-	vp->v_mountedhere = mp;
-
-	/*
-	 * Put the new filesystem on the mount list after root.
-	 */
-	cache_purge(vp);
 	if (!error) {
+		error = VFS_ROOT(mp, &newdp);
+		if (error) {
+			undo = mount_abort(mp, p);
+			if (undo) {
+				/* The filesystem is still mounted. */
+				printf("mount %s: root error %d, unmount error %d\n",
+				    fspath, error, undo);
+				if (VFS_ROOT(mp, &newdp))
+					newdp = NULL;
+				error = 0;
+			}
+		}
+		if (!error && newdp != NULL)
+			VOP_UNLOCK(newdp);
+	}
+	if (!error) {
+		vp->v_mountedhere = mp;
+		cache_purge(vp);
+		/*
+		 * Put the new filesystem on the mount list after root.
+		 */
 		TAILQ_INSERT_TAIL(&mountlist, mp, mnt_list);
-		checkdirs(vp);
+		if (newdp != NULL) {
+			if (vp->v_usecount > 1)
+				checkdirs(vp, newdp);
+			vrele(newdp);
+		}
 		vfs_unbusy(vp->v_mount);
 		VOP_UNLOCK(vp);
 		if ((mp->mnt_flag & MNT_RDONLY) == 0)
@@ -291,7 +311,6 @@ update:
 		if ((error = VFS_START(mp, 0, p)) != 0)
 			vrele(vp);
 	} else {
-		mp->mnt_vnodecovered->v_mountedhere = NULL;
 		vfs_unbusy(mp);
 		vfs_mount_free(mp);
 		vfs_unbusy(vp->v_mount);
@@ -304,6 +323,35 @@ fail:
 }
 
 /*
+ * Undo VFS_MOUNT before inserting the mount in the list. Keep the shared
+ * mount lock until the upgrade so a waiting revoke cannot unmount it.
+ */
+static int
+mount_abort(struct mount *mp, struct proc *p)
+{
+	int async, error;
+
+	error = rw_enter(&mp->mnt_lock, RW_UPGRADE | RW_NOSLEEP);
+	if (error)
+		return (error);
+
+	async = mp->mnt_flag & MNT_ASYNC;
+	mp->mnt_flag &= ~MNT_ASYNC;
+	cache_purgevfs(mp);
+	if ((mp->mnt_flag & MNT_RDONLY) == 0)
+		(void)VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
+	error = VFS_UNMOUNT(mp, MNT_FORCE, p);
+	if (error) {
+		mp->mnt_flag |= async;
+		(void)rw_enter(&mp->mnt_lock, RW_DOWNGRADE);
+	} else {
+		/* Waiting readers must see that the mount is gone. */
+		mp->mnt_flag |= MNT_UNMOUNT;
+	}
+	return (error);
+}
+
+/*
  * Scan all active processes to see if any of them have a current
  * or root directory onto which the new filesystem has just been
  * mounted. If so, replace them with the new mount point, keeping
@@ -312,18 +360,13 @@ fail:
  * it that many times.  This puts off any possible sleeping until
  * we've finished walking the allprocess list.
  */
-void
-checkdirs(struct vnode *olddp)
+static void
+checkdirs(struct vnode *olddp, struct vnode *newdp)
 {
 	struct filedesc *fdp;
-	struct vnode *newdp;
 	struct process *pr;
 	u_int  free_count = 0;
 
-	if (olddp->v_usecount == 1)
-		return;
-	if (VFS_ROOT(olddp->v_mountedhere, &newdp))
-		panic("mount: lost mount");
 	LIST_FOREACH(pr, &allprocess, ps_list) {
 		/*
 		 * exit1() frees the filedesc of an exiting process and may
@@ -350,7 +393,6 @@ checkdirs(struct vnode *olddp)
 	}
 	while (free_count-- > 0)
 		vrele(olddp);
-	vput(newdp);
 }
 
 /*
