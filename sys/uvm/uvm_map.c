@@ -3099,7 +3099,8 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 			goto out;
 		}
 		old_prot = iter->protection;
-		if (old_prot == PROT_NONE && new_prot != old_prot) {
+		if (iter->object.uvm_obj == NULL &&
+		    old_prot == PROT_NONE && new_prot != old_prot) {
 			dused += uvmspace_dused(
 			    map, MAX(start, iter->start), MIN(end, iter->end));
 		}
@@ -3172,7 +3173,8 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 			mask = UVM_ET_ISCOPYONWRITE(iter) ?
 			    ~PROT_WRITE : PROT_MASK;
 
-			if (map->flags & VM_MAP_ISVMSPACE) {
+			if ((map->flags & VM_MAP_ISVMSPACE) &&
+			    iter->object.uvm_obj == NULL) {
 				if (old_prot == PROT_NONE) {
 					((struct vmspace *)map)->vm_dused +=
 					    uvmspace_dused(map, iter->start,
