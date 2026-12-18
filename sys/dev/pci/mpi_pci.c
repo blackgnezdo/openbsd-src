@@ -189,6 +189,11 @@ mpi_pci_detach(struct device *self, int flags)
 	struct mpi_softc		*sc = &psc->psc_mpi;
 	int rv;
 
+	if (sc->sc_dma_pinned)
+		return (EBUSY);
+	if (sc->sc_ios == 0)
+		return (0);
+
 	if ((rv = config_detach_children(self, flags)) != 0)
 		return (rv);
 

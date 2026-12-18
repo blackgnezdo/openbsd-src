@@ -144,6 +144,8 @@ struct mpi_softc {
 	struct mpi_rcb		*sc_rcbs;
 	int			sc_repq;
 
+	int			sc_dma_pinned;
+
 	struct mpi_ccb		*sc_evt_ccb;
 	struct mpi_rcb_list	sc_evt_ack_queue;
 	struct mutex		sc_evt_ack_mtx;

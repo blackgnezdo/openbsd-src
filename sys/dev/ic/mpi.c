@@ -211,7 +211,7 @@ int
 mpi_attach(struct mpi_softc *sc)
 {
 	struct scsibus_attach_args	saa;
-	struct mpi_ccb			*ccb;
+	int				i;
 
 	printf("\n");
 
@@ -244,7 +244,7 @@ mpi_attach(struct mpi_softc *sc)
 
 	if (mpi_iocinit(sc) != 0) {
 		printf("%s: unable to send iocinit\n", DEVNAME(sc));
-		goto free_ccbs;
+		goto free_replies;
 	}
 
 	/* spin until we're operational */
@@ -253,7 +253,7 @@ mpi_attach(struct mpi_softc *sc)
 		printf("%s: state: 0x%08x\n", DEVNAME(sc),
 		    mpi_read_db(sc) & MPI_DOORBELL_STATE);
 		printf("%s: operational state timeout\n", DEVNAME(sc));
-		goto free_ccbs;
+		goto free_replies;
 	}
 
 	mpi_push_replies(sc);
@@ -385,12 +385,21 @@ mpi_attach(struct mpi_softc *sc)
 	return (0);
 
 free_replies:
+	/* The IOC may still access a request or a posted reply frame. */
+	if (mpi_reset_soft(sc) != 0) {
+		printf("%s: reset failed, keeping DMA memory\n", DEVNAME(sc));
+		sc->sc_dma_pinned = 1;
+		return (1);
+	}
+	if (sc->sc_fw != NULL)
+		mpi_dmamem_free(sc, sc->sc_fw);
 	bus_dmamap_sync(sc->sc_dmat, MPI_DMA_MAP(sc->sc_replies), 0,
 	    sc->sc_repq * MPI_REPLY_SIZE, BUS_DMASYNC_POSTREAD);
 	mpi_dmamem_free(sc, sc->sc_replies);
+	free(sc->sc_rcbs, M_DEVBUF, 0);
 free_ccbs:
-	while ((ccb = mpi_get_ccb(sc)) != NULL)
-		bus_dmamap_destroy(sc->sc_dmat, ccb->ccb_dmamap);
+	for (i = 0; i < sc->sc_maxcmds; i++)
+		bus_dmamap_destroy(sc->sc_dmat, sc->sc_ccbs[i].ccb_dmamap);
 	mpi_dmamem_free(sc, sc->sc_requests);
 	free(sc->sc_ccbs, M_DEVBUF, 0);
 
@@ -2646,7 +2655,7 @@ mpi_fwupload(struct mpi_softc *sc)
 
 	if (mpi_poll(sc, ccb, 50000) != 0) {
 		DNPRINTF(MPI_D_MISC, "%s: mpi_cfg_header poll\n", DEVNAME(sc));
-		goto err;
+		return (1);
 	}
 
 	if (ccb->ccb_rcb == NULL)
@@ -2663,6 +2672,7 @@ mpi_fwupload(struct mpi_softc *sc)
 
 err:
 	mpi_dmamem_free(sc, sc->sc_fw);
+	sc->sc_fw = NULL;
 	return (1);
 }
 
