@@ -118,6 +118,7 @@ struct vioblk_softc {
 	uint32_t		 sc_queued;
 
 	uint64_t		 sc_capacity;
+	uint32_t		 sc_maxseg;
 };
 
 int	vioblk_match(struct device *, void *, void *);
@@ -187,6 +188,7 @@ vioblk_attach(struct device *parent, struct device *self, void *aux)
         if (virtio_negotiate_features(vsc, vioblk_feature_names) != 0)
 		goto err;
 
+	sc->sc_maxseg = MAXPHYS;
 	if (virtio_has_feature(vsc, VIRTIO_BLK_F_SIZE_MAX)) {
 		uint32_t size_max = virtio_read_device_config_4(vsc,
 		    VIRTIO_BLK_CONFIG_SIZE_MAX);
@@ -194,6 +196,7 @@ vioblk_attach(struct device *parent, struct device *self, void *aux)
 			printf("\nMax segment size %u too low\n", size_max);
 			goto err;
 		}
+		sc->sc_maxseg = MIN(size_max, MAXPHYS);
 	}
 
 	if (virtio_has_feature(vsc, VIRTIO_BLK_F_SEG_MAX)) {
@@ -712,7 +715,7 @@ vioblk_alloc_reqs(struct vioblk_softc *sc, int qsize)
 			goto err_reqs;
 		}
 		r = bus_dmamap_create(sc->sc_virtio->sc_dmat, MAXPHYS,
-		    SEG_MAX, MAXPHYS, 0,
+		    SEG_MAX, sc->sc_maxseg, 0,
 		    BUS_DMA_NOWAIT | BUS_DMA_ALLOCNOW | BUS_DMA_64BIT,
 		    &vr->vr_payload);
 		if (r != 0) {
