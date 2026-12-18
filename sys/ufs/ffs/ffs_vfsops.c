@@ -1061,19 +1061,14 @@ ffs_sync_vnode(struct vnode *vp, void *arg)
 	int error, nlink0 = 0;
 	int s, skip = 0;
 
-	if (vp->v_type == VNON)
+	if (vp->v_type == VNON || vp->v_data == NULL)
 		return (0);
+	if (vp->v_lflag & VXLOCK) {
+		fsa->inflight = MIN(fsa->inflight + 1, 65536);
+		return (0);
+	}
 
 	ip = VTOI(vp);
-
-	/*
-	 * If unmounting or converting rw to ro, then stop deferring
-	 * timestamp writes.
-	 */
-	if (fsa->waitfor == MNT_WAIT && (ip->i_flag & IN_LAZYMOD)) {
-		ip->i_flag |= IN_MODIFIED;
-		UFS_UPDATE(ip, 1);
-	}
 
 	if (ip->i_effnlink == 0)
 		nlink0 = 1;
@@ -1081,6 +1076,7 @@ ffs_sync_vnode(struct vnode *vp, void *arg)
 	s = splbio();
 	if ((ip->i_flag &
 	    (IN_ACCESS | IN_CHANGE | IN_MODIFIED | IN_UPDATE)) == 0 &&
+	    !(fsa->waitfor == MNT_WAIT && (ip->i_flag & IN_LAZYMOD)) &&
 	    LIST_EMPTY(&vp->v_dirtyblkhd)) {
 		skip = 1;
 	}
@@ -1094,6 +1090,13 @@ ffs_sync_vnode(struct vnode *vp, void *arg)
 		goto end;
 	}
 
+	/*
+	 * If unmounting or converting rw to ro, then stop deferring
+	 * timestamp writes.
+	 */
+	ip = VTOI(vp);
+	if (fsa->waitfor == MNT_WAIT && (ip->i_flag & IN_LAZYMOD))
+		ip->i_flag |= IN_MODIFIED;
 	if ((error = VOP_FSYNC(vp, fsa->cred, fsa->waitfor, fsa->p)))
 		fsa->allerror = error;
 	VOP_UNLOCK(vp);
