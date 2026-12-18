@@ -760,7 +760,8 @@ nvme_scsi_io_done(struct nvme_softc *sc, struct nvme_ccb *ccb)
 
 	bus_dmamap_unload(sc->sc_dmat, dmap);
 
-	xs->error = (NVME_CQE_SC(ccb->ccb_cqe_flags) ==
+	xs->error = (NVME_CQE_SCT(ccb->ccb_cqe_flags) ==
+	    NVME_CQE_SCT_GENERIC && NVME_CQE_SC(ccb->ccb_cqe_flags) ==
 	    NVME_CQE_SC_SUCCESS) ? XS_NOERROR : XS_DRIVER_STUFFUP;
 	xs->status = SCSI_OK;
 	xs->resid = 0;
@@ -801,7 +802,8 @@ nvme_scsi_sync_done(struct nvme_softc *sc, struct nvme_ccb *ccb)
 {
 	struct scsi_xfer *xs = ccb->ccb_cookie;
 
-	xs->error = (NVME_CQE_SC(ccb->ccb_cqe_flags) ==
+	xs->error = (NVME_CQE_SCT(ccb->ccb_cqe_flags) ==
+	    NVME_CQE_SCT_GENERIC && NVME_CQE_SC(ccb->ccb_cqe_flags) ==
 	    NVME_CQE_SC_SUCCESS) ? XS_NOERROR : XS_DRIVER_STUFFUP;
 	xs->status = SCSI_OK;
 	xs->resid = 0;
@@ -1707,7 +1709,8 @@ nvme_hibernate_admin_cmd(struct nvme_softc *sc, struct nvme_sqe *sqe,
 		q->q_cq_phase ^= NVME_CQE_PHASE;
 	}
 	nvme_write4(sc, q->q_cqhdbl, q->q_cq_head);
-	if ((NVME_CQE_SC(flags) != NVME_CQE_SC_SUCCESS) || (acqe->cid != cid))
+	if (NVME_CQE_SCT(flags) != NVME_CQE_SCT_GENERIC ||
+	    (NVME_CQE_SC(flags) != NVME_CQE_SC_SUCCESS) || (acqe->cid != cid))
 		return (EIO);
 
 	return (0);
@@ -1859,7 +1862,8 @@ nvme_hibernate_io(dev_t dev, daddr_t blkno, vaddr_t addr, size_t size,
 	for (;;) {
 		flags = lemtoh16(&icqe->flags);
 		if ((flags & NVME_CQE_PHASE) == my->cqe_phase) {
-			if ((NVME_CQE_SC(flags) != NVME_CQE_SC_SUCCESS) ||
+			if (NVME_CQE_SCT(flags) != NVME_CQE_SCT_GENERIC ||
+			    (NVME_CQE_SC(flags) != NVME_CQE_SC_SUCCESS) ||
 			    (icqe->cid != blkno % 0xffff))
 				error = EIO;
 
