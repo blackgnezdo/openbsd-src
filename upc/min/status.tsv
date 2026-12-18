@@ -50,7 +50,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.110	atascsi	atascsi-missing-port	-	yes	yes	yes	atascsi/s1_1_110_missing_port patched=VERIFIED prepatch=VIOLATED	yes	8194dc0a8a4	cbmc-ok	-	sys/dev/ata/atascsi.c
 1.111	atascsi	atascsi-port-array	-	no	yes	yes	atascsi/s1_1_111_port_array patched=VERIFIED prepatch=VIOLATED	yes	0c15446b9d4	cbmc-ok	-	sys/dev/ata/atascsi.c
 1.112	atascsi	atascsi-nosleep	-	no	unclear	yes	no	no	05eeba3e0da	reviewed	-	sys/dev/ata/atascsi.c
-1.113	umass	umass-detach-error	-	no	unclear	concern	usb/s1_1_113_detach_error patched=unfinished prepatch=not	no	27f87208b2f	reviewed	-	sys/dev/usb/umass_scsi.c
+1.113	umass	umass-detach-error	-	no	unclear	concern	usb/s1_1_113_detach_error patched=VERIFIED prepatch=VIOLATED	no	27f87208b2f	cbmc-finding	-	sys/dev/usb/umass_scsi.c
 1.114	mpath	mpath-status-cancel	-	yes	unclear	yes	no	no	7d548e34765	reviewed	-	sys/scsi/mpath_emc.c,sys/scsi/mpath_hds.c
 1.115	mpii	mpii-reset-reply	-	yes	yes	yes	no	no	158e16ba1a8	reviewed	-	sys/dev/pci/mpii.c
 1.116	softraid	softraid-crypto-failure	-	no	unclear	concern	no	no	e9b567f9771	reviewed	-	sys/dev/softraid_crypto.c,sys/dev/softraid_raid1c.c
@@ -59,7 +59,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.119	ahci	ahci-command-maps	-	no	unclear	yes	ahci/s1_1_119_command_maps patched=VERIFIED prepatch=VIOLATED	no	b25f050796c	cbmc-ok	-	sys/dev/ic/ahci.c
 1.120	ahci	ahci-ncq-map	-	yes	unclear	yes	ahci/s1_1_120_ncq_map patched=VERIFIED prepatch=VIOLATED	no	674afdaf8d9	cbmc-ok	-	sys/dev/ic/ahci.c
 1.121	ahci	ahci-ncq-tag	-	yes	yes	concern	ahci/s1_1_121_ncq_tag patched=VIOLATED prepatch=VIOLATED	no	c1d6aebb9cc	cbmc-finding	-	sys/dev/ic/ahci.c
-1.122	mfii	mfii-reply-depth	-	yes	yes	yes	dev/s1_1_122_mfii_replyq patched=unfinished prepatch=not	no	2d7a0e54b08	reviewed	-	sys/dev/pci/mfii.c
+1.122	mfii	mfii-reply-depth	-	yes	yes	yes	dev/s1_1_122_mfii_replyq patched=VERIFIED prepatch=VIOLATED	no	2d7a0e54b08	cbmc-ok	-	sys/dev/pci/mfii.c
 1.123	mfii	mfii-missing-bus	-	yes	yes	yes	no	no	2f75d81fd42	reviewed	-	sys/dev/pci/mfii.c
 1.124	mpii	mpii-dma-sync	-	no	yes	yes	no	no	32d28e43777	reviewed	-	sys/dev/pci/mpii.c
 1.125	softraid	softraid-rebuild-start	-	no	yes	yes	no	yes	84b97f73b6f	reviewed	-	sys/dev/softraid.c

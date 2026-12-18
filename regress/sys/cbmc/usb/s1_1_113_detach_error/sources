@@ -1,1 +1,2 @@
 dev/usb/umass_scsi.c
+dev/usb/umass.c

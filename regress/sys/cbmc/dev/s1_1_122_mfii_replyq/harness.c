@@ -3,8 +3,9 @@
  * mfii_attach() in sys/dev/pci/mfii.c (patch 1.122).
  *
  * mfii.c is included and the real mfii_attach runs, on a static softc,
- * with the hardware reads modelled as arbitrary: OSP3 (scratchpad 3),
- * OSP2 and the firmware state word are arbitrary 32 bit values, so the
+ * with the hardware reads modelled as arbitrary: OSP3 (scratchpad 3)
+ * and the firmware state word are arbitrary 32 bit values (OSP2, the chain
+ * frame size, is fixed at 0: only the sgl count, not under test, depends on it), so the
  * firmware command limit (low 16 bits of OSP3, or of the state word when
  * that is 0) is any value 0..65535.  The device is found (mfii_find_iop
  * returns the 3.5 iop), mfii_transition_firmware succeeds, register
@@ -13,7 +14,7 @@
  * that records what it is asked for: the first allocation (sense memory)
  * succeeds with a dummy object, the second (the reply post queue) checks
  * the queue depth the code chose and fails, so that attach unwinds
- * through free_sense; every later allocation is out of reach.
+ * through free_sense (mfii_dmamem_free is a no-op model); every later allocation is out of reach.
  *
  * Properties: when attach allocates anything, the firmware limit was
  * at least 2, sc_max_cmds is between 1 and 1023 and is min(limit, 1024)
@@ -79,13 +80,18 @@ model_dmamem_alloc(struct mfii_softc *sc, size_t size)
 	return (NULL);
 }
 
+void
+model_dmamem_free(struct mfii_softc *sc, struct mfii_dmamem *m)
+{
+}
+
 int
 main(void)
 {
 	static struct pci_attach_args pa;
 
 	g_scpad3 = nondet_uint();
-	g_scpad2 = nondet_uint();
+	g_scpad2 = 0;	/* chain size field 0: sgl loop stays short */
 	g_state = nondet_uint();
 	g_fw = g_scpad3 & MFI_STATE_MAXCMD_MASK;
 	if (g_fw == 0)

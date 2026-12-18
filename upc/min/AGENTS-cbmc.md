@@ -71,3 +71,4 @@ When done, reply with one line per id:
   harness defines them before #including nfs_socket.c or nfs_syscalls.c.
 - Failed builds count against the budget: check with CBMC_DRY=1 first.
 - Never wrap cbmc.sh in `timeout`; use CBMC_TIMEOUT.
+- A kernel file #included from sys/dev/usb (via `included`) silently uses the original from -I sys/dev/usb: VACUOUS anchors, overrides ignored. Compile it as `sources` and list functions in `keep`.

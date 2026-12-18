@@ -26,9 +26,19 @@
  * config_detach of the scsibus and its children; other bus types
  * (umass_scsi only).
  */
-#include "umass.c"
 #include "cbmc_harness.h"
+#include <sys/param.h>
+#include <sys/systm.h>
+#include <sys/device.h>
+#include <machine/bus.h>
+#include <scsi/scsi_all.h>
+#include <dev/usb/usb.h>
+#include <dev/usb/usbdi.h>
+#include <dev/usb/usbdivar.h>
+#include <dev/usb/umassvar.h>
+#include <dev/usb/umass_scsi.h>
 
+int umass_detach(struct device *, int);
 
 
 int

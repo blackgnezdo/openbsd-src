@@ -2,3 +2,4 @@ mfii_find_iop:model_find_iop
 mfii_read:model_read
 mfii_fw_state:model_fw_state
 mfii_dmamem_alloc:model_dmamem_alloc
+mfii_dmamem_free:model_dmamem_free
