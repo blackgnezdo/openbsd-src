@@ -644,25 +644,25 @@ vn_lock(struct vnode *vp, int flags)
 			error = VOP_LOCK(vp, flags);
 
 			mtx_enter(&vnode_mtx);
-			vp->v_lockcount--;
-			do_wakeup = (vp->v_lockcount == 0);
 			xlocked = vp->v_lflag & VXLOCK;
-			mtx_leave(&vnode_mtx);
-
-			if (error == 0) {
-				if (!xlocked)
-					return (0);
-
+			if (error == 0 && xlocked) {
 				/*
 				 * The vnode was exclusively locked while
 				 * acquiring the requested lock. Release it and
 				 * try again.
 				 */
-				error = ENOENT;
+				mtx_leave(&vnode_mtx);
 				VOP_UNLOCK(vp);
+				mtx_enter(&vnode_mtx);
+				error = ENOENT;
 			}
+			vp->v_lockcount--;
+			do_wakeup = (vp->v_lockcount == 0);
+			mtx_leave(&vnode_mtx);
 			if (do_wakeup && xlocked)
 				wakeup_one(&vp->v_lockcount);
+			if (error == 0)
+				return (0);
 		}
 	} while ((flags & (LK_RETRY | LK_NOWAIT)) == LK_RETRY);
 	return (error);
