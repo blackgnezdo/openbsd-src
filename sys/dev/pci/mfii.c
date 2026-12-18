@@ -234,6 +234,7 @@ struct mfii_ccb {
 	u_int			ccb_refcnt;
 	SIMPLEQ_ENTRY(mfii_ccb)	ccb_link;
 	SIMPLEQ_ENTRY(mfii_ccb)	ccb_abort_link;
+	uint16_t		ccb_abort_handle;
 };
 SIMPLEQ_HEAD(mfii_ccb_list, mfii_ccb);
 
@@ -2394,6 +2395,7 @@ mfii_scsi_cmd_io(struct mfii_softc *sc, struct scsi_xfer *xs)
 	int segs;
 
 	io->dev_handle = htole16(link->target);
+	ccb->ccb_abort_handle = io->dev_handle;
 	io->function = MFII_FUNCTION_LDIO_REQUEST;
 	io->sense_buffer_low_address = htole32(ccb->ccb_sense_dva);
 	io->sgl_flags = htole16(0x02); /* XXX */
@@ -2452,6 +2454,7 @@ mfii_scsi_cmd_cdb(struct mfii_softc *sc, struct scsi_xfer *xs)
 	struct mfii_raid_context *ctx = (struct mfii_raid_context *)(io + 1);
 
 	io->dev_handle = htole16(link->target);
+	ccb->ccb_abort_handle = io->dev_handle;
 	io->function = MFII_FUNCTION_LDIO_REQUEST;
 	io->sense_buffer_low_address = htole32(ccb->ccb_sense_dva);
 	io->sgl_flags = htole16(0x02); /* XXX */
@@ -2568,6 +2571,7 @@ mfii_pd_scsi_cmd_cdb(struct mfii_softc *sc, struct scsi_xfer *xs)
 		return (XS_SELTIMEOUT);
 
 	io->dev_handle = dev_handle;
+	ccb->ccb_abort_handle = io->dev_handle;
 	io->function = 0;
 	io->sense_buffer_low_address = htole32(ccb->ccb_sense_dva);
 	io->sgl_flags = htole16(0x02); /* XXX */
@@ -2707,24 +2711,18 @@ mfii_abort_task(void *scp)
 		struct scsi_xfer *xs = ccb->ccb_cookie;
 		struct scsi_link *link = xs->sc_link;
 
-		uint16_t dev_handle;
+		uint32_t flags;
 		struct mfii_ccb *accb;
 
 		list = SIMPLEQ_NEXT(ccb, ccb_abort_link);
 
-		dev_handle = mfii_dev_handle(sc, link->target);
-		if (dev_handle == htole16(0xffff)) {
-			/* device is gone */
-			if (atomic_dec_int_nv(&ccb->ccb_refcnt) == 0)
-				scsi_done(xs);
-			continue;
-		}
+		flags = link->bus->sb_adapter == &mfii_pd_switch ?
+		    MFII_TASK_MGMT_FLAGS_PD : MFII_TASK_MGMT_FLAGS_LD;
 
 		accb = scsi_io_get(&sc->sc_iopool, 0);
 		mfii_scrub_ccb(accb);
-		mfii_abort(sc, accb, dev_handle, ccb->ccb_smid,
-		    MPII_SCSI_TASK_ABORT_TASK,
-		    htole32(MFII_TASK_MGMT_FLAGS_PD));
+		mfii_abort(sc, accb, ccb->ccb_abort_handle, ccb->ccb_smid,
+		    MPII_SCSI_TASK_ABORT_TASK, htole32(flags));
 
 		accb->ccb_cookie = ccb;
 		accb->ccb_done = mfii_scsi_cmd_abort_done;
@@ -2792,6 +2790,7 @@ mfii_scrub_ccb(struct mfii_ccb *ccb)
 	ccb->ccb_len = 0;
 	ccb->ccb_sgl_len = 0;
 	ccb->ccb_refcnt = 1;
+	ccb->ccb_abort_handle = 0;
 
 	memset(&ccb->ccb_req, 0, sizeof(ccb->ccb_req));
 	memset(ccb->ccb_request, 0, MFII_REQUEST_SIZE);
