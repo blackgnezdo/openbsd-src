@@ -1709,22 +1709,14 @@ out1:
 	return (0);
 
 nfsmout:
+	/* The source lookup saved separate directory and parent references. */
+	VOP_ABORTOP(fromnd.ni_dvp, &fromnd.ni_cnd);
+	vrele(fromnd.ni_dvp);
+	vrele(fvp);
+	vrele(fromnd.ni_startdir);
+	pool_put(&namei_pool, fromnd.ni_cnd.cn_pnbuf);
 	if (fdirp)
 		vrele(fdirp);
-	if (fromnd.ni_cnd.cn_nameiop) {
-		if (fromnd.ni_startdir)
-			vrele(fromnd.ni_startdir);
-		VOP_ABORTOP(fromnd.ni_dvp, &fromnd.ni_cnd);
-
-		/*
-		 * XXX: Workaround the fact that fromnd.ni_dvp can point
-		 * to the same vnode as fdirp.
-		 */
-		if (fromnd.ni_dvp != NULL && fromnd.ni_dvp != fdirp)
-			vrele(fromnd.ni_dvp);
-		if (fvp)
-			vrele(fvp);
-	}
 	return (error);
 }
 
