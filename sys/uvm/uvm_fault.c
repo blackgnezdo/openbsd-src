@@ -573,7 +573,7 @@ struct uvm_faultctx {
 
 int		uvm_fault_check(
 		    struct uvm_faultinfo *, struct uvm_faultctx *,
-		    struct vm_anon ***, vm_fault_t);
+		    struct vm_anon ***, vm_fault_t, vm_prot_t);
 
 int		uvm_fault_upper(
 		    struct uvm_faultinfo *, struct uvm_faultctx *,
@@ -609,9 +609,7 @@ uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
 	ufi.orig_map = orig_map;
 	ufi.orig_rvaddr = trunc_page(vaddr);
 	ufi.orig_size = PAGE_SIZE;	/* can't get any smaller than this */
-	flt.access_type = access_type;
 	flt.narrow = FALSE;		/* assume normal fault for now */
-	flt.wired = FALSE;		/* assume non-wired fault for now */
 #if defined(__amd64__) || defined(__arm64__)
 	flt.upper_lock_type = RW_READ;
 	flt.lower_lock_type = RW_READ;	/* shared lock for now */
@@ -624,7 +622,8 @@ uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
 	while (error == ERESTART) { /* ReFault: */
 		anons = anons_store;
 
-		error = uvm_fault_check(&ufi, &flt, &anons, fault_type);
+		error = uvm_fault_check(&ufi, &flt, &anons, fault_type,
+		    access_type);
 		if (error != 0)
 			continue;
 
@@ -679,7 +678,7 @@ uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
  */
 int
 uvm_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
-    struct vm_anon ***ranons, vm_fault_t fault_type)
+    struct vm_anon ***ranons, vm_fault_t fault_type, vm_prot_t access_type)
 {
 	struct vm_amap *amap;
 	struct uvm_object *uobj;
@@ -690,6 +689,9 @@ uvm_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	 * lookup and lock the maps
 	 */
 lookup:
+	/* A retry can find a different entry or different wiring/protection. */
+	flt->access_type = access_type;
+	flt->wired = FALSE;		/* assume non-wired fault for now */
 	if (uvmfault_lookup(ufi, write_locked) == FALSE) {
 		return EFAULT;
 	}
