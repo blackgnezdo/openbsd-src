@@ -225,8 +225,14 @@ int
 nvme_ready(struct nvme_softc *sc, u_int32_t rdy)
 {
 	u_int i = 0;
+	u_int32_t csts;
 
-	while ((nvme_read4(sc, NVME_CSTS) & NVME_CSTS_RDY) != rdy) {
+	for (;;) {
+		csts = nvme_read4(sc, NVME_CSTS);
+		if (csts == 0xffffffff)
+			return (1);
+		if ((csts & NVME_CSTS_RDY) == rdy)
+			break;
 		if (i++ > sc->sc_rdy_to)
 			return (1);
 
