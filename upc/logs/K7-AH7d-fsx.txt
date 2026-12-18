@@ -1,0 +1,48 @@
+== phase fsxmatrix
+  UPC 19:41:26 BEGIN fsxmatrix fs='h2' cells='nommap' N=20000 P=4
+  UPC 19:41:26 kernel OpenBSD 8.0-current (AH7d) #0: Thu Dec 17 19:38:42 PST 2026 (AH7d)
+  UPC 19:41:26 ncpu 4 physmem 2130706432
+  UPC 19:41:26 upc active vfs.ffs.fsync_flush=0 vfs.nfs.upcenable=1 
+  UPC 19:41:28 PASS fsck_hammer2 after newfs sd1
+  UPC 19:41:28 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 19:41:38 h2 ctr vfs.hammer2.chain_allocated=21 vfs.hammer2.chain_modified=18 vfs.hammer2.dio_allocated=931 vfs.hammer2.inode_allocated=7 
+  UPC 19:41:43 PASS fsx h2/nommap ops: 20000 20000 20000 20000 
+  UPC 19:41:48 h2 ctr vfs.hammer2.chain_allocated=454 vfs.hammer2.chain_modified=37 vfs.hammer2.dio_allocated=935 vfs.hammer2.inode_allocated=409 
+  UPC 19:41:58 h2 ctr vfs.hammer2.chain_allocated=975 vfs.hammer2.chain_modified=19 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=903 
+  UPC 19:42:08 h2 ctr vfs.hammer2.chain_allocated=1447 vfs.hammer2.chain_modified=73 vfs.hammer2.dio_allocated=925 vfs.hammer2.inode_allocated=1300 
+  UPC 19:42:18 h2 ctr vfs.hammer2.chain_allocated=1751 vfs.hammer2.chain_modified=23 vfs.hammer2.dio_allocated=936 vfs.hammer2.inode_allocated=1613 
+  UPC 19:42:28 h2 ctr vfs.hammer2.chain_allocated=2118 vfs.hammer2.chain_modified=23 vfs.hammer2.dio_allocated=951 vfs.hammer2.inode_allocated=1958 
+  UPC 19:42:30 h2 bulkfree rc=0  df 1327168K used 2645952K avail
+  UPC 19:42:38 h2 ctr vfs.hammer2.chain_allocated=2460 vfs.hammer2.chain_modified=45 vfs.hammer2.dio_allocated=932 vfs.hammer2.inode_allocated=2252 
+  UPC 19:42:48 h2 ctr vfs.hammer2.chain_allocated=2799 vfs.hammer2.chain_modified=9 vfs.hammer2.dio_allocated=940 vfs.hammer2.inode_allocated=2590 
+  UPC 19:42:58 h2 ctr vfs.hammer2.chain_allocated=3172 vfs.hammer2.chain_modified=41 vfs.hammer2.dio_allocated=943 vfs.hammer2.inode_allocated=2906 
+  UPC 19:42:58 PASS fsstress h2
+  UPC 19:43:12 h2 mounted /dev/sd1a: vfs.hammer2.always_compress=0 vfs.hammer2.dio_limit=956
+  UPC 19:43:22 h2 ctr vfs.hammer2.chain_allocated=3272 vfs.hammer2.chain_modified=0 vfs.hammer2.dio_allocated=947 vfs.hammer2.inode_allocated=2541 
+  UPC 19:43:29 read-back h2     3886 entries
+  UPC 19:43:32 END rc=0
+  FAULT: witness:
+== failure summary ==
+
+
+== symbolized backtrace ==
+  witness_checkorder+0x17dd    /home/greg/upck/tree/AH7d/sys/kern/subr_witness.c:0
+  rw_do_enter_write+0xb6       /home/greg/upck/tree/AH7d/sys/kern/kern_rwlock.c:236
+  rrw_enter+0xf5               /home/greg/upck/tree/AH7d/sys/kern/kern_rwlock.c:1192
+  VOP_LOCK+0x2d4               /home/greg/upck/tree/AH7d/sys/kern/vfs_vops.c:1778
+  vclean_start+0xcfa           /home/greg/upck/tree/AH7d/sys/kern/vfs_subr.c:3603
+  vgonel_mode+0x18c            /home/greg/upck/tree/AH7d/sys/kern/vfs_subr.c:3776
+  checkalias+0x1ae             /home/greg/upck/tree/AH7d/sys/kern/vfs_subr.c:2010
+  hammer2_vinit+0x1a8          /home/greg/upck/tree/AH7d/sys/hammer2/hammer2_vnops.c:2739
+  hammer2_igetv+0x5a7          /home/greg/upck/tree/AH7d/sys/hammer2/hammer2_inode.c:811
+  hammer2_makeinode+0x597      /home/greg/upck/tree/AH7d/sys/hammer2/hammer2_vnops.c:1787
+  hammer2_mknod+0x8f           /home/greg/upck/tree/AH7d/sys/hammer2/hammer2_vnops.c:1834
+  VOP_MKNOD+0x3bb              /home/greg/upck/tree/AH7d/sys/kern/vfs_vops.c:463
+  domknodat+0x56e              /home/greg/upck/tree/AH7d/sys/kern/vfs_syscalls.c:1823
+  syscall+0x118e               /home/greg/upck/tree/AH7d/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: FAIL kern=AH7d suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K7-AH7d-fsx.log

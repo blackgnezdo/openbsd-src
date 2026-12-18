@@ -1,1 +1,3 @@
 04:41:16 K7 start: diag; AH7d b714df7bbbd0563c3960871a4af91cee27b6052d KASAN_SYZKALLER AH7 8f972fe7f6caef853fcfd552a8f575b3dcf8cb3e KASAN_SYZKALLER
+04:43:36 K7-AH7d-fsx: UPCRUN STATUS: FAIL kern=AH7d suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K7-AH7d-fsx.log fails=0 passes=3 lor=1  1st 0xffff80002b1530e8 h2vn_lk  2nd 0xffff80002ccde860 h2ip  3rd 0xffff80002d2e54d8 h2vn_lk #0  rw_do_enter_read #1  rrw_enter #2  hammer2_inode_lock #3  hammer2_resolve #4  hammer2_lookup #6  vfs_lookup_internal #7  namei #8  vn_open #9  doopenat #10 sys_open #11 syscall  END rc=0 
+04:43:36 K7 DONE diag
