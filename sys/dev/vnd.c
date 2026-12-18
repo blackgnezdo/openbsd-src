@@ -442,6 +442,7 @@ vndioctl(dev_t dev, u_long cmd, caddr_t addr, int flag, struct proc *p)
 	struct vnd_ioctl *vio;
 	struct vnd_user *vnu;
 	struct vattr vattr;
+	struct vnode *vp;
 	uint64_t pmask;
 	int error, part;
 
@@ -632,12 +633,15 @@ fail:
 		sc = &vnd_softc[vnu->vnu_unit];
 
 		if (sc->sc_flags & VNF_INITED) {
-			error = VOP_GETATTR(sc->sc_vp, &vattr, p->p_ucred, p);
+			vp = sc->sc_vp;
+			vref(vp);
+			strlcpy(vnu->vnu_file, sc->sc_file,
+			    sizeof(vnu->vnu_file));
+			error = VOP_GETATTR(vp, &vattr, p->p_ucred, p);
+			vrele(vp);
 			if (error)
 				return (error);
 
-			strlcpy(vnu->vnu_file, sc->sc_file,
-			    sizeof(vnu->vnu_file));
 			vnu->vnu_dev = vattr.va_fsid;
 			vnu->vnu_ino = vattr.va_fileid;
 		} else {
@@ -745,6 +749,7 @@ vndclear(struct vnd_softc *sc)
 
 	if (vp == NULL)
 		panic("vndioctl: null vp");
+	CLR(sc->sc_flags, VNF_INITED);
 	(void) vn_close(vp, VNDRW(sc), sc->sc_cred, p);
 	crfree(sc->sc_cred);
 	sc->sc_flags = 0;
