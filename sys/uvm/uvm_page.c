@@ -923,13 +923,6 @@ uvm_pageclean(struct vm_page *pg)
 	    rw_write_held(pg->uanon->an_lock));
 
 	/*
-	 * if the page was an object page (and thus "TABLED"), remove it
-	 * from the object.
-	 */
-	if (pg->pg_flags & PG_TABLED)
-		uvm_pageremove(pg);
-
-	/*
 	 * now remove the page from the queues
 	 */
 	if (pg->pg_flags & (PQ_ACTIVE|PQ_INACTIVE)) {
@@ -937,6 +930,13 @@ uvm_pageclean(struct vm_page *pg)
 		uvm_pagedequeue(pg);
 		uvm_unlock_pageq();
 	}
+
+	/*
+	 * if the page was an object page (and thus "TABLED"), remove it
+	 * from the object.
+	 */
+	if (pg->pg_flags & PG_TABLED)
+		uvm_pageremove(pg);
 
 	/*
 	 * if the page was wired, unwire it now.
