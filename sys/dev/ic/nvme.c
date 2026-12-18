@@ -1278,9 +1278,10 @@ nvme_identify(struct nvme_softc *sc, u_int mpsmin)
 	printf("%s: %s, firmware %s, serial %s\n", DEVNAME(sc), mn, fr, sn);
 
 	if (identify->mdts > 0) {
-		sc->sc_mdts = (1 << identify->mdts) * (1 << mpsmin);
-		if (sc->sc_mdts > NVME_MAXPHYS)
-			sc->sc_mdts = NVME_MAXPHYS;
+		sc->sc_mdts = NVME_MAXPHYS;
+		if (identify->mdts < 32 && mpsmin < 32U - identify->mdts)
+			sc->sc_mdts = MIN(sc->sc_mdts,
+			    1U << (mpsmin + identify->mdts));
 		sc->sc_max_prpl = sc->sc_mdts / sc->sc_mps;
 	}
 
