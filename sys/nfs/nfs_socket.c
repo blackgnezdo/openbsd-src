@@ -972,6 +972,8 @@ tryagain:
 	info.nmi_dpos = rep->r_dpos;
 	info.nmi_errorp = &error;
 	if (error) {
+		m_freem(info.nmi_mrep);
+		info.nmi_mrep = NULL;
 		infop->nmi_mrep = NULL;
 		goto nfsmout1;
 	}
@@ -987,6 +989,8 @@ tryagain:
 			error = EOPNOTSUPP;
 		else
 			error = EACCES;	/* Should be EAUTH. */
+		m_freem(info.nmi_mrep);
+		info.nmi_mrep = NULL;
 		infop->nmi_mrep = NULL;
 		goto nfsmout1;
 	}
