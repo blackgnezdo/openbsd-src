@@ -131,6 +131,7 @@ struct nvme_softc {
 	struct rwlock		sc_lock;
 	struct scsibus_softc	*sc_scsibus;
 
+	struct sensor_task	*sc_sensor_task;
 	struct ksensordev	sc_sensordev;
 	struct ksensor		sc_temp_sensor;
 	struct ksensor		sc_spare_sensor;

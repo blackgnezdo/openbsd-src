@@ -433,7 +433,8 @@ nvme_attach(struct nvme_softc *sc)
 	    sizeof(sc->sc_spare_sensor.desc));
 	sensor_attach(&sc->sc_sensordev, &sc->sc_spare_sensor);
 
-	if (sensor_task_register(sc, nvme_refresh_sensors, 60) == NULL)
+	sc->sc_sensor_task = sensor_task_register(sc, nvme_refresh_sensors, 60);
+	if (sc->sc_sensor_task == NULL)
 		goto free_q;
 
 	sensordev_install(&sc->sc_sensordev);
@@ -592,6 +593,19 @@ nvme_activate(struct nvme_softc *sc, int act)
 	int rv;
 
 	switch (act) {
+	case DVACT_DEACTIVATE:
+#if NBIO > 0
+		bio_unregister(&sc->sc_dev);
+#endif
+#ifndef SMALL_KERNEL
+		if (sc->sc_sensor_task != NULL) {
+			sensor_task_unregister(sc->sc_sensor_task);
+			sc->sc_sensor_task = NULL;
+			sensordev_deinstall(&sc->sc_sensordev);
+		}
+#endif
+		rv = config_activate_children(&sc->sc_dev, act);
+		break;
 	case DVACT_POWERDOWN:
 		rv = config_activate_children(&sc->sc_dev, act);
 		nvme_shutdown(sc);
