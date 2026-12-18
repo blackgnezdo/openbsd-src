@@ -1,0 +1,53 @@
+1.07-ffs-update-the-vm-size-with-the-inode-size.diff
+
+ffs: update the VM size with the inode size
+
+On shrink, tell UVM about the new size at the point where the inode
+changes. An allocation failure while preparing the last block must leave
+the vnode object and inode describing the same file.
+
+--- lib/libc/sys/truncate.2
++++ lib/libc/sys/truncate.2
+@@ -55,6 +55,8 @@ bytes in size.
+ If the file was larger than this size, the extra data is lost.
+ If the file was smaller than this size, it will be extended as if by
+ writing bytes with the value zero.
++On FFS, a failed block allocation does not change the mapped extent
++to the requested length.
+ With
+ .Fn ftruncate ,
+ the file must be open for writing.
+--- sys/ufs/ffs/ffs_inode.c
++++ sys/ufs/ffs/ffs_inode.c
+@@ -168,7 +168,6 @@ ffs_truncate(struct inode *oip, off_t le
+ 	if (length > fs->fs_maxfilesize)
+ 		return (EFBIG);
+ 
+-	uvm_vnp_setsize(ovp, length);
+ 	oip->i_ci.ci_lasta = oip->i_ci.ci_clen 
+ 	    = oip->i_ci.ci_cstart = oip->i_ci.ci_lastw = 0;
+ 
+@@ -197,7 +196,6 @@ ffs_truncate(struct inode *oip, off_t le
+ 		error = UFS_UPDATE(oip, 1);
+ 		return (allerror ? allerror : error);
+ 	}
+-	uvm_vnp_setsize(ovp, length);
+ 
+ 	/*
+ 	 * Shorten the size of the file. If the file is not being
+@@ -210,6 +208,7 @@ ffs_truncate(struct inode *oip, off_t le
+ 	offset = blkoff(fs, length);
+ 	if (offset == 0) {
+ 		DIP_ASSIGN(oip, size, length);
++		uvm_vnp_setsize(ovp, length);
+ 	} else {
+ 		lbn = lblkno(fs, length);
+ 		aflags = B_CLRBUF;
+@@ -220,6 +219,7 @@ ffs_truncate(struct inode *oip, off_t le
+ 		if (error)
+ 			return (error);
+ 		DIP_ASSIGN(oip, size, length);
++		uvm_vnp_setsize(ovp, length);
+ 		size = blksize(fs, oip, lbn);
+ 		(void) uvm_vnp_uncache(ovp);
+ 		if (ovp->v_type != VDIR)

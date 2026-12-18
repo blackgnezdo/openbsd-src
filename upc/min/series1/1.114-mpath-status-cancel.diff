@@ -1,0 +1,28 @@
+1.114-mpath-status-cancel.diff
+
+mpath: cancel queued EMC and HDS status requests on deactivation
+
+The status handlers have their own scsi_xsh in addition to the one in
+struct mpath_path. Remove their queued requests before detaching the
+path so they cannot survive SCSI link shutdown.
+
+--- sys/scsi/mpath_emc.c
++++ sys/scsi/mpath_emc.c
+@@ -181,6 +181,7 @@ emc_activate(struct device *self, int ac
+ 
+ 	switch (act) {
+ 	case DVACT_DEACTIVATE:
++		scsi_xsh_del(&sc->sc_xsh);
+ 		if (sc->sc_path.p_group != NULL)
+ 			mpath_path_detach(&sc->sc_path);
+ 		break;
+--- sys/scsi/mpath_hds.c
++++ sys/scsi/mpath_hds.c
+@@ -188,6 +188,7 @@ hds_activate(struct device *self, int ac
+ 
+ 	switch (act) {
+ 	case DVACT_DEACTIVATE:
++		scsi_xsh_del(&sc->sc_xsh);
+ 		if (sc->sc_path.p_group != NULL)
+ 			mpath_path_detach(&sc->sc_path);
+ 		break;

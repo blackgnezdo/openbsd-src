@@ -1,0 +1,26 @@
+1.105-nvme-ready-read.diff
+
+nvme: reject an inaccessible controller status register
+
+An all-ones status read can satisfy the ready-bit test after the
+controller becomes inaccessible. Treat that read as failure before
+testing the requested ready state.
+
+--- sys/dev/ic/nvme.c
++++ sys/dev/ic/nvme.c
+@@ -225,8 +225,14 @@ int
+ nvme_ready(struct nvme_softc *sc, u_int32_t rdy)
+ {
+ 	u_int i = 0;
++	u_int32_t csts;
+ 
+-	while ((nvme_read4(sc, NVME_CSTS) & NVME_CSTS_RDY) != rdy) {
++	for (;;) {
++		csts = nvme_read4(sc, NVME_CSTS);
++		if (csts == 0xffffffff)
++			return (1);
++		if ((csts & NVME_CSTS_RDY) == rdy)
++			break;
+ 		if (i++ > sc->sc_rdy_to)
+ 			return (1);
+ 

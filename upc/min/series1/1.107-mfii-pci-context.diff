@@ -1,0 +1,18 @@
+1.107-mfii-pci-context.diff
+
+mfii: save the PCI chipset and tag during attachment
+
+Initialize the PCI context before establishing the interrupt. The
+interrupt setup already uses sc_pc, which otherwise remains zero.
+
+--- sys/dev/pci/mfii.c
++++ sys/dev/pci/mfii.c
+@@ -645,6 +645,8 @@ mfii_attach(struct device *parent, struc
+ 
+ 	/* init sc */
+ 	sc->sc_iop = mfii_find_iop(aux);
++	sc->sc_pc = pa->pa_pc;
++	sc->sc_tag = pa->pa_tag;
+ 	sc->sc_dmat = pa->pa_dmat;
+ 	SIMPLEQ_INIT(&sc->sc_ccb_freeq);
+ 	mtx_init(&sc->sc_ccb_mtx, IPL_BIO);

@@ -1,0 +1,20 @@
+1.79-uvm-check-for-vnd-only-on-block-devices.diff
+
+Check for vnode disks only on block devices.
+
+A regular swap file has no device number. Test the vnode type before
+using the major number to index the block device switch. Continue to
+reject swap on vnode disks.
+
+--- sys/uvm/uvm_swap.c
++++ sys/uvm/uvm_swap.c
+@@ -806,7 +806,8 @@ swap_on(struct proc *p, struct swapdev *
+ 
+ #if NVND > 0
+ 	/* no swapping to vnds. */
+-	if (bdevsw[major(dev)].d_strategy == vndstrategy)
++	if (vp->v_type == VBLK &&
++	    bdevsw[major(dev)].d_strategy == vndstrategy)
+ 		return (EOPNOTSUPP);
+ #endif
+ 

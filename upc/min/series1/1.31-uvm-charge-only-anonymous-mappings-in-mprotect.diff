@@ -1,0 +1,31 @@
+1.31-uvm-charge-only-anonymous-mappings-in-mprotect.diff
+
+uvm: count only anonymous mappings against the data limit in mprotect
+
+Count entries without a backing object when checking the data limit
+and updating vm_dused. Changing the protection of a file mapping must
+neither consume the anonymous data allowance nor release another
+mapping's charge.
+
+--- sys/uvm/uvm_map.c
++++ sys/uvm/uvm_map.c
+@@ -3099,7 +3099,8 @@ uvm_map_protect(struct vm_map *map, vadd
+ 			goto out;
+ 		}
+ 		old_prot = iter->protection;
+-		if (old_prot == PROT_NONE && new_prot != old_prot) {
++		if (iter->object.uvm_obj == NULL &&
++		    old_prot == PROT_NONE && new_prot != old_prot) {
+ 			dused += uvmspace_dused(
+ 			    map, MAX(start, iter->start), MIN(end, iter->end));
+ 		}
+@@ -3172,7 +3173,8 @@ uvm_map_protect(struct vm_map *map, vadd
+ 			mask = UVM_ET_ISCOPYONWRITE(iter) ?
+ 			    ~PROT_WRITE : PROT_MASK;
+ 
+-			if (map->flags & VM_MAP_ISVMSPACE) {
++			if ((map->flags & VM_MAP_ISVMSPACE) &&
++			    iter->object.uvm_obj == NULL) {
+ 				if (old_prot == PROT_NONE) {
+ 					((struct vmspace *)map)->vm_dused +=
+ 					    uvmspace_dused(map, iter->start,

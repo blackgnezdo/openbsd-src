@@ -1,0 +1,68 @@
+1.13-fork-take-directory-references-after-sleeping-allocations.diff
+
+fork: take directory references after sleeping allocations
+
+checkdirs() can miss a child that has copied its directory references
+but has yet to appear in allprocess. Finish the sleeping allocations
+before taking the references and inserting the process.
+
+--- sys/kern/kern_descrip.c
++++ sys/kern/kern_descrip.c
+@@ -1109,15 +1109,6 @@ fdcopy(struct process *pr)
+ 	newfdp = fdinit();
+ 
+ 	fdplock(fdp);
+-	if (fdp->fd_cdir) {
+-		vref(fdp->fd_cdir);
+-		newfdp->fd_cdir = fdp->fd_cdir;
+-	}
+-	if (fdp->fd_rdir) {
+-		vref(fdp->fd_rdir);
+-		newfdp->fd_rdir = fdp->fd_rdir;
+-	}
+-
+ 	/*
+ 	 * If the number of open files fits in the internal arrays
+ 	 * of the open file structure, use them, otherwise allocate
+@@ -1176,6 +1167,15 @@ fdcopy(struct process *pr)
+ 			fd_used(newfdp, i);
+ 		}
+ 	}
++	/* Directory references must follow the last sleeping allocation. */
++	if (fdp->fd_cdir) {
++		vref(fdp->fd_cdir);
++		newfdp->fd_cdir = fdp->fd_cdir;
++	}
++	if (fdp->fd_rdir) {
++		vref(fdp->fd_rdir);
++		newfdp->fd_rdir = fdp->fd_rdir;
++	}
+ 	fdpunlock(fdp);
+ 
+ 	return (newfdp);
+--- sys/kern/kern_fork.c
++++ sys/kern/kern_fork.c
+@@ -271,10 +271,6 @@ process_new(struct proc *p, struct proce
+ 	 * Duplicate sub-structures as needed.
+ 	 * Increase reference counts on shared objects.
+ 	 */
+-	if (flags & FORK_SHAREFILES)
+-		pr->ps_fd = fdshare(parent);
+-	else
+-		pr->ps_fd = fdcopy(parent);
+ 	pr->ps_sigacts = sigactsinit(parent);
+ 	if (flags & FORK_SHAREVM)
+ 		pr->ps_vmspace = uvmspace_share(parent);
+@@ -293,6 +289,12 @@ process_new(struct proc *p, struct proce
+ 	/* mark as embryo to protect against others */
+ 	pr->ps_flags |= PS_EMBRYO;
+ 
++	/* Keep the directory snapshot current until allprocess insertion. */
++	if (flags & FORK_SHAREFILES)
++		pr->ps_fd = fdshare(parent);
++	else
++		pr->ps_fd = fdcopy(parent);
++
+ 	/* Force visibility of all of the above changes */
+ 	membar_producer();
+ 

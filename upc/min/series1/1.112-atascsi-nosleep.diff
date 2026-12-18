@@ -1,0 +1,19 @@
+1.112-atascsi-nosleep.diff
+
+atascsi: propagate SCSI_NOSLEEP to ATA data commands
+
+Pass ATA_F_NOWAIT to the ATA controller when a SCSI request cannot
+sleep. Otherwise the controller can request a sleeping DMA-map load
+while processing such a request.
+
+--- sys/dev/ata/atascsi.c
++++ sys/dev/ata/atascsi.c
+@@ -571,6 +571,8 @@ atascsi_disk_cmd(struct scsi_xfer *xs)
+ 	}
+ 
+ 	xa->flags = flags;
++	if (ISSET(xs->flags, SCSI_NOSLEEP))
++		xa->flags |= ATA_F_NOWAIT;
+ 	scsi_cmd_rw_decode(&xs->cmd, &lba, &sector_count);
+ 	if ((lba >> 48) != 0 || (sector_count >> 16) != 0) {
+ 		atascsi_done(xs, XS_DRIVER_STUFFUP);

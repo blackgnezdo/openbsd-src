@@ -1,0 +1,49 @@
+1.138-uvm-populate-page-tables-before-reporting-full-swap.diff
+
+uvm: populate page tables before reporting full swap
+
+On ports with pmap_populate, recover page-table allocation failures
+through that interface after dropping the fault locks. A full swap
+device does not prevent page-table allocation, and the check is always
+true when there is no swap. Rejecting the fault first bypasses the
+blocking allocation path and can kill a process unnecessarily.
+
+Leave the existing fallback on ports without pmap_populate unchanged.
+
+--- sys/uvm/uvm_fault.c
++++ sys/uvm/uvm_fault.c
+@@ -1227,13 +1227,13 @@ retry:
+ 		 * as the map may change while we're asleep.
+ 		 */
+ 		uvmfault_unlockall(ufi, amap, NULL);
++#ifdef __HAVE_PMAP_POPULATE
++		pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
++#else
+ 		if (uvm_swapisfull()) {
+ 			/* XXX instrumentation */
+ 			return ENOMEM;
+ 		}
+-#ifdef __HAVE_PMAP_POPULATE
+-		pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
+-#else
+ 		/* XXX instrumentation */
+ 		uvm_wait("flt_pmfail1");
+ #endif
+@@ -1615,13 +1615,13 @@ uvm_fault_lower(struct uvm_faultinfo *uf
+ 		atomic_clearbits_int(&pg->pg_flags, PG_BUSY|PG_FAKE|PG_WANTED);
+ 		UVM_PAGE_OWN(pg, NULL);
+ 		uvmfault_unlockall(ufi, amap, uobj);
+-		if (uvm_swapisfull()) {
+-			/* XXX instrumentation */
+-			return (ENOMEM);
+-		}
+ #ifdef __HAVE_PMAP_POPULATE
+ 		pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
+ #else
++		if (uvm_swapisfull()) {
++			/* XXX instrumentation */
++			return ENOMEM;
++		}
+ 		/* XXX instrumentation */
+ 		uvm_wait("flt_pmfail2");
+ #endif

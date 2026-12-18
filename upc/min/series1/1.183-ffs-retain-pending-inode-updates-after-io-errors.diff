@@ -1,0 +1,39 @@
+1.183-ffs-retain-pending-inode-updates-after-io-errors.diff
+
+Retain pending inode updates after an I/O error.
+
+Reject an incomplete inode block before copying an inode into it.
+Invalidate the buffer and return EIO so unread bytes cannot reach disk.
+
+ffs_update clears IN_MODIFIED before doing I/O. Restore it after a read
+error, a short read or a failed synchronous write so a later sync can
+retry the update.
+
+--- sys/ufs/ffs/ffs_inode.c
++++ sys/ufs/ffs/ffs_inode.c
+@@ -88,8 +88,13 @@ ffs_update(struct inode *ip, int waitfor
+ 
+ 	error = bread(ip->i_devvp, fsbtodb(fs, ino_to_fsba(fs, ip->i_number)),
+ 	    (int)fs->fs_bsize, &bp);
++	if (error == 0 && bp->b_resid != 0) {
++		bp->b_flags |= B_INVAL;
++		error = EIO;
++	}
+ 	if (error) {
+ 		brelse(bp);
++		ip->i_flag |= IN_MODIFIED;
+ 		return (error);
+ 	}
+ 
+@@ -106,7 +111,10 @@ ffs_update(struct inode *ip, int waitfor
+ 		    ino_to_fsbo(fs, ip->i_number)) = *ip->i_din1;
+ 
+ 	if (waitfor && !DOINGASYNC(vp)) {
+-		return (bwrite(bp));
++		error = bwrite(bp);
++		if (error)
++			ip->i_flag |= IN_MODIFIED;
++		return (error);
+ 	} else {
+ 		bdwrite(bp);
+ 		return (0);

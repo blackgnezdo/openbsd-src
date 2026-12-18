@@ -1,0 +1,26 @@
+1.100-uvm-reject-an-unmapped-start-in-map-cleaning.diff
+
+Check the first address before cleaning a map range.
+
+uvm_map_entrybyaddr can return no entry or the entry preceding free
+space. Reject those results before walking the range, so a request
+starting in unmapped space returns EFAULT as documented.
+
+--- sys/uvm/uvm_map.c
++++ sys/uvm/uvm_map.c
+@@ -4381,9 +4381,15 @@ uvm_map_clean(struct vm_map *map, vaddr_
+ 
+ 	if (start > end || start < map->min_offset || end > map->max_offset)
+ 		return EINVAL;
++	if (start == end)
++		return 0;
+ 
+ 	vm_map_lock(map);
+ 	first = uvm_map_entrybyaddr(&map->addr, start);
++	if (first == NULL || first->start > start || first->end <= start) {
++		vm_map_unlock(map);
++		return EFAULT;
++	}
+ 
+ 	/* Make a first pass to check for various conditions. */
+ 	for (entry = first; entry != NULL && entry->start < end;

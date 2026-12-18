@@ -1,0 +1,50 @@
+1.132-mfii-sensor-allocation.diff
+
+mfii: tolerate failed sensor initialization
+
+Clear the freed sensor array when task registration fails and detach
+its sensors before freeing it. Firmware events can still arrive after
+sensor initialization fails, so skip sensor updates when no array was
+installed.
+
+--- sys/dev/pci/mfii.c
++++ sys/dev/pci/mfii.c
+@@ -1407,8 +1407,11 @@ mfii_aen_ld_update(struct mfii_softc *sc
+ 			scsi_probe_target(sc->sc_scsibus, i);
+ 
+ #ifndef SMALL_KERNEL
+-			mfii_init_ld_sensor(sc, nld);
+-			sensor_attach(&sc->sc_sensordev, &sc->sc_sensors[i]);
++			if (sc->sc_sensors != NULL) {
++				mfii_init_ld_sensor(sc, nld);
++				sensor_attach(&sc->sc_sensordev,
++				    &sc->sc_sensors[i]);
++			}
+ #endif
+ 		} else if (nld == -1 && old != -1) {
+ 			DNPRINTF(MFII_D_MISC, "%s: detaching target %d\n",
+@@ -1419,7 +1422,9 @@ mfii_aen_ld_update(struct mfii_softc *sc
+ 			scsi_detach_target(sc->sc_scsibus, i,
+ 			    DETACH_FORCE);
+ #ifndef SMALL_KERNEL
+-			sensor_detach(&sc->sc_sensordev, &sc->sc_sensors[i]);
++			if (sc->sc_sensors != NULL)
++				sensor_detach(&sc->sc_sensordev,
++				    &sc->sc_sensors[i]);
+ #endif
+ 		}
+ 	}
+@@ -4015,8 +4020,13 @@ mfii_create_sensors(struct mfii_softc *s
+ 	return (0);
+ 
+ bad:
++	for (i = 0; i < sc->sc_cfg->mfc_no_ld; i++) {
++		target = sc->sc_ld_cfg[i].mlc_prop.mlp_ld.mld_target;
++		sensor_detach(&sc->sc_sensordev, &sc->sc_sensors[target]);
++	}
+ 	free(sc->sc_sensors, M_DEVBUF,
+ 	    MFII_MAX_LD * sizeof(struct ksensor));
++	sc->sc_sensors = NULL;
+ 
+ 	return (1);
+ }

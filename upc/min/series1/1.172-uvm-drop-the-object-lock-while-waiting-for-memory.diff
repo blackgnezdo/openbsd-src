@@ -1,0 +1,20 @@
+1.172-uvm-drop-the-object-lock-while-waiting-for-memory.diff
+
+Drop the vnode object lock while waiting for memory.
+
+The page daemon can need that lock to reclaim the object's pages.
+Release it around uvm_wait after a failed page allocation, then repeat
+the page lookup under the lock.
+
+--- sys/uvm/uvm_vnode.c
++++ sys/uvm/uvm_vnode.c
+@@ -1026,7 +1026,9 @@ uvn_get(struct uvm_object *uobj, voff_t
+ 
+ 				/* out of RAM? */
+ 				if (ptmp == NULL) {
++					rw_exit(uobj->vmobjlock);
+ 					uvm_wait("uvn_getpage");
++					rw_enter(uobj->vmobjlock, RW_WRITE);
+ 
+ 					/* goto top of pps while loop */
+ 					continue;

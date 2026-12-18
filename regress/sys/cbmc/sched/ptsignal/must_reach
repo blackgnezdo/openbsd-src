@@ -1,0 +1,7 @@
+kern_sig.c:process_stop(pr, P_SUSPSIG, SINGLE_SUSPEND);
+kern_sig.c:process_continue(pr, P_SUSPSIG);
+kern_sig.c:q->p_stat = SSTOP;
+kern_sig.c:setrunnable(q);
+kern_sig.c:case SONPROC:
+sched_bsd.c:p->p_stat = SONPROC;
+kern_sched.c:TAILQ_INSERT_TAIL(&spc->spc_qs[queue], p, p_runq);

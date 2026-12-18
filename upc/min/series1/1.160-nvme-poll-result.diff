@@ -1,0 +1,33 @@
+1.160-nvme-poll-result.diff
+
+nvme: save the polling result before invoking completion
+
+A completion callback can immediately return its command to the free
+list. Save the result before calling it so nvme_poll does not read a
+command another request may already be using. Restore the saved
+callback along with its cookie before invoking it.
+
+--- sys/dev/ic/nvme.c
++++ sys/dev/ic/nvme.c
+@@ -1148,6 +1148,7 @@ nvme_poll(struct nvme_softc *sc, struct
+ 	void (*done)(struct nvme_softc *, struct nvme_ccb *);
+ 	void *cookie;
+ 	int64_t us;
++	u_int16_t flags;
+ 
+ 	memset(&state, 0, sizeof(state));
+ 	(*fill)(sc, ccb, &state.s);
+@@ -1167,10 +1168,12 @@ nvme_poll(struct nvme_softc *sc, struct
+ 		nvme_barrier(sc, NVME_CSTS, 4, BUS_SPACE_BARRIER_READ);
+ 	}
+ 
++	flags = ccb->ccb_cqe_flags & ~NVME_CQE_PHASE;
+ 	ccb->ccb_cookie = cookie;
++	ccb->ccb_done = done;
+ 	done(sc, ccb);
+ 
+-	return (ccb->ccb_cqe_flags & ~NVME_CQE_PHASE);
++	return (flags);
+ }
+ 
+ void

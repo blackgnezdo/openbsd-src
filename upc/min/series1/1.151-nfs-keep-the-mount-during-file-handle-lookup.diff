@@ -1,0 +1,35 @@
+1.151-nfs-keep-the-mount-during-file-handle-lookup.diff
+
+Keep the mount busy during an NFS file handle lookup.
+
+VFS_FHTOVP can sleep before it obtains a vnode reference. Hold the
+mount across the export check and conversion so an unmount cannot
+free it during that wait. Use VB_NOWAIT because a request can already
+hold a vnode from an earlier handle.
+
+--- sys/nfs/nfs_srvsubs.c
++++ sys/nfs/nfs_srvsubs.c
+@@ -334,11 +334,13 @@ nfsrv_fhtovp(fhandle_t *fhp, int lockfla
+ 	*vpp = NULL;
+ 	mp = vfs_getvfs(&fhp->fh_fsid);
+ 
+-	if (!mp)
++	if (!mp || vfs_busy(mp, VB_READ|VB_NOWAIT))
+ 		return (ESTALE);
+ 	error = VFS_CHECKEXP(mp, nam, &exflags, &credanon);
+-	if (error)
++	if (error) {
++		vfs_unbusy(mp);
+ 		return (error);
++	}
+ 
+ 	/* Check/setup credentials. */
+ 	if (cred->cr_uid == 0 || (exflags & MNT_EXPORTANON)) {
+@@ -351,6 +353,7 @@ nfsrv_fhtovp(fhandle_t *fhp, int lockfla
+ 
+ 	/* VFS_FHTOVP() can sleep while mountd replaces the exports. */
+ 	error = VFS_FHTOVP(mp, &fhp->fh_fid, vpp);
++	vfs_unbusy(mp);
+ 	if (error)
+ 		return (error);
+ 

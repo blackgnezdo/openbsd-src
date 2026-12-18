@@ -1,0 +1,46 @@
+1.202-unveil-retain-the-root-during-a-cover-lookup.diff
+
+Retain the root during an unveil cover lookup.
+
+The upward walk can sleep while locking directories or reading their
+parent entries. Keep a vnode reference to its selected root so a concurrent
+root change cannot release or recycle the vnode used to stop the walk.
+Release it after all directory locks held by the walk have been dropped.
+
+--- sys/kern/kern_unveil.c
++++ sys/kern/kern_unveil.c
+@@ -244,6 +244,7 @@ unveil_find_cover(struct vnode *dp, stru
+ 
+ 	/* use the correct root to stop at, chrooted or not.. */
+ 	root = p->p_fd->fd_rdir ? p->p_fd->fd_rdir : rootvnode;
++	vref(root);
+ 	vp = dp;
+ 	vref(vp);
+ 
+@@ -293,7 +294,7 @@ unveil_find_cover(struct vnode *dp, stru
+ 				DPRINTF("vnode %p PDIRUNLOCK on error\n", vp);
+ 				vrele(vp);
+ 			}
+-			return ret;
++			goto out;
+ 		}
+ 
+ 		(void) unveil_lookup(parent, p->p_p, &ret);
+@@ -302,7 +303,7 @@ unveil_find_cover(struct vnode *dp, stru
+ 				ret = -1;
+ 			vrele(vp);
+ 			vput(parent);
+-			return ret;
++			goto out;
+ 		}
+ 		vrele(vp);
+ 		VOP_UNLOCK(parent);
+@@ -311,6 +312,8 @@ unveil_find_cover(struct vnode *dp, stru
+ 	}
+  done:
+ 	vrele(vp);
++out:
++	vrele(root);
+ 	return ret;
+ }
+ 

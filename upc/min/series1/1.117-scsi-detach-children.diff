@@ -1,0 +1,82 @@
+1.117-scsi-detach-children.diff
+
+scsi: detach adapter children before releasing their resources
+
+Have arc, mpi, mpii and qle detach their SCSI children and preserve the
+adapter when a child refuses detachment. Keep arc powerdown limited to
+stopping background work and flushing the cache.
+
+--- sys/dev/pci/arc.c
++++ sys/dev/pci/arc.c
+@@ -843,12 +843,14 @@ unmap_pci:
+ int
+ arc_activate(struct device *self, int act)
+ {
++	struct arc_softc *sc = (struct arc_softc *)self;
+ 	int rv = 0;
+ 
+ 	switch (act) {
+ 	case DVACT_POWERDOWN:
+ 		rv = config_activate_children(self, act);
+-		arc_detach(self, 0);
++		arc_stop_bgrb_proc(sc);
++		arc_flush_cache(sc);
+ 		break;
+ 	default:
+ 		rv = config_activate_children(self, act);
+@@ -861,6 +863,10 @@ int
+ arc_detach(struct device *self, int flags)
+ {
+ 	struct arc_softc		*sc = (struct arc_softc *)self;
++	int rv;
++
++	if ((rv = config_detach_children(self, flags)) != 0)
++		return (rv);
+ 
+ 	arc_stop_bgrb_proc(sc);
+ 	arc_flush_cache(sc);
+--- sys/dev/pci/mpi_pci.c
++++ sys/dev/pci/mpi_pci.c
+@@ -187,6 +187,10 @@ mpi_pci_detach(struct device *self, int
+ {
+ 	struct mpi_pci_softc		*psc = (struct mpi_pci_softc *)self;
+ 	struct mpi_softc		*sc = &psc->psc_mpi;
++	int rv;
++
++	if ((rv = config_detach_children(self, flags)) != 0)
++		return (rv);
+ 
+ 	mpi_detach(sc);
+ 
+--- sys/dev/pci/mpii.c
++++ sys/dev/pci/mpii.c
+@@ -676,6 +676,10 @@ int
+ mpii_detach(struct device *self, int flags)
+ {
+ 	struct mpii_softc		*sc = (struct mpii_softc *)self;
++	int rv;
++
++	if ((rv = config_detach_children(self, flags)) != 0)
++		return (rv);
+ 
+ 	if (sc->sc_ih != NULL) {
+ 		pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
+--- sys/dev/pci/qle.c
++++ sys/dev/pci/qle.c
+@@ -689,12 +689,16 @@ int
+ qle_detach(struct device *self, int flags)
+ {
+ 	struct qle_softc *sc = (struct qle_softc *)self;
++	int rv;
+ 
+ 	if (sc->sc_ih == NULL) {
+ 		/* we didn't attach properly, so nothing to detach */
+ 		return (0);
+ 	}
+ 
++	if ((rv = config_detach_children(self, flags)) != 0)
++		return (rv);
++
+ 	pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
+ 	sc->sc_ih = NULL;
+ 

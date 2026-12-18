@@ -1,0 +1,18 @@
+1.111-atascsi-port-array.diff
+
+atascsi: free the host-port LUN array
+
+The LUN pointer array is allocated separately from the host port. Free
+it after its LUNs have detached and before freeing the host port.
+
+--- sys/dev/ata/atascsi.c
++++ sys/dev/ata/atascsi.c
+@@ -460,6 +460,8 @@ atascsi_free(struct scsi_link *link)
+ 		 * free ahp itself.  this relies on the order luns are
+ 		 * detached in scsi_detach_target().
+ 		 */
++		free(ahp->ahp_ports, M_DEVBUF,
++		    ahp->ahp_nports * sizeof(*ahp->ahp_ports));
+ 		free(ahp, M_DEVBUF, sizeof(*ahp));
+ 		as->as_host_ports[port] = NULL;
+ 	}

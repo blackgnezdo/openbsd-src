@@ -1,0 +1,17 @@
+1.149-nfs-free-incomplete-tcp-records-on-close.diff
+
+Free incomplete NFS TCP records when closing a server socket.
+
+The fragment chain is separate from both unread socket data and the
+completed record queue. Release it with those chains during cleanup.
+
+--- sys/nfs/nfs_syscalls.c
++++ sys/nfs/nfs_syscalls.c
+@@ -517,6 +517,7 @@ nfsrv_zapsock(struct nfssvc_sock *slp)
+ 		if (slp->ns_nam)
+ 	    		m = m_free(slp->ns_nam);
+ 		m_freem(slp->ns_raw);
++		m_freem(slp->ns_frag);
+ 		m = slp->ns_rec;
+ 		while (m) {
+ 			n = m->m_nextpkt;

@@ -1,0 +1,55 @@
+1.25-nfs-report-mode-size-and-directory-errors-through-nfsv3.diff
+
+nfs: preserve the meaning of NFSv3 operation errors
+
+NFSv3 cannot represent every local errno for every procedure.
+Unsupported modes and file sizes in SETATTR, and permission failures in
+directory operations, currently fall through to an I/O error.
+
+Map these failures to the procedure's supported invalid-argument or
+access error. Keep the local FFS behavior and adjust the shared chmod
+regression for the NFS result.
+
+--- regress/sys/ffs/nfs/Makefile
++++ regress/sys/ffs/nfs/Makefile
+@@ -55,7 +55,7 @@ ${.OBJDIR}/../fstest:
+ REGRESS_TARGETS+=	run-$t
+ run-$t:
+ 	cd /mnt/regress-nfs-client && env FSTEST=${.OBJDIR}/../fstest \
+-	    CHFLAGS=no \
++	    CHFLAGS=no CHMOD_STICKY_FILE_ERRNO=EINVAL \
+ 	    /bin/sh ${.CURDIR}/../run ${.CURDIR}/../tests/$t/*.t
+ .endfor
+ 
+--- regress/sys/ffs/tests/chmod/11.t
++++ regress/sys/ffs/tests/chmod/11.t
+@@ -28,7 +28,7 @@ expect 0 rmdir ${n1}
+ 
+ expect 0 create ${n1} 0644
+ expect 0 chown ${n1} 65534 65534
+-expect EFTYPE -u 65534 -g 65534 chmod ${n1} 01644
++expect "${CHMOD_STICKY_FILE_ERRNO:-EFTYPE}" -u 65534 -g 65534 chmod ${n1} 01644
+ expect 0644 stat ${n1} mode
+ expect 0 unlink ${n1}
+ 
+--- sys/nfs/nfs_subs.c
++++ sys/nfs/nfs_subs.c
+@@ -1333,6 +1333,18 @@ nfsrv_errmap(struct nfsrv_descript *nd,
+ 
+ 	if (nd->nd_flag & ND_NFSV3) {
+ 	    if (nd->nd_procnum <= NFSPROC_COMMIT) {
++		/*
++		 * Represent an unsupported mode or size as invalid SETATTR.
++		 * These directory procedures can report a permission
++		 * denial only as NFS3ERR_ACCES.
++		 */
++		if (nd->nd_procnum == NFSPROC_SETATTR &&
++		    (err == EFTYPE || err == EFBIG))
++			err = NFSERR_INVAL;
++		if (err == EPERM && (nd->nd_procnum == NFSPROC_REMOVE ||
++		    nd->nd_procnum == NFSPROC_RMDIR ||
++		    nd->nd_procnum == NFSPROC_RENAME))
++			err = NFSERR_ACCES;
+ 		errp = defaulterrp = nfsrv_v3errmap[nd->nd_procnum];
+ 		while (*++errp) {
+ 			if (*errp == err)

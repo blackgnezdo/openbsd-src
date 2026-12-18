@@ -1,0 +1,38 @@
+1.208-ffs-preserve-superblock-storage-during-reload.diff
+
+ffs: preserve superblock storage during reload
+
+Reject a reloaded superblock whose geometry no longer matches the
+allocated summary storage and existing inode layout. Preserve the
+directory counters and modified flag with the other in-memory fields
+when copying the replacement superblock.
+
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
+@@ -520,7 +520,15 @@ ffs_reload(struct mount *mountp, struct
+ 	}
+ 
+ 	newfs = (struct fs *)bp->b_data;
+-	if (ffs_validate(newfs) == 0) {
++	if (ffs_validate(newfs) == 0 ||
++	    newfs->fs_ncg != fs->fs_ncg ||
++	    newfs->fs_cgsize != fs->fs_cgsize ||
++	    newfs->fs_cssize != fs->fs_cssize ||
++	    newfs->fs_sbsize != fs->fs_sbsize ||
++	    newfs->fs_contigsumsize != fs->fs_contigsumsize ||
++	    newfs->fs_bsize != fs->fs_bsize ||
++	    newfs->fs_fsize != fs->fs_fsize ||
++	    newfs->fs_frag != fs->fs_frag) {
+ 		brelse(bp);
+ 		return (EINVAL);
+ 	}
+@@ -532,7 +540,9 @@ ffs_reload(struct mount *mountp, struct
+ 	 */
+ 	newfs->fs_csp = fs->fs_csp;
+ 	newfs->fs_maxcluster = fs->fs_maxcluster;
++	newfs->fs_contigdirs = fs->fs_contigdirs;
+ 	newfs->fs_ronly = fs->fs_ronly;
++	newfs->fs_fmod = fs->fs_fmod;
+ 	memcpy(fs, newfs, fs->fs_sbsize);
+ 	if (fs->fs_sbsize < SBSIZE)
+ 		bp->b_flags |= B_INVAL;

@@ -1,0 +1,79 @@
+1.11-ffs-require-the-dirty-marker-on-a-new-writable-mount.diff
+
+ffs: require the dirty marker on a new writable mount
+
+A filesystem must be marked dirty before a writable mount can change it.
+Otherwise a crash can leave modified storage that still appears clean.
+
+Write the summary blocks and dirty superblock synchronously, even for
+MNT_ASYNC. Fail and unwind the new mount if those writes cannot
+establish the marker.
+
+--- lib/libc/sys/mount.2
++++ lib/libc/sys/mount.2
+@@ -318,7 +318,7 @@ Not enough memory was available to read
+ group information for the filesystem.
+ .It Bq Er EIO
+ An I/O error occurred while reading the super block or
+-cylinder group information.
++cylinder group information, or while writing them for a writable mount.
+ .It Bq Er EFAULT
+ .Fa fspec
+ points outside the process's allocated address space.
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
+@@ -65,6 +65,7 @@
+ #include <uvm/uvm_extern.h>
+ 
+ int ffs_sbupdate(struct ufsmount *, int);
++static int ffs_sbwrite(struct ufsmount *, int, int);
+ int ffs_reload_vnode(struct vnode *, void *);
+ int ffs_sync_vnode(struct vnode *, void *);
+ int ffs_validate(struct fs *);
+@@ -816,9 +817,12 @@ ffs_mountfs(struct vnode *devvp, struct
+ 	if (ronly == 0) {
+ 		fs->fs_fmod = 1;
+ 		fs->fs_clean = 0;
+-		error = ffs_sbupdate(ump, MNT_WAIT);
+-		if (error == EROFS)
++		error = ffs_sbwrite(ump, MNT_WAIT, 1);
++		if (error) {
++			free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
++			free(fs->fs_csp, M_UFSMNT, 0);
+ 			goto out;
++		}
+ 	}
+ 	return (0);
+ out:
+@@ -1358,6 +1362,12 @@ ffs_vptofh(struct vnode *vp, struct fid
+ int
+ ffs_sbupdate(struct ufsmount *mp, int waitfor)
+ {
++	return (ffs_sbwrite(mp, waitfor, 0));
++}
++
++static int
++ffs_sbwrite(struct ufsmount *mp, int waitfor, int markdirty)
++{
+ 	struct fs *dfs, *fs = mp->um_fs;
+ 	struct buf *bp;
+ 	int blks;
+@@ -1377,6 +1387,8 @@ ffs_sbupdate(struct ufsmount *mp, int wa
+ 		    size, 0, INFSLP);
+ 		memcpy(bp->b_data, space, size);
+ 		space += size;
++		if (markdirty)
++			bp->b_flags |= B_NOCACHE;
+ 		if (waitfor != MNT_WAIT)
+ 			bawrite(bp);
+ 		else if ((error = bwrite(bp)))
+@@ -1402,6 +1414,9 @@ ffs_sbupdate(struct ufsmount *mp, int wa
+ 	memcpy(bp->b_data, fs, fs->fs_sbsize);
+ 	/* Restore compatibility to old file systems.		   XXX */
+ 	dfs = (struct fs *)bp->b_data;				/* XXX */
++	/* Commit the marker even on an asynchronous mount. */
++	if (markdirty)
++		bp->b_flags |= B_NOCACHE;
+ 	if (fs->fs_postblformat == FS_42POSTBLFMT)		/* XXX */
+ 		dfs->fs_nrpos = -1;				/* XXX */
+ 	if (fs->fs_inodefmt < FS_44INODEFMT) {			/* XXX */

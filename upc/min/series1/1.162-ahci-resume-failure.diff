@@ -1,0 +1,31 @@
+1.162-ahci-resume-failure.diff
+
+ahci: report port initialization failures during resume
+
+Mark a port unusable when its initialization fails and return an error
+without resuming child devices. The existing command path rejects I/O
+on a port in the fatal error state.
+
+--- sys/dev/ic/ahci.c
++++ sys/dev/ic/ahci.c
+@@ -374,14 +374,17 @@ ahci_activate(struct device *self, int a
+ 		ahci_write(sc, AHCI_REG_CAP, sc->sc_cap);
+ 
+ 		for (i = 0; i < AHCI_MAX_PORTS; i++) {
+-			if (sc->sc_ports[i] != NULL)
+-				ahci_port_init(sc, i);
++			if (sc->sc_ports[i] != NULL && ahci_port_init(sc, i) != 0) {
++				sc->sc_ports[i]->ap_state = AP_S_FATAL_ERROR;
++				rv = EIO;
++			}
+ 		}
+ 
+ 		/* Enable interrupts */
+ 		ahci_write(sc, AHCI_REG_GHC, AHCI_REG_GHC_AE | AHCI_REG_GHC_IE);
+ 
+-		rv = config_activate_children(self, act);
++		if (rv == 0)
++			rv = config_activate_children(self, act);
+ 		break;
+ 	case DVACT_POWERDOWN:
+ 		rv = config_activate_children(self, act);

@@ -1,0 +1,28 @@
+1.191-pstat-print-a-dash-when-no-inode-flags-are-displayed.diff
+
+Print a dash when no inode flags are displayed.
+
+UFS and ext2fs inodes can have internal flags that pstat does not print.
+Test whether a flag letter was written instead of whether every flag
+bit was clear, so the empty case is displayed consistently.
+
+--- usr.sbin/pstat/pstat.c
++++ usr.sbin/pstat/pstat.c
+@@ -568,7 +568,7 @@ ufs_print(struct vnode *vp)
+ 		*flags++ = 'S';
+ 	if (flag & IN_EXLOCK)
+ 		*flags++ = 'E';
+-	if (flag == 0)
++	if (flags == flagbuf)
+ 		*flags++ = '-';
+ 	*flags = '\0';
+ 
+@@ -629,7 +629,7 @@ ext2fs_print(struct vnode *vp)
+ 		*flags++ = 'S';
+ 	if (flag & IN_EXLOCK)
+ 		*flags++ = 'E';
+-	if (flag == 0)
++	if (flags == flagbuf)
+ 		*flags++ = '-';
+ 	*flags = '\0';
+ 

@@ -1,0 +1,20 @@
+1.182-sd-check-for-detach-after-waiting-to-close.diff
+
+Check for detach after waiting to close.
+
+The disk lock can sleep after the first SDF_DYING check. Check again
+before changing the partition state or submitting a cache flush.
+
+--- sys/scsi/sd.c
++++ sys/scsi/sd.c
+@@ -475,6 +475,10 @@ sdclose(dev_t dev, int flag, int fmt, st
+ 	link = sc->sc_link;
+ 
+ 	disk_lock_nointr(&sc->sc_dk);
++	if (ISSET(sc->flags, SDF_DYING)) {
++		error = ENXIO;
++		goto die;
++	}
+ 
+ 	disk_closepart(&sc->sc_dk, part, fmt);
+ 

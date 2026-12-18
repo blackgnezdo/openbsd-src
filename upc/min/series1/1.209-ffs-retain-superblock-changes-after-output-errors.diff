@@ -1,0 +1,37 @@
+1.209-ffs-retain-superblock-changes-after-output-errors.diff
+
+ffs: retain superblock changes after output errors
+
+Leave a writable filesystem marked modified when summary or superblock
+output fails. Preserve that result when ffs_sync restores its temporary
+clean state, so a later sync can retry the output. Read-only filesystems
+remain unmodified.
+
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
+@@ -1195,7 +1195,7 @@ ffs_sync(struct mount *mp, int waitfor,
+ 	if (fs->fs_fmod != 0 && (error = ffs_sbupdate(ump, waitfor)) != 0)
+ 		allerror = error;
+ 	fs->fs_clean = clean;
+-	fs->fs_fmod = fmod;
++	fs->fs_fmod = !fs->fs_ronly && (fmod || allerror != 0);
+ 
+ 	return (allerror);
+ }
+@@ -1428,6 +1428,7 @@ ffs_sbwrite(struct ufsmount *mp, int wai
+ 	 * being written out as clean.
+ 	 */
+ 	if (allerror) {
++		fs->fs_fmod = !fs->fs_ronly;
+ 		return (allerror);
+ 	}
+ 
+@@ -1467,6 +1468,8 @@ ffs_sbwrite(struct ufsmount *mp, int wai
+ 	else if ((error = bwrite(bp)))
+ 		allerror = error;
+ 
++	if (allerror != 0)
++		fs->fs_fmod = !fs->fs_ronly;
+ 	return (allerror);
+ }
+ 

@@ -1,0 +1,35 @@
+1.210-ffs-check-the-full-block-range-before-freeing.diff
+
+ffs: check the full block range before freeing
+
+Validate the full-width block number and the end of the fragment range
+before choosing its cylinder group. Reject nonpositive sizes without
+truncating long values to unsigned int. Keep the existing block-free
+interface and diagnostic behavior.
+
+--- sys/ufs/ffs/ffs_alloc.c
++++ sys/ufs/ffs/ffs_alloc.c
+@@ -1256,19 +1256,20 @@ ffs_blkfree(struct inode *ip, daddr_t bn
+ 	int i, cg, blk, frags, bbase;
+ 
+ 	fs = ip->i_fs;
+-	if ((u_int)size > fs->fs_bsize || fragoff(fs, size) != 0 ||
++	if (size <= 0 || size > fs->fs_bsize || fragoff(fs, size) != 0 ||
+ 	    fragnum(fs, bno) + numfrags(fs, size) > fs->fs_frag) {
+ 		printf("dev = 0x%x, bsize = %d, size = %ld, fs = %s\n",
+ 		    ip->i_dev, fs->fs_bsize, size, fs->fs_fsmnt);
+ 		panic("ffs_blkfree: bad size");
+ 	}
+-	cg = dtog(fs, bno);
+-	if ((u_int)bno >= fs->fs_size) {
++	if (bno < 0 || bno >= fs->fs_size ||
++	    fs->fs_size - bno < numfrags(fs, size)) {
+ 		printf("bad block %lld, ino %u\n", (long long)bno,
+ 		    ip->i_number);
+ 		ffs_fserr(fs, DIP(ip, uid), "bad block");
+ 		return;
+ 	}
++	cg = dtog(fs, bno);
+ 	if (!(bp = ffs_cgread(fs, ip, cg)))
+ 		return;
+ 

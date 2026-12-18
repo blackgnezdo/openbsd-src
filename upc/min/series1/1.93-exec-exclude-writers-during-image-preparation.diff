@@ -1,0 +1,334 @@
+1.93-exec-exclude-writers-during-image-preparation.diff
+
+Exclude writers while exec prepares an executable.
+
+The vnode is unlocked before the first header read, and ELF command
+construction can sleep before a text mapping exists. A writer can open
+the file in either interval. Marking it VTEXT does not keep a writer out
+when the pager has no mapping reference.
+
+Hold an executable reference before reading the header and retain it
+through interpreter lookup and each vnode-backed VM command. Check that
+reference in vn_writechk. Release it on every error and after the mapping
+has taken over. Mark VTEXT when a mapping succeeds, so a failed exec does
+not mark unrelated mappings as executable text.
+
+--- sys/kern/exec_elf.c
++++ sys/kern/exec_elf.c
+@@ -340,7 +340,7 @@ bad:
+ int
+ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
+ {
+-	int error, i;
++	int error, i, textheld = 0;
+ 	struct nameidata nd;
+ 	Elf_Ehdr eh;
+ 	Elf_Phdr *ph = NULL, *syscall_ph = NULL;
+@@ -378,6 +378,9 @@ elf_load_file(struct proc *p, char *path
+ 	}
+ 	if ((error = VOP_ACCESS(vp, VREAD, p->p_ucred, p)) != 0)
+ 		goto bad1;
++	if ((error = vn_exec_hold(vp)) != 0)
++		goto bad1;
++	textheld = 1;
+ 	if ((error = elf_read_from(p, nd.ni_vp, 0, &eh, sizeof(eh))) != 0)
+ 		goto bad1;
+ 
+@@ -584,9 +587,9 @@ elf_load_file(struct proc *p, char *path
+ 		goto bad1;
+ 	}
+ 
+-	vn_marktext(nd.ni_vp);
+-
+ bad1:
++	if (textheld)
++		vn_exec_rele(vp);
+ 	VOP_CLOSE(nd.ni_vp, FREAD, p->p_ucred, p);
+ bad:
+ 	free(ph, M_TEMP, phsize);
+@@ -622,17 +625,7 @@ exec_elf_makecmds(struct proc *p, struct
+ 	   (eh->e_type != ET_EXEC && eh->e_type != ET_DYN))
+ 		return (ENOEXEC);
+ 
+-	/*
+-	 * check if vnode is in open for writing, because we want to demand-
+-	 * page out of it.  if it is, don't do it, for various reasons.
+-	 */
+-	if (epp->ep_vp->v_writecount != 0) {
+-#ifdef DIAGNOSTIC
+-		if (epp->ep_vp->v_flag & VTEXT)
+-			panic("exec: a VTEXT vnode has writecount != 0");
+-#endif
+-		return (ETXTBSY);
+-	}
++	KASSERT(epp->ep_vp->v_exec_refs != 0);
+ 	/*
+ 	 * Allocate space to hold all the program headers, and read them
+ 	 * from the file
+@@ -902,7 +895,6 @@ exec_elf_makecmds(struct proc *p, struct
+ 	epp->ep_interpaddr = exe_base;
+ 
+ 	free(ph, M_TEMP, phsize);
+-	vn_marktext(epp->ep_vp);
+ 	return (exec_setup_stack(p, epp));
+ 
+ bad:
+--- sys/kern/exec_subr.c
++++ sys/kern/exec_subr.c
+@@ -62,8 +62,10 @@ new_vmcmd(struct exec_vmcmd_set *evsp,
+ 	vcp->ev_proc = proc;
+ 	vcp->ev_len = len;
+ 	vcp->ev_addr = addr;
+-	if ((vcp->ev_vp = vp) != NULL)
++	if ((vcp->ev_vp = vp) != NULL) {
+ 		vref(vp);
++		vn_exec_ref(vp);
++	}
+ 	vcp->ev_offset = offset;
+ 	vcp->ev_prot = prot;
+ 	vcp->ev_flags = flags;
+@@ -102,8 +104,10 @@ kill_vmcmds(struct exec_vmcmd_set *evsp)
+ 
+ 	for (i = 0; i < evsp->evs_used; i++) {
+ 		vcp = &evsp->evs_cmds[i];
+-		if (vcp->ev_vp != NULL)
++		if (vcp->ev_vp != NULL) {
++			vn_exec_rele(vcp->ev_vp);
+ 			vrele(vcp->ev_vp);
++		}
+ 	}
+ 
+ 	/*
+@@ -158,9 +162,9 @@ vmcmd_map_pagedvn(struct proc *p, struct
+ {
+ 	/*
+ 	 * note that if you're going to map part of a process as being
+-	 * paged from a vnode, that vnode had damn well better be marked as
+-	 * VTEXT.  that's handled in the routine which sets up the vmcmd to
+-	 * call this routine.
++	 * paged from a vnode, that vnode had damn well better have an
++	 * executable-image reference.  that's handled in the routine which
++	 * sets up the vmcmd to call this routine.
+ 	 */
+ 	struct uvm_object *uobj;
+ 	unsigned int flags = UVM_FLAG_COPYONW | UVM_FLAG_FIXED;
+@@ -205,6 +209,7 @@ vmcmd_map_pagedvn(struct proc *p, struct
+ 		 */
+ 		uobj->pgops->pgo_detach(uobj);
+ 	} else {
++		vn_exec_mapped(cmd->ev_vp);
+ 		if (cmd->ev_flags & VMCMD_IMMUTABLE)
+ 			uvm_map_immutable(&p->p_vmspace->vm_map, cmd->ev_addr,
+ 			    round_page(cmd->ev_addr + cmd->ev_len), 1);
+--- sys/kern/kern_exec.c
++++ sys/kern/kern_exec.c
+@@ -223,6 +223,17 @@ check_exec(struct proc *p, struct exec_p
+ 	if ((error = VOP_OPEN(vp, FREAD, p->p_ucred, p)) != 0)
+ 		goto bad1;
+ 
++	/*
++	 * check if vnode is in open for writing, because we want to demand-
++	 * page out of it.  if it is, don't do it, for various reasons.
++	 */
++	/* The exec reference spans recursive interpreter lookup. */
++	if ((error = vn_exec_hold(vp)) != 0) {
++		VOP_CLOSE(vp, FREAD, p->p_ucred, p);
++		goto bad1;
++	}
++	vref(vp);
++
+ 	/* unlock vp, we need it unlocked from here */
+ 	VOP_UNLOCK(vp);
+ 
+@@ -248,7 +259,7 @@ check_exec(struct proc *p, struct exec_p
+ 		if (!newerror || error == ENOEXEC)
+ 			error = newerror;
+ 		if (epp->ep_flags & EXEC_DESTR && error != 0)
+-			return (error);
++			goto textout;
+ 	}
+ 	if (!error) {
+ 		/* check that entry point is sane */
+@@ -262,7 +273,7 @@ check_exec(struct proc *p, struct exec_p
+ 			error = ENOMEM;
+ 
+ 		if (!error)
+-			return (0);
++			goto textout;
+ 	}
+ 
+ 	/*
+@@ -276,8 +287,12 @@ bad2:
+ 	/*
+ 	 * close the vnode, free the pathname buf, and punt.
+ 	 */
+-	vn_close(vp, FREAD, p->p_ucred, p);
++	/* A successful interpreter lookup may have replaced ep_vp. */
++	vn_close(epp->ep_vp, FREAD, p->p_ucred, p);
+ 	pool_put(&namei_pool, ndp->ni_cnd.cn_pnbuf);
++textout:
++	vn_exec_rele(vp);
++	vrele(vp);
+ 	return (error);
+ 
+ bad1:
+--- sys/kern/vfs_subr.c
++++ sys/kern/vfs_subr.c
+@@ -473,6 +473,7 @@ getnewvnode(enum vtagtype tag, struct mo
+ 			panic("Clean vnode has pending I/O's");
+ 		splx(s);
+ #endif
++		KASSERT(vp->v_exec_refs == 0);
+ 		vp->v_flag = 0;
+ 		vp->v_socket = NULL;
+ 	}
+--- sys/kern/vfs_vnops.c
++++ sys/kern/vfs_vnops.c
+@@ -55,6 +55,10 @@
+ #include <sys/specdev.h>
+ #include <sys/unistd.h>
+ 
++#include <uvm/uvm_extern.h>
++#include <uvm/uvm_object.h>
++#include <uvm/uvm_vnode.h>
++
+ int vn_read(struct file *, struct uio *, int);
+ int vn_write(struct file *, struct uio *, int);
+ int vn_kqfilter(struct file *, struct knote *);
+@@ -236,7 +240,8 @@ vn_writechk(struct vnode *vp)
+ 	 * the vnode, try to free it up once.  If
+ 	 * we fail, we can't allow writing.
+ 	 */
+-	if ((vp->v_flag & VTEXT) && !uvm_vnp_uncache(vp))
++	if (vp->v_exec_refs != 0 ||
++	    ((vp->v_flag & VTEXT) && !uvm_vnp_uncache(vp)))
+ 		return (ETXTBSY);
+ 
+ 	return (0);
+@@ -276,14 +281,73 @@ vn_fsizechk(struct vnode *vp, struct uio
+ 
+ 
+ /*
++ * Exec preparation and vnode-backed vmcmds hold an executable-image reference
++ * in addition to the caller's vnode reference. The kernel lock protects the
++ * count and VTEXT. The vnode lock serializes the first reference with open
++ * for writing. Drop it before argument faults, interpreter lookup or
++ * attaching VM.
++ */
++int
++vn_exec_hold(struct vnode *vp)
++{
++	KERNEL_ASSERT_LOCKED();
++	KASSERT(VOP_ISLOCKED(vp) == LK_EXCLUSIVE);
++
++	if (vp->v_type != VREG)
++		return (EACCES);
++	if (vp->v_writecount != 0)
++		return (ETXTBSY);
++	if (vp->v_exec_refs == UINT_MAX)
++		return (EAGAIN);
++
++	vp->v_exec_refs++;
++	return (0);
++}
++
++void
++vn_exec_ref(struct vnode *vp)
++{
++	KERNEL_ASSERT_LOCKED();
++	KASSERT(vp->v_exec_refs != 0 && vp->v_exec_refs != UINT_MAX);
++	vp->v_exec_refs++;
++}
++
++/*
+  * Mark a vnode as being the text image of a running process.
+  */
+ void
+-vn_marktext(struct vnode *vp)
++vn_exec_mapped(struct vnode *vp)
+ {
++	KERNEL_ASSERT_LOCKED();
++	KASSERT(vp->v_exec_refs != 0);
++	/* A script or failed preparation must not mark unrelated mmap refs. */
+ 	vp->v_flag |= VTEXT;
+ }
+ 
++void
++vn_exec_rele(struct vnode *vp)
++{
++	struct uvm_vnode *uvn;
++
++	KERNEL_ASSERT_LOCKED();
++	KASSERT(vp->v_exec_refs != 0);
++
++	if (--vp->v_exec_refs != 0)
++		return;
++
++	uvn = vp->v_uvm;
++	if (uvn == NULL) {
++		vp->v_flag &= ~VTEXT;
++		return;
++	}
++
++	/* The last preparation may fail without ever creating a mapping. */
++	rw_enter(uvn->u_obj.vmobjlock, RW_READ);
++	if (uvn->u_obj.uo_refs == 0)
++		vp->v_flag &= ~VTEXT;
++	rw_exit(uvn->u_obj.vmobjlock);
++}
++
+ /*
+  * Vnode close call
+  */
+--- sys/nfs/nfs_serv.c
++++ sys/nfs/nfs_serv.c
+@@ -3123,8 +3123,8 @@ nfsrv_access(struct vnode *vp, int flags
+ 		 * the inode, try to free it up once.  If
+ 		 * we fail, we can't allow writing.
+ 		 */
+-		if ((vp->v_flag & VTEXT) && !uvm_vnp_uncache(vp))
+-			return (ETXTBSY);
++		if ((error = vn_writechk(vp)) != 0)
++			return (error);
+ 	}
+ 	error = VOP_ACCESS(vp, flags, cred, p);
+ 	/*
+--- sys/sys/vnode.h
++++ sys/sys/vnode.h
+@@ -102,6 +102,7 @@ struct vnode {
+ 	u_int   v_usecount;		/* reference count of users */
+ 	u_int   v_uvcount;		/* unveil references */
+ 	u_int   v_writecount;		/* reference count of writers */
++	u_int	v_exec_refs;		/* Exec preparation holds these references. */
+ 	u_int	v_lockcount;		/* [V] # threads waiting on lock */
+ 
+ 	u_int   v_bioflag;		/* [B] flags accessed in interrupts */
+@@ -630,7 +631,10 @@ int	vn_lock(struct vnode *, int);
+ int	vn_writechk(struct vnode *);
+ int	vn_fsizechk(struct vnode *, struct uio *, int, ssize_t *);
+ int	vn_ioctl(struct file *, u_long, caddr_t, struct proc *);
+-void	vn_marktext(struct vnode *);
++int	vn_exec_hold(struct vnode *);
++void	vn_exec_ref(struct vnode *);
++void	vn_exec_mapped(struct vnode *);
++void	vn_exec_rele(struct vnode *);
+ 
+ /* vfs_sync.c */
+ void	syncer_thread(void *);
+--- sys/uvm/uvm_vnode.c
++++ sys/uvm/uvm_vnode.c
+@@ -298,10 +298,11 @@ uvn_detach(struct uvm_object *uobj)
+ 	vp = uvn->u_vnode;
+ 
+ 	/*
+-	 * clear VTEXT flag now that there are no mappings left (VTEXT is used
+-	 * to keep an active text file from being overwritten).
++	 * clear VTEXT flag when no mappings or exec references remain
++	 * (VTEXT is used to keep an active text file from being overwritten).
+ 	 */
+-	vp->v_flag &= ~VTEXT;
++	if (vp->v_exec_refs == 0)
++		vp->v_flag &= ~VTEXT;
+ 
+ 	/*
+ 	 * we just dropped the last reference to the uvn.   see if we can

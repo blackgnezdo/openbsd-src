@@ -1,0 +1,19 @@
+1.205-ypconnect-reject-incomplete-binding-records.diff
+
+ypconnect: reject incomplete binding records
+
+Require the binding-file read to return the complete record before
+using its address and port fields. Return EIO through the existing
+cleanup path if VOP_READ succeeds with bytes still outstanding.
+
+--- sys/kern/uipc_syscalls.c
++++ sys/kern/uipc_syscalls.c
+@@ -1600,6 +1600,8 @@ sys_ypconnect(struct proc *p, void *v, r
+ 	uio.uio_procp = p;
+ 
+ 	error = VOP_READ(nid.ni_vp, &uio, 0, p->p_ucred);
++	if (error == 0 && uio.uio_resid != 0)
++		error = EIO;
+ 	if (error) {
+ verror:
+ 		if (nid.ni_vp)

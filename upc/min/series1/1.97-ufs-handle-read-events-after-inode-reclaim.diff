@@ -1,0 +1,30 @@
+1.97-ufs-handle-read-events-after-inode-reclaim.diff
+
+Handle read events after the inode has been reclaimed.
+
+A revoked vnode can retain its read knote until the pending event is
+consumed. Updating that knote calls the filter again with a zero hint.
+Check the private pointer as well as NOTE_REVOKE before reading the inode.
+
+--- sys/ufs/ufs/ufs_vnops.c
++++ sys/ufs/ufs/ufs_vnops.c
+@@ -1877,16 +1877,17 @@ int
+ filt_ufsread(struct knote *kn, long hint)
+ {
+ 	struct vnode *vp = (struct vnode *)kn->kn_hook;
+-	struct inode *ip = VTOI(vp);
++	struct inode *ip;
+ 
+ 	/*
+ 	 * filesystem is gone, so set the EOF flag and schedule 
+ 	 * the knote for deletion.
+ 	 */
+-	if (hint == NOTE_REVOKE) {
++	if (hint == NOTE_REVOKE || vp->v_data == NULL) {
+ 		kn->kn_flags |= (EV_EOF | EV_ONESHOT);
+ 		return (1);
+ 	}
++	ip = VTOI(vp);
+ 
+ #ifdef EXT2FS
+ 	if (IS_EXT2_VNODE(ip->i_vnode))

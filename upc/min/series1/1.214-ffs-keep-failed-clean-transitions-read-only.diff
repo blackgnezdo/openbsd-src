@@ -1,0 +1,96 @@
+1.214-ffs-keep-failed-clean-transitions-read-only.diff
+
+ffs: keep failed clean transitions read-only
+
+Skip the superblock write when an update leaves a read-only mount
+read-only. Return write errors on other updates. A failed clean-marker
+write may have reached the device, so keep the mount read-only.
+Preserve the same state after a failed unmount marker, clearing the
+modified flag and releasing the directory counters.
+
+Let the filesystem tell the mount-update caller to retain MNT_RDONLY
+when restoring its saved flags after an error.
+
+--- sys/kern/vfs_syscalls.c
++++ sys/kern/vfs_syscalls.c
+@@ -252,6 +252,8 @@ update:
+ 		mp->mnt_stat.f_ctime = gettime();
+ 	}
+ 	if (mp->mnt_flag & MNT_UPDATE) {
++		if (mp->mnt_flag & MNT_KEEPRDONLY)
++			mntflag |= MNT_RDONLY;
+ 		vfs_unbusy(vp->v_mount);
+ 		vput(vp);
+ 		if (mp->mnt_flag & MNT_WANTRDWR)
+--- sys/sys/mount.h
++++ sys/sys/mount.h
+@@ -389,7 +389,8 @@ struct mount {
+     "\20\001RDONLY\002SYNCHRONOUS\003NOEXEC\004NOSUID\005NODEV\006NOPERM" \
+     "\007ASYNC\010EXRDONLY\011EXPORTED\012DEFEXPORTED\013EXPORTANON" \
+     "\014WXALLOWED\015LOCAL\016QUOTA\017ROOTFS\020NOATIME\021UPDATE" \
+-    "\022DELEXPORT\023RELOAD\024FORCE\025STALLED\026SWAPPABLE\031UNMOUNT" \
++    "\022DELEXPORT\023RELOAD\024FORCE\025STALLED\026SWAPPABLE" \
++    "\027KEEPRDONLY\031UNMOUNT" \
+     "\032WANTRDWR\033SOFTDEP\034DOOMED"
+ 
+ /*
+@@ -401,13 +402,15 @@ struct mount {
+ #define	MNT_FORCE	0x00080000	/* force unmount or readonly change */
+ #define	MNT_STALLED	0x00100000	/* filesystem stalled */ 
+ #define	MNT_SWAPPABLE	0x00200000	/* filesystem can be used for swap */
++#define MNT_KEEPRDONLY	0x00400000
+ #define MNT_UNMOUNT	0x01000000	/* unmount in progress */
+ #define MNT_WANTRDWR	0x02000000	/* want upgrade to read/write */
+ #define MNT_SOFTDEP     0x04000000      /* soft dependencies being done - now ignored */
+ #define MNT_DOOMED	0x08000000	/* device behind filesystem is gone */
+ 
+ #ifdef _KERNEL
+-#define MNT_OP_FLAGS	(MNT_UPDATE | MNT_RELOAD | MNT_FORCE | MNT_WANTRDWR)
++#define MNT_OP_FLAGS	(MNT_UPDATE | MNT_RELOAD | MNT_FORCE | MNT_WANTRDWR | \
++			 MNT_KEEPRDONLY)
+ #endif
+ 
+ /*
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
+@@ -368,6 +368,8 @@ success:
+ 	if (path && (mp->mnt_flag & MNT_UPDATE)) {
+ 		/* Update clean flag after changing read-onlyness. */
+ 		fs = ump->um_fs;
++		if (ronly && fs->fs_ronly)
++			return (0);
+ 		if (!ronly && fs->fs_ronly) {
+ 			u_int8_t *dirs;
+ 
+@@ -383,11 +385,17 @@ success:
+ 		} else {
+ 			if (ronly && !fs->fs_ronly) {
+ 				fs->fs_ronly = 1;
++				fs->fs_fmod = 0;
+ 				fs->fs_clean = (fs->fs_flags & FS_UNCLEAN) == 0;
+ 				free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+ 				fs->fs_contigdirs = NULL;
+ 			}
+-			ffs_sbupdate(ump, MNT_WAIT);
++			error = ffs_sbupdate(ump, MNT_WAIT);
++			if (error) {
++				if (ronly)
++					mp->mnt_flag |= MNT_KEEPRDONLY;
++				return (error);
++			}
+ 		}
+ #if 0
+ 		if (ronly) {
+@@ -960,7 +968,11 @@ ffs_unmount(struct mount *mp, int mntfla
+ 		error = ffs_sbupdate(ump, MNT_WAIT);
+ 		/* ignore write errors if mounted RW on read-only device */
+ 		if (error && error != EROFS) {
+-			fs->fs_clean = 0;
++			fs->fs_ronly = 1;
++			fs->fs_fmod = 0;
++			free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
++			fs->fs_contigdirs = NULL;
++			mp->mnt_flag |= MNT_RDONLY;
+ 			return (error);
+ 		}
+ 		free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);

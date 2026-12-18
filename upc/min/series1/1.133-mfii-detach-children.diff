@@ -1,0 +1,37 @@
+1.133-mfii-detach-children.diff
+
+mfii: detach SCSI children before releasing controller resources
+
+Detach both SCSI buses before freeing controller DMA storage. Preserve
+the resources when a child refuses detachment. Apply the same ordering
+when asynchronous-event registration fails after the buses attached.
+
+--- sys/dev/pci/mfii.c
++++ sys/dev/pci/mfii.c
+@@ -843,7 +843,13 @@ mfii_attach(struct device *parent, struc
+ 
+ 	return;
+ intr_disestablish:
++	if (config_detach_children(self, DETACH_FORCE) != 0) {
++		printf("%s: retaining resources for attached children\n",
++		    DEVNAME(sc));
++		return;
++	}
+ 	pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
++	sc->sc_ih = NULL;
+ free_sgl:
+ 	mfii_dmamem_free(sc, sc->sc_sgl);
+ free_mfi:
+@@ -954,9 +960,12 @@ int
+ mfii_detach(struct device *self, int flags)
+ {
+ 	struct mfii_softc *sc = (struct mfii_softc *)self;
++	int rv;
+ 
+ 	if (sc->sc_ih == NULL)
+ 		return (0);
++	if ((rv = config_detach_children(self, flags)) != 0)
++		return (rv);
+ 
+ #if NBIO > 0
+ 	if (sc->sc_ioctl != NULL) {

@@ -1,0 +1,21 @@
+1.94-dt-correct-the-buffer-cache-probe-arguments.diff
+
+Match the buffer cache probe argument lists.
+
+bufcache_take and bufcache_rel each pass the flags and page count.
+Declare those two arguments with their actual types instead of reporting
+three arguments and an int page count.
+
+--- sys/dev/dt/dt_prov_static.c
++++ sys/dev/dt/dt_prov_static.c
+@@ -70,8 +70,8 @@ DT_STATIC_PROBE2(uvm, pool_put, "void *"
+ /*
+  * VFS
+  */
+-DT_STATIC_PROBE3(vfs, bufcache_rel, "long", "int", "int64_t");
+-DT_STATIC_PROBE3(vfs, bufcache_take, "long", "int", "int64_t");
++DT_STATIC_PROBE2(vfs, bufcache_rel, "long", "int64_t");
++DT_STATIC_PROBE2(vfs, bufcache_take, "long", "int64_t");
+ DT_STATIC_PROBE4(vfs, cleaner, "long", "int", "long", "long");
+ 
+ #ifdef __amd64__

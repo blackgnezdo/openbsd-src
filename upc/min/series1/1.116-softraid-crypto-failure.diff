@@ -1,0 +1,51 @@
+1.116-softraid-crypto-failure.diff
+
+softraid: stop a write when its encryption fails
+
+Return the encryption error to the caller instead of completing the
+SCSI request and then submitting its write. The caller completes failed
+requests, so continuing also allows a second completion of the same
+workunit.
+
+--- sys/dev/softraid_crypto.c
++++ sys/dev/softraid_crypto.c
+@@ -1161,7 +1161,6 @@ sr_crypto_rw(struct sr_workunit *wu)
+ 	struct sr_crypto	*mdd_crypto;
+ 	daddr_t			blkno;
+ 	int			rv, err;
+-	int			s;
+ 
+ 	DNPRINTF(SR_D_DIS, "%s: sr_crypto_rw wu %p\n",
+ 	    DEVNAME(wu->swu_dis->sd_sc), wu);
+@@ -1180,9 +1179,7 @@ sr_crypto_rw(struct sr_workunit *wu)
+ 		if (rv) {
+ 			/* fail io */
+ 			wu->swu_xs->error = XS_DRIVER_STUFFUP;
+-			s = splbio();
+-			sr_scsi_done(wu->swu_dis, wu->swu_xs);
+-			splx(s);
++			return (rv);
+ 		}
+ 
+ 		if ((err = sr_crypto_dev_rw(wu, crwu)) != 0)
+--- sys/dev/softraid_raid1c.c
++++ sys/dev/softraid_raid1c.c
+@@ -322,7 +322,6 @@ sr_raid1c_rw(struct sr_workunit *wu)
+ 	struct sr_raid1c	*mdd_raid1c;
+ 	daddr_t			blkno;
+ 	int			rv, err;
+-	int			s;
+ 
+ 	DNPRINTF(SR_D_DIS, "%s: sr_raid1c_rw wu %p\n",
+ 	    DEVNAME(wu->swu_dis->sd_sc), wu);
+@@ -342,9 +341,7 @@ sr_raid1c_rw(struct sr_workunit *wu)
+ 		if (rv) {
+ 			/* fail io */
+ 			wu->swu_xs->error = XS_DRIVER_STUFFUP;
+-			s = splbio();
+-			sr_scsi_done(wu->swu_dis, wu->swu_xs);
+-			splx(s);
++			return (rv);
+ 		}
+ 
+ 		if ((err = sr_raid1c_dev_rw(wu, crwu)) != 0)

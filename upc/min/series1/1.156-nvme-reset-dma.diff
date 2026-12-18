@@ -1,0 +1,20 @@
+1.156-nvme-reset-dma.diff
+
+nvme: finish queue DMA synchronization before resetting rings
+
+The queues remain mapped across resume. Complete the previous DMA
+operations before the CPU clears their contents, then prepare the
+cleared rings for the controller as before.
+
+--- sys/dev/ic/nvme.c
++++ sys/dev/ic/nvme.c
+@@ -1574,6 +1574,9 @@ free:
+ int
+ nvme_q_reset(struct nvme_softc *sc, struct nvme_queue *q)
+ {
++	nvme_dmamem_sync(sc, q->q_cq_dmamem, BUS_DMASYNC_POSTREAD);
++	nvme_dmamem_sync(sc, q->q_sq_dmamem, BUS_DMASYNC_POSTWRITE);
++
+ 	memset(NVME_DMA_KVA(q->q_sq_dmamem), 0, NVME_DMA_LEN(q->q_sq_dmamem));
+ 	memset(NVME_DMA_KVA(q->q_cq_dmamem), 0, NVME_DMA_LEN(q->q_cq_dmamem));
+ 

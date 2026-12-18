@@ -1,0 +1,4 @@
+kern/kern_synch.c
+kern/sched_bsd.c
+kern/kern_sched.c
+kern/kern_sig.c

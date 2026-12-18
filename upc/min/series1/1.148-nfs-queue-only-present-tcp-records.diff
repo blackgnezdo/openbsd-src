@@ -1,0 +1,19 @@
+1.148-nfs-queue-only-present-tcp-records.diff
+
+Keep the NFS TCP record queue intact after an empty record.
+
+Do not set the queue tail to NULL when there is no assembled record.
+If records are already queued, doing so lets the next record replace
+the queue head and lose the earlier records.
+
+--- sys/nfs/nfs_socket.c
++++ sys/nfs/nfs_socket.c
+@@ -1782,7 +1782,7 @@ nfsrv_getstream(struct nfssvc_sock *slp,
+ 		while (*mpp)
+ 			mpp = &((*mpp)->m_next);
+ 		*mpp = recm;
+-		if (slp->ns_flag & SLP_LASTFRAG) {
++		if ((slp->ns_flag & SLP_LASTFRAG) && slp->ns_frag != NULL) {
+ 			if (slp->ns_recend)
+ 			    slp->ns_recend->m_nextpkt = slp->ns_frag;
+ 			else

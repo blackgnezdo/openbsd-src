@@ -1,0 +1,17 @@
+1.150-nfs-report-the-statistics-sysctl-length.diff
+
+Report the number of bytes returned by the NFS statistics sysctl.
+
+Set oldlenp on a successful read even when the supplied buffer is
+larger than the statistics structure.
+
+--- sys/nfs/nfs_vfsops.c
++++ sys/nfs/nfs_vfsops.c
+@@ -875,6 +875,7 @@ nfs_sysctl(int *name, u_int namelen, voi
+ 			return ENOMEM;
+ 		}
+ 
++		*oldlenp = sizeof nfsstats;
+ 		rv = copyout(&nfsstats, oldp, sizeof nfsstats);
+ 		if(rv) return rv;
+ 

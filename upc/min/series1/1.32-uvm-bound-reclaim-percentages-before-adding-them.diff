@@ -1,0 +1,40 @@
+1.32-uvm-bound-reclaim-percentages-before-adding-them.diff
+
+uvm: check each page preference before adding the percentages
+
+Reject values outside 0 through 95 before adding the other two page
+preferences. This avoids signed overflow and keeps the existing limit
+of 95 percent on the sum.
+
+--- sys/uvm/uvm_meter.c
++++ sys/uvm/uvm_meter.c
+@@ -116,7 +116,8 @@ uvm_sysctl_locked(int *name, u_int namel
+ 		if (rv) {
+ 			return rv;
+ 		}
+-		if (t + uvmexp.vtextminpct + uvmexp.vnodeminpct > 95 || t < 0) {
++		if (t < 0 || t > 95 ||
++		    t + uvmexp.vtextminpct + uvmexp.vnodeminpct > 95) {
+ 			return EINVAL;
+ 		}
+ 		uvmexp.anonminpct = t;
+@@ -129,7 +130,8 @@ uvm_sysctl_locked(int *name, u_int namel
+ 		if (rv) {
+ 			return rv;
+ 		}
+-		if (uvmexp.anonminpct + t + uvmexp.vnodeminpct > 95 || t < 0) {
++		if (t < 0 || t > 95 ||
++		    uvmexp.anonminpct + t + uvmexp.vnodeminpct > 95) {
+ 			return EINVAL;
+ 		}
+ 		uvmexp.vtextminpct = t;
+@@ -142,7 +144,8 @@ uvm_sysctl_locked(int *name, u_int namel
+ 		if (rv) {
+ 			return rv;
+ 		}
+-		if (uvmexp.anonminpct + uvmexp.vtextminpct + t > 95 || t < 0) {
++		if (t < 0 || t > 95 ||
++		    uvmexp.anonminpct + uvmexp.vtextminpct + t > 95) {
+ 			return EINVAL;
+ 		}
+ 		uvmexp.vnodeminpct = t;

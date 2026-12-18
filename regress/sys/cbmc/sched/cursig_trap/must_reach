@@ -1,0 +1,8 @@
+kern_sig.c:proc_suspend_check_locked(p, 0);
+kern_sig.c:process_stop(pr, P_SUSPSIG, SINGLE_SUSPEND);
+kern_sig.c:proc_stop_setup(p);
+kern_sig.c:process_suspend_signal(pr);
+kern_sig.c:proc_stop_finish(p);
+kern_sig.c:signum = proc_trap(p, signum);
+kern_sig.c:exit1(p, 0, 0, EXIT_THREAD_NOCHECK);
+sched_bsd.c:cpu_switchto(p, nextproc);

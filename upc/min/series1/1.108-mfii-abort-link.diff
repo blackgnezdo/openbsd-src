@@ -1,0 +1,36 @@
+1.108-mfii-abort-link.diff
+
+mfii: give the abort queue a separate command link
+
+A timed-out command can complete before the abort task removes it from
+the abort queue. Completion uses ccb_link for its local list, so sharing
+that link corrupts the pending abort list. Keep the abort list separate.
+
+--- sys/dev/pci/mfii.c
++++ sys/dev/pci/mfii.c
+@@ -233,6 +233,7 @@ struct mfii_ccb {
+ 	u_int			ccb_smid;
+ 	u_int			ccb_refcnt;
+ 	SIMPLEQ_ENTRY(mfii_ccb)	ccb_link;
++	SIMPLEQ_ENTRY(mfii_ccb)	ccb_abort_link;
+ };
+ SIMPLEQ_HEAD(mfii_ccb_list, mfii_ccb);
+ 
+@@ -2684,7 +2685,7 @@ mfii_scsi_cmd_tmo(void *xsp)
+ 	struct mfii_ccb *ccb = xs->io;
+ 
+ 	mtx_enter(&sc->sc_abort_mtx);
+-	SIMPLEQ_INSERT_TAIL(&sc->sc_abort_list, ccb, ccb_link);
++	SIMPLEQ_INSERT_TAIL(&sc->sc_abort_list, ccb, ccb_abort_link);
+ 	mtx_leave(&sc->sc_abort_mtx);
+ 
+ 	task_add(systqmp, &sc->sc_abort_task);
+@@ -2709,7 +2710,7 @@ mfii_abort_task(void *scp)
+ 		uint16_t dev_handle;
+ 		struct mfii_ccb *accb;
+ 
+-		list = SIMPLEQ_NEXT(ccb, ccb_link);
++		list = SIMPLEQ_NEXT(ccb, ccb_abort_link);
+ 
+ 		dev_handle = mfii_dev_handle(sc, link->target);
+ 		if (dev_handle == htole16(0xffff)) {

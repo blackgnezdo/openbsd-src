@@ -1,0 +1,26 @@
+1.201-ufs-stop-rename-after-a-failed-parent-entry-write.diff
+
+Stop rename after a failed parent entry write.
+
+Check the result of rewriting a moved directory's dotdot entry before
+removing its source name. Return that error and release IN_RENAME through
+the existing source cleanup. The source name must not be removed after
+the parent update failed.
+
+--- sys/ufs/ufs/ufs_vnops.c
++++ sys/ufs/ufs/ufs_vnops.c
+@@ -1051,10 +1051,13 @@ abortit:
+ 		 */
+ 		if (doingdirectory && newparent) {
+ 			xp->i_offset = mastertemplate.dot_reclen;
+-			ufs_dirrewrite(xp, dp, newparent, DT_DIR, 0);
++			error = ufs_dirrewrite(xp, dp, newparent, DT_DIR, 0);
++			if (error)
++				goto source_done;
+ 			cache_purge(fdvp);
+ 		}
+ 		error = ufs_dirremove(fdvp, xp, fcnp->cn_flags, 0);
++source_done:
+ 		xp->i_flag &= ~IN_RENAME;
+ 	}
+ 	VN_KNOTE(fvp, NOTE_RENAME);

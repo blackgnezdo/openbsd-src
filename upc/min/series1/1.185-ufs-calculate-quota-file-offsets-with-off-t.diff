@@ -1,0 +1,27 @@
+1.185-ufs-calculate-quota-file-offsets-with-off-t.diff
+
+Calculate quota file offsets with off_t.
+
+Convert the identifier before multiplying by the record size. On a
+32-bit machine, multiplying first can wrap and select another record.
+
+--- sys/ufs/ufs/ufs_quota.c
++++ sys/ufs/ufs/ufs_quota.c
+@@ -906,7 +906,7 @@ dqget(struct vnode *vp, u_long id, struc
+ 	aiov.iov_base = (caddr_t)&dq->dq_dqb;
+ 	aiov.iov_len = sizeof (struct dqblk);
+ 	auio.uio_resid = sizeof (struct dqblk);
+-	auio.uio_offset = (off_t)(id * sizeof (struct dqblk));
++	auio.uio_offset = (off_t)id * sizeof (struct dqblk);
+ 	auio.uio_segflg = UIO_SYSSPACE;
+ 	auio.uio_rw = UIO_READ;
+ 	auio.uio_procp = NULL;
+@@ -1000,7 +1000,7 @@ dqsync(struct vnode *vp, struct dquot *d
+ 	aiov.iov_base = (caddr_t)&dq->dq_dqb;
+ 	aiov.iov_len = sizeof (struct dqblk);
+ 	auio.uio_resid = sizeof (struct dqblk);
+-	auio.uio_offset = (off_t)(dq->dq_id * sizeof (struct dqblk));
++	auio.uio_offset = (off_t)dq->dq_id * sizeof (struct dqblk);
+ 	auio.uio_segflg = UIO_SYSSPACE;
+ 	auio.uio_rw = UIO_WRITE;
+ 	auio.uio_procp = NULL;

@@ -1,0 +1,14 @@
+{
+ "functions": [
+  {
+   "ip_dooptions": [
+    {
+     "loop_id": "0",
+     "invariants": "cnt >= 0 && cnt <= 40 && cp + cnt == g_end",
+     "decreases": "cnt",
+     "assigns": "cnt, cp, opt, optlen, off, code, type, forward, ia, ipt, sin, dst, ntime, rt, ipaddr, model_rt, __CPROVER_object_whole(g_end)"
+    }
+   ]
+  }
+ ]
+}

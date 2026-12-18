@@ -1,0 +1,21 @@
+1.164-ffs-reject-a-short-inode-block-read.diff
+
+Reject a short inode block read.
+
+A successful buffer read can still have a residual count. Do not copy
+inode data from the unread part of that buffer. Invalidate the buffer
+and return EIO through the existing inode cleanup path.
+
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
+@@ -1265,6 +1265,10 @@ retry:
+ 	/* Read in the disk contents for the inode, copy into the inode. */
+ 	error = bread(ump->um_devvp, fsbtodb(fs, ino_to_fsba(fs, ino)),
+ 	    (int)fs->fs_bsize, &bp);
++	if (error == 0 && bp->b_resid != 0) {
++		bp->b_flags |= B_INVAL;
++		error = EIO;
++	}
+ 	if (error) {
+ 		/*
+ 		 * The inode does not contain anything useful, so it would

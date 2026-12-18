@@ -1,0 +1,18 @@
+1.145-nfs-reject-incomplete-server-writes.diff
+
+Reject an incomplete NFS server write.
+
+The reply reports the requested byte count. If VOP_WRITE succeeds with
+bytes left in the uio, return EIO instead of acknowledging those bytes.
+
+--- sys/nfs/nfs_serv.c
++++ sys/nfs/nfs_serv.c
+@@ -918,6 +918,8 @@ nfsrv_write(struct nfsrv_descript *nfsd,
+ 	    uiop->uio_procp = NULL;
+ 	    uiop->uio_offset = off;
+ 	    error = VOP_WRITE(vp, uiop, ioflags, cred);
++	    if (error == 0 && uiop->uio_resid != 0)
++		error = EIO;
+ 	    nfsstats.srvvop_writes++;
+ 	    free(iv, M_TEMP, ivlen);
+ 	}

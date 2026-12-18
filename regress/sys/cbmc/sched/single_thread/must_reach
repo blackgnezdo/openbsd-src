@@ -1,0 +1,8 @@
+kern_sig.c:error = proc_suspend_check_locked(p, flags & SINGLE_DEEP);
+kern_sig.c:atomic_setbits_int(&pr->ps_flags, PS_SINGLEEXIT);
+kern_sig.c:process_stop(pr, P_SUSPSINGLE, mode);
+kern_sig.c:msleep_nsec(&pr->ps_suspendcnt, &pr->ps_mtx, PWAIT, "suspend",
+kern_sig.c:process_continue(pr, P_SUSPSINGLE);
+kern_sig.c:unsleep(q);
+kern_sig.c:exit1(p, 0, 0, EXIT_THREAD_NOCHECK);
+sched_bsd.c:cpu_switchto(p, nextproc);

@@ -1,0 +1,50 @@
+1.194-vfs-reference-the-covered-vnode-before-releasing-the-root.diff
+
+Reference the covered vnode before releasing the root.
+
+In getcwd and pathname lookup, retain the covered vnode before vput can
+sleep while releasing the filesystem root. Otherwise an unmount can drop
+the last reference to the covered vnode before the traversal takes its
+reference. Return ENOENT if there is no covered vnode to follow.
+
+--- sys/kern/vfs_getcwd.c
++++ sys/kern/vfs_getcwd.c
+@@ -328,6 +328,8 @@ vfs_getcwd_common(struct vnode *lvp, str
+ 			tvp = lvp;
+ 			lvp = lvp->v_mount->mnt_vnodecovered;
+ 
++			if (lvp != NULL)
++				vref(lvp);
+ 			vput(tvp);
+ 
+ 			if (lvp == NULL) {
+@@ -335,8 +337,6 @@ vfs_getcwd_common(struct vnode *lvp, str
+ 				goto out;
+ 			}
+ 
+-			vref(lvp);
+-
+ 			error = vn_lock(lvp, LK_EXCLUSIVE | LK_RETRY);
+ 			if (error) {
+ 				vrele(lvp);
+--- sys/kern/vfs_lookup.c
++++ sys/kern/vfs_lookup.c
+@@ -586,10 +586,14 @@ dirloop:
+ 			if ((dp->v_flag & VROOT) == 0 ||
+ 			    (cnp->cn_flags & NOCROSSMOUNT))
+ 				break;
+-			tdp = dp;
+-			dp = dp->v_mount->mnt_vnodecovered;
+-			vput(tdp);
+-			vref(dp);
++			tdp = dp->v_mount->mnt_vnodecovered;
++			if (tdp == NULL) {
++				error = ENOENT;
++				goto bad;
++			}
++			vref(tdp);
++			vput(dp);
++			dp = tdp;
+ 			unveil_check_component(curproc, ndp, dp);
+ 			vn_lock(dp, LK_EXCLUSIVE | LK_RETRY);
+ 		}

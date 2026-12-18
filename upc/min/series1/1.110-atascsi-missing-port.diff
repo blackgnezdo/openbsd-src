@@ -1,0 +1,28 @@
+1.110-atascsi-missing-port.diff
+
+atascsi: reject a LUN whose host port is absent
+
+Check the host-port pointer before using its LUN count. A probe or
+command for an unattached host port must fail without dereferencing it.
+
+--- sys/dev/ata/atascsi.c
++++ sys/dev/ata/atascsi.c
+@@ -218,7 +218,7 @@ atascsi_lookup_port(struct scsi_link *li
+ 		return (NULL);
+ 
+ 	ahp = as->as_host_ports[link->target];
+-	if (link->lun >= ahp->ahp_nports)
++	if (ahp == NULL || link->lun >= ahp->ahp_nports)
+ 		return (NULL);
+ 
+ 	return (ahp->ahp_ports[link->lun]);
+@@ -244,7 +244,8 @@ atascsi_probe(struct scsi_link *link)
+ 
+ 	/* if this is a PMP port, check it's valid */
+ 	if (link->lun > 0) {
+-		if (link->lun >= as->as_host_ports[port]->ahp_nports)
++		if (as->as_host_ports[port] == NULL ||
++		    link->lun >= as->as_host_ports[port]->ahp_nports)
+ 			return (ENXIO);
+ 	}
+ 

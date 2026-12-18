@@ -1,0 +1,20 @@
+1.161-nvme-poll-timeout.diff
+
+nvme: widen polling timeouts before converting to microseconds
+
+Multiply in 64 bits so a long SCSI timeout does not wrap during the
+conversion from milliseconds. Assigning the product to the 64-bit
+counter after a 32-bit multiplication is too late.
+
+--- sys/dev/ic/nvme.c
++++ sys/dev/ic/nvme.c
+@@ -1160,7 +1160,8 @@ nvme_poll(struct nvme_softc *sc, struct
+ 	ccb->ccb_cookie = &state;
+ 
+ 	nvme_q_submit(sc, q, ccb, nvme_poll_fill);
+-	for (us = ms * 1000; ms == 0 || us > 0; us -= NVME_TIMO_DELAYNS) {
++	for (us = (int64_t)ms * 1000; ms == 0 || us > 0;
++	    us -= NVME_TIMO_DELAYNS) {
+ 		if (ISSET(state.c.flags, NVME_CQE_PHASE))
+ 			break;
+ 		if (nvme_q_complete(sc, q) == 0)

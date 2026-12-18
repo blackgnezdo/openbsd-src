@@ -1,0 +1,8 @@
+sched_bsd.c:if (p->p_stat == SSLEEP || p->p_stat == SSTOP)
+sched_bsd.c:if (p->p_slptime > 1) {
+sched_bsd.c:newcpu = (u_int) decay_cpu(loadfac, p->p_estcpu);
+sched_bsd.c:remrunqueue(p);
+sched_bsd.c:setrunqueue(p->p_cpu, p, p->p_usrpri);
+kern_sched.c:TAILQ_REMOVE(&spc->spc_qs[queue], p, p_runq);
+kern_sched.c:TAILQ_INSERT_TAIL(&spc->spc_qs[queue], p, p_runq);
+sched_bsd.c:timeout_add_sec(&to, 1);

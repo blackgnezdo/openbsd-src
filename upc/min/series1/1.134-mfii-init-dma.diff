@@ -1,0 +1,25 @@
+1.134-mfii-init-dma.diff
+
+mfii: synchronize the firmware initialization request for writing
+
+The initialization descriptor is filled by the CPU and read by the
+controller. Include PREWRITE before submitting it and POSTWRITE when
+that transfer completes.
+
+--- sys/dev/pci/mfii.c
++++ sys/dev/pci/mfii.c
+@@ -2142,12 +2142,12 @@ mfii_initialise_firmware(struct mfii_sof
+ 	    BUS_DMASYNC_PREREAD);
+ 
+ 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(m),
+-	    0, sizeof(*iiq), BUS_DMASYNC_PREREAD);
++	    0, sizeof(*iiq), BUS_DMASYNC_PREREAD | BUS_DMASYNC_PREWRITE);
+ 
+ 	rv = mfii_mfa_poll(sc, ccb);
+ 
+ 	bus_dmamap_sync(sc->sc_dmat, MFII_DMA_MAP(m),
+-	    0, sizeof(*iiq), BUS_DMASYNC_POSTREAD);
++	    0, sizeof(*iiq), BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
+ 
+ 	scsi_io_put(&sc->sc_iopool, ccb);
+ 	mfii_dmamem_free(sc, m);

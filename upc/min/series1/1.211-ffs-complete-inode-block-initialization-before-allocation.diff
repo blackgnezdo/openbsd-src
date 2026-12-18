@@ -1,0 +1,75 @@
+1.211-ffs-complete-inode-block-initialization-before-allocation.diff
+
+ffs: complete inode block initialization before allocation
+
+Write a newly initialized UFS2 inode block before advancing the initialized
+inode count or allocating an inode from it. If the write fails, restore
+the inode rotor and leave the bitmap and counters unchanged. B_NOCACHE
+keeps an asynchronous mount from turning this write into delayed output.
+
+--- sys/ufs/ffs/ffs_alloc.c
++++ sys/ufs/ffs/ffs_alloc.c
+@@ -1092,6 +1092,7 @@ ffs_nodealloccg(struct inode *ip, u_int
+ #ifdef FFS2
+ 	struct buf *ibp = NULL;
+ 	struct ufs2_dinode *dp2;
++	int irotor;
+ #endif
+ 
+ 	/*
+@@ -1112,13 +1113,9 @@ ffs_nodealloccg(struct inode *ip, u_int
+ 		return (0);
+ 	}
+ 
+-	/*
+-	 * We are committed to the allocation from now on, so update the time
+-	 * on the cylinder group.
+-	 */
+-	nanotime(&now);
+-	cgp->cg_ffs2_time = now.tv_sec;
+-	cgp->cg_time = now.tv_sec;
++#ifdef FFS2
++	irotor = cgp->cg_irotor;
++#endif
+ 
+ 	/*
+ 	 * If there was a preferred location for the new inode, try to find it.
+@@ -1207,11 +1204,26 @@ gotit:
+                         dp2++;
+                 }
+ 
++		ibp->b_flags |= B_NOCACHE;
++		if (bwrite(ibp) != 0) {
++			cgp->cg_irotor = irotor;
++			brelse(bp);
++			return (0);
++		}
++
+ 		/* Update the counter of initialized inodes */
+                 cgp->cg_initediblk += INOPB(fs);
+         }
+ #endif /* FFS2 */
+ 
++	/*
++	 * We are committed to the allocation from now on, so update the time
++	 * on the cylinder group.
++	 */
++	nanotime(&now);
++	cgp->cg_ffs2_time = now.tv_sec;
++	cgp->cg_time = now.tv_sec;
++
+ 	setbit(cg_inosused(cgp), ipref);
+ 
+ 	/* Update the counters we keep on free inodes */
+@@ -1229,11 +1241,6 @@ gotit:
+ 
+ 	bdwrite(bp);
+ 
+-#ifdef FFS2
+-	if (ibp != NULL)
+-		bawrite(ibp);
+-#endif
+-
+ 	/* Return the allocated inode number */
+ 	return (cg * fs->fs_ipg + ipref);
+ }

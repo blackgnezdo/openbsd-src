@@ -1,0 +1,30 @@
+1.98-vfs-honor-nowait-while-a-vnode-is-being-reclaimed.diff
+
+Honor LK_NOWAIT while a vnode is being reclaimed.
+
+vn_lock waits for VXLOCK before calling the filesystem lock operation.
+Return EBUSY instead when LK_NOWAIT is set, and do not retry that caller
+after a failed lock attempt.
+
+--- sys/kern/vfs_vnops.c
++++ sys/kern/vfs_vnops.c
+@@ -629,6 +629,10 @@ vn_lock(struct vnode *vp, int flags)
+ 	do {
+ 		mtx_enter(&vnode_mtx);
+ 		if (vp->v_lflag & VXLOCK) {
++			if (flags & LK_NOWAIT) {
++				mtx_leave(&vnode_mtx);
++				return (EBUSY);
++			}
+ 			vp->v_lflag |= VXWANT;
+ 			msleep_nsec(vp, &vnode_mtx, PINOD, "vn_lock", INFSLP);
+ 			mtx_leave(&vnode_mtx);
+@@ -660,7 +664,7 @@ vn_lock(struct vnode *vp, int flags)
+ 			if (do_wakeup && xlocked)
+ 				wakeup_one(&vp->v_lockcount);
+ 		}
+-	} while (flags & LK_RETRY);
++	} while ((flags & (LK_RETRY | LK_NOWAIT)) == LK_RETRY);
+ 	return (error);
+ }
+ 

@@ -1,0 +1,70 @@
+1.174-uvm-keep-failed-vnode-output-dirty.diff
+
+Keep failed vnode output dirty.
+
+uvn_flush marks every page clean after a synchronous output attempt,
+including a failed one. Mark pages clean only after successful output
+and report failed cleaning even when disposal was not requested. Keep
+the object on the writable list so another sync can retry it.
+
+An explicit PGO_FREE still disposes of pages. Its diagnostic uses the
+current page rather than a cluster center that may already be freed.
+
+--- sys/uvm/uvm_vnode.c
++++ sys/uvm/uvm_vnode.c
+@@ -762,10 +762,13 @@ ReTry:
+ 				atomic_clearbits_int(&ptmp->pg_flags,
+ 				    PG_WANTED|PG_BUSY);
+ 				UVM_PAGE_OWN(ptmp, NULL);
+-				atomic_setbits_int(&ptmp->pg_flags,
+-				    PG_CLEAN|PG_CLEANCHK);
+-				if ((flags & PGO_FREE) == 0)
+-					pmap_clear_modify(ptmp);
++				if (result == VM_PAGER_OK) {
++					atomic_setbits_int(&ptmp->pg_flags,
++					    PG_CLEAN|PG_CLEANCHK);
++					if ((flags & PGO_FREE) == 0)
++						pmap_clear_modify(ptmp);
++				} else
++					retval = FALSE;
+ 			}
+ 
+ 			/* dispose of page */
+@@ -784,8 +787,8 @@ ReTry:
+ 						printf("%s: obj=%p, "
+ 						   "offset=0x%llx.  error "
+ 						   "during pageout.\n",
+-						    __func__, pp->uobject,
+-						    (long long)pp->offset);
++						    __func__, uobj,
++						    (long long)ptmp->offset);
+ 						printf("%s: WARNING: "
+ 						    "changes to page may be "
+ 						    "lost!\n", __func__);
+@@ -1447,6 +1450,7 @@ uvm_vnp_sync(struct mount *mp)
+ {
+ 	struct uvm_vnode *uvn;
+ 	struct vnode *vp;
++	boolean_t cleaned;
+ 
+ 	/*
+ 	 * step 1: ensure we are only ones using the uvn_sync_q by locking
+@@ -1491,7 +1495,8 @@ uvm_vnp_sync(struct mount *mp)
+ 			printf("uvm_vnp_sync: dying vnode on sync list\n");
+ 		}
+ #endif
+-		uvn_flush(&uvn->u_obj, 0, 0, PGO_CLEANIT|PGO_ALLPAGES|PGO_DOACTCLUST);
++		cleaned = uvn_flush(&uvn->u_obj, 0, 0,
++		    PGO_CLEANIT|PGO_ALLPAGES|PGO_DOACTCLUST);
+ 
+ 		/*
+ 		 * if we have the only reference and we just cleaned the uvn,
+@@ -1499,7 +1504,7 @@ uvm_vnp_sync(struct mount *mp)
+ 		 * thus allowing us to avoid thinking about flushing it again
+ 		 * on later sync ops.
+ 		 */
+-		if (uvn->u_obj.uo_refs == 1 &&
++		if (cleaned && uvn->u_nio == 0 && uvn->u_obj.uo_refs == 1 &&
+ 		    (uvn->u_flags & UVM_VNODE_WRITEABLE)) {
+ 			LIST_REMOVE(uvn, u_wlist);
+ 			uvn->u_flags &= ~UVM_VNODE_WRITEABLE;

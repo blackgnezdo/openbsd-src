@@ -1,0 +1,20 @@
+1.178-ext2fs-count-indirect-reads-before-submission.diff
+
+Charge indirect block reads before calling strategy, since strategy may
+complete inline and decrement the pending count. Include these reads in
+the cumulative read count as well.
+
+--- sys/ufs/ext2fs/ext2fs_bmap.c
++++ sys/ufs/ext2fs/ext2fs_bmap.c
+@@ -226,9 +226,10 @@ ext2fs_bmaparray(struct vnode *vp, daddr
+ 		else {
+ 			bp->b_blkno = blkptrtodb(ump, daddr);
+ 			bp->b_flags |= B_READ;
++			bcstats.pendingreads++;
++			bcstats.numreads++;
+ 			VOP_STRATEGY(bp->b_vp, bp);
+ 			curproc->p_ru.ru_inblock++;		/* XXX */
+-			bcstats.pendingreads++;
+ 			if ((error = biowait(bp)) != 0) {
+ 				brelse(bp);
+ 				return (error);

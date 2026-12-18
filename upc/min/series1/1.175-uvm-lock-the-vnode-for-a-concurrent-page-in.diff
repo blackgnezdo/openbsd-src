@@ -1,0 +1,20 @@
+1.175-uvm-lock-the-vnode-for-a-concurrent-page-in.diff
+
+Lock the vnode for a concurrent page-in.
+
+UVM_VNODE_VNISLOCKED describes the thread terminating the object. A
+concurrent fault uses PGO_NOWAIT and must acquire its own vnode lock
+instead of treating the terminator's lock as its own.
+
+--- sys/uvm/uvm_vnode.c
++++ sys/uvm/uvm_vnode.c
+@@ -1177,7 +1177,8 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t
+ 	 * (this time with sleep ok).
+ 	 */
+ 	uvn->u_nio++;			/* we have an I/O in progress! */
+-	vnlocked = (uvn->u_flags & UVM_VNODE_VNISLOCKED);
++	vnlocked = (uvn->u_flags & UVM_VNODE_VNISLOCKED) &&
++	    (flags & PGO_NOWAIT) == 0;
+ 	uvnsize = uvn->u_size;
+ 	rw_exit(uobj->vmobjlock);
+ 	if (kva == 0)

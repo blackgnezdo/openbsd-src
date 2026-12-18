@@ -1,0 +1,51 @@
+1.92-vfs-retain-the-mount-across-quota-operations.diff
+
+Keep the mount allocated through quota control.
+
+Releasing the pathname vnode can sleep before VFS_QUOTACTL acquires
+the mount lock. Retain the mount across both calls so that an unmount
+cannot free it in between. Export the existing mount reference
+operations for this caller.
+
+--- sys/kern/vfs_subr.c
++++ sys/kern/vfs_subr.c
+@@ -202,7 +202,7 @@ vfs_mount_take(struct mount *mp)
+ 	return (mp);
+ }
+ 
+-static void
++void
+ vfs_mount_rele(struct mount *mp)
+ {
+ 	if (refcnt_rele(&mp->mnt_refs))
+--- sys/kern/vfs_syscalls.c
++++ sys/kern/vfs_syscalls.c
+@@ -605,9 +605,15 @@ sys_quotactl(struct proc *p, void *v, re
+ 	if ((error = namei(&nd)) != 0)
+ 		return (error);
+ 	mp = nd.ni_vp->v_mount;
++	if (mp != NULL)
++		vfs_mount_take(mp);
+ 	vrele(nd.ni_vp);
+-	return (VFS_QUOTACTL(mp, SCARG(uap, cmd), SCARG(uap, uid),
+-	    SCARG(uap, arg), p));
++	if (mp == NULL)
++		return (ENOENT);
++	error = VFS_QUOTACTL(mp, SCARG(uap, cmd), SCARG(uap, uid),
++	    SCARG(uap, arg), p);
++	vfs_mount_rele(mp);
++	return (error);
+ }
+ 
+ int
+--- sys/sys/mount.h
++++ sys/sys/mount.h
+@@ -586,6 +586,8 @@ int	vfs_busy(struct mount *, int);
+ int     vfs_isbusy(struct mount *);
+ struct	mount *vfs_mount_alloc(struct vnode *, struct vfsconf *);
+ void	vfs_mount_free(struct mount *);
++struct	mount *vfs_mount_take(struct mount *);
++void	vfs_mount_rele(struct mount *);
+ int     vfs_mount_foreach_vnode(struct mount *, int (*func)(struct vnode *,
+ 				    void *), void *);
+ void	vfs_getnewfsid(struct mount *);

@@ -1,0 +1,21 @@
+1.207-ffs-stop-a-read-only-update-after-sync-failure.diff
+
+ffs: stop a read-only update after sync failure
+
+Check the synchronous flush before proceeding with a read-only mount
+update. Return its error instead of allowing the later flush result
+to replace it.
+
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
+@@ -226,7 +226,9 @@ ffs_mount(struct mount *mp, const char *
+ 
+ 		if (ronly == 0 && (mp->mnt_flag & MNT_RDONLY)) {
+ 			/* Flush any dirty data */
+-			VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
++			error = VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
++			if (error)
++				goto error_1;
+ 
+ 			/*
+ 			 * Get rid of files open for writing.

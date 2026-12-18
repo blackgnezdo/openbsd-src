@@ -1,0 +1,50 @@
+1.130-nvme-control-detach.diff
+
+nvme: unregister control callbacks on deactivation
+
+Keep the sensor task returned during attachment and unregister it before
+the controller can be detached. Remove the sensor device and bioctl
+registration at the same point so neither can retain a freed controller.
+
+--- sys/dev/ic/nvmevar.h
++++ sys/dev/ic/nvmevar.h
+@@ -131,6 +131,7 @@ struct nvme_softc {
+ 	struct rwlock		sc_lock;
+ 	struct scsibus_softc	*sc_scsibus;
+ 
++	struct sensor_task	*sc_sensor_task;
+ 	struct ksensordev	sc_sensordev;
+ 	struct ksensor		sc_temp_sensor;
+ 	struct ksensor		sc_spare_sensor;
+--- sys/dev/ic/nvme.c
++++ sys/dev/ic/nvme.c
+@@ -433,7 +433,8 @@ nvme_attach(struct nvme_softc *sc)
+ 	    sizeof(sc->sc_spare_sensor.desc));
+ 	sensor_attach(&sc->sc_sensordev, &sc->sc_spare_sensor);
+ 
+-	if (sensor_task_register(sc, nvme_refresh_sensors, 60) == NULL)
++	sc->sc_sensor_task = sensor_task_register(sc, nvme_refresh_sensors, 60);
++	if (sc->sc_sensor_task == NULL)
+ 		goto free_q;
+ 
+ 	sensordev_install(&sc->sc_sensordev);
+@@ -592,6 +593,19 @@ nvme_activate(struct nvme_softc *sc, int
+ 	int rv;
+ 
+ 	switch (act) {
++	case DVACT_DEACTIVATE:
++#if NBIO > 0
++		bio_unregister(&sc->sc_dev);
++#endif
++#ifndef SMALL_KERNEL
++		if (sc->sc_sensor_task != NULL) {
++			sensor_task_unregister(sc->sc_sensor_task);
++			sc->sc_sensor_task = NULL;
++			sensordev_deinstall(&sc->sc_sensordev);
++		}
++#endif
++		rv = config_activate_children(&sc->sc_dev, act);
++		break;
+ 	case DVACT_POWERDOWN:
+ 		rv = config_activate_children(&sc->sc_dev, act);
+ 		nvme_shutdown(sc);

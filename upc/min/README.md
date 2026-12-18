@@ -11,8 +11,10 @@ Columns:
 - `depends`: series1 patch that must come first (`-` = applies alone to the base).
   No series1 patch touches a file that series0 touches.
 - `in_upc_complete`: `yes` if UPC-complete (fb0d995ff) already contains the change.
-- `cbmc`: CBMC target and result (`-` = not looked at, `n/a` = nothing to model).
-- `vm`: runtime test on the VM and result (`-` = not needed or not decided).
+- `stock_reachable`: yes|no|unclear, from the review note (upc/min/review/<id>.md).
+- `fix_correct`: yes|concern, from the review note; concern = read the note.
+- `cbmc`: `candidate` / `no` after review; later the target and result, e.g. `ffs/foo VERIFIED`.
+- `vm`: `yes` / `no` after review (test idea in the note); later the result.
 - `commit`: commit on this branch.
 - `state`: one of
   - `new`: not applied yet
@@ -26,3 +28,5 @@ Columns:
   - `committed`: in upstream
 - `sent`: date sent upstream.
 - `files`: files the patch touches.
+
+Review notes: upc/min/review/<id>.md, written by Sonnet agents from AGENTS-review.md (reading only, nothing run).

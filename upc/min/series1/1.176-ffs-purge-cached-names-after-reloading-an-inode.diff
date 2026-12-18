@@ -1,0 +1,18 @@
+1.176-ffs-purge-cached-names-after-reloading-an-inode.diff
+
+Purge cached names after reloading an inode.
+
+Reload replaces the disk inode and invalidates its buffers. Cached names
+can still describe the old directory contents. Purge them after the
+inode reload succeeds.
+
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
+@@ -468,6 +468,7 @@ ffs_reload_vnode(struct vnode *vp, void
+ #endif /* FFS2 */
+ 	ip->i_effnlink = DIP(ip, nlink);
+ 	brelse(bp);
++	cache_purge(vp);
+ 	vput(vp);
+ 	return (0);
+ }

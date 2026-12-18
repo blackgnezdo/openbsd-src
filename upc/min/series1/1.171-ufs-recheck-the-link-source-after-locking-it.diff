@@ -1,0 +1,24 @@
+1.171-ufs-recheck-the-link-source-after-locking-it.diff
+
+Recheck the link source after locking it.
+
+A source vnode can be revoked while link waits for its inode lock.
+Locking the resulting dead vnode succeeds, but it no longer has a UFS
+inode. Check the mount, private pointer and lock operation before using
+the inode and updating its link count.
+
+--- sys/ufs/ufs/ufs_vnops.c
++++ sys/ufs/ufs/ufs_vnops.c
+@@ -621,6 +621,12 @@ ufs_link(void *v)
+ 		VOP_ABORTOP(dvp, cnp);
+ 		goto out2;
+ 	}
++	if (vp->v_mount != dvp->v_mount || vp->v_data == NULL ||
++	    vp->v_op->vop_lock != ufs_lock) {
++		error = ENOENT;
++		VOP_ABORTOP(dvp, cnp);
++		goto out1;
++	}
+ 	ip = VTOI(vp);
+ 	if ((nlink_t) DIP(ip, nlink) >= LINK_MAX) {
+ 		VOP_ABORTOP(dvp, cnp);

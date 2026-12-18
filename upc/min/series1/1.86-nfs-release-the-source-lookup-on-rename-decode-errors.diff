@@ -1,0 +1,40 @@
+1.86-nfs-release-the-source-lookup-on-rename-decode-errors.diff
+
+nfs: Release the source lookup on RENAME decode errors.
+
+If decoding the target file handle or name fails, abort the source
+lookup and release its saved pathname and vnode references. The
+parent and the directory saved for attributes have separate
+references even when they name the same vnode.
+
+--- sys/nfs/nfs_serv.c
++++ sys/nfs/nfs_serv.c
+@@ -1709,22 +1709,14 @@ out1:
+ 	return (0);
+ 
+ nfsmout:
++	/* The source lookup saved separate directory and parent references. */
++	VOP_ABORTOP(fromnd.ni_dvp, &fromnd.ni_cnd);
++	vrele(fromnd.ni_dvp);
++	vrele(fvp);
++	vrele(fromnd.ni_startdir);
++	pool_put(&namei_pool, fromnd.ni_cnd.cn_pnbuf);
+ 	if (fdirp)
+ 		vrele(fdirp);
+-	if (fromnd.ni_cnd.cn_nameiop) {
+-		if (fromnd.ni_startdir)
+-			vrele(fromnd.ni_startdir);
+-		VOP_ABORTOP(fromnd.ni_dvp, &fromnd.ni_cnd);
+-
+-		/*
+-		 * XXX: Workaround the fact that fromnd.ni_dvp can point
+-		 * to the same vnode as fdirp.
+-		 */
+-		if (fromnd.ni_dvp != NULL && fromnd.ni_dvp != fdirp)
+-			vrele(fromnd.ni_dvp);
+-		if (fvp)
+-			vrele(fvp);
+-	}
+ 	return (error);
+ }
+ 

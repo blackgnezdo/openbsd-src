@@ -1,0 +1,25 @@
+1.188-nfs-drain-a-failed-mount-before-freeing-it.diff
+
+Drain a failed mount before freeing it.
+
+A failed root GETATTR can leave a cached vnode and a pending or sleeping
+timer callback. Flush the vnode and defer freeing the mount data through
+nfs_reaper, using the same timer cleanup as nfs_unmount.
+
+--- sys/nfs/nfs_vfsops.c
++++ sys/nfs/nfs_vfsops.c
+@@ -709,9 +709,13 @@ mountnfs(struct nfs_args *argp, struct m
+ 
+ 	return (0);
+ bad:
++	(void)vflush(mp, NULL, FORCECLOSE);
+ 	nfs_disconnect(nmp);
+-	free(nmp, M_NFSMNT, sizeof(*nmp));
+ 	m_freem(nam);
++	mp->mnt_data = NULL;
++	timeout_del(&nmp->nm_rtimeout);
++	timeout_set_proc(&nmp->nm_rtimeout, nfs_reaper, nmp);
++	timeout_add(&nmp->nm_rtimeout, 0);
+ 	return (error);
+ }
+ 

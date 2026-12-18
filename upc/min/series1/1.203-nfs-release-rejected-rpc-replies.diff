@@ -1,0 +1,28 @@
+1.203-nfs-release-rejected-rpc-replies.diff
+
+nfs: release rejected RPC replies
+
+Free the reply mbufs before the request-error and RPC-rejection exits
+discard the reply pointer. These exits release the request record and
+return no reply chain to the caller.
+
+--- sys/nfs/nfs_socket.c
++++ sys/nfs/nfs_socket.c
+@@ -972,6 +972,8 @@ tryagain:
+ 	info.nmi_dpos = rep->r_dpos;
+ 	info.nmi_errorp = &error;
+ 	if (error) {
++		m_freem(info.nmi_mrep);
++		info.nmi_mrep = NULL;
+ 		infop->nmi_mrep = NULL;
+ 		goto nfsmout1;
+ 	}
+@@ -987,6 +989,8 @@ tryagain:
+ 			error = EOPNOTSUPP;
+ 		else
+ 			error = EACCES;	/* Should be EAUTH. */
++		m_freem(info.nmi_mrep);
++		info.nmi_mrep = NULL;
+ 		infop->nmi_mrep = NULL;
+ 		goto nfsmout1;
+ 	}

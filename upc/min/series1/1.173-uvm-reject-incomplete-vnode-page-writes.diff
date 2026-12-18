@@ -1,0 +1,20 @@
+1.173-uvm-reject-incomplete-vnode-page-writes.diff
+
+Reject incomplete vnode page writes.
+
+A VOP_WRITE that returns success with a nonzero residual has not accepted
+all the requested bytes. Return a pager error instead of allowing the
+whole cluster to be marked clean.
+
+--- sys/uvm/uvm_vnode.c
++++ sys/uvm/uvm_vnode.c
+@@ -1251,7 +1251,8 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t
+ 	if (result == 0) {
+ 		got = wanted - uio.uio_resid;
+ 
+-		if (wanted && got == 0) {
++		if ((wanted && got == 0) ||
++		    (rw == UIO_WRITE && uio.uio_resid != 0)) {
+ 			result = EIO;		/* XXX: error? */
+ 		} else if (got < PAGE_SIZE * npages && rw == UIO_READ) {
+ 			memset((void *) (kva + got), 0,

@@ -1,0 +1,18 @@
+1.170-ufs-release-the-parent-when-a-rename-source-disappears.diff
+
+Release the parent when the rename source disappears.
+
+The final source relookup can succeed without finding an entry. It still
+returns a locked parent vnode. Release that lock and reference before
+returning from this path.
+
+--- sys/ufs/ufs/ufs_vnops.c
++++ sys/ufs/ufs/ufs_vnops.c
+@@ -1016,6 +1016,7 @@ abortit:
+ 		 */
+ 		if (doingdirectory)
+ 			panic("ufs_rename: lost dir entry");
++		vput(fdvp);
+ 		vrele(ap->a_fvp);
+ 		return (0);
+ 	}

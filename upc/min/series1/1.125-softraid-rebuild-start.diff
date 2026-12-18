@@ -1,0 +1,52 @@
+1.125-softraid-rebuild-start.diff
+
+softraid: count a rebuild before scheduling its thread
+
+Set sd_reb_active before queuing the rebuild start. Volume shutdown
+already waits for that flag, but setting it only inside the new thread
+leaves a window in which shutdown can free the thread's discipline.
+Clear the flag if thread creation fails.
+
+--- sys/dev/softraid.c
++++ sys/dev/softraid.c
+@@ -3248,6 +3248,7 @@ sr_rebuild_init(struct sr_discipline *sd
+ 	    sd->sd_meta->ssd_devname, devname);
+ 
+ 	sd->sd_reb_abort = 0;
++	sd->sd_reb_active = 1;
+ 	kthread_create_deferred(sr_rebuild_start, sd);
+ 
+ 	rv = 0;
+@@ -3593,8 +3594,10 @@ sr_ioctl_createraid(struct sr_softc *sc,
+ 	/* Save current metadata to disk. */
+ 	rv = sr_meta_save(sd, SR_META_DIRTY);
+ 
+-	if (sd->sd_vol_status == BIOC_SVREBUILD)
++	if (sd->sd_vol_status == BIOC_SVREBUILD) {
++		sd->sd_reb_active = 1;
+ 		kthread_create_deferred(sr_rebuild_start, sd);
++	}
+ 
+ 	sd->sd_ready = 1;
+ 
+@@ -4654,9 +4657,11 @@ sr_rebuild_start(void *arg)
+ 	    DEVNAME(sd->sd_sc), sd->sd_meta->ssd_devname);
+ 
+ 	if (kthread_create(sr_rebuild_thread, sd, &sd->sd_background_proc,
+-	    DEVNAME(sc)) != 0)
++	    DEVNAME(sc)) != 0) {
++		sd->sd_reb_active = 0;
+ 		printf("%s: unable to start background operation\n",
+ 		    DEVNAME(sc));
++	}
+ }
+ 
+ void
+@@ -4667,7 +4672,6 @@ sr_rebuild_thread(void *arg)
+ 	DNPRINTF(SR_D_REBUILD, "%s: %s rebuild thread started\n",
+ 	    DEVNAME(sd->sd_sc), sd->sd_meta->ssd_devname);
+ 
+-	sd->sd_reb_active = 1;
+ 	sd->sd_rebuild(sd);
+ 	sd->sd_reb_active = 0;
+ 

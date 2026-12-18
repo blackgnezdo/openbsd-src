@@ -1,0 +1,49 @@
+1.212-ffs-return-fragment-extension-write-errors.diff
+
+ffs: return fragment extension write errors
+
+Check the synchronous data write after extending the previous fragment
+to a full block. Clear the returned buffer pointer before submitting the
+buffer and stop the allocation if that write fails. Apply this to both
+inode formats.
+
+--- sys/ufs/ffs/ffs_balloc.c
++++ sys/ufs/ffs/ffs_balloc.c
+@@ -113,10 +113,14 @@ ffs1_balloc(struct inode *ip, off_t star
+ 			ip->i_ffs1_db[nb] = newb;
+ 			ip->i_flag |= IN_CHANGE | IN_UPDATE;
+ 			if (bpp != NULL) {
+-				if (flags & B_SYNC)
+-					bwrite(*bpp);
+-				else
+-					bawrite(*bpp);
++				bp = *bpp;
++				*bpp = NULL;
++				if (flags & B_SYNC) {
++					error = bwrite(bp);
++					if (error)
++						return (error);
++				} else
++					bawrite(bp);
+ 			}
+ 		}
+ 	}
+@@ -453,10 +457,14 @@ ffs2_balloc(struct inode *ip, off_t off,
+ 			ip->i_flag |= IN_CHANGE | IN_UPDATE;
+ 
+ 			if (bpp) {
+-				if (flags & B_SYNC)
+-					bwrite(*bpp);
+-				else
+-					bawrite(*bpp);
++				bp = *bpp;
++				*bpp = NULL;
++				if (flags & B_SYNC) {
++					error = bwrite(bp);
++					if (error)
++						return (error);
++				} else
++					bawrite(bp);
+ 			}
+ 		}
+ 	}

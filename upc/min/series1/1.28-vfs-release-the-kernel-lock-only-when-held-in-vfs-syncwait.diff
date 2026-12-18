@@ -1,0 +1,23 @@
+1.28-vfs-release-the-kernel-lock-only-when-held-in-vfs-syncwait.diff
+
+vfs: release only a held kernel lock in vfs_syncwait
+
+The kernel-lock assertion accepts panic and DDB contexts even when this
+CPU does not hold the lock. Using it to decide whether to release the
+lock can advance another CPU's ticket and allow two CPUs into the kernel
+lock during post-panic disk synchronization.
+
+Test actual ownership by the current CPU before dropping the lock to
+wait for busy buffers.
+
+--- sys/kern/vfs_subr.c
++++ sys/kern/vfs_subr.c
+@@ -1914,7 +1914,7 @@ vfs_syncwait(struct proc *p, int verbose
+ 		if (verbose)
+ 			printf("%d ", nbusy);
+ #ifdef MULTIPROCESSOR
+-		if (_kernel_lock_held())
++		if (__mp_lock_held(&kernel_lock, curcpu()))
+ 			hold_count = __mp_release_all(&kernel_lock);
+ 		else
+ 			hold_count = 0;

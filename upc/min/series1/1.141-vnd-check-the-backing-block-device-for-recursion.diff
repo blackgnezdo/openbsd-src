@@ -1,0 +1,65 @@
+1.141-vnd-check-the-backing-block-device-for-recursion.diff
+
+vnd: check the backing block device for recursion
+
+The ioctl device can be a character device, while a filesystem's
+va_fsid can contain a block device number or an unrelated filesystem
+identifier. Comparing their major numbers does not identify a vnd
+backing device. Obtain the block vnode and check its strategy routine
+to enforce the existing restriction against a vnd backed by a vnd.
+
+--- sys/dev/vnd.c
++++ sys/dev/vnd.c
+@@ -116,6 +116,7 @@ int	vndgetdisklabel(dev_t, struct vnd_so
+ void	vndencrypt(struct vnd_softc *, caddr_t, size_t, daddr_t, int);
+ void	vndencryptbuf(struct vnd_softc *, struct buf *, int);
+ size_t	vndbdevsize(struct vnode *, struct proc *);
++int	vndcheckbacking(struct vnode *);
+ 
+ void
+ vndencrypt(struct vnd_softc *sc, caddr_t addr, size_t size, daddr_t off,
+@@ -396,6 +397,32 @@ vndbdevsize(struct vnode *vp, struct pro
+ }
+ 
+ int
++vndcheckbacking(struct vnode *vp)
++{
++	struct vnode *bvp = vp;
++	struct bdevsw *bsw;
++	int error;
++
++	if (vp->v_type == VREG) {
++		error = VOP_BMAP(vp, 0, &bvp, NULL, NULL);
++		if (error == EOPNOTSUPP)
++			return (0);
++		if (error != 0)
++			return (error);
++	}
++	if (bvp == NULL || bvp->v_type != VBLK)
++		return (0);
++
++	/* MFS uses a synthetic device number outside the switch table. */
++	if ((u_int)major(bvp->v_rdev) >= nblkdev)
++		return (0);
++	bsw = bdevsw_lookup(bvp->v_rdev);
++	if (bsw != NULL && bsw->d_strategy == vndstrategy)
++		return (EINVAL);
++	return (0);
++}
++
++int
+ vndioctl(dev_t dev, u_long cmd, caddr_t addr, int flag, struct proc *p)
+ {
+ 	int unit = DISKUNIT(dev);
+@@ -483,10 +510,8 @@ fail:
+ 		}
+ 
+ 		/* Cannot put a vnd on top of a vnd */
+-		if (major(vattr.va_fsid) == major(dev)) {
+-			error = EINVAL;
++		if ((error = vndcheckbacking(nd.ni_vp)) != 0)
+ 			goto fail;
+-		}
+ 
+ 		if ((error = vndsetcred(p, nd.ni_vp, vio, &cred)) != 0)
+ 			goto fail;

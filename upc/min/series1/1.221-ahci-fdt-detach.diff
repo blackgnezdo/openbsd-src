@@ -1,0 +1,23 @@
+1.221-ahci-fdt-detach.diff
+
+ahci: preserve the controller when core detach fails
+
+Return the core detach error before unmapping registers or releasing
+the parent device. The child bus can refuse detach, and controller DMA
+may still require the port resources and their owner.
+
+--- sys/dev/fdt/ahci_fdt.c
++++ sys/dev/fdt/ahci_fdt.c
+@@ -112,8 +112,11 @@ int
+ ahci_fdt_detach(struct device *self, int flags)
+ {
+ 	struct ahci_softc *sc = (struct ahci_softc *) self;
++	int error;
+ 
+-	ahci_detach(sc, flags);
++	error = ahci_detach(sc, flags);
++	if (error != 0)
++		return (error);
+ 	bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);
+ 	return 0;
+ }
