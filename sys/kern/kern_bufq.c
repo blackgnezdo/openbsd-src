@@ -116,6 +116,19 @@ bufq_destroy(struct bufq *bq)
 {
 	bufq_drain(bq);
 
+	/*
+	 * The caller has stopped submissions. Let throttled writers leave
+	 * before the caller can free the queue containing their sleep state.
+	 */
+	mtx_enter(&bq->bufq_mtx);
+	bq->bufq_hi = 0;
+	wakeup(&bq->bufq_waiting);
+	while (bq->bufq_waiting != 0) {
+		msleep_nsec(&bq->bufq_waiting, &bq->bufq_mtx,
+		    PRIBIO, "bqdrain", INFSLP);
+	}
+	mtx_leave(&bq->bufq_mtx);
+
 	bq->bufq_impl->impl_destroy(bq->bufq_data);
 	bq->bufq_data = NULL;
 
@@ -188,11 +201,14 @@ bufq_wait(struct bufq *bq)
 	if (bq->bufq_hi) {
 		assertwaitok();
 		mtx_enter(&bq->bufq_mtx);
-		while (bq->bufq_outstanding >= bq->bufq_hi) {
+		while (bq->bufq_hi != 0 &&
+		    bq->bufq_outstanding >= bq->bufq_hi) {
 			bq->bufq_waiting++;
 			msleep_nsec(&bq->bufq_waiting, &bq->bufq_mtx,
 			    PRIBIO, "bqwait", INFSLP);
 			bq->bufq_waiting--;
+			if (bq->bufq_hi == 0 && bq->bufq_waiting == 0)
+				wakeup(&bq->bufq_waiting);
 		}
 		mtx_leave(&bq->bufq_mtx);
 	}
