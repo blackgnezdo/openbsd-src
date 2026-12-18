@@ -1914,7 +1914,7 @@ vfs_syncwait(struct proc *p, int verbose)
 		if (verbose)
 			printf("%d ", nbusy);
 #ifdef MULTIPROCESSOR
-		if (_kernel_lock_held())
+		if (__mp_lock_held(&kernel_lock, curcpu()))
 			hold_count = __mp_release_all(&kernel_lock);
 		else
 			hold_count = 0;
