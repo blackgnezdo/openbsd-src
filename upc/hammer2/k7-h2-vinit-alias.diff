@@ -1,0 +1,36 @@
+--- a/sys/hammer2/hammer2_vnops.c	2026-12-18 02:27:25.752651320 +0000
++++ b/sys/hammer2/hammer2_vnops.c	2026-12-18 02:27:25.755460336 +0000
+@@ -2705,18 +2705,30 @@
+ {
+ 	struct vnode *vp = *vpp;
+ 	hammer2_inode_t *ip = VTOI(vp);
+-	int held;
++	dev_t rdev;
++	int held, ostate;
+ 
++	hammer2_mtx_assert_ex(&ip->lock);
+ 	ip->event_size = ip->meta.size;
+ 	vp->v_type = hammer2_get_vtype(ip->meta.type);
+ 	switch (vp->v_type) {
+ 	case VCHR:
+ 	case VBLK:
+-		held = vfs_kernel_enter();
+ 		vp->v_op = &hammer2_specvops;
+-		checkalias(vp, makedev(ip->meta.rmajor, ip->meta.rminor));
++		rdev = makedev(ip->meta.rmajor, ip->meta.rminor);
++		/*
++		 * checkalias() locks an existing vnode for the same device,
++		 * which can be another HAMMER2 device node, and may reclaim
++		 * an unused one.  Vnode locks come before inode locks, so
++		 * drop this inode's lock meanwhile.  The new vnode stays
++		 * locked, so nobody else can use it before we return.
++		 */
++		ostate = hammer2_mtx_temp_release(&ip->lock);
++		held = vfs_kernel_enter();
++		checkalias(vp, rdev);
+ 		if (held)
+ 			KERNEL_UNLOCK();
++		hammer2_mtx_temp_restore(&ip->lock, ostate);
+ 		break;
+ 	case VFIFO:
+ #ifdef FIFO

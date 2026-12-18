@@ -1,0 +1,12 @@
+--- a/sys/kern/subr_witness.c	2026-12-18 02:27:25.760498251 +0000
++++ b/sys/kern/subr_witness.c	2026-12-18 02:27:28.914224157 +0000
+@@ -1078,7 +1078,8 @@
+ 			}
+ 			if (witness_watch > 1)
+ 				witness_print_cycle(printf, w1, w);
+-			witness_debugger(0);
++			/* K7 diag: also print the stack that reversed the order */
++			witness_debugger(1);
+ 			goto out_splx;
+ 		}
+ 	}
