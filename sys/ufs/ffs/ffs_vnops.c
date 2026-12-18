@@ -244,11 +244,11 @@ ffs_read(void *v)
 		 * or uninitialized data.
 		 */
 		size -= bp->b_resid;
-		if (size < xfersize) {
-			if (size == 0)
-				break;
+		if (size <= blkoffset)
+			break;
+		size -= blkoffset;
+		if (size < xfersize)
 			xfersize = size;
-		}
 		error = uiomove(bp->b_data + blkoffset, xfersize, uio);
 		if (error)
 			break;
@@ -351,6 +351,12 @@ ffs_write(void *v)
 		(void)uvm_vnp_uncache(vp);
 
 		size = blksize(fs, ip, lbn) - bp->b_resid;
+		if (size <= blkoffset) {
+			brelse(bp);
+			error = EIO;
+			break;
+		}
+		size -= blkoffset;
 		if (size < xfersize)
 			xfersize = size;
 
