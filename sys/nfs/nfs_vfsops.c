@@ -875,6 +875,7 @@ nfs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 			return ENOMEM;
 		}
 
+		*oldlenp = sizeof nfsstats;
 		rv = copyout(&nfsstats, oldp, sizeof nfsstats);
 		if(rv) return rv;
 
