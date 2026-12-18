@@ -645,6 +645,8 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 
 	/* init sc */
 	sc->sc_iop = mfii_find_iop(aux);
+	sc->sc_pc = pa->pa_pc;
+	sc->sc_tag = pa->pa_tag;
 	sc->sc_dmat = pa->pa_dmat;
 	SIMPLEQ_INIT(&sc->sc_ccb_freeq);
 	mtx_init(&sc->sc_ccb_mtx, IPL_BIO);
