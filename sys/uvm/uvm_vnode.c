@@ -1251,7 +1251,8 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 	if (result == 0) {
 		got = wanted - uio.uio_resid;
 
-		if (wanted && got == 0) {
+		if ((wanted && got == 0) ||
+		    (rw == UIO_WRITE && uio.uio_resid != 0)) {
 			result = EIO;		/* XXX: error? */
 		} else if (got < PAGE_SIZE * npages && rw == UIO_READ) {
 			memset((void *) (kva + got), 0,
