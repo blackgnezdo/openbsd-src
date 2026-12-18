@@ -1016,6 +1016,7 @@ abortit:
 		 */
 		if (doingdirectory)
 			panic("ufs_rename: lost dir entry");
+		vput(fdvp);
 		vrele(ap->a_fvp);
 		return (0);
 	}
