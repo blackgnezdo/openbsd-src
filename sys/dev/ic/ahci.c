@@ -2636,6 +2636,10 @@ err:
 			*err_slotp = err_slot = log->err_regs.type &
 			    ATA_LOG_10H_TYPE_TAG_MASK;
 
+			if (err_slot >= ap->ap_sc->sc_ncmds - 1) {
+				rc = EINVAL;
+				goto restore;
+			}
 			ccb = &ap->ap_ccbs[err_slot];
 			memcpy(&ccb->ccb_xa.rfis, &log->err_regs,
 			    sizeof(struct ata_fis_d2h));
@@ -2644,6 +2648,7 @@ err:
 		}
 	}
 
+restore:
 	/* Restore saved CMD register state */
 	ahci_pwrite(ap, AHCI_PREG_CMD, cmd);
 	ap->ap_state = oldstate;
