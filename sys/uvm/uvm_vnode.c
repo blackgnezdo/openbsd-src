@@ -1177,7 +1177,8 @@ uvn_io(struct uvm_vnode *uvn, vm_page_t *pps, int npages, int flags, int rw)
 	 * (this time with sleep ok).
 	 */
 	uvn->u_nio++;			/* we have an I/O in progress! */
-	vnlocked = (uvn->u_flags & UVM_VNODE_VNISLOCKED);
+	vnlocked = (uvn->u_flags & UVM_VNODE_VNISLOCKED) &&
+	    (flags & PGO_NOWAIT) == 0;
 	uvnsize = uvn->u_size;
 	rw_exit(uobj->vmobjlock);
 	if (kva == 0)
