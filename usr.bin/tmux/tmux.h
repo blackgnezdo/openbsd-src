@@ -1,4 +1,4 @@
-/* $OpenBSD: tmux.h,v 1.1531 2026/12/11 20:42:52 nicm Exp $ */
+/* $OpenBSD: tmux.h,v 1.1543 2026/12/17 10:44:34 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -157,6 +157,7 @@ struct winlink;
 #define KEYC_BUILD_MODIFIERS 0x10000000000000ULL
 #define KEYC_VI		     0x20000000000000ULL
 #define KEYC_SENT	     0x40000000000000ULL
+#define KEYC_PASTE	     0x80000000000000ULL
 
 /* Masks for key bits. */
 #define KEYC_MASK_TYPE       0x0000ff00000000ULL
@@ -1427,7 +1428,7 @@ struct window_pane {
 #define PANE_ACTIVITY 0x40000
 #define PANE_CLOSEONCLICK 0x80000
 #define PANE_CAPTUREALLKEYS 0x100000
-#define PANE_FLOATOVERZOOM 0x200000
+#define PANE_ALWAYSONTOP 0x200000
 #define PANE_CLOSEONCANCEL 0x400000
 #define PANE_UTMP 0x800000
 #define PANE_SYNCSEEN 0x1000000
@@ -1476,6 +1477,7 @@ struct window_pane {
 	struct input_ctx *ictx;
 
 	char		*program_state;
+	char		*program_kind;
 	char		*program_name;
 	char		*program_message;
 
@@ -1531,6 +1533,13 @@ TAILQ_HEAD(window_panes, window_pane);
 TAILQ_HEAD(window_panes_zindex, window_pane);
 RB_HEAD(window_pane_tree, window_pane);
 TAILQ_HEAD(redraw_damages, redraw_damage);
+
+/* Pane zindex class. Lower is in front. */
+enum zindex_class {
+	ZINDEX_MODAL,
+	ZINDEX_ALWAYSONTOP,
+	ZINDEX_NORMAL
+};
 
 /* Window structure. */
 struct window {
@@ -1679,6 +1688,13 @@ struct layout_geometry {
 	int	yoff;
 };
 
+/* Saved geometry and generation. */
+struct layout_saved {
+	struct layout_geometry	 g;
+	u_int			 generation;
+	u_int			 previous;
+};
+
 /* Layout cells queue. */
 TAILQ_HEAD(layout_cells, layout_cell);
 
@@ -1693,6 +1709,8 @@ struct layout_cell {
 
 	struct layout_geometry	 g;
 	struct layout_geometry	 fg; /* saved floating pane */
+	struct layout_saved	 saved;
+	u_int			 generation;
 
 	struct window_pane	*wp;
 	struct layout_cells	 cells;
@@ -1956,7 +1974,7 @@ struct tty {
 #define TTY_WINSZQUERY 0x1000
 #define TTY_WAITFG 0x2000
 #define TTY_WAITBG 0x4000
-#define TTY_BRACKETPASTE 0x8000
+/* 0x8000 unused */
 #define TTY_HAVESYNC 0x10000
 #define TTY_HAVEKITTYGRAPHICS 0x20000
 #define TTY_WINSZPIXELS 0x40000
@@ -2468,8 +2486,8 @@ struct client {
 #define CLIENT_CONTROL_WAITEXIT 0x200000000ULL
 #define CLIENT_WINDOWSIZECHANGED 0x400000000ULL
 #define CLIENT_CONTROL_NEWLAYOUTS 0x800000000ULL
-#define CLIENT_BRACKETPASTING 0x1000000000ULL
-#define CLIENT_ASSUMEPASTING 0x2000000000ULL
+#define CLIENT_BRACKETPASTE 0x1000000000ULL
+#define CLIENT_ASSUMEPASTE 0x2000000000ULL
 #define CLIENT_WRITE_ACK 0x4000000000ULL
 #define CLIENT_NO_DETACH_ON_DESTROY 0x8000000000ULL
 #define CLIENT_CONTROL_DISCARD 0x10000000000ULL
@@ -2701,7 +2719,7 @@ struct spawn_context {
 #define SPAWN_HORIZONTAL 0x200
 #define SPAWN_SPLIT 0x400
 #define SPAWN_MODAL 0x800
-#define SPAWN_FLOATOVERZOOM 0x1000
+#define SPAWN_ALWAYSONTOP 0x1000
 };
 
 /* Paste buffer. */
@@ -3107,8 +3125,8 @@ void	tty_region_off(struct tty *);
 void	tty_margin_off(struct tty *);
 void	tty_cursor(struct tty *, u_int, u_int);
 int	tty_fake_bce(const struct tty *, const struct grid_cell *, u_int);
-void	tty_clear_line(struct tty *, const struct grid_cell *, u_int, u_int,
-	    u_int, u_int, int);
+void	tty_clear_line(struct tty *, const struct grid_cell *,
+	    const struct tty_style_ctx *, u_int, u_int, u_int, int);
 void	tty_repeat_space(struct tty *, u_int);
 void	tty_clipboard_query(struct tty *);
 void	tty_putcode(struct tty *, enum tty_code_code);
@@ -3620,10 +3638,7 @@ void	 input_parse_pane(struct window_pane *);
 void	 input_parse_buffer(struct window_pane *, const u_char *, size_t);
 void	 input_parse_screen(struct input_ctx *, struct screen *,
 	     screen_write_init_ctx_cb, void *, const u_char *, size_t);
-void	 input_reply(struct input_ctx *, int, const char *,
-	     ...) printflike(3, 4);
-void	 input_reply_clipboard(struct bufferevent *, const char *, size_t,
-	     const char *, char);
+void	 input_reply(struct input_ctx *, const char *, ...) printflike(2, 3);
 void	 input_set_buffer_size(size_t);
 void	 input_request_reply(struct client *, enum input_request_type, void *);
 void	 input_cancel_requests(struct client *);
@@ -3927,11 +3942,16 @@ void		 window_fire_pane_moved(struct window_pane *, struct window *,
 void		 window_update_focus(struct window *);
 void		 window_pane_update_focus(struct window_pane *);
 void		 window_redraw_active_switch(struct window *,
-		     struct window_pane *);
+		     struct window_pane *, int);
 struct window_pane *window_add_pane(struct window *, struct window_pane *,
 		     u_int, int);
 void		 window_resize(struct window *, u_int, u_int, int, int);
 void		 window_pane_send_resize(struct window_pane *, u_int, u_int);
+enum zindex_class window_pane_zindex_class(struct window_pane *);
+struct window_pane *window_pane_zindex_adjacent(struct window_pane *, int);
+void		 window_raise_pane(struct window_pane *);
+void		 window_lower_pane(struct window_pane *);
+void		 window_fix_pane_zindex(struct window *);
 int		 window_zoom(struct window_pane *);
 int		 window_unzoom(struct window *, int);
 int		 window_active_pane_is_over_zoom(struct window *);
@@ -3972,7 +3992,7 @@ void		 window_pane_set_prompt(struct window_pane *, struct client *,
 		     enum prompt_type);
 void		 window_pane_clear_prompt(struct window_pane *);
 void		 window_pane_set_program_status(struct window_pane *, char *,
-		     char *, char *);
+		     char *, char *, char *);
 void		 window_pane_clear_program_status(struct window_pane *, int);
 int		 window_pane_has_prompt(struct window_pane *);
 void		 window_pane_update_prompt(struct window_pane *, const char *,
@@ -4033,6 +4053,7 @@ int		 window_pane_get_pane_status(struct window_pane *);
 struct style_range *window_pane_status_get_range(struct window_pane *, u_int,
 		     u_int);
 int		 window_pane_is_floating(struct window_pane *);
+int		 window_pane_is_floating_and_unzoomed(struct window_pane *);
 int		 window_pane_is_floating_with_hidden(struct window_pane *);
 void		 window_redraw_floating_pane(struct window_pane *, int, int,
 		     int, int);
@@ -4075,6 +4096,8 @@ struct layout_cell *layout_fit(struct window *, int *);
 void		 layout_apply_borders(struct window *, struct layout_cell *,
 		    struct layout_cell *, int *, int *, u_int *, u_int *);
 void		 layout_fix_offsets(struct window *);
+int		 layout_get_pane_geometry(struct window_pane *, int,
+		     struct layout_geometry *);
 int		 layout_fix_panes(struct window *, struct window_pane *);
 void		 layout_resize_adjust(struct window *, struct layout_cell *,
 		     enum layout_type, int);
@@ -4094,16 +4117,13 @@ int		 layout_resize_floating_pane_to(struct window_pane *,
 		     enum layout_type, u_int, char **);
 void		 layout_assign_pane(struct layout_cell *, struct window_pane *,
 		     int);
-int		 layout_split_check_space(struct window_pane *,
-		     struct layout_cell *, enum layout_type);
 void		 layout_split_sizes(struct window *, struct layout_cell *, int,
 		     int, enum layout_type, u_int *, u_int *, u_int *);
 struct layout_cell *layout_replace_with_node(struct window *,
 		     struct layout_cell *, enum layout_type);
-struct layout_cell *layout_split_pane(struct window_pane *, enum layout_type,
-		     int, int);
 struct layout_cell *layout_floating_pane(struct window *, struct window_pane *,
 		     struct layout_geometry *);
+void		 layout_remove_pane_cell(struct window_pane *);
 void		 layout_close_pane(struct window_pane *);
 int		 layout_spread_cell(struct window *, struct layout_cell *);
 void		 layout_spread_out(struct window_pane *);
@@ -4118,13 +4138,16 @@ int		 layout_floating_args_parse(struct cmdq_item *, struct args *,
 int		 layout_split_floating_cell(struct layout_cell *,
 		     struct window *, struct layout_geometry *, enum pane_lines,
 		     int, char **);
-int		 layout_remove_tile(struct window *, struct layout_cell *);
-int		 layout_insert_tile(struct window *, struct layout_cell *);
+void		 layout_remove_tiled_cell(struct window *,
+		     struct layout_cell *);
+void		 layout_insert_tiled_cell(struct window *,
+		     struct layout_cell *);
 
 /* layout-custom.c */
 #define LAYOUT_CUSTOM_OLD_FORMAT 0x1
 char		*layout_dump(struct window *, struct layout_cell *, int);
-int		 layout_parse(struct window *, const char *, char **);
+struct layout_parse_ctx *layout_parse(struct window *, const char *, char **);
+void		 layout_apply(struct window *, struct layout_parse_ctx *);
 
 /* layout-set.c */
 int		 layout_set_lookup(const char *);

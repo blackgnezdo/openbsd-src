@@ -1,4 +1,4 @@
-/* $OpenBSD: sshd-session.c,v 1.35 2026/12/12 11:34:59 djm Exp $ */
+/* $OpenBSD: sshd-session.c,v 1.37 2026/12/18 03:19:42 djm Exp $ */
 /*
  * SSH2 implementation:
  * Privilege Separation:
@@ -186,6 +186,11 @@ mm_is_monitor(void)
  * As usual, this may only take signal-safe actions, even though it is
  * terminal.
  */
+/* Pre-calculated exit status on LoginGraceTime expiry */
+static int grace_exit_noauth = EXIT_LOGIN_GRACE;
+static int grace_exit_authfail = EXIT_LOGIN_GRACE;
+static int grace_exit_invaliduser = EXIT_LOGIN_GRACE;
+
 static void
 grace_alarm_handler(int sig)
 {
@@ -213,7 +218,11 @@ grace_alarm_handler(int sig)
 		 */
 		kill(pmonitor->m_pid, SIGKILL);
 	}
-	_exit(EXIT_LOGIN_GRACE);
+	if (monitor_invalid_user())
+		_exit(grace_exit_invaliduser);
+	if (monitor_auth_attempted())
+		_exit(grace_exit_authfail);
+	_exit(grace_exit_noauth);
 }
 
 /* Destroy the host and server keys.  They will no longer be needed. */
@@ -1126,6 +1135,23 @@ main(int ac, char **av)
 	 * mode; it is just annoying to have the server exit just when you
 	 * are about to discover the bug.
 	 */
+	/*
+	 * Pre-calculate exit statuses for LoginGraceTime expiry so a client
+	 * cannot evade larger authfail/invaliduser/noauth penalties by letting
+	 * the grace timer expire.
+	 */
+	if (options.per_source_penalty.enabled) {
+		if (options.per_source_penalty.penalty_noauth >
+		    options.per_source_penalty.penalty_grace)
+			grace_exit_noauth = 255;
+		if (options.per_source_penalty.penalty_authfail >
+		    options.per_source_penalty.penalty_grace)
+			grace_exit_authfail = EXIT_AUTH_ATTEMPTED;
+		if (options.per_source_penalty.penalty_invaliduser >
+		    options.per_source_penalty.penalty_grace)
+			grace_exit_invaliduser = EXIT_INVALID_USER;
+	}
+
 	ssh_signal(SIGALRM, grace_alarm_handler);
 	if (!debug_flag && options.login_grace_time > 0) {
 		int ujitter = arc4random_uniform(4 * 1000000);
@@ -1219,17 +1245,18 @@ main(int ac, char **av)
 int
 sshd_hostkey_sign(struct ssh *ssh, struct sshkey *privkey,
     struct sshkey *pubkey, u_char **signature, size_t *slenp,
-    const u_char *data, size_t dlen, const char *alg)
+    const u_char *data, size_t dlen, const char *alg,
+    const struct sshbuf *hash_input)
 {
 	if (privkey) {
 		if (mm_sshkey_sign(ssh, privkey, signature, slenp,
 		    data, dlen, alg, options.sk_provider, NULL,
-		    ssh->compat) < 0)
+		    ssh->compat, hash_input) < 0)
 			fatal_f("privkey sign failed");
 	} else {
 		if (mm_sshkey_sign(ssh, pubkey, signature, slenp,
 		    data, dlen, alg, options.sk_provider, NULL,
-		    ssh->compat) < 0)
+		    ssh->compat, hash_input) < 0)
 			fatal_f("pubkey sign failed");
 	}
 	return 0;

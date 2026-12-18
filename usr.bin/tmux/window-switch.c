@@ -1,4 +1,4 @@
-/* $OpenBSD: window-switch.c,v 1.11 2026/12/08 12:46:09 nicm Exp $ */
+/* $OpenBSD: window-switch.c,v 1.13 2026/12/16 21:30:20 nicm Exp $ */
 
 /*
  * Copyright (c) 2026 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -48,7 +48,8 @@ static enum prompt_result window_switch_prompt_callback(void *, const char *,
 		"#{?#{!=:#{pane_title},#{host_short}},#{pane_title},}" \
 		"#[default]" \
 		"#{?pane_program_state, #{?is_selected,,#[dim]}" \
-		"#{pane_program_name} #{pane_program_state}#[default],}" \
+		"#{q/e:pane_program_name} #{pane_program_state}" \
+		"#{?pane_program_kind, (#{q/e:pane_program_kind}),}#[default],}" \
 	"," \
 		"#{session_name} " \
 		"#{?is_selected,,#[dim]}" \
@@ -274,6 +275,8 @@ window_switch_build(struct window_switch_modedata *data)
 
 	for (i = 0; i < data->item_size; i++) {
 		item = data->item_list[i];
+		if (*item->text == '\0')
+			continue;
 		if (*f == '\0') {
 			m = xreallocarray(m, n + 1, sizeof *m);
 			m[n++] = item;

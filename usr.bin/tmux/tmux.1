@@ -1,4 +1,4 @@
-.\" $OpenBSD: tmux.1,v 1.1220 2026/12/11 15:21:45 nicm Exp $
+.\" $OpenBSD: tmux.1,v 1.1225 2026/12/16 09:36:39 nicm Exp $
 .\"
 .\" Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
 .\"
@@ -14,7 +14,7 @@
 .\" IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING
 .\" OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: December 11 2026 $
+.Dd $Mdocdate: December 16 2026 $
 .Dt TMUX 1
 .Os
 .Sh NAME
@@ -3135,6 +3135,8 @@ The following keys may be used in tree mode:
 .It Li "M\-\-" Ta "Collapse all items"
 .It Li "x" Ta "Kill selected item"
 .It Li "X" Ta "Kill tagged items"
+.It Li "s" Ta "Create a new session"
+.It Li "w" Ta "Create a new window"
 .It Li "R" Ta "Rename the selected session, window or pane title"
 .It Li "<" Ta "Scroll list of previews left"
 .It Li ">" Ta "Scroll list of previews right"
@@ -3474,7 +3476,8 @@ With
 .Ar src\-pane
 is moved into the target window as a floating pane.
 .Fl A
-keeps it visible above a zoomed pane.
+keeps the pane on top as described for
+.Ic new\-pane .
 .Fl x
 and
 .Fl y
@@ -3911,7 +3914,8 @@ sets the pane border lines for floating panes; see
 may be used when bound to a mouse drag key; the new floating pane is resized to
 follow the mouse drag.
 .Fl A
-creates a floating pane which remains visible above a zoomed pane.
+keeps the pane above ordinary floating and zoomed panes.
+Modal panes stay above it.
 .Fl O
 creates a modal pane.
 A modal pane is always the active pane and prevents interaction with any other
@@ -5743,6 +5747,8 @@ Set the format for each match shown inline in the command prompt.
 is the text common to all matches and
 .Ql #{completion_suffix}
 is the remainder of the individual match.
+.Ql #{is_selected}
+is 1 for the selected match and 0 for all others.
 For example, to show only the suffix of each match:
 .Bd -literal -offset indent
 set -g prompt-completion-format '#{q/e:completion_suffix}'
@@ -7774,6 +7780,7 @@ The following variables are available, where appropriate:
 .It Li "host_short" Ta "#h" Ta "Hostname of local host (no domain name)"
 .It Li "image_support" Ta "" Ta "1 if server has support for images"
 .It Li "insert_flag" Ta "" Ta "Pane insert flag"
+.It Li "is_selected" Ta "" Ta "1 if item is selected"
 .It Li "key_string" Ta "" Ta "String representation of the key binding"
 .It Li "key_repeat" Ta "" Ta "1 if key binding is repeatable"
 .It Li "key_note" Ta "" Ta "Note of the key binding"
@@ -7864,6 +7871,7 @@ The following variables are available, where appropriate:
 .It Li "pane_private_modes" Ta "" Ta "List of enabled DECSET private modes"
 .It Li "pane_pb_state" Ta "" Ta "Pane progress bar state, one of hidden, normal, error, indeterminate, paused (can be set by application)"
 .It Li "pane_pb_progress" Ta "" Ta "Pane progress bar progress percentage (can be set by application)"
+.It Li "pane_program_kind" Ta "" Ta "Application-supplied reason for the OSC 7501 blocked state (up to 32 bytes of input)"
 .It Li "pane_program_message" Ta "" Ta "OSC 7501 program message"
 .It Li "pane_program_name" Ta "" Ta "OSC 7501 program name"
 .It Li "pane_program_state" Ta "" Ta "OSC 7501 program state: idle, working, done, blocked or error"
@@ -8930,10 +8938,17 @@ command works only if at least one client is attached.
 .Tg clearhist
 .It Xo Ic clear\-history
 .Op Fl H
+.Op Fl l Op Ar lines
 .Op Fl t Ar target\-pane
 .Xc
 .D1 Pq alias: Ic clearhist
 Remove and free the history for the specified pane.
+.Fl l
+also clears the screen, keeping the last
+.Ar lines
+lines ending at the cursor and moving them to the top.
+If the count is omitted, only the cursor line is kept.
+Zero clears the entire screen.
 .Fl H
 also removes all hyperlinks.
 .Tg deleteb

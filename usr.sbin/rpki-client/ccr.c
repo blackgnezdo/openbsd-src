@@ -1,4 +1,4 @@
-/*	$OpenBSD: ccr.c,v 1.54 2026/12/13 08:22:44 tb Exp $ */
+/*	$OpenBSD: ccr.c,v 1.58 2026/12/17 08:09:22 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  *
@@ -18,6 +18,8 @@
 #include <sys/queue.h>
 #include <sys/socket.h>
 #include <sys/tree.h>
+
+#include <arpa/inet.h>
 
 #include <assert.h>
 #include <err.h>
@@ -101,6 +103,19 @@ ASN1_SEQUENCE(ManifestInstance) = {
 } ASN1_SEQUENCE_END(ManifestInstance);
 
 IMPLEMENT_ASN1_FUNCTIONS(ManifestInstance);
+
+ASN1_ITEM_EXP ROAIPAddressFamily_it;
+ASN1_ITEM_EXP ROAIPAddress_it;
+
+ASN1_SEQUENCE(ROAIPAddressFamily) = {
+	ASN1_SIMPLE(ROAIPAddressFamily, addressFamily, ASN1_OCTET_STRING),
+	ASN1_SEQUENCE_OF(ROAIPAddressFamily, addresses, ROAIPAddress),
+} ASN1_SEQUENCE_END(ROAIPAddressFamily);
+
+ASN1_SEQUENCE(ROAIPAddress) = {
+	ASN1_SIMPLE(ROAIPAddress, address, ASN1_BIT_STRING),
+	ASN1_OPT(ROAIPAddress, maxLength, ASN1_INTEGER),
+} ASN1_SEQUENCE_END(ROAIPAddress);
 
 ASN1_SEQUENCE(ROAPayloadState) = {
 	ASN1_SEQUENCE_OF(ROAPayloadState, rps, ROAPayloadSet),
@@ -825,21 +840,8 @@ ccr_vrp_cmp(const struct vrp *a, const struct vrp *b)
 	if (a->afi < b->afi)
 		return -1;
 
-	switch (a->afi) {
-	case AFI_IPV4:
-		rv = memcmp(&a->addr.addr, &b->addr.addr, 4);
-		if (rv)
-			return rv;
-		break;
-	case AFI_IPV6:
-		rv = memcmp(&a->addr.addr, &b->addr.addr, 16);
-		if (rv)
-			return rv;
-		break;
-	default:
-		abort();
-		break;
-	}
+	if ((rv = memcmp(&a->addr.addr, &b->addr.addr, afi_bytes(a->afi))) != 0)
+		return rv;
 
 	if (a->addr.prefixlen > b->addr.prefixlen)
 		return 1;
@@ -1101,6 +1103,95 @@ parse_manifeststate(const char *fn, struct ccr *ccr, const ManifestState *state)
 	return rc;
 }
 
+/*
+ * Parse an IP address family and reject all but IPv4 and IPv6.
+ * Return zero on failure, non-zero on success.
+ */
+static int
+ccr_parse_afi(const char *fn, const ASN1_OCTET_STRING *astr, enum afi *afi)
+{
+	const unsigned char *buf;
+	int len;
+	uint16_t v;
+
+	buf = ASN1_STRING_get0_data(astr);
+	len = ASN1_STRING_length(astr);
+
+	if (len == 3) {
+		warnx("%s: SAFI not allowed", fn);
+		return 0;
+	}
+	if (len != sizeof(v)) {
+		warnx("%s: invalid AFI length, want 2, have %d", fn, len);
+		return 0;
+	}
+
+	memcpy(&v, buf, sizeof(v));
+	v = ntohs(v);
+
+	/* Only accept IPv4 and IPv6 AFIs. */
+
+	if (v != AFI_IPV4 && v != AFI_IPV6) {
+		warnx("%s: only AFI for IPV4 (1) and IPV6 (2) allowed: "
+		    "have %hd", fn, v);
+		return 0;
+	}
+
+	*afi = v;
+	return 1;
+}
+
+/*
+ * Parse an IP address, RFC 3779, 2.2.3.8.
+ * Return zero on failure, non-zero on success.
+ */
+static int
+ccr_parse_addr(const ASN1_BIT_STRING *abs,
+    enum afi afi, const char *fn, struct ip_addr *addr)
+{
+	const unsigned char *data;
+	size_t length;
+	int unused = 0;
+
+	data = ASN1_STRING_get0_data(abs);
+
+	if (!ASN1_BIT_STRING_get_length(abs, &length, &unused)) {
+		warnx("%s: invalid bit string in IP address", fn);
+		return 0;
+	}
+
+	if (length == 0 && unused != 0) {
+		warnx("%s: RFC 3779 section 2.2.3.8: "
+		    "unused bit count must be zero if length is zero", fn);
+		return 0;
+	}
+
+	/*
+	 * Check that the unused bits are set to zero.
+	 * If we don't do this, stray bits will corrupt our composition
+	 * of the [minimum] address ranges.
+	 */
+
+	if (length != 0 && (data[length - 1] & ((1 << unused) - 1))) {
+		warnx("%s: RFC 3779 section 2.2.3.8: "
+		    "unused bits must be set to zero", fn);
+		return 0;
+	}
+
+	/* Limit possible sizes of addresses. */
+
+	if (length > afi_bytes(afi)) {
+		warnx("%s: RFC 3779 section 2.2.3.8: "
+		    "IP address too long", fn);
+		return 0;
+	}
+
+	memset(addr, 0, sizeof(struct ip_addr));
+	addr->prefixlen = length * 8 - unused;
+	memcpy(addr->addr, data, length);
+	return 1;
+}
+
 static int
 parse_roa_addresses(const char *fn, struct ccr *ccr, uint32_t asid, enum afi afi,
     const STACK_OF(ROAIPAddress) *addrs)
@@ -1125,7 +1216,7 @@ parse_roa_addresses(const char *fn, struct ccr *ccr, uint32_t asid, enum afi afi
 		vrp->asid = asid;
 		vrp->afi = afi;
 
-		if (!ip_addr_parse(r->address, afi, fn, &vrp->addr)) {
+		if (!ccr_parse_addr(r->address, afi, fn, &vrp->addr)) {
 			warnx("%s: invalid address in ROAPayload", fn);
 			goto out;
 		}
@@ -1187,7 +1278,7 @@ parse_roa_ipaddrb(const char *fn, struct ccr *ccr, uint32_t asid,
 	for (i = 0; i < ipb_num; i++) {
 		ripaf = sk_ROAIPAddressFamily_value(ipaddrblocks, i);
 
-		if (!ip_addr_afi_parse(fn, ripaf->addressFamily, &afi)) {
+		if (!ccr_parse_afi(fn, ripaf->addressFamily, &afi)) {
 			warnx("%s: invalid afi for AS %u", fn, asid);
 			goto out;
 		}
@@ -1223,6 +1314,21 @@ parse_roa_ipaddrb(const char *fn, struct ccr *ccr, uint32_t asid,
 	return rc;
 }
 
+/* Parse a uint32_t AS identifier from an ASN1_INTEGER. */
+static int
+ccr_parse_as(const ASN1_INTEGER *v, uint32_t *out)
+{
+	uint64_t res = 0;
+
+	if (!ASN1_INTEGER_get_uint64(&res, v))
+		return 0;
+	if (res > UINT32_MAX)
+		return 0;
+	*out = res;
+	return 1;
+}
+
+
 static int
 parse_roa_payloads(const char *fn, struct ccr *ccr,
     const STACK_OF(ROAPayloadSet) *rps)
@@ -1239,7 +1345,7 @@ parse_roa_payloads(const char *fn, struct ccr *ccr,
 
 		rp = sk_ROAPayloadSet_value(rps, i);
 
-		if (!as_id_parse(rp->asID, &asid)) {
+		if (!ccr_parse_as(rp->asID, &asid)) {
 			warnx("%s: malformed asID in ROAPayloadSet", fn);
 			goto out;
 		}
@@ -1297,7 +1403,7 @@ parse_aspa_providers(const char *fn, struct ccr *ccr, uint32_t asid,
 	for (i = 0; i < p_num; i++) {
 		aint = sk_ASN1_INTEGER_value(providers, i);
 
-		if (!as_id_parse(aint, &provider)) {
+		if (!ccr_parse_as(aint, &provider)) {
 			warnx("%s: AS %u malformed ASPA provider", fn, asid);
 			goto out;
 		}
@@ -1352,7 +1458,7 @@ parse_aspa_payloads(const char *fn, struct ccr *ccr,
 	for (i = 0; i < aps_num; i++) {
 		a = sk_ASPAPayloadSet_value(aps, i);
 
-		if (!as_id_parse(a->asID, &asid)) {
+		if (!ccr_parse_as(a->asID, &asid)) {
 			warnx("%s: malformed asID in ASPAPayloadSet", fn);
 			goto out;
 		}
@@ -1542,7 +1648,7 @@ parse_rksets(const char *fn, struct ccr *ccr, STACK_OF(RouterKeySet) *rksets)
 	for (i = 0; i < rksets_num; i++) {
 		rkset = sk_RouterKeySet_value(rksets, i);
 
-		if (!as_id_parse(rkset->asID, &asid)) {
+		if (!ccr_parse_as(rkset->asID, &asid)) {
 			warnx("%s: malformed asID in RouterKeySet", fn);
 			goto out;
 		}

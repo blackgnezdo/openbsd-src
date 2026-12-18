@@ -1,4 +1,4 @@
-/* $OpenBSD: sshsig.c,v 1.45 2026/12/12 10:04:50 djm Exp $ */
+/* $OpenBSD: sshsig.c,v 1.48 2026/12/15 08:44:32 djm Exp $ */
 /*
  * Copyright (c) 2019 Google LLC
  *
@@ -633,6 +633,8 @@ sshsig_verify_fd(struct sshbuf *signature, int fd,
 
 struct sshsigopt {
 	int ca;
+	int require_user_presence;
+	int require_verify;
 	char *namespaces;
 	uint64_t valid_after, valid_before;
 };
@@ -655,6 +657,10 @@ sshsigopt_parse(const char *opts, const char *path, u_long linenum,
 		/* flag options */
 		if ((r = opt_flag("cert-authority", 0, &opts)) != -1) {
 			ret->ca = 1;
+		} else if ((r = opt_flag("touch-required", 1, &opts)) != -1) {
+			ret->require_user_presence = r == 1;
+		} else if ((r = opt_flag("verify-required", 1, &opts)) != -1) {
+			ret->require_verify = r == 1;
 		} else if (opt_match(&opts, "namespaces")) {
 			if (ret->namespaces != NULL) {
 				errstr = "multiple \"namespaces\" clauses";
@@ -1049,6 +1055,21 @@ check_allowed_keys_line(const char *path, u_long linenum, char *line,
 	    match_pattern_list(sig_namespace, sigopts->namespaces, 0) != 1) {
 		error("%s:%lu: key is not permitted for use in signature "
 		    "namespace \"%s\"", path, linenum, sig_namespace);
+		goto done;
+	}
+
+	/* Check FIDO user presence and verification requirements. */
+	if (sig_details != NULL && sigopts->require_user_presence &&
+	    (sig_details->sk_flags & SSH_SK_USER_PRESENCE_REQD) == 0) {
+		error("%s:%lu: signature rejected: user presence "
+		    "(authenticator touch) requirement not met",
+		    path, linenum);
+		goto done;
+	}
+	if (sig_details != NULL && sigopts->require_verify &&
+	    (sig_details->sk_flags & SSH_SK_USER_VERIFICATION_REQD) == 0) {
+		error("%s:%lu: signature rejected: user verification "
+		    "requirement not met", path, linenum);
 		goto done;
 	}
 

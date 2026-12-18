@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.10 2026/12/11 15:38:20 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.15 2026/12/17 08:09:22 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -521,6 +521,58 @@ constraints_parse(void)
 		constraints_parse_talid(talid);
 }
 
+/*
+ * Check that "as" doesn't overlap with any asid or range in the "ases" array.
+ * Returns zero on failure, non-zero on success.
+ */
+static int
+constraints_check_as_overlap(const struct cert_as *as, const char *fn,
+    const struct cert_as *ases, size_t num_ases)
+{
+	size_t	 i;
+
+	for (i = 0; i < num_ases; i++) {
+		switch (ases[i].type) {
+		case CERT_AS_ID:
+			switch (as->type) {
+			case CERT_AS_ID:
+				if (as->id != ases[i].id)
+					continue;
+				break;
+			case CERT_AS_RANGE:
+				if (as->range.min > ases[i].id ||
+				    as->range.max < ases[i].id)
+					continue;
+				break;
+			default:
+				abort();
+			}
+			break;
+		case CERT_AS_RANGE:
+			switch (as->type) {
+			case CERT_AS_ID:
+				if (ases[i].range.min > as->id ||
+				    ases[i].range.max < as->id)
+					continue;
+				break;
+			case CERT_AS_RANGE:
+				if (as->range.max < ases[i].range.min ||
+				    as->range.min > ases[i].range.max)
+					continue;
+				break;
+			default:
+				abort();
+			}
+			break;
+		default:
+			abort();
+		}
+		return 0;
+	}
+
+	return 1;
+}
+
 static int
 constraints_check_as(const char *fn, struct cert_as *cert,
     const struct cert_as *allow_ases, size_t num_allow_ases,
@@ -541,13 +593,44 @@ constraints_check_as(const char *fn, struct cert_as *cert,
 	}
 
 	if (deny_ases != NULL) {
-		if (!as_check_overlap(cert, fn, deny_ases, num_deny_ases, 1))
+		if (!constraints_check_as_overlap(cert, fn,
+		    deny_ases, num_deny_ases))
 			return 0;
 	}
 	if (allow_ases != NULL) {
 		if (as_check_covered(min, max, allow_ases, num_allow_ases) <= 0)
 			return 0;
 	}
+	return 1;
+}
+
+/*
+ * Check that "ip" doesn't overlap with any address or range in the "ips" array.
+ * This is defined by RFC 3779 section 2.2.3.6.
+ * Returns zero on failure, non-zero on success.
+ */
+static int
+constraints_check_ip_overlap(const struct cert_ip *ip, const char *fn,
+    const struct cert_ip *ips, size_t num_ips)
+{
+	size_t	 i, sz;
+
+	/*
+	 * FIXME: cache this by having a flag on the cert_ip, else we're
+	 * going to need to do a lot of scanning for big allocations.
+	 */
+
+	sz = afi_bytes(ip->afi);
+
+	for (i = 0; i < num_ips; i++) {
+		if (ips[i].afi != ip->afi)
+			continue;
+		if (memcmp(ips[i].max, ip->min, sz) < 0 ||
+		    memcmp(ips[i].min, ip->max, sz) > 0)
+			continue;
+		return 0;
+	}
+
 	return 1;
 }
 
@@ -561,7 +644,8 @@ constraints_check_ips(const char *fn, struct cert_ip *cert,
 		return 1;
 
 	if (deny_ips != NULL) {
-		if (!ip_addr_check_overlap(cert, fn, deny_ips, num_deny_ips))
+		if (!constraints_check_ip_overlap(cert, fn,
+		    deny_ips, num_deny_ips))
 			return 0;
 	}
 	if (allow_ips != NULL) {

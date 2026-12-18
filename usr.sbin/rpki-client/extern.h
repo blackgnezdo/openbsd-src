@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.348 2026/12/13 08:22:44 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.352 2026/12/17 08:09:22 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -74,6 +74,12 @@ enum afi {
 	AFI_IPV6 = 2
 };
 
+static inline uint8_t
+afi_bytes(enum afi afi)
+{
+	return afi == AFI_IPV4 ? 4 : 16;
+}
+
 /*
  * An IP address as parsed from RFC 3779, section 2.2.3.8.
  * This is either in a certificate or an ROA.
@@ -82,15 +88,6 @@ enum afi {
 struct ip_addr {
 	unsigned char	 addr[16]; /* binary address prefix */
 	unsigned char	 prefixlen; /* number of valid bits in address */
-};
-
-/*
- * An IP address (IPv4 or IPv6) range starting at the minimum and making
- * its way to the maximum.
- */
-struct ip_addr_range {
-	struct ip_addr min; /* minimum ip */
-	struct ip_addr max; /* maximum ip */
 };
 
 enum cert_ip_type {
@@ -108,12 +105,9 @@ enum cert_ip_type {
 struct cert_ip {
 	enum afi		afi; /* AFI value */
 	enum cert_ip_type	type; /* type of IP entry */
-	unsigned char		min[16]; /* full range minimum */
-	unsigned char		max[16]; /* full range maximum */
-	union {
-		struct ip_addr_range range; /* range */
-		struct ip_addr ip; /* singular address */
-	};
+	uint8_t			min[16]; /* full range minimum or prefix */
+	uint8_t			max[16]; /* full range maximum */
+	uint8_t			prefixlen;
 };
 
 enum cert_purpose {
@@ -781,30 +775,22 @@ enum rtype	 cms_rtype_from_der(const char *, const unsigned char *,
 
 /* Work with RFC 3779 IP addresses, prefixes, ranges. */
 
-int		 ip_addr_afi_parse(const char *, const ASN1_OCTET_STRING *,
-		    enum afi *);
-int		 ip_addr_parse(const ASN1_BIT_STRING *,
-		    enum afi, const char *, struct ip_addr *);
-void		 ip_addr_print(const struct ip_addr *, enum afi, char *,
-		    size_t);
-int		 ip_addr_check_overlap(const struct cert_ip *,
-		    const char *, const struct cert_ip *, size_t);
 int		 ip_addr_check_covered(enum afi, const unsigned char *,
 		    const unsigned char *, const struct cert_ip *, size_t);
-void		 ip_warn(const char *, const char *, const struct cert_ip *);
 int		 ip_addrblocks_parse(const char *, const uint8_t *, size_t,
 		    struct cert_ip **, size_t *);
+void		 ip_addr_print(const struct ip_addr *, enum afi, char *,
+		    size_t);
+void		 ip_addr_prefix_print(const struct cert_ip *, char *, size_t);
+void		 ip_warn(const char *, const char *, const struct cert_ip *);
 
 /* Work with RFC 3779 AS numbers, ranges. */
 
-int		 as_id_parse(const ASN1_INTEGER *, uint32_t *);
-int		 as_check_overlap(const struct cert_as *, const char *,
-		    const struct cert_as *, size_t, int);
 int		 as_check_covered(uint32_t, uint32_t,
 		    const struct cert_as *, size_t);
-void		 as_warn(const char *, const char *, const struct cert_as *);
 int		 as_identifiers_parse(const char *, const uint8_t *, size_t,
 		    struct cert_as **, size_t *);
+void		 as_warn(const char *, const char *, const struct cert_as *);
 
 /* Constraints-specific */
 void		 constraints_load(void);
