@@ -5,3 +5,5 @@
 04:46:12 K7-AH7-fsx-1: UPCRUN STATUS: PASS kern=AH7 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K7-AH7-fsx-1.log fails=0 passes=3 lor=0  END rc=0 
 04:48:26 K7-AH7-fsx-2: UPCRUN STATUS: PASS kern=AH7 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K7-AH7-fsx-2.log fails=0 passes=3 lor=0  END rc=0 
 04:50:41 K7-AH7-fsx-3: UPCRUN STATUS: PASS kern=AH7 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K7-AH7-fsx-3.log fails=0 passes=3 lor=0  END rc=0 
+04:59:49 K7-AH7-fsx2big: UPCRUN STATUS: PASS kern=AH7 suite=fsxmatrix fsck=clean log=/home/claude/upc-kasan/upc/logs/K7-AH7-fsx2big.log fails=0 passes=6 lor=0  END rc=0 
+04:59:49 K7 DONE fix fsx2big
