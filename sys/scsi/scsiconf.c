@@ -791,6 +791,18 @@ scsi_detach_link(struct scsi_link *link, int flags)
 	if (!ISSET(flags, DETACH_FORCE) && ISSET(link->flags, SDEV_OPEN))
 		return EBUSY;
 
+	/* The child removes its handler before shutdown waits for commands. */
+	if (link->device_softc != NULL) {
+		rv = config_deactivate(link->device_softc);
+		if (rv != 0) {
+			if (ISSET(flags, DETACH_FORCE))
+				panic("scsi_detach_link: forced deactivation "
+				    "failed (%d)", rv);
+			return rv;
+		}
+	}
+	atomic_setbits_int(&link->state, SDEV_S_DYING);
+
 	/* Detaching a device from scsibus is a five step process. */
 
 	/* 1. Wake up processes sleeping for an xs. */
