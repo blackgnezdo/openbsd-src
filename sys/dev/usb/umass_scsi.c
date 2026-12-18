@@ -134,8 +134,11 @@ umass_scsi_detach(struct umass_softc *sc, int flags)
 	int rv = 0;
 
 	if (scbus != NULL) {
-		if (scbus->sc_child != NULL)
+		if (scbus->sc_child != NULL) {
 			rv = config_detach(scbus->sc_child, flags);
+			if (rv != 0)
+				return (rv);
+		}
 		free(scbus, M_USBDEV, sizeof(*scbus));
 		sc->bus = NULL;
 	}
