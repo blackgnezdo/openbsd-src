@@ -175,16 +175,19 @@ nfsrv_getcache(struct nfsrv_descript *nd, struct nfssvc_sock *slp,
 
 	nfsstats.srvcache_misses++;
 	if (numnfsrvcache < desirednfsrvcache) {
-		rp = malloc(sizeof(*rp), M_NFSD, M_WAITOK|M_ZERO);
+		rp = malloc(sizeof(*rp), M_NFSD, M_NOWAIT|M_ZERO);
+		if (rp == NULL)
+			return (RC_DROPIT);
 		numnfsrvcache++;
 		rp->rc_flag = RC_LOCKED;
 	} else {
-		rp = TAILQ_FIRST(&nfsrvlruhead);
-		while ((rp->rc_flag & RC_LOCKED) != 0) {
-			rp->rc_flag |= RC_WANTED;
-			tsleep_nsec(rp, PZERO-1, "nfsrc", INFSLP);
-			rp = TAILQ_FIRST(&nfsrvlruhead);
+		TAILQ_FOREACH(rp, &nfsrvlruhead, rc_lru) {
+			if (rp->rc_state == RC_DONE &&
+			    (rp->rc_flag & RC_LOCKED) == 0)
+				break;
 		}
+		if (rp == NULL)
+			return (RC_DROPIT);
 		rp->rc_flag |= RC_LOCKED;
 		LIST_REMOVE(rp, rc_hash);
 		TAILQ_REMOVE(&nfsrvlruhead, rp, rc_lru);
