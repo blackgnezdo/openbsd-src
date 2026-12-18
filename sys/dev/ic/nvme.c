@@ -1160,7 +1160,8 @@ nvme_poll(struct nvme_softc *sc, struct nvme_queue *q, struct nvme_ccb *ccb,
 	ccb->ccb_cookie = &state;
 
 	nvme_q_submit(sc, q, ccb, nvme_poll_fill);
-	for (us = ms * 1000; ms == 0 || us > 0; us -= NVME_TIMO_DELAYNS) {
+	for (us = (int64_t)ms * 1000; ms == 0 || us > 0;
+	    us -= NVME_TIMO_DELAYNS) {
 		if (ISSET(state.c.flags, NVME_CQE_PHASE))
 			break;
 		if (nvme_q_complete(sc, q) == 0)
