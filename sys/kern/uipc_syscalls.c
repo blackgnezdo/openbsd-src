@@ -1600,6 +1600,8 @@ sys_ypconnect(struct proc *p, void *v, register_t *retval)
 	uio.uio_procp = p;
 
 	error = VOP_READ(nid.ni_vp, &uio, 0, p->p_ucred);
+	if (error == 0 && uio.uio_resid != 0)
+		error = EIO;
 	if (error) {
 verror:
 		if (nid.ni_vp)
