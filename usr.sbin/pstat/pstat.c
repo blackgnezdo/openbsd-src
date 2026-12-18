@@ -568,7 +568,7 @@ ufs_print(struct vnode *vp)
 		*flags++ = 'S';
 	if (flag & IN_EXLOCK)
 		*flags++ = 'E';
-	if (flag == 0)
+	if (flags == flagbuf)
 		*flags++ = '-';
 	*flags = '\0';
 
@@ -629,7 +629,7 @@ ext2fs_print(struct vnode *vp)
 		*flags++ = 'S';
 	if (flag & IN_EXLOCK)
 		*flags++ = 'E';
-	if (flag == 0)
+	if (flags == flagbuf)
 		*flags++ = '-';
 	*flags = '\0';
 
