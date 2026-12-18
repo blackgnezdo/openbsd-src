@@ -50,8 +50,6 @@
 #include <ufs/ffs/fs.h>
 #include <ufs/ffs/ffs_extern.h>
 
-int ffs_indirtrunc(struct inode *, daddr_t, daddr_t, daddr_t, int, long *);
-
 /*
  * Update the access, modified, and inode change times as specified by the
  * IN_ACCESS, IN_UPDATE, and IN_CHANGE flags respectively. The IN_MODIFIED
@@ -119,6 +117,9 @@ ffs_update(struct inode *ip, int waitfor)
 #define	DOUBLE	1	/* index of double indirect block */
 #define	TRIPLE	2	/* index of triple indirect block */
 
+static int ffs_indirtrunc(struct inode *, daddr_t, daddr_t, daddr_t,
+    int, long *, int);
+
 /*
  * Truncate the inode oip to at most length size, freeing the
  * disk blocks.
@@ -135,6 +136,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	int offset, size, level;
 	long count, nblocks, vflags, blocksreleased = 0;
 	int i, aflags, error, allerror = 0;
+	int release;
 	off_t osize;
 
 	if (length < 0)
@@ -263,7 +265,14 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	}
 
 	oip->i_flag |= IN_CHANGE | IN_UPDATE;
-	if ((error = UFS_UPDATE(oip, 1)) != 0 && allerror == 0)
+	/*
+	 * A failed synchronous write can leave the old pointers on disk.
+	 * Invalidate detached buffers as usual, but leave their storage
+	 * allocated and charged until fsck can establish ownership.
+	 */
+	error = UFS_UPDATE(oip, 1);
+	release = error == 0;
+	if (error != 0 && allerror == 0)
 		allerror = error;
 
 	/*
@@ -298,14 +307,19 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		bn = DIP(oip, ib[level]);
 		if (bn != 0) {
 			error = ffs_indirtrunc(oip, indir_lbn[level],
-			    fsbtodb(fs, bn), lastiblock[level], level, &count);
+			    fsbtodb(fs, bn), lastiblock[level], level, &count,
+			    release);
 			if (error && allerror == 0)
 				allerror = error;
+			if (error)
+				release = 0;
 			blocksreleased += count;
 			if (lastiblock[level] < 0) {
 				DIP_ASSIGN(oip, ib[level], 0);
-				ffs_blkfree(oip, bn, fs->fs_bsize);
-				blocksreleased += nblocks;
+				if (release) {
+					ffs_blkfree(oip, bn, fs->fs_bsize);
+					blocksreleased += nblocks;
+				}
 			}
 		}
 		if (lastiblock[level] >= 0)
@@ -323,11 +337,13 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 			continue;
 
 		DIP_ASSIGN(oip, db[i], 0);
+		if (!release)
+			continue;
 		bsize = blksize(fs, oip, i);
 		ffs_blkfree(oip, bn, bsize);
 		blocksreleased += btodb(bsize);
 	}
-	if (lastblock < 0)
+	if (lastblock < 0 || !release)
 		goto done;
 
 	/*
@@ -359,6 +375,9 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		}
 	}
 done:
+	if (!release) {
+		fs->fs_flags |= FS_UNCLEAN;
+	}
 #ifdef DIAGNOSTIC
 	for (level = SINGLE; level <= TRIPLE; level++)
 		if (newblks[NDADDR + level] != DIP(oip, ib[level]))
@@ -382,16 +401,8 @@ done:
 
 #ifdef FFS2
 #define BAP(ip, i) (((ip)->i_ump->um_fstype == UM_UFS2) ? bap2[i] : bap1[i])
-#define BAP_ASSIGN(ip, i, value)					\
-	do {								\
-		if ((ip)->i_ump->um_fstype == UM_UFS2)			\
-			bap2[i] = (value);				\
-		else							\
-			bap1[i] = (value);				\
-	} while (0)
 #else
 #define BAP(ip, i) bap1[i]
-#define BAP_ASSIGN(ip, i, value) do { bap1[i] = (value); } while (0)
 #endif /* FFS2 */
 
 /*
@@ -402,10 +413,14 @@ done:
  * blocks.
  *
  * NB: triple indirect blocks are untested.
+ *
+ * If an ancestor could still reference this subtree on disk, discard
+ * the detached cached buffers without returning their storage to the
+ * free map.
  */
-int
+static int
 ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
-    daddr_t lastbn, int level, long *countp)
+    daddr_t lastbn, int level, long *countp, int release)
 {
 	int i;
 	struct buf *bp;
@@ -460,35 +475,40 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 		return (error);
 	}
 
-#ifdef FFS2
-	if (ip->i_ump->um_fstype == UM_UFS2)
-		bap2 = (int64_t *)bp->b_data;
-	else
-#endif
-		bap1 = (int32_t *)bp->b_data;
-
 	if (lastbn != -1) {
+		size_t keep;
+
 		copy = malloc(fs->fs_bsize, M_TEMP, M_WAITOK);
 		memcpy(copy, bp->b_data, fs->fs_bsize);
-
-		for (i = last + 1; i < NINDIR(fs); i++)
-			BAP_ASSIGN(ip, i, 0);
+		keep = (last + 1) * (fs->fs_bsize / NINDIR(fs));
+		memset(bp->b_data + keep, 0, fs->fs_bsize - keep);
 
 		if (!DOINGASYNC(vp)) {
+			/* Wait for the unlink before reusing any removed blocks. */
 			error = bwrite(bp);
-			if (error)
+			if (error) {
 				allerror = error;
-		} else {
+				release = 0;
+				/*
+				 * The failed write discarded the buffer. Restore the
+				 * shortened image for later lookups and writeback.
+				 */
+				bp = getblk(vp, lbn, fs->fs_bsize, 0, INFSLP);
+				bp->b_blkno = dbn;
+				memcpy(bp->b_data, copy, keep);
+				memset(bp->b_data + keep, 0, fs->fs_bsize - keep);
+				bdwrite(bp);
+			}
+		} else
 			bawrite(bp);
-		}
+	}
 
 #ifdef FFS2
-		if (ip->i_ump->um_fstype == UM_UFS2)
-			bap2 = (int64_t *)copy;
-		else
+	if (ip->i_ump->um_fstype == UM_UFS2)
+		bap2 = copy != NULL ? copy : (void *)bp->b_data;
+	else
 #endif
-			bap1 = (int32_t *)copy;
-	}
+		bap1 = copy != NULL ? copy : (void *)bp->b_data;
 
 	/*
 	 * Recursively free totally unused blocks.
@@ -500,11 +520,13 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 			continue;
 		if (level > SINGLE) {
 			error = ffs_indirtrunc(ip, nlbn, fsbtodb(fs, nb),
-					       -1, level - 1, &blkcount);
+			    -1, level - 1, &blkcount, release);
 			if (error && allerror == 0)
 				allerror = error;
 			blocksreleased += blkcount;
 		}
+		if (!release)
+			continue;
 		ffs_blkfree(ip, nb, fs->fs_bsize);
 		blocksreleased += nblocks;
 	}
@@ -517,7 +539,7 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 		nb = BAP(ip, i);
 		if (nb != 0) {
 			error = ffs_indirtrunc(ip, nlbn, fsbtodb(fs, nb),
-					       last, level - 1, &blkcount);
+			    last, level - 1, &blkcount, release);
 			if (error && allerror == 0)
 				allerror = error;
 			blocksreleased += blkcount;
