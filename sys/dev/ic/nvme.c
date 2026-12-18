@@ -1018,7 +1018,7 @@ nvme_passthrough_cmd(struct nvme_softc *sc, struct nvme_pt_cmd *pt, int dv_unit,
 	if (mem)
 		nvme_dmamem_free(sc, mem);
 	if (ccb)
-		nvme_ccb_put(sc, ccb);
+		scsi_io_put(&sc->sc_iopool, ccb);
 
 	return rv;
 }
@@ -2178,7 +2178,7 @@ nvme_refresh_sensors(void *arg)
 	int				 flags;
 	int64_t				 temp;
 
-	ccb = nvme_ccb_get(sc);
+	ccb = scsi_io_get(&sc->sc_iopool, SCSI_NOSLEEP);
 	if (ccb == NULL)
 		goto failed;
 
@@ -2227,6 +2227,6 @@ nvme_refresh_sensors(void *arg)
 	if (mem != NULL)
 		nvme_dmamem_free(sc, mem);
 	if (ccb != NULL)
-		nvme_ccb_put(sc, ccb);
+		scsi_io_put(&sc->sc_iopool, ccb);
 }
 #endif /* SMALL_KERNEL */
