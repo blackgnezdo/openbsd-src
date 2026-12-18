@@ -696,6 +696,8 @@ ufs_rename(void *v)
 	struct componentname *tcnp = ap->a_tcnp;
 	struct componentname *fcnp = ap->a_fcnp;
 	struct inode *ip, *xp, *dp;
+	struct mount *mp = NULL;
+	struct ufsmount *ump = NULL;
 	struct direct newdir;
 	int doingdirectory = 0, oldparent = 0, newparent = 0;
 	int error = 0;
@@ -858,8 +860,21 @@ abortit:
 	if (doingdirectory && newparent) {
 		if (error)	/* write access check above */
 			goto bad;
+		mp = tdvp->v_mount;
+		error = vfs_busy(mp, VB_READ | VB_NOWAIT | VB_DUPOK);
+		if (error)
+			goto bad;
 		if (xp != NULL)
 			vput(tvp);
+		xp = NULL;
+		tvp = NULL;
+		VOP_UNLOCK(tdvp);
+		ump = VFSTOUFS(mp);
+		rw_enter_write(&ump->um_rename);
+		if ((error = vn_lock(tdvp, LK_EXCLUSIVE)) != 0) {
+			vrele(tdvp);
+			goto out;
+		}
 		/*
 		 * Compensate for the reference ufs_checkpath() loses.
 		 */
@@ -1013,7 +1028,7 @@ abortit:
 		panic("ufs_rename: lost from startdir");
 	if ((error = vfs_relookup(fdvp, &fvp, fcnp)) != 0) {
 		vrele(ap->a_fvp);
-		return (error);
+		goto done;
 	}
 	vrele(fdvp);
 	if (fvp == NULL) {
@@ -1024,7 +1039,7 @@ abortit:
 			panic("ufs_rename: lost dir entry");
 		vput(fdvp);
 		vrele(ap->a_fvp);
-		return (0);
+		goto done;
 	}
 
 	xp = VTOI(fvp);
@@ -1066,7 +1081,7 @@ source_done:
 	if (xp)
 		vput(fvp);
 	vrele(ap->a_fvp);
-	return (error);
+	goto done;
 
 bad:
 	if (xp)
@@ -1084,6 +1099,11 @@ out:
 		vput(fvp);
 	} else
 		vrele(fvp);
+done:
+	if (ump != NULL) {
+		rw_exit_write(&ump->um_rename);
+		vfs_unbusy(mp);
+	}
 	return (error);
 }
 

@@ -46,6 +46,7 @@ struct ufsmount {
 	struct	mount *um_mountp;		/* filesystem vfs structure */
 	dev_t	um_dev;				/* device mounted */
 	struct	vnode *um_devvp;		/* block device mounted vnode */
+	struct rwlock um_rename;
 	u_long	um_fstype;			/* type of file system */
 
 	union {					/* pointer to superblock */
