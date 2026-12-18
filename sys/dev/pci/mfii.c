@@ -323,6 +323,7 @@ struct mfii_softc {
 	struct rwlock		sc_lock;
 
 	/* sensors */
+	struct sensor_task	*sc_sensor_task;
 	struct ksensordev	sc_sensordev;
 	struct ksensor		*sc_bbu;
 	struct ksensor		*sc_bbu_status;
@@ -957,7 +958,17 @@ mfii_detach(struct device *self, int flags)
 	if (sc->sc_ih == NULL)
 		return (0);
 
+#if NBIO > 0
+	if (sc->sc_ioctl != NULL) {
+		bio_unregister(&sc->sc_dev);
+		sc->sc_ioctl = NULL;
+	}
+#endif
 #ifndef SMALL_KERNEL
+	if (sc->sc_sensor_task != NULL) {
+		sensor_task_unregister(sc->sc_sensor_task);
+		sc->sc_sensor_task = NULL;
+	}
 	if (sc->sc_sensors) {
 		sensordev_deinstall(&sc->sc_sensordev);
 		free(sc->sc_sensors, M_DEVBUF,
@@ -3995,7 +4006,8 @@ mfii_create_sensors(struct mfii_softc *sc)
 		sensor_attach(&sc->sc_sensordev, &sc->sc_sensors[target]);
 	}
 
-	if (sensor_task_register(sc, mfii_refresh_sensors, 10) == NULL)
+	sc->sc_sensor_task = sensor_task_register(sc, mfii_refresh_sensors, 10);
+	if (sc->sc_sensor_task == NULL)
 		goto bad;
 
 	sensordev_install(&sc->sc_sensordev);
