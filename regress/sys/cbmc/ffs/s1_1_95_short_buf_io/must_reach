@@ -1,0 +1,6 @@
+ffs_vnops.c:size -= bp->b_resid;
+ffs_vnops.c:error = uiomove(bp->b_data + blkoffset, xfersize, uio);
+ffs_vnops.c:size = blksize(fs, ip, lbn) - bp->b_resid;
+ffs_vnops.c:xfersize = size;
+ffs_vnops.c:ioerror = bwrite(bp);
+ffs_vnops.c:bdwrite(bp);

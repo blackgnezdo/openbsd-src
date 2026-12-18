@@ -1,0 +1,7 @@
+ffs_alloc.c:ibp = getblk(ip->i_devvp, fsbtodb(fs,
+ffs_alloc.c:dp2->di_gen = arc4random();
+ffs_alloc.c:cgp->cg_initediblk += INOPB(fs);
+ffs_alloc.c:setbit(cg_inosused(cgp), ipref);
+ffs_alloc.c:bdwrite(bp);
+ffs_alloc.c:return (cg * fs->fs_ipg + ipref);
+ffs_alloc.c:if (bwrite(ibp) != 0) {

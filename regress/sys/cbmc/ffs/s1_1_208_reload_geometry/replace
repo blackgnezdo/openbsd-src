@@ -1,0 +1,4 @@
+bread:model_bread
+brelse:model_brelse
+vinvalbuf:model_vinvalbuf
+__builtin_memcpy:model_memcpy

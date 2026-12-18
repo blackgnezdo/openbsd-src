@@ -1,0 +1,4 @@
+ffs_sync
+ffs_sbupdate
+ffs_sbwrite
+ffs1_compat_write

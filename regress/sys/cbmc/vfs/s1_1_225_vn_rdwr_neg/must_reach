@@ -1,0 +1,4 @@
+vfs_vnops.c:auio.uio_iov = &aiov;
+vfs_vnops.c:error = VOP_READ(vp, &auio, ioflg, cred);
+vfs_vnops.c:error = VOP_WRITE(vp, &auio, ioflg, cred);
+vfs_vnops.c:*aresid = auio.uio_resid;

@@ -1,0 +1,6 @@
+ufs_quota.c:dqvp = ump->um_quotas[type];
+ufs_quota.c:tsleep_nsec(dq, PINOD + 2, "dqget", INFSLP);
+ufs_quota.c:error = EIO;
+ufs_quota.c:dq->dq_vp = NULL;
+ufs_quota.c:LIST_REMOVE(dq, dq_hash);
+ufs_quota.c:dq->dq_flags |= DQ_FAKE;

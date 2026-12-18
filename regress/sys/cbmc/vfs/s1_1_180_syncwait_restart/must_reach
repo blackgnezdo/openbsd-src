@@ -1,0 +1,5 @@
+vfs_subr.c:sys_sync(p, NULL, NULL);
+vfs_subr.c:bawrite(bp);
+vfs_subr.c:goto again;
+vfs_subr.c:DELAY(40000 * iter);
+vfs_subr.c:return nbusy;

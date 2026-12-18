@@ -1,0 +1,5 @@
+ffs_vfsops.c:fs->fs_clean = clean;
+ffs_vfsops.c:fs->fs_fmod = 0;
+ffs_vfsops.c:else if ((error = bwrite(bp)))
+ffs_vfsops.c:bawrite(bp);
+ffs_vfsops.c:allerror = error;

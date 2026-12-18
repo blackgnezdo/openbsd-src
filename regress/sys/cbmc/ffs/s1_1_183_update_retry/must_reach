@@ -1,0 +1,5 @@
+ffs_inode.c:ip->i_flag &= ~(IN_MODIFIED | IN_LAZYMOD);
+ffs_inode.c:error = EIO;
+ffs_inode.c:error = bwrite(bp);
+ffs_inode.c:bdwrite(bp);
+ffs_inode.c:brelse(bp);

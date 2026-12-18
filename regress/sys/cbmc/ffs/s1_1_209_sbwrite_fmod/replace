@@ -1,0 +1,4 @@
+getblk:model_getblk
+bwrite:model_bwrite
+bawrite:model_bawrite
+VOP_FSYNC:model_fsync

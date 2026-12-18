@@ -1,0 +1,6 @@
+uvm_pager_put:model_pager_put
+uvm_pagelookup:model_pagelookup
+uvm_pagefree:model_pagefree
+uvn_detach:model_detach
+rw_write_held:model_rw_write_held
+uvm_pagewait:model_pagewait

@@ -51,3 +51,19 @@ upc/min/cbmc/.
 
 When done, reply with one line per id:
 `<id> patched=<..> prepatch=<..> target=<path>` and any finding.
+
+## Tips learned by earlier agents
+
+- The framework never defines FFS2, so `#ifdef FFS2` code in sys/ufs is not
+  compiled. To cover UFS2, `#define FFS2 1` before #including the kernel .c
+  file in the harness (ffs/s1_1_211_nodealloc_write).
+- Take ufs headers only through the #included kernel file; including them
+  again gives "redefinition of struct ext2fs_dinode".
+- Make mutant_prefix files by `patch -R` of the series1 diff on the current
+  file (delete the .orig).
+- amd64 atomics are inline asm, which CBMC ignores: redefine
+  atomic_setbits_int and friends as plain C in the harness, as
+  common/procsched.h does (uvm/s1_1_174_flush_failed).
+- Allocate objects with CBMC_NEW, not malloc or static arrays: 1.95 went
+  from 7M variables (timeout) to 3 s.
+- Reuse models from existing s1_* targets in the same area.

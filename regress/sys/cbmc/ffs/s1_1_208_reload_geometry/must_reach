@@ -1,0 +1,7 @@
+ffs_vfsops.c:newfs = (struct fs *)bp->b_data;
+ffs_vfsops.c:newfs->fs_csp = fs->fs_csp;
+ffs_vfsops.c:memcpy(fs, newfs, fs->fs_sbsize);
+ffs_vfsops.c:memcpy(space, bp->b_data, size);
+ffs_vfsops.c:*lp++ = fs->fs_contigsumsize;
+ffs_vfsops.c:error = vfs_mount_foreach_vnode(mountp, ffs_reload_vnode, &fra);
+ffs_vfsops.c:return (EINVAL);
