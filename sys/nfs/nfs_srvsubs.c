@@ -334,11 +334,13 @@ nfsrv_fhtovp(fhandle_t *fhp, int lockflag, struct vnode **vpp,
 	*vpp = NULL;
 	mp = vfs_getvfs(&fhp->fh_fsid);
 
-	if (!mp)
+	if (!mp || vfs_busy(mp, VB_READ|VB_NOWAIT))
 		return (ESTALE);
 	error = VFS_CHECKEXP(mp, nam, &exflags, &credanon);
-	if (error)
+	if (error) {
+		vfs_unbusy(mp);
 		return (error);
+	}
 
 	/* Check/setup credentials. */
 	if (cred->cr_uid == 0 || (exflags & MNT_EXPORTANON)) {
@@ -351,6 +353,7 @@ nfsrv_fhtovp(fhandle_t *fhp, int lockflag, struct vnode **vpp,
 
 	/* VFS_FHTOVP() can sleep while mountd replaces the exports. */
 	error = VFS_FHTOVP(mp, &fhp->fh_fid, vpp);
+	vfs_unbusy(mp);
 	if (error)
 		return (error);
 
