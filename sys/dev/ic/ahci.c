@@ -731,6 +731,7 @@ ahci_port_free(struct ahci_softc *sc, u_int port)
 {
 	struct ahci_port		*ap = sc->sc_ports[port];
 	struct ahci_ccb			*ccb;
+	int i;
 
 	/* Ensure port is disabled and its interrupts are flushed */
 	if (ap->ap_sc) {
@@ -744,8 +745,11 @@ ahci_port_free(struct ahci_softc *sc, u_int port)
 		ahci_put_ccb(ap->ap_ccb_err);
 
 	if (ap->ap_ccbs) {
-		while ((ccb = ahci_get_ccb(ap)) != NULL)
-			bus_dmamap_destroy(sc->sc_dmat, ccb->ccb_dmamap);
+		for (i = 0; i < sc->sc_ncmds; i++) {
+			ccb = &ap->ap_ccbs[i];
+			if (ccb->ccb_dmamap != NULL)
+				bus_dmamap_destroy(sc->sc_dmat, ccb->ccb_dmamap);
+		}
 		free(ap->ap_ccbs, M_DEVBUF, sc->sc_ncmds * sizeof(*ccb));
 	}
 
