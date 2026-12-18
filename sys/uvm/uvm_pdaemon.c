@@ -535,7 +535,7 @@ uvmpd_scan_inactive(int shortage)
 	struct rwlock *slock;
 	struct vm_anon *anon;
 	boolean_t swap_backed;
-	int dirtyreacts;
+	int dirtyreacts, swap_busy = 0;
 
 	/*
 	 * swslot is non-zero if we are building a swap cluster.  we want
@@ -662,6 +662,12 @@ uvmpd_scan_inactive(int shortage)
 			break;
 		}
 
+		/* Keep scanning for clean pages and file writeback. */
+		if (swap_busy && (p->pg_flags & PQ_SWAPBACKED)) {
+			rw_exit(slock);
+			continue;
+		}
+
 		/*
 		 * this page is dirty, but we can't page it out
 		 * since all pages in swap are only in swap.
@@ -756,6 +762,7 @@ uvmpd_scan_inactive(int shortage)
 			/* starting I/O now... set up for it */
 			npages = swc.swc_nused;
 			result = swapcluster_flush(&swc);
+			swap_busy = result == VM_PAGER_AGAIN;
 		} else {
 			/* normal object pageout */
 			ppsp = pps;
