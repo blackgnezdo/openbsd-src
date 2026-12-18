@@ -1,0 +1,7 @@
+S1: runtime checks of the upc-min series1 patches (wave V1), stock kernel S0 against series1 kernel S1.
+
+1. In the upc/ checkout on claude/upc-kasan-tests, take these new files from origin/claude/project-thread-5ho3vv (upc/min/vm/): tests/progs/s1_*.c, tests/progs/s1_common.h, tests/suites/s1lib.sh, tests/suites/s1safe.sh, tests/suites/s1nfs.sh, tests/suites/s1p1.100.sh, tests/suites/s1p1.97.sh, tests/suites/s1p1.84.sh, tests/batch-S1.sh and RUNBOOK-S1.md. Copy the tests/ files to the same names under upc/tests/ and RUNBOOK-S1.md to upc/min/vm/RUNBOOK-S1.md; nothing existing is changed.
+2. Build the kernels as in RUNBOOK-S1.md "Kernels": S0 = tests/buildk.sh S0 409832006bc GENERIC.MP, S1 = tests/buildk.sh S1 <tip of claude/project-thread-5ho3vv> GENERIC.MP (fetch the branch into the repo buildk.sh uses first).
+3. Run tests/batch-S1.sh (safe-S0 safe-S1 nfs-S0 nfs-S1 p1.100-S0 p1.100-S1 p1.97-S0 p1.97-S1 p1.84-S0 p1.84-S1, about 1 h). Programs are compiled in the guest, so report any "FAIL cc s1_..." line first.
+4. Commit logs/summary-S1.txt and the S1-* logs to claude/upc-kasan-tests and push.
+Expected: every S1CHK line says BUG on S0 and OK on S1; p1.100, p1.97 and p1.84 on S0 may panic or hang instead (that is the BUG outcome, no S1CHK line). A SKIP, an OK on S0 or a BUG on S1 is a finding: send the line and the log name. Upcrun status FAIL on an S0 step is normal when it panicked.
