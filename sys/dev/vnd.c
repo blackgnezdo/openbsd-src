@@ -276,6 +276,7 @@ vndstrategy(struct buf *bp)
 	struct partition *p;
 	off_t off;
 	long origbcount;
+	size_t done;
 	int s;
 
 	DNPRINTF(VDB_FOLLOW, "vndstrategy(%p): unit %d\n", bp, unit);
@@ -346,12 +347,22 @@ vndstrategy(struct buf *bp)
 	bp->b_error = vn_rdwr((bp->b_flags & B_READ) ? UIO_READ : UIO_WRITE,
 	    sc->sc_vp, bp->b_data, bp->b_bcount, off, UIO_SYSSPACE,
 	    IO_NOCACHE | IO_SYNC | IO_NOLIMIT, sc->sc_cred, &bp->b_resid, curproc);
+	/* Data in buffer cache needs to be in clear */
+	if (sc->sc_keyctx) {
+		done = bp->b_bcount;
+		if (ISSET(bp->b_flags, B_READ)) {
+			done -= bp->b_resid;
+			if (done % DEV_BSIZE != 0) {
+				bp->b_resid += done % DEV_BSIZE;
+				done -= done % DEV_BSIZE;
+				if (bp->b_error == 0)
+					bp->b_error = EIO;
+			}
+		}
+		vndencrypt(sc, bp->b_data, done, bp->b_blkno, 0);
+	}
 	if (bp->b_error)
 		bp->b_flags |= B_ERROR;
-
-	/* Data in buffer cache needs to be in clear */
-	if (sc->sc_keyctx)
-		vndencryptbuf(sc, bp, 0);
 
  done:
 	sc->sc_active--;
