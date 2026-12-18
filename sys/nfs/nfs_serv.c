@@ -1112,6 +1112,7 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			    &va);
 			vput(nd.ni_dvp);
 			if (!error) {
+				vp = nd.ni_vp;
 				pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 				if (exclusive_flag) {
 					exclusive_flag = 0;
@@ -1185,6 +1186,7 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 				error = 0;
 				goto nfsmout;
 			}
+			vp = nd.ni_vp;
 		} else {
 			vrele(nd.ni_startdir);
 			pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
@@ -1193,7 +1195,6 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			vput(nd.ni_dvp);
 			error = ENXIO;
 		}
-		vp = nd.ni_vp;
 	} else {
 		vrele(nd.ni_startdir);
 		pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
@@ -1214,8 +1215,6 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 				error = VOP_SETATTR(vp, &va, cred,
 					 procp);
 			}
-			if (error)
-				vput(vp);
 		}
 	}
 	if (!error) {
@@ -1224,8 +1223,10 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		error = VFS_VPTOFH(vp, &fhp->fh_fid);
 		if (!error)
 			error = VOP_GETATTR(vp, &va, cred, procp);
-		vput(vp);
 	}
+	/* A guarded create or a failed setattr can leave the leaf locked. */
+	if (vp != NULL)
+		vput(vp);
 	if (v3) {
 		if (exclusive_flag && !error &&
 			bcmp(cverf, (caddr_t)&va.va_atime, NFSX_V3CREATEVERF))
