@@ -747,7 +747,7 @@ void
 nfsm_buftombuf(struct mbuf **mp, void *buf, size_t len)
 {
 	struct iovec iov;
-	struct uio io;
+	struct uio io = { 0 };
 
 	iov.iov_base = buf;
 	iov.iov_len = len;
@@ -768,7 +768,7 @@ void
 nfsm_strtombuf(struct mbuf **mp, void *str, size_t len)
 {
 	struct iovec iov[2];
-	struct uio io;
+	struct uio io = { 0 };
 	uint32_t strlen;
 
 	strlen = txdr_unsigned(len);
