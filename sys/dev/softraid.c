@@ -1992,7 +1992,6 @@ sr_ccb_rw(struct sr_discipline *sd, int chunk, daddr_t blkno,
 {
 	struct sr_chunk		*sc = sd->sd_vol.sv_chunks[chunk];
 	struct sr_ccb		*ccb = NULL;
-	int			s;
 
 	ccb = sr_ccb_get(sd);
 	if (ccb == NULL)
@@ -2019,11 +2018,6 @@ sr_ccb_rw(struct sr_discipline *sd, int chunk, daddr_t blkno,
 	ccb->ccb_buf.b_vp = sc->src_vn;
 	ccb->ccb_buf.b_bq = NULL;
 
-	if (!ISSET(ccb->ccb_buf.b_flags, B_READ)) {
-		s = splbio();
-		ccb->ccb_buf.b_vp->v_numoutput++;
-		splx(s);
-	}
 
 	DNPRINTF(SR_D_DIS, "%s: %s %s ccb "
 	    "b_bcount %ld b_blkno %lld b_flags 0x%0lx b_data %p\n",
@@ -4275,8 +4269,11 @@ sr_raid_startwu(struct sr_workunit *wu)
 		panic("%s: sr_startwu_callback", DEVNAME(sd->sd_sc));
 	wu->swu_cb_active = 1;
 
-	TAILQ_FOREACH(ccb, &wu->swu_ccb, ccb_link)
+	TAILQ_FOREACH(ccb, &wu->swu_ccb, ccb_link) {
+		if (!ISSET(ccb->ccb_buf.b_flags, B_READ))
+			ccb->ccb_buf.b_vp->v_numoutput++;
 		VOP_STRATEGY(ccb->ccb_buf.b_vp, &ccb->ccb_buf);
+	}
 
 	wu->swu_cb_active = 0;
 }
