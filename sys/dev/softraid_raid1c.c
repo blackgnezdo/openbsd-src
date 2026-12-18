@@ -322,7 +322,6 @@ sr_raid1c_rw(struct sr_workunit *wu)
 	struct sr_raid1c	*mdd_raid1c;
 	daddr_t			blkno;
 	int			rv, err;
-	int			s;
 
 	DNPRINTF(SR_D_DIS, "%s: sr_raid1c_rw wu %p\n",
 	    DEVNAME(wu->swu_dis->sd_sc), wu);
@@ -342,9 +341,7 @@ sr_raid1c_rw(struct sr_workunit *wu)
 		if (rv) {
 			/* fail io */
 			wu->swu_xs->error = XS_DRIVER_STUFFUP;
-			s = splbio();
-			sr_scsi_done(wu->swu_dis, wu->swu_xs);
-			splx(s);
+			return (rv);
 		}
 
 		if ((err = sr_raid1c_dev_rw(wu, crwu)) != 0)

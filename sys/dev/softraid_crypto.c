@@ -1161,7 +1161,6 @@ sr_crypto_rw(struct sr_workunit *wu)
 	struct sr_crypto	*mdd_crypto;
 	daddr_t			blkno;
 	int			rv, err;
-	int			s;
 
 	DNPRINTF(SR_D_DIS, "%s: sr_crypto_rw wu %p\n",
 	    DEVNAME(wu->swu_dis->sd_sc), wu);
@@ -1180,9 +1179,7 @@ sr_crypto_rw(struct sr_workunit *wu)
 		if (rv) {
 			/* fail io */
 			wu->swu_xs->error = XS_DRIVER_STUFFUP;
-			s = splbio();
-			sr_scsi_done(wu->swu_dis, wu->swu_xs);
-			splx(s);
+			return (rv);
 		}
 
 		if ((err = sr_crypto_dev_rw(wu, crwu)) != 0)
