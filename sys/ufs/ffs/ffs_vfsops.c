@@ -125,21 +125,18 @@ ffs_checkrange(struct mount *mp, uint32_t ino)
 
 	error = bread(ump->um_devvp, fsbtodb(fs, cgtod(fs, cg)),
 	    (int)fs->fs_cgsize, &bp);
-	if (error)
-		return error;
-
-	cgp = (struct cg *)bp->b_data;
-	if (!cg_chkmagic(cgp)) {
+	if (error) {
 		brelse(bp);
-		return ESTALE;
+		return error;
 	}
 
+	cgp = (struct cg *)bp->b_data;
+	if (!cg_chkmagic(cgp) ||
+	    cg * fs->fs_ipg + cgp->cg_initediblk < ino)
+		error = ESTALE;
 	brelse(bp);
 
-	if (cg * fs->fs_ipg + cgp->cg_initediblk < ino)
-		return ESTALE;
-
-	return 0;
+	return error;
 }
 
 /*
