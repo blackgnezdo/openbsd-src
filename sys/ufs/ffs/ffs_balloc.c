@@ -113,10 +113,14 @@ ffs1_balloc(struct inode *ip, off_t startoffset, int size, struct ucred *cred,
 			ip->i_ffs1_db[nb] = newb;
 			ip->i_flag |= IN_CHANGE | IN_UPDATE;
 			if (bpp != NULL) {
-				if (flags & B_SYNC)
-					bwrite(*bpp);
-				else
-					bawrite(*bpp);
+				bp = *bpp;
+				*bpp = NULL;
+				if (flags & B_SYNC) {
+					error = bwrite(bp);
+					if (error)
+						return (error);
+				} else
+					bawrite(bp);
 			}
 		}
 	}
@@ -453,10 +457,14 @@ ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
 			ip->i_flag |= IN_CHANGE | IN_UPDATE;
 
 			if (bpp) {
-				if (flags & B_SYNC)
-					bwrite(*bpp);
-				else
-					bawrite(*bpp);
+				bp = *bpp;
+				*bpp = NULL;
+				if (flags & B_SYNC) {
+					error = bwrite(bp);
+					if (error)
+						return (error);
+				} else
+					bawrite(bp);
 			}
 		}
 	}
