@@ -14,7 +14,7 @@ cd $T
 r() { log=$1; shift; ./upcrun.py $G "$@" $L/$log.log > $L/$log.txt 2>&1
 	echo "$(date +%T) $log: $(tail -1 $L/$log.txt) fails=$(grep -ac 'UPC [0-9:]* FAIL' $L/$log.log) passes=$(grep -ac 'UPC [0-9:]* PASS' $L/$log.log) lor=$(grep -ac 'lock order reversal' $L/$log.log) $(tr -d '\r' < $L/$log.log | grep -aA40 'lock order reversal' | grep -aoE '^ (1st|2nd|3rd) [^ ]+ [^ ]+|#[0-9]+ +[a-z_0-9]+' | head -40 | tr '\n' ' ' | cut -c1-600) $(grep -aoE 'panic: [^"]*|KASAN: [^"]{0,80}|UPCRUN HANG|FAIL [^"]{0,60}|END rc=[a-z0-9]+' $L/$log.log | sort -u | tr '\n' ' ' | cut -c1-200)" >> $S; }
 steps=${*:-diag fix fsx2big}
-echo "$(date +%T) K7 start: $steps; AH7d $(cat ~/upck/kern/AH7d/COMMIT 2>/dev/null) AH7 $(cat ~/upck/kern/AH7/COMMIT 2>/dev/null)" >> $S
+echo "$(date +%T) K7 start: $steps; AH7d $(ssh -o BatchMode=yes home cat upck/kern/AH7d/COMMIT) AH7 $(ssh -o BatchMode=yes home cat upck/kern/AH7/COMMIT)" >> $S
 for s in $steps; do case $s in
 diag)	r K7-AH7d-fsx AH7d fsxmatrix $H $W $F ;;
 fix)	for n in 1 2 3; do r K7-AH7-fsx-$n AH7 fsxmatrix $H $W $F; done ;;
