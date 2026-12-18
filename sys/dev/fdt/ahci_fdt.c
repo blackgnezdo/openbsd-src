@@ -112,8 +112,11 @@ int
 ahci_fdt_detach(struct device *self, int flags)
 {
 	struct ahci_softc *sc = (struct ahci_softc *) self;
+	int error;
 
-	ahci_detach(sc, flags);
+	error = ahci_detach(sc, flags);
+	if (error != 0)
+		return (error);
 	bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);
 	return 0;
 }
