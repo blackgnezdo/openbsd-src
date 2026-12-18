@@ -784,6 +784,9 @@ mpii_intr(void *arg)
 
 	while ((ccb = SIMPLEQ_FIRST(&ccbs)) != NULL) {
 		SIMPLEQ_REMOVE_HEAD(&ccbs, ccb_link);
+		bus_dmamap_sync(sc->sc_dmat, MPII_DMA_MAP(sc->sc_requests),
+		    ccb->ccb_offset, sc->sc_request_size,
+		    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
 		ccb->ccb_done(ccb);
 	}
 	while ((rcb = SIMPLEQ_FIRST(&evts)) != NULL) {
@@ -1569,10 +1572,15 @@ mpii_push_reply(struct mpii_softc *sc, struct mpii_rcb *rcb)
 	if (rcb == NULL)
 		return;
 
+	bus_dmamap_sync(sc->sc_dmat, MPII_DMA_MAP(sc->sc_replies),
+	    rcb->rcb_reply_dva - (u_int32_t)MPII_DMA_DVA(sc->sc_replies),
+	    sc->sc_reply_size, BUS_DMASYNC_PREREAD);
 	idx = sc->sc_reply_free_host_index;
 
 	rfp = MPII_DMA_KVA(sc->sc_reply_freeq);
 	htolem32(&rfp[idx], rcb->rcb_reply_dva);
+	bus_dmamap_sync(sc->sc_dmat, MPII_DMA_MAP(sc->sc_reply_freeq),
+	    idx * sizeof(*rfp), sizeof(*rfp), BUS_DMASYNC_PREWRITE);
 
 	if (++idx >= sc->sc_reply_free_qdepth)
 		idx = 0;
@@ -2495,9 +2503,6 @@ mpii_reply(struct mpii_softc *sc, struct mpii_reply_descr *rdp)
 
 	memset(rdp, 0xff, sizeof(*rdp));
 
-	bus_dmamap_sync(sc->sc_dmat, MPII_DMA_MAP(sc->sc_reply_postq),
-	    8 * sc->sc_reply_post_host_index, 8,
-	    BUS_DMASYNC_POSTREAD | BUS_DMASYNC_POSTWRITE);
 
 	return (rcb);
 }
