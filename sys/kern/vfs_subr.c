@@ -1883,6 +1883,7 @@ vfs_syncwait(struct proc *p, int verbose)
 	/* Wait for sync to finish. */
 	dcount = 10000;
 	for (iter = 0; iter < 20; iter++) {
+again:
 		nbusy = 0;
 		LIST_FOREACH(bp, &bufhead, b_list) {
 			if ((bp->b_flags & (B_BUSY|B_INVAL|B_READ)) == B_BUSY)
@@ -1908,6 +1909,7 @@ vfs_syncwait(struct proc *p, int verbose)
 						printf("softdep ");
 					return 1;
 				}
+				goto again;
 			}
 		}
 		if (nbusy == 0)
