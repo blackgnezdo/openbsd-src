@@ -67,7 +67,6 @@
 
 #include <crypto/idgen.h>
 
-int	nfs_attrtimeo(struct nfsnode *np);
 u_int32_t nfs_get_xid(void);
 
 /*
@@ -1076,13 +1075,14 @@ nfs_loadattrcache(struct vnode **vpp, struct mbuf **mdp, caddr_t *dposp,
 	return (0);
 }
 
-int
-nfs_attrtimeo(struct nfsnode *np)
+
+static int
+nfs_attrtimeo_at(struct nfsnode *np, time_t now)
 {
 	struct vnode *vp = np->n_vnode;
 	struct nfsmount *nmp = VFSTONFS(vp->v_mount);
-	int tenthage = (gettime() - np->n_mtime.tv_sec) / 10;
-	int minto, maxto;
+	time_t mtime = np->n_mtime.tv_sec;
+	int tenthage, minto, maxto;
 
 	if (vp->v_type == VDIR) {
 		maxto = nmp->nm_acdirmax;
@@ -1091,13 +1091,20 @@ nfs_attrtimeo(struct nfsnode *np)
 		maxto = nmp->nm_acregmax;
 		minto = nmp->nm_acregmin;
 	}
-
-	if (np->n_flag & NMODIFIED || tenthage < minto)
+	if ((np->n_flag & NMODIFIED) || now <= mtime)
 		return minto;
-	else if (tenthage < maxto)
-		return tenthage;
-	else
+	/* Bound the subtraction before converting the age to an int. */
+	if (mtime <= LLONG_MAX - (time_t)maxto * 10 &&
+	    now >= mtime + (time_t)maxto * 10)
 		return maxto;
+	tenthage = (now - mtime) / 10;
+	return MAX(minto, tenthage);
+}
+
+int
+nfs_attrtimeo(struct nfsnode *np)
+{
+	return nfs_attrtimeo_at(np, gettime());
 }
 
 /*
