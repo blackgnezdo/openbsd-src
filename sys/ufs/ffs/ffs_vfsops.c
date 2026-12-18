@@ -468,6 +468,7 @@ ffs_reload_vnode(struct vnode *vp, void *args)
 #endif /* FFS2 */
 	ip->i_effnlink = DIP(ip, nlink);
 	brelse(bp);
+	cache_purge(vp);
 	vput(vp);
 	return (0);
 }
