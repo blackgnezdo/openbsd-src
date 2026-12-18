@@ -1,0 +1,5 @@
+nfs_socket.c:error = nfs_reply(rep);
+nfs_socket.c:error = EACCES;
+nfs_socket.c:error = EOPNOTSUPP;
+nfs_socket.c:goto nfsmout1;
+nfs_socket.c:pool_put(&nfsreqpl, rep);

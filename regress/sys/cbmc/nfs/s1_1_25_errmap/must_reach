@@ -1,0 +1,2 @@
+nfs_subs.c:errp = defaulterrp = nfsrv_v3errmap[nd->nd_procnum];
+nfs_subs.c:if (*errp == err)

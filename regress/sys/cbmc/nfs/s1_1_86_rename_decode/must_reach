@@ -1,0 +1,4 @@
+nfs_serv.c:fvp = fromnd.ni_vp;
+nfs_serv.c:if (nfsd_strsiz(nfsd, &len2, NFS_MAXNAMLEN, &error) != 0)
+nfs_serv.c:cred->cr_uid = saved_uid;
+nfs_serv.c:vrele(fromnd.ni_startdir);

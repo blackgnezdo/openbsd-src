@@ -11,22 +11,22 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.21	nvme	nvme-bound-the-identify-transfer-size-calculation	-	no	yes	yes	candidate	no	1d817e28fa3	reviewed	-	sys/dev/ic/nvme.c
 1.22	hibernate	hibernate-wake-devices-after-an-aborted-resume	-	yes	yes	yes	no	no	f1882cf86fc	reviewed	-	sys/kern/subr_hibernate.c
 1.24	vnd	vnd-count-active-transfers-before-clearing-configuration	-	no	yes	yes	no	no	a1258e2324a	reviewed	-	sys/dev/vnd.c
-1.25	nfs	nfs-report-mode-size-and-directory-errors-through-nfsv3	-	yes	yes	yes	candidate	yes	4bfec1b9411	reviewed	-	regress/sys/ffs/nfs/Makefile,regress/sys/ffs/tests/chmod/11.t,sys/nfs/nfs_subs.c
-1.27	dt	dt-sum-skipped-tick-and-recursion-counts-across-cpus	-	yes	yes	yes	candidate	no	052978e8354	reviewed	-	sys/dev/dt/dt_dev.c
+1.25	nfs	nfs-report-mode-size-and-directory-errors-through-nfsv3	-	yes	yes	yes	nfs/s1_1_25_errmap patched=VERIFIED prepatch=VIOLATED	yes	4bfec1b9411	cbmc-ok	-	regress/sys/ffs/nfs/Makefile,regress/sys/ffs/tests/chmod/11.t,sys/nfs/nfs_subs.c
+1.27	dt	dt-sum-skipped-tick-and-recursion-counts-across-cpus	-	yes	yes	yes	dt/s1_1_27_stats_sum patched=VERIFIED prepatch=VIOLATED	no	052978e8354	cbmc-ok	-	sys/dev/dt/dt_dev.c
 1.28	vfs	vfs-release-the-kernel-lock-only-when-held-in-vfs-syncwait	-	yes	yes	yes	no	no	97ba1747f6d	reviewed	-	sys/kern/vfs_subr.c
 1.30	uvm	uvm-recheck-wiring-and-access-on-every-fault-lookup	-	yes	yes	yes	no	no	7ceb6ddc284	reviewed	-	sys/uvm/uvm_fault.c
 1.31	uvm	uvm-charge-only-anonymous-mappings-in-mprotect	-	yes	yes	yes	no	yes	287cd61b396	reviewed	-	sys/uvm/uvm_map.c
 1.32	uvm	uvm-bound-reclaim-percentages-before-adding-them	-	yes	yes	yes	uvm/s1_1_32_minpct_sum patched=VERIFIED prepatch=VIOLATED	yes	235ec12b80e	cbmc-ok	-	sys/uvm/uvm_meter.c
 1.33	nfs	nfs-bound-attribute-cache-age-before-conversion	-	yes	no	yes	candidate	no	d232b951d81	reviewed	-	sys/nfs/nfs_subs.c
-1.78	libfuse	libfuse-return-success-after-a-clean-session-exit	-	yes	yes	yes	candidate	yes	7c8bbeea09e	reviewed	-	lib/libfuse/fuse_session.c
+1.78	libfuse	libfuse-return-success-after-a-clean-session-exit	-	yes	yes	yes	libfuse/s1_1_78_session_loop patched=VERIFIED prepatch=VIOLATED	yes	7c8bbeea09e	cbmc-ok	-	lib/libfuse/fuse_session.c
 1.79	uvm	uvm-check-for-vnd-only-on-block-devices	-	no	-	-	-	-	upstream ef11feef632	committed	2026-12-18	sys/uvm/uvm_swap.c
 1.80	uvm	uvm-bound-outstanding-swap-file-transfers	-	yes	yes	concern	no	yes	93329a2cbce	reviewed	-	sys/uvm/uvm_pager.c,sys/uvm/uvm_pdaemon.c,sys/uvm/uvm_swap.c,sys/uvm/uvm_swap.h
 1.81	nfs	nfs-omit-raw-io-from-buffer-cache-counters	-	no	yes	yes	no	yes	f8373271601	reviewed	-	sys/nfs/nfs_bio.c
-1.82	nfs	nfs-copy-the-anonymous-credential-before-vnode-lookup	-	no	yes	yes	candidate	no	28a8bfcbbed	reviewed	-	sys/nfs/nfs_srvsubs.c
-1.83	nfs	nfs-release-the-leaf-on-create-errors	-	yes	yes	yes	candidate	yes	b864f5de51d	reviewed	-	sys/nfs/nfs_serv.c
-1.84	nfs	nfs-avoid-freeing-the-path-twice-after-a-failed-mknod	-	yes	yes	yes	candidate	yes	ec9a67f88eb	reviewed	-	sys/nfs/nfs_serv.c
+1.82	nfs	nfs-copy-the-anonymous-credential-before-vnode-lookup	-	no	yes	yes	nfs/s1_1_82_anoncred patched=VERIFIED prepatch=VIOLATED	no	28a8bfcbbed	cbmc-ok	-	sys/nfs/nfs_srvsubs.c
+1.83	nfs	nfs-release-the-leaf-on-create-errors	-	yes	yes	yes	nfs/s1_1_83_create_leaf patched=VERIFIED prepatch=VIOLATED	yes	b864f5de51d	cbmc-ok	-	sys/nfs/nfs_serv.c
+1.84	nfs	nfs-avoid-freeing-the-path-twice-after-a-failed-mknod	-	yes	yes	yes	nfs/s1_1_84_mknod_pnbuf patched=VERIFIED prepatch=VIOLATED	yes	ec9a67f88eb	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.85	nfs	nfs-abort-a-create-before-releasing-the-directory	-	yes	unclear	yes	no	no	976279ed9f1	reviewed	-	sys/nfs/nfs_serv.c
-1.86	nfs	nfs-release-the-source-lookup-on-rename-decode-errors	-	yes	yes	yes	candidate	yes	88bffe7c984	reviewed	-	sys/nfs/nfs_serv.c
+1.86	nfs	nfs-release-the-source-lookup-on-rename-decode-errors	-	yes	yes	yes	nfs/s1_1_86_rename_decode patched=VERIFIED prepatch=VIOLATED	yes	88bffe7c984	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.87	ffs	ffs-retain-blocks-after-failed-truncate-pointer-updates	1.06	yes	yes	yes	ffs/s1_1_87_truncate_release patched=VERIFIED prepatch=VIOLATED	no	733b2528129	cbmc-ok	-	sys/ufs/ffs/ffs_inode.c
 1.88	uvm	uvm-retain-wires-across-private-and-vnode-faults	1.30	no	yes	concern	no	yes	5de0db27aeb	reviewed	-	sys/uvm/uvm_fault.c,sys/uvm/uvm_fault.h,sys/uvm/uvm_map.c
 1.90	mpii	mpii-timeout	-	yes	yes	yes	candidate	no	492cfa1a290	reviewed	-	sys/dev/pci/mpii.c
@@ -58,7 +58,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.118	ahci	ahci-pci-unwind	-	no	yes	yes	candidate	no	5b8dfa84644	reviewed	-	sys/dev/pci/ahci_pci.c
 1.119	ahci	ahci-command-maps	-	no	unclear	yes	candidate	no	b25f050796c	reviewed	-	sys/dev/ic/ahci.c
 1.120	ahci	ahci-ncq-map	-	yes	unclear	yes	candidate	no	674afdaf8d9	reviewed	-	sys/dev/ic/ahci.c
-1.121	ahci	ahci-ncq-tag	-	yes	yes	concern	candidate	no	c1d6aebb9cc	reviewed	-	sys/dev/ic/ahci.c
+1.121	ahci	ahci-ncq-tag	-	yes	yes	concern	candidate	no	c1d6aebb9cc	needs-fix	-	sys/dev/ic/ahci.c
 1.122	mfii	mfii-reply-depth	-	yes	yes	yes	candidate	no	2d7a0e54b08	reviewed	-	sys/dev/pci/mfii.c
 1.123	mfii	mfii-missing-bus	-	yes	yes	yes	no	no	2f75d81fd42	reviewed	-	sys/dev/pci/mfii.c
 1.124	mpii	mpii-dma-sync	-	no	yes	yes	no	no	32d28e43777	reviewed	-	sys/dev/pci/mpii.c
@@ -75,14 +75,14 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.137	uvm	uvm-dequeue-pages-before-clearing-their-object	-	no	yes	yes	no	no	7a2ce0d5ed8	reviewed	-	sys/uvm/uvm_page.c
 1.138	uvm	uvm-populate-page-tables-before-reporting-full-swap	-	no	unclear	yes	no	no	fb91bd49085	reviewed	-	sys/uvm/uvm_fault.c
 1.139	uvm	uvm-reject-invalidation-of-wired-mappings	-	no	yes	yes	no	yes	b3b25c5c6dd	reviewed	-	sys/uvm/uvm_map.c
-1.141	vnd	vnd-check-the-backing-block-device-for-recursion	-	no	yes	concern	candidate	yes	ab9d8019bf4	reviewed	-	sys/dev/vnd.c
-1.142	vnd	vnd-decrypt-only-complete-sectors-after-a-short-read	1.24	no	yes	yes	candidate	yes	02a6e1a8424	reviewed	-	sys/dev/vnd.c
+1.141	vnd	vnd-check-the-backing-block-device-for-recursion	-	no	yes	concern	dev/s1_1_141_backing_check patched=VERIFIED prepatch=VIOLATED	yes	ab9d8019bf4	cbmc-ok	-	sys/dev/vnd.c
+1.142	vnd	vnd-decrypt-only-complete-sectors-after-a-short-read	1.24	no	yes	yes	dev/s1_1_142_short_read patched=VERIFIED prepatch=VIOLATED	yes	02a6e1a8424	cbmc-ok	-	sys/dev/vnd.c
 1.143	vnd	vnd-retain-the-backing-vnode-while-querying-attributes	-	yes	yes	yes	no	no	4363401f2d6	reviewed	-	sys/dev/vnd.c
 1.144	vnd	vnd-retain-the-configuration-during-label-ioctls	1.24	no	yes	yes	no	no	c40e81f851b	reviewed	-	sys/dev/vnd.c
 1.145	nfs	nfs-reject-incomplete-server-writes	-	no	unclear	concern	no	no	2210814dfd9	reviewed	-	sys/nfs/nfs_serv.c
-1.147	nfs	nfs-keep-active-requests-in-the-duplicate-cache	-	no	yes	concern	candidate	yes	dfe7e2a445f	reviewed	-	sys/nfs/nfs_srvcache.c
-1.148	nfs	nfs-queue-only-present-tcp-records	-	no	yes	yes	candidate	yes	04a971e58f1	reviewed	-	sys/nfs/nfs_socket.c
-1.149	nfs	nfs-free-incomplete-tcp-records-on-close	-	no	yes	yes	candidate	yes	4d62b24b744	reviewed	-	sys/nfs/nfs_syscalls.c
+1.147	nfs	nfs-keep-active-requests-in-the-duplicate-cache	-	no	yes	concern	nfs/s1_1_147_inprog_recycle patched=VERIFIED prepatch=VIOLATED	yes	dfe7e2a445f	cbmc-finding	-	sys/nfs/nfs_srvcache.c
+1.148	nfs	nfs-queue-only-present-tcp-records	-	no	yes	yes	nfs/s1_1_148_empty_record patched=VERIFIED prepatch=VIOLATED	yes	04a971e58f1	cbmc-ok	-	sys/nfs/nfs_socket.c
+1.149	nfs	nfs-free-incomplete-tcp-records-on-close	-	no	yes	yes	nfs/s1_1_149_zapsock_frag patched=VERIFIED prepatch=VIOLATED	yes	4d62b24b744	cbmc-ok	-	sys/nfs/nfs_syscalls.c
 1.150	nfs	nfs-report-the-statistics-sysctl-length	-	no	yes	yes	no	yes	b7c80a5e2cb	reviewed	-	sys/nfs/nfs_vfsops.c
 1.151	nfs	nfs-keep-the-mount-during-file-handle-lookup	1.82	no	yes	concern	no	no	a6c282f9244	reviewed	-	sys/nfs/nfs_srvsubs.c
 1.156	nvme	nvme-reset-dma	-	no	unclear	yes	no	no	be503d5495b	reviewed	-	sys/dev/ic/nvme.c
@@ -110,7 +110,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.194	vfs	vfs-reference-the-covered-vnode-before-releasing-the-root	-	no	yes	yes	no	no	0875ca25928	reviewed	-	sys/kern/vfs_getcwd.c,sys/kern/vfs_lookup.c
 1.201	ufs	ufs-stop-rename-after-a-failed-parent-entry-write	-	no	yes	concern	no	no	0b3f6588dd2	reviewed	-	sys/ufs/ufs/ufs_vnops.c
 1.202	unveil	unveil-retain-the-root-during-a-cover-lookup	-	no	unclear	yes	no	no	fbd861e8fc7	reviewed	-	sys/kern/kern_unveil.c
-1.203	nfs	nfs-release-rejected-rpc-replies	-	yes	yes	yes	candidate	yes	dc0fa74920b	reviewed	-	sys/nfs/nfs_socket.c
+1.203	nfs	nfs-release-rejected-rpc-replies	-	yes	yes	yes	nfs/s1_1_203_reply_release patched=VERIFIED prepatch=VIOLATED	yes	dc0fa74920b	cbmc-ok	-	sys/nfs/nfs_socket.c
 1.204	nfs	nfs-initialize-uio-offsets-for-mbuf-copies	-	yes	no	yes	no	no	155837239cb	reviewed	-	sys/nfs/nfs_subs.c
 1.205	ypconnect	ypconnect-reject-incomplete-binding-records	-	yes	unclear	yes	no	no	147e0e61c2e	reviewed	-	sys/kern/uipc_syscalls.c
 1.206	ffs	ffs-check-the-inode-range-before-releasing-the-buffer	-	no	yes	yes	ffs/s1_1_206_checkrange patched=VERIFIED prepatch=VIOLATED	no	5b682f5f1bf	cbmc-ok	-	sys/ufs/ffs/ffs_vfsops.c

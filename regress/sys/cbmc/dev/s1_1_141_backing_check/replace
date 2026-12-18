@@ -1,0 +1,9 @@
+suser:model_suser
+copyinstr:model_copyinstr
+vn_open:model_vn_open
+VOP_GETATTR:model_getattr
+VOP_BMAP:model_bmap
+vndsetcred:model_setcred
+disk_lock:model_disk_lock
+vn_close:model_vn_close
+bdevsw_lookup:model_bdevsw_lookup

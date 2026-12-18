@@ -67,3 +67,7 @@ When done, reply with one line per id:
 - Allocate objects with CBMC_NEW, not malloc or static arrays: 1.95 went
   from 7M variables (timeout) to 3 s.
 - Reuse models from existing s1_* targets in the same area.
+- nfs code under `#ifdef NFSSERVER`/`NFSCLIENT` is not compiled unless the
+  harness defines them before #including nfs_socket.c or nfs_syscalls.c.
+- Failed builds count against the budget: check with CBMC_DRY=1 first.
+- Never wrap cbmc.sh in `timeout`; use CBMC_TIMEOUT.

@@ -1,0 +1,5 @@
+vnd.c:error = VOP_BMAP(vp, 0, &bvp, NULL, NULL);
+vnd.c:bsw = bdevsw_lookup(bvp->v_rdev);
+vnd.c:return (EINVAL);
+vnd.c:sc->sc_vp = nd.ni_vp;
+vnd.c:vn_close(nd.ni_vp, rw, p->p_ucred, p);

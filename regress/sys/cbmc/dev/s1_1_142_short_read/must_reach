@@ -1,0 +1,6 @@
+vnd.c:bp->b_error = vn_rdwr(
+vnd.c:bp->b_flags |= B_ERROR;
+vnd.c:done -= bp->b_resid;
+vnd.c:bp->b_error = EIO;
+vnd.c:vndencrypt(sc, bp->b_data, done, bp->b_blkno, 0);
+vnd.c:vndencryptbuf(sc, bp, 1);

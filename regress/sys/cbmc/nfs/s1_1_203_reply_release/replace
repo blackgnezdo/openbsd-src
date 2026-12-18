@@ -1,0 +1,7 @@
+nfs_reply:model_nfs_reply
+pool_get:model_pool_get
+pool_put:model_pool_put
+m_gethdr:model_m_gethdr
+m_freem:model_m_freem
+nfsm_disct:model_nfsm_disct
+nfs_adv:model_nfs_adv

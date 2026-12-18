@@ -1,0 +1,4 @@
+nfs_socket.c:slp->ns_recend->m_nextpkt = slp->ns_frag;
+nfs_socket.c:slp->ns_recend = slp->ns_frag;
+nfs_socket.c:slp->ns_frag = NULL;
+nfs_socket.c:m2 = m_copym(m, 0, slp->ns_reclen - len,

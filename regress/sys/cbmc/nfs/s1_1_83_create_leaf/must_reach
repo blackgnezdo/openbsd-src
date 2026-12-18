@@ -1,0 +1,4 @@
+nfs_serv.c:vattr_null(&va);
+nfs_serv.c:if (nd.ni_vp == NULL) {
+nfs_serv.c:vp = nd.ni_vp;
+nfs_serv.c:error = VFS_VPTOFH(vp, &fhp->fh_fid);

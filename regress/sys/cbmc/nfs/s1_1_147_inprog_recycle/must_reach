@@ -1,0 +1,4 @@
+nfs_srvcache.c:if (rp->rc_state == RC_DONE &&
+nfs_srvcache.c:return (RC_DROPIT);
+nfs_srvcache.c:ret = RC_DROPIT;
+nfs_srvcache.c:rp->rc_state = RC_DONE;

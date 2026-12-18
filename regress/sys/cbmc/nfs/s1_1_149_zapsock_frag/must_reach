@@ -1,0 +1,4 @@
+nfs_syscalls.c:m_freem(slp->ns_raw);
+nfs_syscalls.c:m_freem(slp->ns_frag);
+nfs_syscalls.c:m_freem(m);
+nfs_syscalls.c:m = m_free(slp->ns_nam);

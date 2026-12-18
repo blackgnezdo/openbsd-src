@@ -1,0 +1,4 @@
+fuse_session.c:len = fuse_chan_recv(&ch, buf, bufsize);
+fuse_session.c:fuse_session_exit(se);
+fuse_session.c:fuse_session_process(se, buf, bufsize, ch);
+fuse_session.c:fuse_session_reset(se);
