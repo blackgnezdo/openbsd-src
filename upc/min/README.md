@@ -1,0 +1,28 @@
+# upc-min series1: per-patch status
+
+`status.tsv` has one row per series1 patch from upc-min.tgz (ORDER order),
+plus our own additions (`x.N`). Update the row in the same commit as the work.
+
+Base: upstream openbsd/src master 409832006bc (2026-12-18), fetched from github.com/openbsd/src.
+Each applied patch is one commit on this branch, message taken from the diff header.
+
+Columns:
+- `id`, `area`, `slug`: from the diff file name.
+- `depends`: series1 patch that must come first (`-` = applies alone to the base).
+  No series1 patch touches a file that series0 touches.
+- `in_upc_complete`: `yes` if UPC-complete (fb0d995ff) already contains the change.
+- `cbmc`: CBMC target and result (`-` = not looked at, `n/a` = nothing to model).
+- `vm`: runtime test on the VM and result (`-` = not needed or not decided).
+- `commit`: commit on this branch.
+- `state`: one of
+  - `new`: not applied yet
+  - `blocked`: cannot apply or build; reason in `depends`/notes
+  - `applied`: committed here, nothing checked yet
+  - `reviewed`: we read it and agree it fixes a stock bug
+  - `cbmc-ok`: CBMC target verified (and mutant fails)
+  - `vm-queued` / `vm-pass` / `vm-fail`
+  - `ready`: can be sent on its own
+  - `sent`: mailed (date in `sent`)
+  - `committed`: in upstream
+- `sent`: date sent upstream.
+- `files`: files the patch touches.
