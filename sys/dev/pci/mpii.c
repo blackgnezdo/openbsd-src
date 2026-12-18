@@ -2995,6 +2995,8 @@ mpii_scsi_cmd(struct scsi_xfer *xs)
 		return;
 	}
 
+	ccb->ccb_dev_handle = dev->dev_handle;
+
 	KERNEL_UNLOCK();
 
 	DNPRINTF(MPII_D_CMD, "%s: ccb_smid: %d xs->flags: 0x%x\n",
@@ -3002,7 +3004,6 @@ mpii_scsi_cmd(struct scsi_xfer *xs)
 
 	ccb->ccb_cookie = xs;
 	ccb->ccb_done = mpii_scsi_cmd_done;
-	ccb->ccb_dev_handle = dev->dev_handle;
 
 	io = ccb->ccb_cmd;
 	memset(io, 0, sizeof(*io));
