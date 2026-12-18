@@ -1195,7 +1195,7 @@ ffs_sync(struct mount *mp, int waitfor, int stall, struct ucred *cred, struct pr
 	if (fs->fs_fmod != 0 && (error = ffs_sbupdate(ump, waitfor)) != 0)
 		allerror = error;
 	fs->fs_clean = clean;
-	fs->fs_fmod = fmod;
+	fs->fs_fmod = !fs->fs_ronly && (fmod || allerror != 0);
 
 	return (allerror);
 }
@@ -1428,6 +1428,7 @@ ffs_sbwrite(struct ufsmount *mp, int waitfor, int markdirty)
 	 * being written out as clean.
 	 */
 	if (allerror) {
+		fs->fs_fmod = !fs->fs_ronly;
 		return (allerror);
 	}
 
@@ -1467,6 +1468,8 @@ ffs_sbwrite(struct ufsmount *mp, int waitfor, int markdirty)
 	else if ((error = bwrite(bp)))
 		allerror = error;
 
+	if (allerror != 0)
+		fs->fs_fmod = !fs->fs_ronly;
 	return (allerror);
 }
 
