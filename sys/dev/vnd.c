@@ -84,6 +84,7 @@ struct vnd_softc {
 	struct disk	 sc_dk;
 
 	char		 sc_file[VNDNLEN];	/* file we're covering */
+	u_int		 sc_active;		/* data requests in progress */
 	int		 sc_flags;		/* flags */
 	uint16_t	 sc_type;		/* d_type we are emulating */
 	size_t		 sc_size;		/* size of vnd in sectors */
@@ -289,6 +290,8 @@ vndstrategy(struct buf *bp)
 		goto bad;
 	}
 
+	sc->sc_active++;
+
 	/*
 	 * Many of the distrib scripts assume they can issue arbitrary
 	 * sized requests to raw vnd devices irrespective of the
@@ -349,12 +352,14 @@ vndstrategy(struct buf *bp)
 	if (sc->sc_keyctx)
 		vndencryptbuf(sc, bp, 0);
 
-	goto done;
+ done:
+	sc->sc_active--;
+	goto complete;
 
  bad:
 	bp->b_flags |= B_ERROR;
 	bp->b_resid = bp->b_bcount;
- done:
+ complete:
 	s = splbio();
 	biodone(bp);
 	splx(s);
@@ -556,13 +561,14 @@ fail:
 		 */
 		part = DISKPART(dev);
 		pmask = (1ULL << part);
-		if ((sc->sc_dk.dk_openmask & ~pmask) ||
+		if (sc->sc_active != 0 || (sc->sc_dk.dk_openmask & ~pmask) ||
 		    ((sc->sc_dk.dk_bopenmask & pmask) &&
 		    (sc->sc_dk.dk_copenmask & pmask))) {
 			disk_unlock(&sc->sc_dk);
 			return (EBUSY);
 		}
 
+		sc->sc_flags &= ~VNF_HAVELABEL;
 		vndclear(sc);
 		DNPRINTF(VDB_INIT, "vndioctl: CLRed\n");
 
