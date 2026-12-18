@@ -586,6 +586,8 @@ int	vfs_busy(struct mount *, int);
 int     vfs_isbusy(struct mount *);
 struct	mount *vfs_mount_alloc(struct vnode *, struct vfsconf *);
 void	vfs_mount_free(struct mount *);
+struct	mount *vfs_mount_take(struct mount *);
+void	vfs_mount_rele(struct mount *);
 int     vfs_mount_foreach_vnode(struct mount *, int (*func)(struct vnode *,
 				    void *), void *);
 void	vfs_getnewfsid(struct mount *);

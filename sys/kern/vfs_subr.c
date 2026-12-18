@@ -202,7 +202,7 @@ vfs_mount_take(struct mount *mp)
 	return (mp);
 }
 
-static void
+void
 vfs_mount_rele(struct mount *mp)
 {
 	if (refcnt_rele(&mp->mnt_refs))
