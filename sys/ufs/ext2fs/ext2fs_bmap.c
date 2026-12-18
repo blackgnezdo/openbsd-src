@@ -226,9 +226,10 @@ ext2fs_bmaparray(struct vnode *vp, daddr_t bn, daddr_t *bnp,
 		else {
 			bp->b_blkno = blkptrtodb(ump, daddr);
 			bp->b_flags |= B_READ;
+			bcstats.pendingreads++;
+			bcstats.numreads++;
 			VOP_STRATEGY(bp->b_vp, bp);
 			curproc->p_ru.ru_inblock++;		/* XXX */
-			bcstats.pendingreads++;
 			if ((error = biowait(bp)) != 0) {
 				brelse(bp);
 				return (error);
