@@ -629,6 +629,10 @@ vn_lock(struct vnode *vp, int flags)
 	do {
 		mtx_enter(&vnode_mtx);
 		if (vp->v_lflag & VXLOCK) {
+			if (flags & LK_NOWAIT) {
+				mtx_leave(&vnode_mtx);
+				return (EBUSY);
+			}
 			vp->v_lflag |= VXWANT;
 			msleep_nsec(vp, &vnode_mtx, PINOD, "vn_lock", INFSLP);
 			mtx_leave(&vnode_mtx);
@@ -660,7 +664,7 @@ vn_lock(struct vnode *vp, int flags)
 			if (do_wakeup && xlocked)
 				wakeup_one(&vp->v_lockcount);
 		}
-	} while (flags & LK_RETRY);
+	} while ((flags & (LK_RETRY | LK_NOWAIT)) == LK_RETRY);
 	return (error);
 }
 
