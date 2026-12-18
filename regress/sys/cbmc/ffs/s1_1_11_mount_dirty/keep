@@ -1,0 +1,7 @@
+ffs_mountfs
+ffs_validate
+ffs_oldfscompat
+ffs1_compat_read
+ffs1_compat_write
+ffs_sbupdate
+ffs_sbwrite

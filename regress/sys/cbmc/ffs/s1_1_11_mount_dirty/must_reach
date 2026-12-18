@@ -1,0 +1,4 @@
+ffs_vfsops.c:fs->fs_csp = (struct csum *)space;
+ffs_vfsops.c:ump->um_savedmaxfilesize = fs->fs_maxfilesize;
+ffs_vfsops.c:memcpy(bp->b_data, fs, fs->fs_sbsize);
+ffs_vfsops.c:return (0);

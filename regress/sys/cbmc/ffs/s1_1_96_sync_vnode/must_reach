@@ -1,0 +1,4 @@
+ffs_vfsops.c:if (vp->v_lflag & VXLOCK) {
+ffs_vfsops.c:ip = VTOI(vp);
+ffs_vfsops.c:if ((error = VOP_FSYNC(vp, fsa->cred, fsa->waitfor, fsa->p)))
+ffs_vfsops.c:fsa->nlink0 = MIN(fsa->nlink0 + nlink0, 65536);

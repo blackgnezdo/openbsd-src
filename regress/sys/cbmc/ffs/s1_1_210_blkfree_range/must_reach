@@ -1,0 +1,3 @@
+ffs_alloc.c:cg = dtog(fs, bno);
+ffs_alloc.c:if (!(bp = ffs_cgread(fs, ip, cg)))
+ffs_alloc.c:ffs_fserr(fs, DIP(ip, uid), "bad block");

@@ -1,0 +1,2 @@
+ffs_vfsops.c:cgp = (struct cg *)bp->b_data;
+ffs_vfsops.c:return error;

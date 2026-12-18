@@ -1,0 +1,3 @@
+ufs_vnops.c:kn->kn_flags |= (EV_EOF | EV_ONESHOT);
+ufs_vnops.c:kn->kn_data = DIP(ip, size)
+ufs_vnops.c:return (kn->kn_data != 0);

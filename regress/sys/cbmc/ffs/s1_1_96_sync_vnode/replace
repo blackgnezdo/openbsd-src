@@ -1,0 +1,4 @@
+vget:model_vget
+vrele:model_vrele
+VOP_FSYNC:model_fsync
+VOP_UNLOCK:model_unlock

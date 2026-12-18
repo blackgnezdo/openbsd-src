@@ -21,7 +21,8 @@ Columns:
   - `blocked`: cannot apply or build; reason in `depends`/notes
   - `applied`: committed here, nothing checked yet
   - `reviewed`: we read it and agree it fixes a stock bug
-  - `cbmc-ok`: CBMC target verified (and mutant fails)
+  - `cbmc-ok`: CBMC target VERIFIED on the patch and VIOLATED on the pre-patch file (upc/min/cbmc/<id>.md)
+  - `cbmc-finding`: the CBMC target shows the patch itself is wrong
   - `vm-queued` / `vm-pass` / `vm-fail`
   - `ready`: can be sent on its own
   - `sent`: mailed (date in `sent`)

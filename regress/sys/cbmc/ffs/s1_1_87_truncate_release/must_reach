@@ -1,0 +1,6 @@
+ffs_inode.c:vflags = ((length > 0) ? V_SAVE : 0) | V_SAVEMETA;
+ffs_inode.c:ffs_blkfree(oip, bn, fs->fs_bsize);
+ffs_inode.c:ffs_blkfree(ip, nb, fs->fs_bsize);
+ffs_inode.c:error = bwrite(bp);
+ffs_inode.c:bdwrite(bp);
+ffs_inode.c:ffs_blkfree(oip, bn, bsize);

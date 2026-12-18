@@ -1,0 +1,3 @@
+vfs_vnops.c:mtx_enter(&vnode_mtx);
+vfs_vnops.c:error = VOP_LOCK(vp, flags);
+vfs_vnops.c:vp->v_lockcount++;

@@ -1,0 +1,7 @@
+getblk:model_getblk
+bwrite:model_bwrite
+bdwrite:model_bdwrite
+bawrite:model_bawrite
+brelse:model_brelse
+VOP_STRATEGY:model_strategy
+biowait:model_biowait

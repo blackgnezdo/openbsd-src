@@ -1,0 +1,53 @@
+# CBMC pass for upc-min series1 (instructions for proof agents)
+
+Tree: /home/user/openbsd-src (branch claude/project-thread-5ho3vv): upstream
+OpenBSD master with every series1 patch applied, one commit per patch.
+Patch diffs: upc/min/series1/<id>-*.diff. Review note with the proposed
+property: upc/min/review/<id>.md. Commit of a patch: the `commit` column of
+upc/min/status.tsv; the pre-patch file is `git show <commit>^:<path>`.
+
+The CBMC framework is regress/sys/cbmc. Read its README sections "Adding a
+target", "Rules for a harness", "Reading the output" and "When a run
+exhausts time or memory" before writing anything. cbmc 6.8.0 is installed.
+Run cbmc.sh from regress/sys/cbmc with target paths relative to it.
+
+For each patch id you are given:
+
+1. Make a target regress/sys/cbmc/<area>/s1_<id with . replaced by _>_<short>
+   (e.g. ffs/s1_1_206_inode_range), copying the closest existing target.
+   The property is the one in the review note, unless reading the code shows
+   a better one; it must be an assertion about kernel behaviour (no UAF, no
+   out-of-bounds, error returned, state kept), not about the harness.
+2. Patched tree: `sh cbmc.sh <target>` must give VERIFIED, with must_reach
+   anchors on the fixed path (no VACUOUS).
+3. Pre-patch: put the pre-patch version of each changed file in
+   <target>/mutant_prefix/ (same file names) and run
+   `CBMC_OVERRIDE_DIR=<target>/mutant_prefix CBMC_NO_COVER=1 sh cbmc.sh <target>`.
+   It must be VIOLATED on the intended property (check the failed property
+   names; use CBMC_TRACE=1 when unsure). If it fails for another reason,
+   the harness is wrong.
+4. If the patched tree is VIOLATED on the intended property, that is a
+   finding against the patch: keep the target, record the trace, stop there.
+5. Write upc/min/cbmc/<id>.md:
+
+       id: <id>
+       target: <path>
+       patched: VERIFIED|VIOLATED|VACUOUS|TIMEOUT|OOM|gave-up  (<time>s)
+       prepatch: VIOLATED|...  (<time>s) failed: <property names>
+       property: <one sentence>
+       model: <what is stubbed or assumed, bounds>
+       not_covered: <what the model leaves out>
+       finding: <only if the patch itself is wrong, else ->
+
+Limits: run one cbmc at a time. Use CBMC_BUDGET_FILE=/tmp/cbmc-budget-<id>
+CBMC_BUDGET=12 for each id; when the budget is exhausted write the note
+with `gave-up` and the reason, and go to the next id. Keep
+CBMC_MEMLIMIT_MB at its default and CBMC_TIMEOUT at most 900.
+
+Do not edit anything under sys/, do not edit upc/min/status.tsv, and do not
+run git commands that change anything (no add, commit, checkout, stash,
+reset). Only create files under your own target directories and
+upc/min/cbmc/.
+
+When done, reply with one line per id:
+`<id> patched=<..> prepatch=<..> target=<path>` and any finding.
