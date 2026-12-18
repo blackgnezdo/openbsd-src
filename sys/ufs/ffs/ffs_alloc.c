@@ -1092,6 +1092,7 @@ ffs_nodealloccg(struct inode *ip, u_int cg, daddr_t ipref, int mode)
 #ifdef FFS2
 	struct buf *ibp = NULL;
 	struct ufs2_dinode *dp2;
+	int irotor;
 #endif
 
 	/*
@@ -1112,13 +1113,9 @@ ffs_nodealloccg(struct inode *ip, u_int cg, daddr_t ipref, int mode)
 		return (0);
 	}
 
-	/*
-	 * We are committed to the allocation from now on, so update the time
-	 * on the cylinder group.
-	 */
-	nanotime(&now);
-	cgp->cg_ffs2_time = now.tv_sec;
-	cgp->cg_time = now.tv_sec;
+#ifdef FFS2
+	irotor = cgp->cg_irotor;
+#endif
 
 	/*
 	 * If there was a preferred location for the new inode, try to find it.
@@ -1207,10 +1204,25 @@ gotit:
                         dp2++;
                 }
 
+		ibp->b_flags |= B_NOCACHE;
+		if (bwrite(ibp) != 0) {
+			cgp->cg_irotor = irotor;
+			brelse(bp);
+			return (0);
+		}
+
 		/* Update the counter of initialized inodes */
                 cgp->cg_initediblk += INOPB(fs);
         }
 #endif /* FFS2 */
+
+	/*
+	 * We are committed to the allocation from now on, so update the time
+	 * on the cylinder group.
+	 */
+	nanotime(&now);
+	cgp->cg_ffs2_time = now.tv_sec;
+	cgp->cg_time = now.tv_sec;
 
 	setbit(cg_inosused(cgp), ipref);
 
@@ -1228,11 +1240,6 @@ gotit:
 	}
 
 	bdwrite(bp);
-
-#ifdef FFS2
-	if (ibp != NULL)
-		bawrite(ibp);
-#endif
 
 	/* Return the allocated inode number */
 	return (cg * fs->fs_ipg + ipref);
