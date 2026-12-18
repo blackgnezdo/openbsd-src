@@ -1136,11 +1136,8 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 				}
 				VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 				vput(nd.ni_dvp);
-				if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-				    0) != 0)
-					return 0;
-				error = 0;
-				goto nfsmout;
+				(void)nfsm_reply(nfsd, slp, mrq, &mb, error, 0);
+				return 0;
 			} else
 				va.va_rdev = (dev_t)rdev;
 			error = VOP_MKNOD(nd.ni_dvp, &nd.ni_vp, &nd.ni_cnd,
@@ -1160,24 +1157,17 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 					pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 					nd.ni_cnd.cn_flags &= ~HASBUF;
 				}
-				if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-				    0) != 0)
-					return 0;
-				error = 0;
-				goto nfsmout;
+				(void)nfsm_reply(nfsd, slp, mrq, &mb, error, 0);
+				return 0;
 			}
 
 			pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 			if (nd.ni_cnd.cn_flags & ISSYMLINK) {
 				vrele(nd.ni_dvp);
 				vput(nd.ni_vp);
-				VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 				error = EINVAL;
-				if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-				    0) != 0)
-					return 0;
-				error = 0;
-				goto nfsmout;
+				(void)nfsm_reply(nfsd, slp, mrq, &mb, error, 0);
+				return 0;
 			}
 			vp = nd.ni_vp;
 		} else {
@@ -1193,11 +1183,11 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 		nd.ni_cnd.cn_flags &= ~HASBUF;
 		vp = nd.ni_vp;
+		VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 		if (nd.ni_dvp == vp)
 			vrele(nd.ni_dvp);
 		else
 			vput(nd.ni_dvp);
-		VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 		if (va.va_size != -1) {
 			error = nfsrv_access(vp, VWRITE, cred,
 			    (nd.ni_cnd.cn_flags & RDONLY), procp, 0);
@@ -1389,7 +1379,7 @@ nfsrv_mknod(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		nd.ni_cnd.cn_nameiop = LOOKUP;
 		nd.ni_cnd.cn_flags &= ~(LOCKPARENT | SAVESTART);
 		nd.ni_cnd.cn_proc = procp;
-		nd.ni_cnd.cn_cred = procp->p_ucred;
+		nd.ni_cnd.cn_cred = cred;
 		error = vfs_lookup(&nd);
 		pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
 		if (error)
@@ -1397,7 +1387,6 @@ nfsrv_mknod(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 		if (nd.ni_cnd.cn_flags & ISSYMLINK) {
 			vrele(nd.ni_dvp);
 			vput(nd.ni_vp);
-			VOP_ABORTOP(nd.ni_dvp, &nd.ni_cnd);
 			error = EINVAL;
 		}
 	}
