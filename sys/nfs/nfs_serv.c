@@ -1148,15 +1148,8 @@ nfsrv_create(struct nfsrv_descript *nfsd, struct nfssvc_sock *slp,
 			vput(nd.ni_dvp);
 			if (error) {
 				vrele(nd.ni_startdir);
-				if (nd.ni_cnd.cn_flags & HASBUF) {
-					pool_put(&namei_pool, nd.ni_cnd.cn_pnbuf);
-					nd.ni_cnd.cn_flags &= ~HASBUF;
-				}
-				if (nfsm_reply(nfsd, slp, mrq, &mb, error,
-				    0) != 0)
-					return 0;
-				error = 0;
-				goto nfsmout;
+				(void)nfsm_reply(nfsd, slp, mrq, &mb, error, 0);
+				return 0;
 			}
 			nd.ni_cnd.cn_nameiop = LOOKUP;
 			nd.ni_cnd.cn_flags &= ~(LOCKPARENT | SAVESTART);
