@@ -114,6 +114,9 @@ indicates that the mount command is being applied
 to an already mounted filesystem.
 This allows the mount flags to be changed without requiring
 that the filesystem be unmounted and remounted.
+On FFS, an update from read-only to read-write first records the change
+on disk.
+If this write fails, the filesystem stays read-only.
 Some filesystems may not allow all flags to be changed.
 For example,
 most filesystems will not allow a change from read-write to read-only.
