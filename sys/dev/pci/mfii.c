@@ -696,6 +696,10 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 	 * reduce max_cmds by 1 to ensure that the reply queue depth does not
 	 * exceed FW supplied max_fw_cmds.
 	 */
+	if (sc->sc_max_fw_cmds < 2) {
+		printf("%s: invalid firmware command limit\n", DEVNAME(sc));
+		goto pci_unmap;
+	}
 	sc->sc_max_cmds = min(sc->sc_max_fw_cmds, 1024) - 1;
 
 	/* determine max_sgl (refer to the Linux megaraid_sas driver) */
@@ -733,7 +737,7 @@ mfii_attach(struct device *parent, struct device *self, void *aux)
 	}
 
 	/* reply post queue */
-	sc->sc_reply_postq_depth = roundup(sc->sc_max_fw_cmds, 16);
+	sc->sc_reply_postq_depth = roundup(sc->sc_max_cmds + 1, 16);
 
 	sc->sc_reply_postq = mfii_dmamem_alloc(sc,
 	    sc->sc_reply_postq_depth * sizeof(struct mpii_reply_descr));
