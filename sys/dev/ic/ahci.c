@@ -2560,7 +2560,7 @@ ahci_port_read_ncq_error(struct ahci_port *ap, int *err_slotp, int pmp_port)
 	struct ahci_cmd_hdr		*cmd_slot;
 	u_int32_t			cmd;
 	struct ata_fis_h2d		*fis;
-	int				rc = EIO, oldstate;
+	int				rc = EIO, oldstate, mapped = 0;
 
 	DPRINTF(AHCI_D_VERBOSE, "%s: read log page\n", PORTNAME(ap));
 	oldstate = ap->ap_state;
@@ -2600,6 +2600,7 @@ ahci_port_read_ncq_error(struct ahci_port *ap, int *err_slotp, int pmp_port)
 		goto err;
 	}
 
+	mapped = 1;
 	ccb->ccb_xa.state = ATA_S_PENDING;
 	if (ahci_poll(ccb, 1000, NULL) != 0 ||
 	    ccb->ccb_xa.state == ATA_S_ERROR)
@@ -2615,7 +2616,8 @@ err:
 	}
 
 	/* Done with the error CCB now. */
-	ahci_unload_prdt(ccb);
+	if (mapped)
+		ahci_unload_prdt(ccb);
 	ahci_put_err_ccb(ccb);
 
 	/* Extract failed register set and tags from the scratch space. */
