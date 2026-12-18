@@ -460,6 +460,8 @@ atascsi_free(struct scsi_link *link)
 		 * free ahp itself.  this relies on the order luns are
 		 * detached in scsi_detach_target().
 		 */
+		free(ahp->ahp_ports, M_DEVBUF,
+		    ahp->ahp_nports * sizeof(*ahp->ahp_ports));
 		free(ahp, M_DEVBUF, sizeof(*ahp));
 		as->as_host_ports[port] = NULL;
 	}
