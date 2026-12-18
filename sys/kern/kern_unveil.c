@@ -244,6 +244,7 @@ unveil_find_cover(struct vnode *dp, struct proc *p)
 
 	/* use the correct root to stop at, chrooted or not.. */
 	root = p->p_fd->fd_rdir ? p->p_fd->fd_rdir : rootvnode;
+	vref(root);
 	vp = dp;
 	vref(vp);
 
@@ -293,7 +294,7 @@ unveil_find_cover(struct vnode *dp, struct proc *p)
 				DPRINTF("vnode %p PDIRUNLOCK on error\n", vp);
 				vrele(vp);
 			}
-			return ret;
+			goto out;
 		}
 
 		(void) unveil_lookup(parent, p->p_p, &ret);
@@ -302,7 +303,7 @@ unveil_find_cover(struct vnode *dp, struct proc *p)
 				ret = -1;
 			vrele(vp);
 			vput(parent);
-			return ret;
+			goto out;
 		}
 		vrele(vp);
 		VOP_UNLOCK(parent);
@@ -311,6 +312,8 @@ unveil_find_cover(struct vnode *dp, struct proc *p)
 	}
  done:
 	vrele(vp);
+out:
+	vrele(root);
 	return ret;
 }
 
