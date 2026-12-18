@@ -244,6 +244,7 @@ void	mpii_attach(struct device *, struct device *, void *);
 int	mpii_detach(struct device *, int);
 
 int	mpii_intr(void *);
+static void mpii_complete_ccb(struct mpii_softc *, struct mpii_ccb *);
 
 const struct cfattach mpii_ca = {
 	sizeof(struct mpii_softc),
@@ -688,6 +689,32 @@ mpii_detach(struct device *self, int flags)
 	return (0);
 }
 
+/* Remove a timed out command before using ccb_link for replies. */
+static void
+mpii_complete_ccb(struct mpii_softc *sc, struct mpii_ccb *ccb)
+{
+	struct mpii_ccb *tccb;
+
+	mtx_enter(&sc->sc_ccb_mtx);
+	if (ccb->ccb_state == MPII_CCB_TIMEOUT) {
+		/* ENOSIMPLEQ_REMOVE :( */
+		if (ccb == SIMPLEQ_FIRST(&sc->sc_ccb_tmos))
+			SIMPLEQ_REMOVE_HEAD(&sc->sc_ccb_tmos, ccb_link);
+		else {
+			SIMPLEQ_FOREACH(tccb, &sc->sc_ccb_tmos, ccb_link) {
+				if (SIMPLEQ_NEXT(tccb, ccb_link) == ccb) {
+					SIMPLEQ_REMOVE_AFTER(&sc->sc_ccb_tmos,
+					    tccb, ccb_link);
+					break;
+				}
+			}
+		}
+	}
+
+	ccb->ccb_state = MPII_CCB_READY;
+	mtx_leave(&sc->sc_ccb_mtx);
+}
+
 int
 mpii_intr(void *arg)
 {
@@ -726,7 +753,7 @@ mpii_intr(void *arg)
 
 		if (smid) {
 			ccb = &sc->sc_ccbs[smid - 1];
-			ccb->ccb_state = MPII_CCB_READY;
+			mpii_complete_ccb(sc, ccb);
 			ccb->ccb_rcb = rcb;
 			SIMPLEQ_INSERT_TAIL(&ccbs, ccb, ccb_link);
 		} else
@@ -3053,12 +3080,13 @@ mpii_scsi_cmd_tmo_handler(void *cookie, void *io)
 	struct mpii_softc			*sc = cookie;
 	struct mpii_ccb				*tccb = io;
 	struct mpii_ccb				*ccb;
-	struct mpii_msg_scsi_task_request	*stq;
+	struct mpii_msg_scsi_task_request	*stq = tccb->ccb_cmd;
 
 	mtx_enter(&sc->sc_ccb_mtx);
 	ccb = SIMPLEQ_FIRST(&sc->sc_ccb_tmos);
 	if (ccb != NULL) {
 		SIMPLEQ_REMOVE_HEAD(&sc->sc_ccb_tmos, ccb_link);
+		htolem16(&stq->dev_handle, ccb->ccb_dev_handle);
 		ccb->ccb_state = MPII_CCB_QUEUED;
 	}
 	/* should remove any other ccbs for the same dev handle */
@@ -3069,10 +3097,8 @@ mpii_scsi_cmd_tmo_handler(void *cookie, void *io)
 		return;
 	}
 
-	stq = tccb->ccb_cmd;
 	stq->function = MPII_FUNCTION_SCSI_TASK_MGMT;
 	stq->task_type = MPII_SCSI_TASK_TARGET_RESET;
-	htolem16(&stq->dev_handle, ccb->ccb_dev_handle);
 
 	tccb->ccb_done = mpii_scsi_cmd_tmo_done;
 	mpii_start(sc, tccb);
@@ -3087,7 +3113,6 @@ mpii_scsi_cmd_tmo_done(struct mpii_ccb *tccb)
 void
 mpii_scsi_cmd_done(struct mpii_ccb *ccb)
 {
-	struct mpii_ccb		*tccb;
 	struct mpii_msg_scsi_io_error	*sie;
 	struct mpii_softc	*sc = ccb->ccb_sc;
 	struct scsi_xfer	*xs = ccb->ccb_cookie;
@@ -3095,24 +3120,6 @@ mpii_scsi_cmd_done(struct mpii_ccb *ccb)
 	bus_dmamap_t		dmap = ccb->ccb_dmamap;
 
 	timeout_del(&xs->stimeout);
-	mtx_enter(&sc->sc_ccb_mtx);
-	if (ccb->ccb_state == MPII_CCB_TIMEOUT) {
-		/* ENOSIMPLEQ_REMOVE :( */
-		if (ccb == SIMPLEQ_FIRST(&sc->sc_ccb_tmos))
-			SIMPLEQ_REMOVE_HEAD(&sc->sc_ccb_tmos, ccb_link);
-		else {
-			SIMPLEQ_FOREACH(tccb, &sc->sc_ccb_tmos, ccb_link) {
-				if (SIMPLEQ_NEXT(tccb, ccb_link) == ccb) {
-					SIMPLEQ_REMOVE_AFTER(&sc->sc_ccb_tmos,
-					    tccb, ccb_link);
-					break;
-				}
-			}
-		}
-	}
-
-	ccb->ccb_state = MPII_CCB_READY;
-	mtx_leave(&sc->sc_ccb_mtx);
 
 	if (xs->datalen != 0) {
 		bus_dmamap_sync(sc->sc_dmat, dmap, 0, dmap->dm_mapsize,
