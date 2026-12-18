@@ -571,6 +571,8 @@ atascsi_disk_cmd(struct scsi_xfer *xs)
 	}
 
 	xa->flags = flags;
+	if (ISSET(xs->flags, SCSI_NOSLEEP))
+		xa->flags |= ATA_F_NOWAIT;
 	scsi_cmd_rw_decode(&xs->cmd, &lba, &sector_count);
 	if ((lba >> 48) != 0 || (sector_count >> 16) != 0) {
 		atascsi_done(xs, XS_DRIVER_STUFFUP);
