@@ -374,6 +374,7 @@ ahci_pci_attach(struct device *parent, struct device *self, void *aux)
 	return;
 
 unmap:
+	ahci_unmap_intr(psc);
 	ahci_unmap_regs(psc);
 	return;
 }
@@ -383,8 +384,13 @@ ahci_pci_detach(struct device *self, int flags)
 {
 	struct ahci_pci_softc		*psc = (struct ahci_pci_softc *)self;
 	struct ahci_softc		*sc = &psc->psc_ahci;
+	int error;
 
-	ahci_detach(sc, flags);
+	if (sc->sc_ih == NULL)
+		return (0);
+	error = ahci_detach(sc, flags);
+	if (error != 0)
+		return (error);
 
 	ahci_unmap_intr(psc);
 	ahci_unmap_regs(psc);
@@ -436,7 +442,11 @@ void
 ahci_unmap_intr(struct ahci_pci_softc *psc)
 {
 	struct ahci_softc		*sc = &psc->psc_ahci;
-	pci_intr_disestablish(psc->psc_pc, sc->sc_ih);
+
+	if (sc->sc_ih != NULL) {
+		pci_intr_disestablish(psc->psc_pc, sc->sc_ih);
+		sc->sc_ih = NULL;
+	}
 }
 
 int
