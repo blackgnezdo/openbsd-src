@@ -339,6 +339,17 @@ nfsrv_fhtovp(fhandle_t *fhp, int lockflag, struct vnode **vpp,
 	error = VFS_CHECKEXP(mp, nam, &exflags, &credanon);
 	if (error)
 		return (error);
+
+	/* Check/setup credentials. */
+	if (cred->cr_uid == 0 || (exflags & MNT_EXPORTANON)) {
+		cred->cr_uid = credanon->cr_uid;
+		cred->cr_gid = credanon->cr_gid;
+		for (i = 0; i < credanon->cr_ngroups && i < NGROUPS_MAX; i++)
+			cred->cr_groups[i] = credanon->cr_groups[i];
+		cred->cr_ngroups = i;
+	}
+
+	/* VFS_FHTOVP() can sleep while mountd replaces the exports. */
 	error = VFS_FHTOVP(mp, &fhp->fh_fid, vpp);
 	if (error)
 		return (error);
@@ -351,14 +362,6 @@ nfsrv_fhtovp(fhandle_t *fhp, int lockflag, struct vnode **vpp,
 		return (NFSERR_AUTHERR | AUTH_TOOWEAK);
 	}
 
-	/* Check/setup credentials. */
-	if (cred->cr_uid == 0 || (exflags & MNT_EXPORTANON)) {
-		cred->cr_uid = credanon->cr_uid;
-		cred->cr_gid = credanon->cr_gid;
-		for (i = 0; i < credanon->cr_ngroups && i < NGROUPS_MAX; i++)
-			cred->cr_groups[i] = credanon->cr_groups[i];
-		cred->cr_ngroups = i;
-	}
 	if (exflags & MNT_EXRDONLY)
 		*rdonlyp = 1;
 	else
