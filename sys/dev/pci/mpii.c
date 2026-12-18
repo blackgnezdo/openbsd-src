@@ -676,6 +676,10 @@ int
 mpii_detach(struct device *self, int flags)
 {
 	struct mpii_softc		*sc = (struct mpii_softc *)self;
+	int rv;
+
+	if ((rv = config_detach_children(self, flags)) != 0)
+		return (rv);
 
 	if (sc->sc_ih != NULL) {
 		pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
