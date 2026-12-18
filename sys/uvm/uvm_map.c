@@ -2134,7 +2134,7 @@ uvm_map_pageable_wire(struct vm_map *map, struct vm_map_entry *first,
 			continue;
 
 		if (iter->wired_count == 1) {
-			error = uvm_fault_wire(map, iter->start, iter->end,
+			error = uvm_fault_wire_entry(map, iter->start, iter->end,
 			    iter->protection);
 			if (error)
 				break;
@@ -3199,10 +3199,10 @@ uvm_map_protect(struct vm_map *map, vaddr_t start, vaddr_t end,
 				 * failure. Not the actually be a wired
 				 * refcounter...
 				 * Originally: iter->wired_count--;
-				 * (don't we have to unwire this in the pmap
-				 * as well?)
 				 */
 				iter->wired_count = 0;
+				uvm_fault_unwire_locked(map, iter->start,
+				    iter->end);
 			}
 			uvm_map_lock_entry(iter);
 			pmap_protect(map->pmap, iter->start, iter->end,

@@ -159,6 +159,9 @@ static struct uvm_advice uvmadvice[MADV_MASK + 1];
  * private prototypes
  */
 static inline void uvmfault_anonflush(struct vm_anon **, int);
+static int uvm_fault_wire_range(vm_map_t, vaddr_t, vaddr_t, vm_prot_t,
+    vm_fault_t);
+static void uvm_fault_unwire_range(vm_map_t, vaddr_t, vaddr_t, boolean_t);
 void	uvmfault_unlockmaps(struct uvm_faultinfo *, boolean_t);
 void	uvmfault_update_stats(struct uvm_faultinfo *);
 
@@ -565,6 +568,8 @@ struct uvm_faultctx {
 	int centeridx;
 	boolean_t narrow;
 	boolean_t wired;
+	boolean_t wire_page;
+	boolean_t entry_wired;
 	paddr_t pa_flags;
 	boolean_t promote;
 	int upper_lock_type;
@@ -588,6 +593,52 @@ int		uvm_fault_lower(
 int		uvm_fault_lower_io(
 		    struct uvm_faultinfo *, struct uvm_faultctx *,
 		    struct uvm_object **, struct vm_page **);
+
+/* The object or anon lock prevents page reuse during the lookup. */
+static boolean_t
+uvm_fault_pte_maps(struct uvm_faultinfo *ufi, struct vm_page *pg)
+{
+	paddr_t pa;
+
+	return pmap_extract(ufi->orig_map->pmap, ufi->orig_rvaddr, &pa) &&
+	    pa == VM_PAGE_TO_PHYS(pg);
+}
+
+/*
+ * The caller sampled the old PTE before COW could revoke it. Remove any
+ * surviving translation before releasing this range's source reference.
+ */
+static void
+uvm_fault_unwire_cow(struct uvm_faultinfo *ufi, struct vm_page *pg)
+{
+	pmap_remove(ufi->orig_map->pmap, ufi->orig_rvaddr,
+	    ufi->orig_rvaddr + PAGE_SIZE);
+	pmap_update(ufi->orig_map->pmap);
+	uvm_pageunwire(pg);
+}
+
+/* Wait on map->busy without changing the map timestamp. */
+static void
+uvm_fault_wait_busy(vm_map_t map)
+{
+	mtx_enter(&map->flags_lock);
+	while (map->busy != NULL && map->busy != curproc) {
+		map->nbusy++;
+		msleep_nsec(&map->busy, &map->flags_lock,
+		    PVM, "vmmapbsy", INFSLP);
+		map->nbusy--;
+	}
+	mtx_leave(&map->flags_lock);
+}
+
+/* Count entry and temporary references independently, before pmap_enter. */
+static int
+uvm_fault_wire_count(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
+    struct vm_page *pg)
+{
+	return flt->wire_page +
+	    (flt->entry_wired && !uvm_fault_pte_maps(ufi, pg));
+}
 
 int
 uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
@@ -648,7 +699,9 @@ uvm_fault(vm_map_t orig_map, vaddr_t vaddr, vm_fault_t fault_type,
 				KERNEL_LOCK();
 				error = uobj->pgops->pgo_fault(&ufi,
 				    flt.startva, pages, flt.npages,
-				    flt.centeridx, fault_type, flt.access_type,
+				    flt.centeridx,
+				    fault_type == VM_FAULT_WIRE_ENTRY ?
+				    VM_FAULT_WIRE : fault_type, flt.access_type,
 				    PGO_LOCKED);
 				KERNEL_UNLOCK();
 			} else {
@@ -692,8 +745,32 @@ lookup:
 	/* A retry can find a different entry or different wiring/protection. */
 	flt->access_type = access_type;
 	flt->wired = FALSE;		/* assume non-wired fault for now */
+	flt->wire_page = fault_type == VM_FAULT_WIRE ||
+	    fault_type == VM_FAULT_WIRE_ENTRY;
+	flt->entry_wired = FALSE;
 	if (uvmfault_lookup(ufi, write_locked) == FALSE) {
 		return EFAULT;
+	}
+
+	/*
+	 * An entry is marked wired before the initial pass acquires its
+	 * page references. Other faults, including temporary wires, wait
+	 * for that pass. A recursive fault cannot wait for its own caller.
+	 */
+	if (VM_MAPENT_ISWIRED(ufi->entry)) {
+		struct proc *busy;
+
+		mtx_enter(&ufi->map->flags_lock);
+		busy = ufi->map->busy;
+		mtx_leave(&ufi->map->flags_lock);
+		if (busy != NULL &&
+		    (busy != curproc || fault_type != VM_FAULT_WIRE_ENTRY)) {
+			uvmfault_unlockmaps(ufi, write_locked);
+			if (busy == curproc)
+				return EBUSY;
+			uvm_fault_wait_busy(ufi->map);
+			return ERESTART;
+		}
 	}
 
 #ifdef DIAGNOSTIC
@@ -718,8 +795,10 @@ lookup:
 	 */
 	flt->enter_prot = ufi->entry->protection;
 	flt->pa_flags = UVM_ET_ISWC(ufi->entry) ? PMAP_WC : 0;
-	if (VM_MAPENT_ISWIRED(ufi->entry) || (fault_type == VM_FAULT_WIRE)) {
-		flt->wired = TRUE;
+	flt->entry_wired = VM_MAPENT_ISWIRED(ufi->entry) &&
+	    fault_type != VM_FAULT_WIRE_ENTRY;
+	flt->wired = flt->wire_page || flt->entry_wired;
+	if (flt->wired) {
 		flt->access_type = flt->enter_prot; /* full access for wired */
 		/*  don't look for neighborhood * pages on "wire" fault */
 		flt->narrow = TRUE;
@@ -1015,7 +1094,8 @@ uvm_fault_upper(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	struct vm_amap *amap = ufi->entry->aref.ar_amap;
 	struct vm_anon *oanon, *anon = anons[flt->centeridx];
 	struct vm_page *pg = NULL;
-	int error, ret;
+	boolean_t cow_wired = FALSE;
+	int error, ret, wire_count;
 
 	KASSERT(rw_status(amap->am_lock) == flt->upper_lock_type);
 	KASSERT(anon->an_lock == amap->am_lock);
@@ -1079,6 +1159,8 @@ retry:
 
 		counters_inc(uvmexp_counters, flt_acow);
 		oanon = anon;		/* oanon = old */
+		cow_wired = flt->entry_wired &&
+		    uvm_fault_pte_maps(ufi, oanon->an_page);
 
 		error = uvmfault_promote(ufi, oanon->an_page, &anon, &pg);
 		if (error)
@@ -1092,6 +1174,9 @@ retry:
 		KASSERT(ret == 0);
 
 		KASSERT(anon->an_lock == oanon->an_lock);
+
+		if (cow_wired)
+			uvm_fault_unwire_cow(ufi, oanon->an_page);
 
 		/* deref: can not drop to zero here by defn! */
 		KASSERT(oanon->an_ref > 1);
@@ -1130,6 +1215,7 @@ retry:
 	/*
 	 * now map the page in .
 	 */
+	wire_count = uvm_fault_wire_count(ufi, flt, pg);
 	if (pmap_enter(ufi->orig_map->pmap, ufi->orig_rvaddr,
 	    VM_PAGE_TO_PHYS(pg) | flt->pa_flags, flt->enter_prot,
 	    flt->access_type | PMAP_CANFAIL | (flt->wired ? PMAP_WIRED : 0)) != 0) {
@@ -1158,7 +1244,8 @@ retry:
 	 * ... update the page queues.
 	 */
 	if (flt->wired) {
-		uvm_pagewire(pg);
+		while (wire_count-- > 0)
+			uvm_pagewire(pg);
 	} else {
 		uvm_pageactivate(pg);
 	}
@@ -1320,7 +1407,8 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	int dropswap = 0;
 	struct vm_page *uobjpage, *pg = NULL;
 	struct vm_anon *anon = NULL;
-	int error;
+	boolean_t cow_wired = FALSE;
+	int error, wire_count;
 
 	/*
 	 * now, if the desired page is not shadowed by the amap and we have
@@ -1426,6 +1514,8 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 		 * if we are going to promote the data to an anon we
 		 * allocate a blank anon here and plug it into our amap.
 		 */
+		cow_wired = flt->entry_wired && uobjpage != PGO_DONTCARE &&
+		    uvm_fault_pte_maps(ufi, uobjpage);
 		error = uvmfault_promote(ufi, uobjpage, &anon, &pg);
 		if (error)
 			return error;
@@ -1456,9 +1546,6 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 				pmap_page_protect(uobjpage, PROT_NONE);
 			}
 #endif
-			/* done with copied uobjpage. */
-			rw_exit(uobj->vmobjlock);
-			uobj = NULL;
 		} else {
 			counters_inc(uvmexp_counters, flt_przero);
 			/*
@@ -1486,6 +1573,14 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 			    ufi->orig_rvaddr - ufi->entry->start);
 			return ERESTART;
 		}
+
+		if (uobjpage != PGO_DONTCARE) {
+			if (cow_wired)
+				uvm_fault_unwire_cow(ufi, uobjpage);
+			/* done with copied uobjpage. */
+			rw_exit(uobj->vmobjlock);
+			uobj = NULL;
+		}
 	}
 
 	/*
@@ -1503,6 +1598,7 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	 * all resources are present.   we can now map it in and free our
 	 * resources.
 	 */
+	wire_count = uvm_fault_wire_count(ufi, flt, pg);
 	if (pmap_enter(ufi->orig_map->pmap, ufi->orig_rvaddr,
 	    VM_PAGE_TO_PHYS(pg) | flt->pa_flags, flt->enter_prot,
 	    flt->access_type | PMAP_CANFAIL | (flt->wired ? PMAP_WIRED : 0)) != 0) {
@@ -1533,7 +1629,8 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	}
 
 	if (flt->wired) {
-		uvm_pagewire(pg);
+		while (wire_count-- > 0)
+			uvm_pagewire(pg);
 		if (pg->pg_flags & PQ_AOBJ) {
 			/*
 			 * since the now-wired page cannot be paged out,
@@ -1686,13 +1783,26 @@ uvm_fault_lower_io(
 /*
  * uvm_fault_wire: wire down a range of virtual addresses in a map.
  *
- * => map may be read-locked by caller, but MUST NOT be write-locked.
- * => if map is read-locked, any operations which may cause map to
- *	be write-locked in uvm_fault() must be taken care of by
- *	the caller.  See uvm_map_pageable().
+ * => The map must be unlocked. Faults may wait on map->busy.
  */
 int
 uvm_fault_wire(vm_map_t map, vaddr_t start, vaddr_t end, vm_prot_t access_type)
+{
+	return uvm_fault_wire_range(map, start, end, access_type, VM_FAULT_WIRE);
+}
+
+/* Initialize a newly wired entry without retaining a second range wire. */
+int
+uvm_fault_wire_entry(vm_map_t map, vaddr_t start, vaddr_t end,
+    vm_prot_t access_type)
+{
+	return uvm_fault_wire_range(map, start, end, access_type,
+	    VM_FAULT_WIRE_ENTRY);
+}
+
+static int
+uvm_fault_wire_range(vm_map_t map, vaddr_t start, vaddr_t end,
+    vm_prot_t access_type, vm_fault_t fault_type)
 {
 	vaddr_t va;
 	int rv;
@@ -1703,10 +1813,13 @@ uvm_fault_wire(vm_map_t map, vaddr_t start, vaddr_t end, vm_prot_t access_type)
 	 * is replaced with the max protection if fault_type is VM_FAULT_WIRE.
 	 */
 	for (va = start ; va < end ; va += PAGE_SIZE) {
-		rv = uvm_fault(map, va, VM_FAULT_WIRE, access_type);
+		rv = uvm_fault(map, va, fault_type, access_type);
 		if (rv) {
 			if (va != start) {
-				uvm_fault_unwire(map, start, va);
+				vm_map_lock_read(map);
+				uvm_fault_unwire_range(map, start, va,
+				    fault_type == VM_FAULT_WIRE_ENTRY);
+				vm_map_unlock_read(map);
 			}
 			return (rv);
 		}
@@ -1735,10 +1848,19 @@ uvm_fault_unwire(vm_map_t map, vaddr_t start, vaddr_t end)
 void
 uvm_fault_unwire_locked(vm_map_t map, vaddr_t start, vaddr_t end)
 {
+	uvm_fault_unwire_range(map, start, end, FALSE);
+}
+
+static void
+uvm_fault_unwire_range(vm_map_t map, vaddr_t start, vaddr_t end,
+    boolean_t entry_wire)
+{
 	vm_map_entry_t entry, oentry = NULL, next;
 	pmap_t pmap = vm_map_pmap(map);
 	vaddr_t va;
 	paddr_t pa;
+	struct vm_anon *anon;
+	struct uvm_object *uobj;
 	struct vm_page *pg;
 
 	KASSERT((map->flags & VM_MAP_INTRSAFE) == 0);
@@ -1779,15 +1901,22 @@ uvm_fault_unwire_locked(vm_map_t map, vaddr_t start, vaddr_t end)
 			oentry = entry;
 		}
 
-		if (!pmap_extract(pmap, va, &pa))
+		anon = entry->aref.ar_amap == NULL ? NULL :
+		    amap_lookup(&entry->aref, va - entry->start);
+		uobj = UVM_ET_ISOBJ(entry) ? entry->object.uvm_obj : NULL;
+		if (anon == NULL && uobj != NULL &&
+		    uobj->pgops->pgo_fault != NULL)
 			continue;
 
+		if (!pmap_extract(pmap, va, &pa))
+			continue;
 		/*
 		 * if the entry is no longer wired, tell the pmap.
+		 * The initial wire is also undone before the entry count is
+		 * rolled back.
 		 */
-		if (VM_MAPENT_ISWIRED(entry) == 0)
+		if (entry_wire || !VM_MAPENT_ISWIRED(entry))
 			pmap_unwire(pmap, va);
-
 		pg = PHYS_TO_VM_PAGE(pa);
 		if (pg) {
 			uvm_pageunwire(pg);
