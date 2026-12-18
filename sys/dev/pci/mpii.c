@@ -3107,6 +3107,7 @@ mpii_scsi_cmd_tmo_handler(void *cookie, void *io)
 void
 mpii_scsi_cmd_tmo_done(struct mpii_ccb *tccb)
 {
+	mpii_push_reply(tccb->ccb_sc, tccb->ccb_rcb);
 	mpii_scsi_cmd_tmo_handler(tccb->ccb_sc, tccb);
 }
 
