@@ -4381,9 +4381,15 @@ uvm_map_clean(struct vm_map *map, vaddr_t start, vaddr_t end, int flags)
 
 	if (start > end || start < map->min_offset || end > map->max_offset)
 		return EINVAL;
+	if (start == end)
+		return 0;
 
 	vm_map_lock(map);
 	first = uvm_map_entrybyaddr(&map->addr, start);
+	if (first == NULL || first->start > start || first->end <= start) {
+		vm_map_unlock(map);
+		return EFAULT;
+	}
 
 	/* Make a first pass to check for various conditions. */
 	for (entry = first; entry != NULL && entry->start < end;
