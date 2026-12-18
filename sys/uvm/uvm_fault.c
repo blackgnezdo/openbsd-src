@@ -1227,13 +1227,13 @@ retry:
 		 * as the map may change while we're asleep.
 		 */
 		uvmfault_unlockall(ufi, amap, NULL);
+#ifdef __HAVE_PMAP_POPULATE
+		pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
+#else
 		if (uvm_swapisfull()) {
 			/* XXX instrumentation */
 			return ENOMEM;
 		}
-#ifdef __HAVE_PMAP_POPULATE
-		pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
-#else
 		/* XXX instrumentation */
 		uvm_wait("flt_pmfail1");
 #endif
@@ -1615,13 +1615,13 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 		atomic_clearbits_int(&pg->pg_flags, PG_BUSY|PG_FAKE|PG_WANTED);
 		UVM_PAGE_OWN(pg, NULL);
 		uvmfault_unlockall(ufi, amap, uobj);
-		if (uvm_swapisfull()) {
-			/* XXX instrumentation */
-			return (ENOMEM);
-		}
 #ifdef __HAVE_PMAP_POPULATE
 		pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
 #else
+		if (uvm_swapisfull()) {
+			/* XXX instrumentation */
+			return ENOMEM;
+		}
 		/* XXX instrumentation */
 		uvm_wait("flt_pmfail2");
 #endif
