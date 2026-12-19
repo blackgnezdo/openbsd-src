@@ -14,7 +14,7 @@ buildprogs
 # 1.78: exit status of a libfuse daemon after a clean unmount
 c178() {
 	mkdir -p $N1
-	cc -O2 -Wall -x c -o $B/s2_178 $T/progs/s2_178.c.txt -lfuse > /tmp/cc.s2_178 2>&1 || {
+	cc -O2 -Wall -I/usr/include/fuse -x c -o $B/s2_178 $T/progs/s2_178.c.txt -lfuse > /tmp/cc.s2_178 2>&1 || {
 		tail -5 /tmp/cc.s2_178
 		v 1.78 SKIP "could not compile the fuse program"
 		return
@@ -60,15 +60,23 @@ c191() {
 	cat $VM/p* > /dev/null
 	sync
 	pstat -v > /tmp/pstat.out 2>&1 || { v 1.191 SKIP "pstat -v failed: $(head -2 /tmp/pstat.out | tr '\n' ' ')"; umount $VM; vnconfig -u vnd0; return; }
-	_dash=$(grep -cE ' [0-9]+ {5}- ' /tmp/pstat.out)
-	_empty=$(grep -cE ' [0-9]+ {7,}[0-9]+$' /tmp/pstat.out)
-	echo "INFO pstat -v lines: with '-' flags $_dash, with empty flags $_empty"
+	# ufs vnode lines: ADDR TYP VFLAG USE HOLD FILEID IFLAG SIZE (8 fields;
+	# 7 when IFLAG is empty).  Syncer vnodes have '-' as FILEID: skipped.
+	echo "INFO pstat -v: $(wc -l < /tmp/pstat.out) lines; first lines:"
+	head -6 /tmp/pstat.out | sed 's/^/INFO | /'
+	grep -aE '^[0-9a-f]+ +(reg|dir|lnk|chr|blk) ' /tmp/pstat.out | head -4 | sed 's/^/INFO | /'
+	_dash=$(awk '$2 ~ /^(reg|dir|lnk|chr|blk)$/ && $6 ~ /^[0-9]+$/ && NF == 8 && $7 == "-"' /tmp/pstat.out | wc -l)
+	_empty=$(awk '$2 ~ /^(reg|dir|lnk|chr|blk)$/ && $6 ~ /^[0-9]+$/ && NF == 7' /tmp/pstat.out | wc -l)
+	_all=$(awk '$2 ~ /^(reg|dir|lnk|chr|blk)$/ && $6 ~ /^[0-9]+$/' /tmp/pstat.out | wc -l)
+	echo "INFO pstat -v inode lines: $_all, with '-' flags $_dash, with empty flags $_empty"
 	umount $VM >/dev/null 2>&1 || umount -f $VM >/dev/null 2>&1
 	vnconfig -u vnd0 >/dev/null 2>&1
 	if [ "$_dash" -gt 0 ] && [ "$_empty" = 0 ]; then
 		v 1.191 OK "pstat -v prints '-' for inodes without flags ($_dash lines; userland: this image's pstat)"
 	elif [ "$_empty" -gt 0 ]; then
 		v 1.191 BUG "pstat -v leaves the flags column empty on $_empty inode lines (userland: this image's pstat)"
+	elif [ "$_all" -gt 0 ]; then
+		v 1.191 SKIP "inode lines seen ($_all) but neither '-' nor empty flags (all lines show flag letters)"
 	else
 		v 1.191 SKIP "no inode lines recognised in pstat -v"
 	fi

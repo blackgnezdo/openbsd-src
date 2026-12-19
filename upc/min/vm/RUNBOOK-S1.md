@@ -327,3 +327,34 @@ end FAIL (panic/hang): read the S1CHK lines and the fault.
   series1 1.93 adds a field in the middle of it (the base `pstat` would
   print garbage on S1). To test the patches themselves, install userland built
   from the branch in the guest image and rerun `user-S0`.
+
+# S2b: harness fixes after the S2 run
+
+S2 results (worker, `d87218b76`): everything separated as expected except the
+items below, which were harness problems. Same kernels (S0 `409832006bc`, S1
+`fc457eab940`), no rebuild. Files (all under `upc/min/vm/tests/`): changed
+`suites/s2lib.sh s2p1.10.sh s2p1.125.sh s2p1.80.sh s2p1.81.sh s2user.sh`,
+`progs/s2_149.c`; new `suites/s2p1.149.sh`, `batch-S2b.sh`. Steps: `p1.10-S0
+p1.10-S1 p1.125-S0 p1.125-S1 p1.149-S0 p1.149-S1 p1.80-S0 p1.80-S1 p1.81-S0
+p1.81-S1 user-S0`, about 35 minutes, `logs/summary-S2b.txt`, logs `S2b-*`.
+Paste text: `PASTE-S2b-to-upc-worker.txt`.
+
+| id | what was wrong | fix | expected S0 / S1 |
+|---|---|---|---|
+| 1.10, 1.125 | `raid_label` used the default offset: partition a started at sector 0 on the fresh disk, so it contains the disklabel, and `raid_zero` (dd of the first MB of rsd1a) wiped it: `bioctl: could not open /dev/sd1a`. | partitions a, d, e start at sectors 2048, 26624, 51200 (12M each); `raid_zero` zeroes only those and `raid_label_ok` (awk over `disklabel sd1`: three RAID partitions, offset >= 64) is checked before and after, SKIP "disklabel gone" if not. | race: panic/hang or "race may not have been hit" / OK |
+| 1.80 | `vmstat -m` lists a pool only after its first use: `swp vnd` was "absent" before the hog on S0 and the layout was decided from that (max in use was 75). | the layout is decided from the sampler: items > 8 BUG, 1..8 SKIP, never listed plus a `swfile` kthread OK. | BUG / OK |
+| 1.78 | `fuse.h` is in `/usr/include/fuse`. | `cc -I/usr/include/fuse`. | userland: BUG if the image's libfuse is unpatched |
+| 1.191 | parse found no lines (the pstat output was never logged, so the exact reason is unknown). The new parse is awk on fields: `ADDR TYP VFLAG USE HOLD FILEID IFLAG SIZE`, 8 fields with `-`/letters, 7 when IFLAG is empty, syncer vnodes (FILEID `-`) ignored. The log now carries the head of `pstat -v` and the first vnode lines, and the SKIP text says whether inode lines were seen. | | userland: BUG on an unpatched image |
+| 1.81 | S0 hung 1200 s: hog in `flt_noram`, the shell and nfsd in `anonget`, nfsio in `netlock`: the guest deadlocked on its own NFS swap, so nothing in the guest can bound it afterwards. The counters had already gone wrong (`show bcstats`: pendingwrites -45292). | early verdict: a watcher polls the counters every second while the hog runs (`INFO bcs` lines straight to /dev/console every 10 s) and as soon as pendingreads or pendingwrites is 8 or more away from the start value (either sign) with at least 1 MB of swap used it prints the BUG line to the console, kills the hog and `swapctl -d`; hog 1.15 x RAM, `timed 150`; upcrun limit 600 s. The end-of-run test also counts a negative delta as BUG. | BUG / OK |
+| 1.149 | S1 showed mbufs in use +2799 for 3000 connections (S0 +5829): probably sockets nfsd had not zapped yet (it zaps a closed connection only when it runs), or a second leak. | own suite `s2p1.149.sh`: counts taken after `mbufstable` (three equal readings 2 s apart, at most 90 s); control loop `s2_149 N full` (complete NULL call, last-fragment bit set) before and after the fragment loop; verdict on excess = delta(fragments) - mean(delta(control)): >= N/2 BUG, <= N/10 OK, else SKIP. | BUG / OK (if S1 is BUG with a clean control, the patch leaves a second leak: look at the INFO line with the stable counts) |
+| 1.230 | race not hit on S0 in 90 s. The review (`1.230.md`) only suggests two shell loops of `mv` for minutes; nothing that widens the window. Left unchanged (S2LOOP/S2SECS can be raised with `--env`). | none | OK means "not hit" |
+
+## 1.126 dropped
+
+Both kernels panic `biodone already` in `vndstrategy` <- `sr_raid_startwu` <-
+`sr_wu_done_callback` (S2-p1.126-S0/S1 logs, same trace). A softraid volume
+whose chunks are vnd devices hits a stock bug of that stacking that has
+nothing to do with the series1 patch, and the check never reaches the code
+1.126 changes. It is not in S2b; 1.126 stays unverified at run time (the
+review's own recipe needs a chunk that fails writes, which on this setup is
+only possible through vnd).

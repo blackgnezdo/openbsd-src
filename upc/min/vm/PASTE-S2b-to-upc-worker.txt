@@ -1,0 +1,16 @@
+S2b: rerun of the S2 steps whose harness was wrong (1.10 1.125 1.149 1.80 1.81 and the userland guards 1.78 1.191). Same kernels S0 (409832006bc) and S1 (fc457eab940) as S2, no rebuild. Do the guest steps in upc/ on claude/upc-kasan-tests.
+
+1. Copy from origin/claude/project-thread-5ho3vv (upc/min/vm/tests/) to the same names under upc/tests/ (overwrite the S2 versions):
+   suites/: s2lib.sh s2p1.10.sh s2p1.125.sh s2p1.80.sh s2p1.81.sh s2user.sh s2p1.149.sh (new)
+   progs/:  s2_149.c
+   batch-S2b.sh   (new, chmod +x)
+   Nothing else changes (s2_hog.c, s2_bcs.c, s2_178.c.txt, s2safe, s2nfs, ... stay as in S2).
+2. Run tests/batch-S2b.sh (steps p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1 p1.149-S0 p1.149-S1 p1.80-S0 p1.80-S1 p1.81-S0 p1.81-S1 user-S0; about 35 min). A step can be given alone, e.g. tests/batch-S2b.sh p1.81-S0. Same ssh home / kernels in ~/upck/kern as S2.
+3. Commit logs/summary-S2b.txt and the S2b-* logs to claude/upc-kasan-tests and push.
+Expected (S0 / S1):
+ - p1.10, p1.125: no more "could not open /dev/sd1a" (the RAID partitions now start at sectors 2048/26624/51200, not 0, so zeroing them no longer wipes the disklabel). Races: S0 panic or hang (= BUG, no S1CHK line) or OK "race may not have been hit"; S1 OK. If a SKIP still shows up, send me its text and the log name (look for "INFO sd1 disklabel lost" and the disklabel sd1 lines).
+ - p1.149: S0 BUG, S1 OK. The line now reports the excess of the fragment loop over a control loop (complete NULL calls) with every count taken after "mbufs in use" is stable. If S1 still says BUG, the INFO line with the stable counts is what I need.
+ - p1.80: S0 BUG (max swp vnd in use was 75 in S2), S1 OK.
+ - p1.81: S0 BUG (printed as soon as pendingreads/pendingwrites move by 8, the hog is killed; S2 saw pendingwrites -45292), S1 OK. The step has a 600 s upcrun limit; an upcrun HANG on S0 is still possible if the loopback NFS swap deadlocks before the counters move: send me the "INFO bcs" lines of the log.
+ - user-S0: 1.78 now compiles with -I/usr/include/fuse (BUG expected if the image's libfuse is unpatched, else OK); 1.191 prints pstat -v lines in the log and counts '-' / empty flag columns (BUG expected on an unpatched image). If either is still SKIP send me the INFO lines.
+Dropped: 1.126 (softraid on vnd panics "biodone already" in vndstrategy <- sr_raid_startwu on both kernels; stock problem, see RUNBOOK-S1.md section S2b). 1.230 unchanged (race not hit on S0 in 90 s; the review gives no way to widen the window).
