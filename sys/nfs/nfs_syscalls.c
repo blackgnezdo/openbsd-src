@@ -399,7 +399,8 @@ loop:
 		 * sure that the client is using a reserved source port.
 		 */
 		if (nd->nd_procnum != 0 && nfssvc_checknam(nd->nd_nam) == -1) {
-			/* drop it */
+			/* drop it, but do not leave its cache entry in use */
+			nfsrv_updatecache(nd, 0, NULL);
 			m_freem(nd->nd_mrep);
 			m_freem(nd->nd_nam2);
 			break;
@@ -407,6 +408,7 @@ loop:
 		error = (*(nfsrv3_procs[nd->nd_procnum]))(nd, slp, nfsd->nfsd_procp, &mreq);
 		if (mreq == NULL) {
 			if (nd != NULL) {
+				nfsrv_updatecache(nd, 0, NULL);
 				m_freem(nd->nd_nam2);
 				m_freem(nd->nd_mrep);
 			}

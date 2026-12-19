@@ -22,6 +22,9 @@
  * RC_DROPIT until the last nfsd exits (nfsrv_cleancache).
  * The first-request-fails-to-allocate path (RC_DROPIT from kmalloc) is
  * left out by returning: the property is about a full cache.
+ * With the fixup in nfs_syscalls.c (both abandon exits call
+ * nfsrv_updatecache(nd, 0, NULL)) the model mirrors that and is VERIFIED;
+ * without it, VIOLATED.
  * Not covered: the real nfssvc_nfsd (it is replaced by the model above
  * of its three outcomes); TCP; retransmissions of an abandoned xid.
  */
@@ -96,10 +99,16 @@ main(void)
 		mode = nondet_int() % 3;
 		if (mode == 0)
 			nfsrv_updatecache(&g_nd[i], nondet_int(), NULL);
-		/*
-		 * mode 1: nfssvc_checknam() == -1, dropped (no update);
-		 * mode 2: procedure returned mreq == NULL (no update).
-		 */
+		else {
+			/*
+			 * mode 1: nfssvc_checknam() == -1, dropped;
+			 * mode 2: procedure returned mreq == NULL.
+			 * With the 1.147 fixup both exits release the entry
+			 * with nfsrv_updatecache(nd, 0, NULL); before it they
+			 * did not call the cache at all (VIOLATED then).
+			 */
+			nfsrv_updatecache(&g_nd[i], 0, NULL);
+		}
 	}
 
 	mkreq(3, x0 + 3, nondet_uint(), 1 + nondet_uint() % (NFS_NPROCS - 1));
