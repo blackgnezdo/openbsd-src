@@ -1,0 +1,4 @@
+kern_task.c:rv = kthread_create(taskq_thread, tq, NULL, tq->tq_name);
+kern_task.c:wakeup_one(&tq->tq_running);
+kern_task.c:while (taskq_next_work(tq, &work)) {
+kern_task.c:kthread_exit(0);

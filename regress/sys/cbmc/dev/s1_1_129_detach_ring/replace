@@ -1,0 +1,5 @@
+xen_intr_mask:model_intr_mask
+xen_intr_barrier:model_intr_barrier
+xen_intr_disestablish:model_intr_disestablish
+xen_intr_signal:model_intr_signal
+config_detach:model_config_detach

@@ -1,0 +1,4 @@
+atascsi.c:xa->flags = flags;
+atascsi.c:xa->flags |= ATA_F_POLL;
+atascsi.c:as->as_methods->ata_cmd(xa);
+atascsi.c:xa->flags |= ATA_F_NCQ;

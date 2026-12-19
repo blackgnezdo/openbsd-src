@@ -1,0 +1,3 @@
+config_detach_children:model_cdc
+pci_intr_disestablish:model_dis
+bus_space_unmap:model_unmap

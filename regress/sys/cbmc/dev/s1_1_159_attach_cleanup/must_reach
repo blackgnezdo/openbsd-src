@@ -1,0 +1,9 @@
+mpi.c:if (mpi_iocinit(sc) != 0) {
+mpi.c:mpi_push_replies(sc);
+mpi.c:if (mpi_portenable(sc) != 0) {
+mpi.c:if (mpi_fwupload(sc) != 0) {
+mpi.c:if (mpi_reset_soft(sc) != 0) {
+mpi.c:mpi_dmamem_free(sc, sc->sc_replies);
+mpi.c:mpi_dmamem_free(sc, sc->sc_requests);
+mpi.c:free(sc->sc_ccbs, M_DEVBUF, 0);
+mpi.c:bus_dmamap_destroy(sc->sc_dmat, sc->sc_ccbs[i].ccb_dmamap);

@@ -1,0 +1,4 @@
+arc.c:if ((rv = config_detach_children(self, flags)) != 0)
+arc.c:arc_stop_bgrb_proc(sc);
+arc.c:arc_flush_cache(sc);
+arc.c:rv = config_activate_children(self, act);

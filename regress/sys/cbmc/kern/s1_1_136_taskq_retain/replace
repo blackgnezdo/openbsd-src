@@ -1,0 +1,7 @@
+mtx_enter:model_mtx_enter
+mtx_leave:model_mtx_leave
+msleep_nsec:model_msleep
+wakeup:model_wakeup
+wakeup_n:model_wakeup_n
+kthread_create:model_kthread_create
+kthread_exit:model_kthread_exit

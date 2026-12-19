@@ -1,0 +1,4 @@
+softraid.c:sd->sd_reb_abort = 0;
+softraid.c:kthread_create_deferred(sr_rebuild_start, sd);
+softraid.c:if (kthread_create(sr_rebuild_thread
+softraid.c:sd->sd_rebuild(sd);

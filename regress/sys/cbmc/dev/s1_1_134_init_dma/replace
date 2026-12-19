@@ -1,0 +1,5 @@
+mfii_dmamem_alloc:model_dmamem_alloc
+mfii_dmamem_free:model_dmamem_free
+mfii_mfa_poll:model_mfa_poll
+scsi_io_get:model_io_get
+mfii_scrub_ccb:model_scrub

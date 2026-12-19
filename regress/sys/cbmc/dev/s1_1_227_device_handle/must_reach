@@ -1,0 +1,5 @@
+mpii.c:ccb->ccb_dev_handle = dev->dev_handle;
+mpii.c:KERNEL_UNLOCK();
+mpii.c:htolem16(&io->dev_handle, ccb->ccb_dev_handle);
+mpii.c:timeout_set(&xs->stimeout, mpii_scsi_cmd_tmo, ccb);
+mpii.c:mpii_start(sc, ccb);

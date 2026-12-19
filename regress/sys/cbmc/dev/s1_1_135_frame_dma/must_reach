@@ -1,0 +1,4 @@
+mfii.c:bus_space_write_raw_8(sc->sc_iot, sc->sc_ioh, MFI_IQPL, *r);
+mfii.c:ccb->ccb_done(sc, ccb);
+mfii.c:SIMPLEQ_REMOVE_HEAD(&ccbs, ccb_link);
+mfii.c:u_long *r = (u_long *)&ccb->ccb_req;

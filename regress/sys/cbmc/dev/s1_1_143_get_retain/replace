@@ -1,0 +1,7 @@
+suser:model_suser
+disk_lock:model_disk_lock
+vn_close:model_vn_close
+crfree:model_crfree
+VOP_GETATTR:model_getattr
+vref:model_vref
+vrele:model_vrele

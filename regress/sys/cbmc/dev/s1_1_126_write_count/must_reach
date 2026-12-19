@@ -1,0 +1,4 @@
+softraid.c:ccb = sr_ccb_get(sd);
+softraid.c:ccb->ccb_buf.b_bq = NULL;
+softraid.c:VOP_STRATEGY(ccb->ccb_buf.b_vp
+softraid.c:TAILQ_REMOVE(&wu->swu_ccb, ccb, ccb_link);

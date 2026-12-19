@@ -1,0 +1,4 @@
+kern_bufq.c:bufq_drain(bq);
+kern_bufq.c:bq->bufq_waiting++;
+kern_bufq.c:msleep_nsec(&bq->bufq_waiting, &bq->bufq_mtx,
+kern_bufq.c:bq->bufq_impl->impl_destroy(bq->bufq_data);

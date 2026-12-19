@@ -1,0 +1,5 @@
+sd.c:disk_lock_nointr(&sc->sc_dk);
+sd.c:disk_closepart(&sc->sc_dk, part, fmt);
+sd.c:sd_flush(sc, 0);
+sd.c:disk_unlock(&sc->sc_dk);
+sd.c:device_unref(&sc->sc_dev);

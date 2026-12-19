@@ -1,0 +1,4 @@
+scsiconf.c:rv = config_deactivate(link->device_softc);
+scsiconf.c:scsi_link_shutdown(link);
+scsiconf.c:rv = config_detach(link->device_softc, flags);
+scsiconf.c:scsi_remove_link(link);

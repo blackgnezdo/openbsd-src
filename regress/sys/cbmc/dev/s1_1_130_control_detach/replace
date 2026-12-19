@@ -1,0 +1,15 @@
+nvme_disable:model_ok
+nvme_enable:model_ok
+nvme_q_alloc:model_q_alloc
+nvme_q_free:model_q_free
+nvme_q_create:model_ok_q
+nvme_ccbs_alloc:model_ccbs_alloc
+nvme_ccbs_free:model_ccbs_free
+nvme_identify:model_identify
+sensor_task_register:model_task_register
+sensor_task_unregister:model_task_unregister
+sensordev_install:model_install
+sensordev_deinstall:model_deinstall
+bio_register:model_bio_register
+bio_unregister:model_bio_unregister
+config_activate_children:model_activate_children

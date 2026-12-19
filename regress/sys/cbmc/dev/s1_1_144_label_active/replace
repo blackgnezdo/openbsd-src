@@ -1,0 +1,8 @@
+suser:model_suser
+disk_lock:model_disk_lock
+vn_close:model_vn_close
+crfree:model_crfree
+readdisklabel:model_readdisklabel
+setdisklabel:model_setdisklabel
+writedisklabel:model_writedisklabel
+disk_detach:model_disk_detach

@@ -1,0 +1,6 @@
+disk_lookup:model_lookup
+disk_lock_nointr:model_lock
+disk_unlock:model_unlock
+disk_closepart:model_closepart
+sd_flush:model_flush
+device_unref:model_unref

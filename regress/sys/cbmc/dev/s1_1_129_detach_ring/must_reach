@@ -1,0 +1,7 @@
+xbf.c:xen_intr_mask(sc->sc_xih);
+xbf.c:error = config_detach(sc->sc_scsibus, flags | DETACH_FORCE);
+xbf.c:xbf_ring_destroy(sc);
+xbf.c:error = xbf_load_cmd(xs);
+xbf.c:bus_dmamap_unload(sc->sc_dmat, ccb->ccb_dmap);
+xbf.c:xen_intr_signal(sc->sc_xih);
+xbf.c:xbf_scsi_done(xs, XS_SELTIMEOUT);

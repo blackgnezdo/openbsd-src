@@ -1,0 +1,14 @@
+hibernate_read_image
+hibernate_clear_signature
+hibernate_compare_signature
+hibernate_preserve_entropy
+hibernate_unprotect_ssp
+hibernate_reprotect_ssp
+hibernate_disable_intr_machdep
+hibernate_enable_intr_machdep
+hibernate_switch_stack_machdep
+hibernate_quiesce_cpus
+pmap_extract
+hibernate_unpack_image
+get_hibernate_info
+hibernate_block_io

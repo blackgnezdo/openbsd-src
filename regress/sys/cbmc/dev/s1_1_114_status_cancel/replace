@@ -1,0 +1,3 @@
+scsi_xsh_add:model_xsh_add
+scsi_xsh_del:model_xsh_del
+mpath_path_detach:model_path_detach

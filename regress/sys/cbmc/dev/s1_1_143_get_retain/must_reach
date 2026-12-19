@@ -1,0 +1,4 @@
+vnd.c:error = VOP_GETATTR(
+vnd.c:vndclear(sc);
+vnd.c:vnu->vnu_ino = vattr.va_fileid;
+vnd.c:(void) vn_close(

@@ -1,0 +1,3 @@
+mpi_pci.c:rv = config_detach_children(self, flags)
+mpi_pci.c:pci_intr_disestablish(psc->psc_pc, psc->psc_ih);
+mpi_pci.c:bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);

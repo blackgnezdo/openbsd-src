@@ -1,0 +1,12 @@
+xbf_stop.function_pointer_call.1/model_sync
+xbf_stop.function_pointer_call.2/model_sync
+xbf_stop.function_pointer_call.3/model_map_unload
+xbf_free_ccbs.function_pointer_call.1/model_sync
+xbf_free_ccbs.function_pointer_call.2/model_map_unload
+xbf_free_ccbs.function_pointer_call.3/model_map_destroy
+xbf_dma_free.function_pointer_call.1/model_sync
+xbf_dma_free.function_pointer_call.2/model_map_unload
+xbf_dma_free.function_pointer_call.3/model_mem_unmap
+xbf_dma_free.function_pointer_call.4/model_mem_free
+xbf_dma_free.function_pointer_call.5/model_map_destroy
+xbf_load_cmd.function_pointer_call.1/model_map_load

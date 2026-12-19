@@ -1,0 +1,5 @@
+sr_validate_io:model_validate_io
+sr_crypto_prepare:model_prepare
+crypto_invoke:model_invoke
+sr_crypto_dev_rw:model_crypto_dev_rw
+sr_scsi_done:model_scsi_done

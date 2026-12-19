@@ -1,0 +1,9 @@
+mpii_intr.function_pointer_call.1/model_dmamap_sync
+mpii_intr.function_pointer_call.2/model_dmamap_sync
+mpii_intr.function_pointer_call.3/model_write4
+mpii_intr.function_pointer_call.4/model_dmamap_sync
+mpii_intr.function_pointer_call.5/mpii_scsi_cmd_tmo_done
+mpii_reply.function_pointer_call.1/model_dmamap_sync
+mpii_push_reply.function_pointer_call.1/model_dmamap_sync
+mpii_push_reply.function_pointer_call.2/model_dmamap_sync
+mpii_push_reply.function_pointer_call.3/model_write4

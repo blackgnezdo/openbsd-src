@@ -1,0 +1,7 @@
+mfii.c:sc->sc_scsibus = (struct scsibus_softc *)config_found(&sc->sc_dev, &saa,
+mfii.c:if (mfii_aen_register(sc) != 0) {
+mfii.c:pci_intr_disestablish(sc->sc_pc, sc->sc_ih);
+mfii.c:mfii_dmamem_free(sc, sc->sc_sgl);
+mfii.c:if (sc->sc_ih == NULL)
+mfii.c:mfii_aen_unregister(sc);
+mfii.c:bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);

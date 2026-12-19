@@ -1,0 +1,7 @@
+mpii.c:ccb->ccb_state = MPII_CCB_TIMEOUT;
+mpii.c:tccb->ccb_done = mpii_scsi_cmd_tmo_done;
+mpii.c:rcb = mpii_reply(sc, rdp);
+mpii.c:ccb->ccb_done(ccb);
+mpii.c:htolem32(&rfp[idx], rcb->rcb_reply_dva);
+mpii.c:mpii_scsi_cmd_tmo_handler(tccb->ccb_sc, tccb);
+mpii.c:scsi_io_put(&sc->sc_iopool, tccb);

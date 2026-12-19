@@ -1,0 +1,5 @@
+nvme.c:sc->sc_sensor_task = sensor_task_register(sc, nvme_refresh_sensors, 60);
+nvme.c:sensordev_install(&sc->sc_sensordev);
+nvme.c:if (bio_register(&sc->sc_dev, nvme_bioctl) != 0)
+nvme.c:bio_unregister(&sc->sc_dev);
+nvme.c:rv = config_activate_children(&sc->sc_dev, act);

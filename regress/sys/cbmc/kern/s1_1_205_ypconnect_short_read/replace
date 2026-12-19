@@ -1,0 +1,7 @@
+namei:model_namei
+VOP_GETATTR:model_getattr
+VOP_ADVLOCK:model_advlock
+VOP_READ:model_read
+vput:model_vput
+socreate:model_socreate
+snprintf:model_snprintf

@@ -1,0 +1,15 @@
+mpi_dmamem_alloc.function_pointer_call.1/model_map_create
+mpi_dmamem_alloc.function_pointer_call.2/model_mem_alloc
+mpi_dmamem_alloc.function_pointer_call.3/model_mem_map
+mpi_dmamem_alloc.function_pointer_call.4/model_map_load
+mpi_dmamem_alloc.function_pointer_call.5/model_mem_unmap
+mpi_dmamem_alloc.function_pointer_call.6/model_mem_free
+mpi_dmamem_alloc.function_pointer_call.7/model_map_destroy
+mpi_dmamem_free.function_pointer_call.1/model_map_unload
+mpi_dmamem_free.function_pointer_call.2/model_mem_unmap
+mpi_dmamem_free.function_pointer_call.3/model_mem_free
+mpi_dmamem_free.function_pointer_call.4/model_map_destroy
+mpi_alloc_ccbs.function_pointer_call.1/model_map_create
+mpi_alloc_ccbs.function_pointer_call.2/model_map_destroy
+mpi_attach.function_pointer_call.1/model_sync
+mpi_attach.function_pointer_call.2/model_map_destroy

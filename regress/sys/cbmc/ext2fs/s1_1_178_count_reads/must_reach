@@ -1,0 +1,4 @@
+ext2fs_bmap.c:bp->b_flags |= B_READ;
+ext2fs_bmap.c:curproc->p_ru.ru_inblock++;
+ext2fs_bmap.c:if ((error = biowait(bp)) != 0) {
+ext2fs_bmap.c:daddr = letoh32(((int32_t *)bp->b_data)[xap->in_off]);

@@ -1,0 +1,5 @@
+nvme.c:ccb = scsi_io_get(&sc->sc_iopool, 0);
+nvme.c:flags = nvme_poll(sc, sc->sc_admin_q, ccb, nvme_sqe_fill, NVME_TIMO_PT);
+nvme.c:ccb = scsi_io_get(&sc->sc_iopool, SCSI_NOSLEEP);
+nvme.c:flags = nvme_poll(sc, sc->sc_admin_q, ccb, nvme_sqe_fill, NVME_TIMO_LOG_PAGE);
+nvme.c:nvme_dmamem_free(sc, mem);

@@ -1,0 +1,6 @@
+ufs_getlbns:model_getlbns
+incore:model_incore
+getblk:model_getblk
+brelse:model_brelse
+biowait:model_biowait
+VOP_STRATEGY:model_strategy

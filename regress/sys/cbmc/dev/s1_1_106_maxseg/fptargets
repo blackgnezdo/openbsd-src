@@ -1,0 +1,5 @@
+vioblk_alloc_reqs.function_pointer_call.1/model_mem_alloc
+vioblk_alloc_reqs.function_pointer_call.2/model_mem_map
+vioblk_alloc_reqs.function_pointer_call.3/model_map_create
+vioblk_alloc_reqs.function_pointer_call.4/model_map_load
+vioblk_alloc_reqs.function_pointer_call.5/model_map_create

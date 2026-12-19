@@ -1,0 +1,5 @@
+vnd.c:lp = malloc(sizeof(*lp), M_TEMP
+vnd.c:error = setdisklabel(
+vnd.c:return readdisklabel(
+vnd.c:case VNDIOCCLR:
+vnd.c:return (error);

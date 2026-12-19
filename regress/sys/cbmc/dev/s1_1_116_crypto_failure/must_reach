@@ -1,0 +1,3 @@
+softraid_crypto.c:rv = crypto_invoke(crwu->cr_crp);
+softraid_crypto.c:if ((err = sr_crypto_dev_rw(wu, crwu)) != 0)
+softraid_crypto.c:wu->swu_xs->error = XS_DRIVER_STUFFUP;

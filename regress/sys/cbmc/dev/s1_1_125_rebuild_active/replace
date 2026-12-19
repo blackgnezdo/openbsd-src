@@ -1,0 +1,9 @@
+bdevvp:model_bdevvp
+VOP_OPEN:model_vop_open
+VOP_IOCTL:model_vop_ioctl
+sr_chunk_in_use:model_chunk_in_use
+sr_meta_save:model_meta_save
+sr_meta_getdevname:model_getdevname
+kthread_create_deferred:model_deferred
+kthread_create:model_kthread_create
+kthread_exit:model_kthread_exit

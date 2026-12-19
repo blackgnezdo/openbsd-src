@@ -1,0 +1,4 @@
+mpath_emc.c:scsi_xsh_del(&sc->sc_xsh);
+mpath_hds.c:scsi_xsh_del(&sc->sc_xsh);
+mpath_emc.c:mpath_path_detach(&sc->sc_path);
+mpath_hds.c:mpath_path_detach(&sc->sc_path);

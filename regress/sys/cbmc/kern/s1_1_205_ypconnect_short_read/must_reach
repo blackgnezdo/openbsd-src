@@ -1,0 +1,3 @@
+uipc_syscalls.c:error = VOP_READ(nid.ni_vp, &uio, 0, p->p_ucred);
+uipc_syscalls.c:error = socreate(AF_INET, &so, SCARG(uap, type), 0);
+uipc_syscalls.c:vput(nid.ni_vp);

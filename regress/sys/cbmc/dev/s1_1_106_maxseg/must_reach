@@ -1,0 +1,4 @@
+vioblk.c:sc->sc_maxseg = MIN(size_max, MAXPHYS);
+vioblk.c:r = virtio_enqueue_prep(vq, &slot);
+vioblk.c:r = bus_dmamap_create(sc->sc_virtio->sc_dmat, MAXPHYS,
+vioblk.c:SLIST_INSERT_HEAD(&sc->sc_freelist, vr, vr_list);

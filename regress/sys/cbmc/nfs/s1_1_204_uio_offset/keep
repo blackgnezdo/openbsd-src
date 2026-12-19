@@ -1,0 +1,3 @@
+nfsm_buftombuf
+nfsm_strtombuf
+nfsm_uiotombuf

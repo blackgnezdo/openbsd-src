@@ -1,0 +1,2 @@
+subr_hibernate.c:config_suspend_all(DVACT_SUSPEND)
+subr_hibernate.c:Unable to resume

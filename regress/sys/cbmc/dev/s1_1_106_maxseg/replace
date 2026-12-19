@@ -1,0 +1,4 @@
+virtio_alloc_vq:model_alloc_vq
+virtio_enqueue_prep:model_enqueue_prep
+virtio_enqueue_reserve:model_enqueue_reserve
+virtio_attach_finish:model_attach_finish

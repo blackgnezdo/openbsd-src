@@ -1,0 +1,5 @@
+mpii.c:rcb = mpii_reply(sc, rdp);
+mpii.c:ccb->ccb_done(ccb);
+mpii.c:htolem32(&rfp[idx], rcb->rcb_reply_dva);
+mpii.c:memset(rdp, 0xff, sizeof(*rdp));
+mpii.c:mpii_write_reply_post(sc, sc->sc_reply_post_host_index = idx);

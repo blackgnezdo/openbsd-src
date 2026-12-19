@@ -1,0 +1,6 @@
+mfii.c:sc->sc_sensor_task = sensor_task_register(sc, mfii_refresh_sensors, 10);
+mfii.c:sensordev_install(&sc->sc_sensordev);
+mfii.c:free(sc->sc_sensors, M_DEVBUF,
+mfii.c:scsi_probe_target(sc->sc_scsibus, i);
+mfii.c:bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);
+mfii.c:sensor_detach(&sc->sc_sensordev, &sc->sc_sensors[target]);

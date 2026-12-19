@@ -1,0 +1,3 @@
+config_deactivate:model_deactivate
+scsi_link_shutdown:model_shutdown
+config_detach:model_detach
