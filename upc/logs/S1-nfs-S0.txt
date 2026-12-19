@@ -1,0 +1,16 @@
+== phase s1nfs
+  UPC 23:14:25 BEGIN s1nfs
+  UPC 23:14:25 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 23:14:25 ncpu 4 physmem 2130706432
+  UPC 23:14:25 upc inactive 
+  UPC 23:14:30 CHECK 1.25: c125
+  UPC 23:14:30 S1CHK 1.25 BUG chmod 01644: Input/output error; unlink in sticky dir: Input/output error; rename in sticky dir: Input/output error; 
+  UPC 23:14:30 CHECK 1.83: c183
+  UPC 23:14:40 S1CHK 1.83 SKIP NFS CREATE request failed: s1_nfs83: no reply from nfsd 
+  UPC 23:14:40 1.83: leaving /mnt/t mounted (stock behaviour or inconclusive)
+  UPC 23:14:40 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S0 suite=s1nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-nfs-S0.log

@@ -1,0 +1,16 @@
+== phase s1nfs
+  UPC 23:14:53 BEGIN s1nfs
+  UPC 23:14:53 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 23:14:53 ncpu 4 physmem 2130706432
+  UPC 23:14:53 upc inactive 
+  UPC 23:14:57 CHECK 1.25: c125
+  UPC 23:14:57 S1CHK 1.25 OK chmod 01644: Invalid argument; unlink in sticky dir: Permission denied; rename in sticky dir: Permission denied; 
+  UPC 23:14:57 CHECK 1.83: c183
+  UPC 23:15:07 S1CHK 1.83 SKIP NFS CREATE request failed: s1_nfs83: no reply from nfsd 
+  UPC 23:15:07 1.83: leaving /mnt/t mounted (stock behaviour or inconclusive)
+  UPC 23:15:07 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S1 suite=s1nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-nfs-S1.log

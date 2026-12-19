@@ -1,0 +1,45 @@
+== phase s1safe
+  UPC 23:14:10 BEGIN s1safe
+  UPC 23:14:10 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 23:14:10 ncpu 4 physmem 2130706432
+  UPC 23:14:10 upc inactive 
+  UPC 23:14:13 CHECK 1.32: c132
+  UPC 23:14:13 S1CHK 1.32 OK huge value refused (EINVAL) for: vm.anonmin vm.vtextmin vm.vnodemin
+  UPC 23:14:13 CHECK 1.31: s1_131 /var/tmp/s1/f131
+  UPC 23:14:13 S1CHK 1.31 OK a: mprotect of a 96M file mapping under a 64M data limit succeeded; b: 24M anon mmap refused (ENOMEM), the 32M charge is intact
+  UPC 23:14:13 CHECK 1.139: s1_139 /var/tmp/s1/f139
+  UPC 23:14:13 S1CHK 1.139 OK msync(MS_INVALIDATE) of a wired page returned EBUSY
+  UPC 23:14:13 CHECK 1.88: s1_188
+  UPC 23:14:14 S1CHK 1.88 OK after munlock wired is back to the start (+0 of 128 pages)
+  UPC 23:14:14 CHECK 1.173: s1_173 /var/tmp/s1/f173
+  UPC 23:14:14 S1CHK 1.173 OK msync reported the short write (Bad address), pages 1..3 lost: 0
+  UPC 23:14:14 CHECK 1.141: c141
+  UPC 23:14:14 S1CHK 1.141 OK vnd on a vnd refused with EINVAL, plain file accepted
+  UPC 23:14:14 CHECK 1.142: c142
+  UPC 23:14:14 S1CHK 1.142 OK bytes past the returned count are untouched
+  UPC 23:14:14 CHECK 1.150: s1_150
+  UPC 23:14:14 S1CHK 1.150 OK oldlen is 624, the size of struct nfsstats (buffer was 1248)
+  UPC 23:14:14 CHECK 1.94: s1_94
+  UPC 23:14:14 S1CHK 1.94 SKIP open /dev/dt: Operation not permitted
+  UPC 23:14:14 CHECK 1.05: c105
+  UPC 23:14:14 S1CHK 1.05 SKIP setup failed
+  UPC 23:14:14 CHECK 1.212: c212
+  UPC 23:14:15 S1CHK 1.212 SKIP setup failed
+  UPC 23:14:15 CHECK 1.11: c111
+  UPC 23:14:15 S1CHK 1.11 SKIP setup failed
+  UPC 23:14:15 CHECK 1.12: c112
+  UPC 23:14:15 S1CHK 1.12 SKIP setup failed
+  UPC 23:14:15 CHECK 1.176: c176
+  UPC 23:14:15 S1CHK 1.176 OK after reload the new name is found and the old name is gone
+  UPC 23:14:15 CHECK 1.207: c207
+  UPC 23:14:15 S1CHK 1.207 SKIP setup failed
+  UPC 23:14:15 CHECK 1.214: c214
+  UPC 23:14:15 S1CHK 1.214 SKIP (a) SKIP setup failed (b) SKIP setup failed (c) SKIP setup failed 
+  UPC 23:14:15 CHECK 1.208: c208
+  UPC 23:14:16 S1CHK 1.208 OK reload refused a different geometry with EINVAL
+  UPC 23:14:16 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S1 suite=s1safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-safe-S1.log

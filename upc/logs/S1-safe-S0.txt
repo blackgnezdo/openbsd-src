@@ -1,0 +1,46 @@
+== phase s1safe
+  UPC 23:13:45 BEGIN s1safe
+  UPC 23:13:45 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 23:13:45 ncpu 4 physmem 2130706432
+  UPC 23:13:45 upc inactive 
+  UPC 23:13:49 CHECK 1.32: c132
+  UPC 23:13:49 S1CHK 1.32 OK huge value refused (EINVAL) for: vm.anonmin vm.vtextmin vm.vnodemin
+  UPC 23:13:49 CHECK 1.31: s1_131 /var/tmp/s1/f131
+  UPC 23:13:49 S1CHK 1.31 BUG a: mprotect of a file mapping charged the data limit (ENOMEM); b: 24M anon mmap succeeded after 32M anon + a file mprotect NONE (a charge was released twice)
+  UPC 23:13:49 CHECK 1.139: s1_139 /var/tmp/s1/f139
+  UPC 23:13:49 S1CHK 1.139 BUG msync(MS_INVALIDATE) of a wired page returned 0
+  UPC 23:13:49 CHECK 1.88: s1_188
+  UPC 23:13:50 S1CHK 1.88 BUG after munlock 128 of 128 pages stay wired (wire references leaked by faults in the wired entry)
+  UPC 23:13:50 CHECK 1.173: s1_173 /var/tmp/s1/f173
+  UPC 23:13:50 S1CHK 1.173 BUG msync returned 0 after a short vnode write (pages 1..3 lost: 3)
+  UPC 23:13:50 CHECK 1.141: c141
+  UPC 23:13:50 S1CHK 1.141 BUG vnd on a vnd was accepted (file in vnd fs: accepted, vnd block device: accepted)
+  UPC 23:13:50 CHECK 1.142: c142
+  UPC 23:13:50 S1CHK 1.142 BUG 65532 bytes past the returned count were scrambled (first at +0)
+  UPC 23:13:50 CHECK 1.150: s1_150
+  UPC 23:13:50 S1CHK 1.150 BUG oldlen is the buffer size 1248, struct nfsstats is 624
+  UPC 23:13:50 CHECK 1.94: s1_94
+  UPC 23:13:50 S1CHK 1.94 SKIP open /dev/dt: Operation not permitted
+  UPC 23:13:50 CHECK 1.05: c105
+  UPC 23:13:52 S1CHK 1.05 BUG O_SYNC write returned 8192 although the block could not be written
+  UPC 23:13:52 CHECK 1.212: c212
+  UPC 23:13:54 S1CHK 1.212 BUG all 6 writes succeeded although moved fragments could not be written
+  UPC 23:13:54 CHECK 1.11: c111
+  UPC 23:13:54 S1CHK 1.11 BUG rw mount succeeded although the superblock write failed
+  UPC 23:13:54 CHECK 1.12: c112
+  UPC 23:13:54 S1CHK 1.12 BUG ro to rw update succeeded although the superblock write failed
+  UPC 23:13:54 CHECK 1.176: c176
+  UPC 23:13:54 S1CHK 1.176 BUG stale names after reload: new name No such file or directory, old name found
+  UPC 23:13:54 CHECK 1.207: c207
+  UPC 23:13:54 S1CHK 1.207 BUG rw to ro update succeeded although dirty data could not be written (now read-only)
+  UPC 23:13:54 CHECK 1.214: c214
+  UPC 23:14:00 S1CHK 1.214 BUG (a) BUG superblock rewritten on a read-only mount (b) BUG rw to ro update reported success although the clean marker write failed (c) BUG failed umount left the mount read-write with the dirty marker cleared in memory 
+  UPC 23:14:00 CHECK 1.208: c208
+  UPC 23:14:00 S1CHK 1.208 BUG reload accepted a superblock with different geometry
+  UPC 23:14:00 1.208: leaving /mnt/v mounted (stock behaviour or inconclusive)
+  UPC 23:14:00 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S0 suite=s1safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-safe-S0.log

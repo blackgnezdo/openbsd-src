@@ -1,0 +1,22 @@
+== phase s1p1.97
+  UPC 23:15:45 BEGIN s1p1.97
+  UPC 23:15:45 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 23:15:45 ncpu 4 physmem 2130706432
+  UPC 23:15:45 upc inactive 
+  UPC 23:15:48 CHECK 1.97: s1_97 /mnt/v/f97 /mnt/v
+  FAULT: uvm_fault(
+== failure summary ==
+
+
+== symbolized backtrace ==
+  filt_ufsread+0x45            /home/greg/upck/tree/S0/sys/ufs/ufs/ufs_vnops.c:1892
+  filter_modify+0xda           /home/greg/upck/tree/S0/sys/sys/event.h:340
+  kqueue_register+0x85b        /home/greg/upck/tree/S0/sys/kern/kern_event.c:1564
+  sys_kevent+0x20c             /home/greg/upck/tree/S0/sys/kern/kern_event.c:1306
+  syscall+0x60d                /home/greg/upck/tree/S0/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: FAIL kern=S0 suite=s1p1.97 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-p1.97-S0.log

@@ -1,0 +1,66 @@
+08:13:38 S1 start: safe-S0 safe-S1 nfs-S0 nfs-S1 p1.100-S0 p1.100-S1 p1.97-S0 p1.97-S1 p1.84-S0 p1.84-S1; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+08:14:03 S1-safe-S0: UPCRUN STATUS: PASS kern=S0 suite=s1safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-safe-S0.log
+    UPC 23:14:00 END rc=0
+    S1CHK 1.32 OK huge value refused (EINVAL) for: vm.anonmin vm.vtextmin vm.vnodemin
+    S1CHK 1.31 BUG a: mprotect of a file mapping charged the data limit (ENOMEM); b: 24M anon mmap succeeded after 32M anon + a file mprotect NONE (a charge was released twice)
+    S1CHK 1.139 BUG msync(MS_INVALIDATE) of a wired page returned 0
+    S1CHK 1.88 BUG after munlock 128 of 128 pages stay wired (wire references leaked by faults in the wired entry)
+    S1CHK 1.173 BUG msync returned 0 after a short vnode write (pages 1..3 lost: 3)
+    S1CHK 1.141 BUG vnd on a vnd was accepted (file in vnd fs: accepted, vnd block device: accepted)
+    S1CHK 1.142 BUG 65532 bytes past the returned count were scrambled (first at +0)
+    S1CHK 1.150 BUG oldlen is the buffer size 1248, struct nfsstats is 624
+    S1CHK 1.94 SKIP open /dev/dt: Operation not permitted
+    S1CHK 1.05 BUG O_SYNC write returned 8192 although the block could not be written
+    S1CHK 1.212 BUG all 6 writes succeeded although moved fragments could not be written
+    S1CHK 1.11 BUG rw mount succeeded although the superblock write failed
+    S1CHK 1.12 BUG ro to rw update succeeded although the superblock write failed
+    S1CHK 1.176 BUG stale names after reload: new name No such file or directory, old name found
+    S1CHK 1.207 BUG rw to ro update succeeded although dirty data could not be written (now read-only)
+    S1CHK 1.214 BUG (a) BUG superblock rewritten on a read-only mount (b) BUG rw to ro update reported success although the clean marker write failed (c) BUG failed umount left the mount read-write with the dirty marker cleared in memory 
+    S1CHK 1.208 BUG reload accepted a superblock with different geometry
+08:14:18 S1-safe-S1: UPCRUN STATUS: PASS kern=S1 suite=s1safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-safe-S1.log
+    UPC 23:14:16 END rc=0
+    S1CHK 1.32 OK huge value refused (EINVAL) for: vm.anonmin vm.vtextmin vm.vnodemin
+    S1CHK 1.31 OK a: mprotect of a 96M file mapping under a 64M data limit succeeded; b: 24M anon mmap refused (ENOMEM), the 32M charge is intact
+    S1CHK 1.139 OK msync(MS_INVALIDATE) of a wired page returned EBUSY
+    S1CHK 1.88 OK after munlock wired is back to the start (+0 of 128 pages)
+    S1CHK 1.173 OK msync reported the short write (Bad address), pages 1..3 lost: 0
+    S1CHK 1.141 OK vnd on a vnd refused with EINVAL, plain file accepted
+    S1CHK 1.142 OK bytes past the returned count are untouched
+    S1CHK 1.150 OK oldlen is 624, the size of struct nfsstats (buffer was 1248)
+    S1CHK 1.94 SKIP open /dev/dt: Operation not permitted
+    S1CHK 1.05 SKIP setup failed
+    S1CHK 1.212 SKIP setup failed
+    S1CHK 1.11 SKIP setup failed
+    S1CHK 1.12 SKIP setup failed
+    S1CHK 1.176 OK after reload the new name is found and the old name is gone
+    S1CHK 1.207 SKIP setup failed
+    S1CHK 1.214 SKIP (a) SKIP setup failed (b) SKIP setup failed (c) SKIP setup failed 
+    S1CHK 1.208 OK reload refused a different geometry with EINVAL
+08:14:46 S1-nfs-S0: UPCRUN STATUS: PASS kern=S0 suite=s1nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-nfs-S0.log
+    UPC 23:14:40 END rc=0
+    S1CHK 1.25 BUG chmod 01644: Input/output error; unlink in sticky dir: Input/output error; rename in sticky dir: Input/output error; 
+    S1CHK 1.83 SKIP NFS CREATE request failed: s1_nfs83: no reply from nfsd 
+08:15:13 S1-nfs-S1: UPCRUN STATUS: PASS kern=S1 suite=s1nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-nfs-S1.log
+    UPC 23:15:07 END rc=0
+    S1CHK 1.25 OK chmod 01644: Invalid argument; unlink in sticky dir: Permission denied; rename in sticky dir: Permission denied; 
+    S1CHK 1.83 SKIP NFS CREATE request failed: s1_nfs83: no reply from nfsd 
+08:15:26 S1-p1.100-S0: UPCRUN STATUS: PASS kern=S0 suite=s1p1.100 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-p1.100-S0.log
+    UPC 23:15:23 END rc=0
+    S1CHK 1.100 OK madvise(len 0) at the end of the mapping returned 0, one page in the hole: Bad address
+08:15:38 S1-p1.100-S1: UPCRUN STATUS: PASS kern=S1 suite=s1p1.100 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-p1.100-S1.log
+    UPC 23:15:36 END rc=0
+    S1CHK 1.100 OK madvise(len 0) at the end of the mapping returned 0, one page in the hole: Bad address
+08:15:52 S1-p1.97-S0: UPCRUN STATUS: FAIL kern=S0 suite=s1p1.97 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-p1.97-S0.log
+    uvm_fault(0xfffff5806edbb5d0, 0x10, 0, 1) -> e
+    Stopped at      filt_ufsread+0x45:      movq    0x10(%rdi),%rax
+08:16:05 S1-p1.97-S1: UPCRUN STATUS: PASS kern=S1 suite=s1p1.97 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-p1.97-S1.log
+    UPC 23:16:02 END rc=0
+    S1CHK 1.97 OK no trap; kevent returned 1 event with EV_EOF
+08:16:21 S1-p1.84-S0: UPCRUN STATUS: PASS kern=S0 suite=s1p1.84 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-p1.84-S0.log
+    UPC 23:16:16 END rc=0
+    S1CHK 1.84 SKIP no verdict line (exit 1)
+08:16:35 S1-p1.84-S1: UPCRUN STATUS: PASS kern=S1 suite=s1p1.84 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-p1.84-S1.log
+    UPC 23:16:32 END rc=0
+    S1CHK 1.84 SKIP no verdict line (exit 1)
+08:16:35 S1 DONE safe-S0 safe-S1 nfs-S0 nfs-S1 p1.100-S0 p1.100-S1 p1.97-S0 p1.97-S1 p1.84-S0 p1.84-S1

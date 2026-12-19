@@ -1,0 +1,13 @@
+== phase s1p1.84
+  UPC 23:16:28 BEGIN s1p1.84
+  UPC 23:16:28 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 23:16:28 ncpu 4 physmem 2130706432
+  UPC 23:16:28 upc inactive 
+  UPC 23:16:32 CHECK 1.84: c184
+  UPC 23:16:32 S1CHK 1.84 SKIP no verdict line (exit 1)
+  UPC 23:16:32 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S1 suite=s1p1.84 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1-p1.84-S1.log
