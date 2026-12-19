@@ -24,7 +24,7 @@ r() {
 	tr -d '\r' < $L/$log.log | grep -ao 'S1CHK [^"]*' | awk '!seen[$0]++' | sed 's/^/    /' >> $S
 }
 steps=${*:-safe-S0 safe-S1 nfs-S0 nfs-S1 p1.100-S0 p1.100-S1 p1.97-S0 p1.97-S1 p1.84-S0 p1.84-S1}
-echo "$(date +%T) S1 start: $steps; S0 $(cat ~/upck/kern/S0/COMMIT 2>/dev/null) S1 $(cat ~/upck/kern/S1/COMMIT 2>/dev/null)" >> $S
+echo "$(date +%T) S1 start: $steps; S0 $(ssh -o BatchMode=yes home cat upck/kern/S0/COMMIT) S1 $(ssh -o BatchMode=yes home cat upck/kern/S1/COMMIT)" >> $S
 for s in $steps; do case $s in
 safe-S0)	r S1-safe-S0 S0 s1safe ;;
 safe-S1)	r S1-safe-S1 S1 s1safe ;;
