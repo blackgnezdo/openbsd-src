@@ -299,8 +299,8 @@ checkfilesys(char *filesys, char *mntpt, long auxdata, int child)
 	if (fsmodified) {
 		time_t t;
 		(void)time(&t);
-		sblock.e2fs.e2fs_wtime = t;
-		sblock.e2fs.e2fs_lastfsck = t;
+		e2fs_set_time(&sblock.e2fs, e2fs_wtime, t);
+		e2fs_set_time(&sblock.e2fs, e2fs_lastfsck, t);
 		sbdirty();
 	}
 	ckfini(1);

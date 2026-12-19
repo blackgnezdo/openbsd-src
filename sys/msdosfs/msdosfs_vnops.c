@@ -675,14 +675,12 @@ msdosfs_write(void *v)
 			 */
 			if (bp->b_blkno == bp->b_lblkno) {
 				error = pcbmap(dep, bp->b_lblkno, &bp->b_blkno, 0, 0);
-				if (error)
-					bp->b_blkno = -1;
-			}
-			if (bp->b_blkno == -1) {
-				brelse(bp);
-				if (!error)
-					error = EIO;		/* XXX */
-				break;
+				if (error) {
+					/* keep the unmapped buffer out of the cache */
+					SET(bp->b_flags, B_INVAL);
+					brelse(bp);
+					break;
+				}
 			}
 		} else {
 			/*
@@ -1770,22 +1768,22 @@ msdosfs_strategy(void *v)
 		panic("msdosfs_strategy: spec");
 	/*
 	 * If we don't already know the filesystem relative block number
-	 * then get it using pcbmap().  If pcbmap() returns the block
-	 * number as -1 then we've got a hole in the file.  DOS filesystems
-	 * don't allow files with holes, so we shouldn't ever see this.
+	 * then get it using pcbmap().  A file has no holes, so a block
+	 * pcbmap() cannot map is damage: fail the I/O.
 	 */
 	if (bp->b_blkno == bp->b_lblkno) {
 		error = pcbmap(dep, bp->b_lblkno, &bp->b_blkno, 0, 0);
-		if (error)
-			bp->b_blkno = -1;
-		if (bp->b_blkno == -1)
-			clrbuf(bp);
-	}
-	if (bp->b_blkno == -1) {
-		s = splbio();
-		biodone(bp);
-		splx(s);
-		return (error);
+		if (error) {
+			/* a FAT chain that ends before the file does */
+			if (error == E2BIG)
+				error = EIO;
+			bp->b_error = error;
+			SET(bp->b_flags, B_ERROR);
+			s = splbio();
+			biodone(bp);
+			splx(s);
+			return (error);
+		}
 	}
 
 	/*

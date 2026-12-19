@@ -68,10 +68,10 @@
 
 extern	int dirchk;
 
-static void	ext2fs_dirconv2ffs(struct ext2fs_direct *e2dir,
-    struct dirent *ffsdir);
-static int	ext2fs_dirbadentry(struct vnode *dp, struct ext2fs_direct *de,
-    int entryoffsetinblock);
+static void	ext2fs_dirconv2ffs(struct ext2fs *, struct ext2fs_direct *,
+    struct dirent *);
+static int	ext2fs_dirbadentry(struct vnode *, struct ext2fs_direct *,
+    int);
 static int	ext2fs_search_dirblock(struct inode *, void *, int *,
     struct componentname *, int *, doff_t *, doff_t *,
     struct ext2fs_searchslot *);
@@ -87,13 +87,43 @@ static int	ext2fs_search_dirblock(struct inode *, void *, int *,
  * have worked w/o changes (except for the difference in DIRBLKSIZ)
  */
 static void
-ext2fs_dirconv2ffs(struct ext2fs_direct	*e2dir, struct dirent *ffsdir)
+ext2fs_dirconv2ffs(struct ext2fs *e2fs, struct ext2fs_direct *e2dir,
+    struct dirent *ffsdir)
 {
 	memset(ffsdir, 0, sizeof(struct dirent));
 	ffsdir->d_fileno = letoh32(e2dir->e2d_ino);
 	ffsdir->d_namlen = e2dir->e2d_namlen;
 
-	ffsdir->d_type = DT_UNKNOWN;		/* don't know more here */
+	if (e2fs->e2fs_rev > E2FS_REV0 &&
+	    (e2fs->e2fs_features_incompat & EXT2F_INCOMPAT_FTYPE)) {
+		switch (e2dir->e2d_type) {
+		case EXT2_FT_REG_FILE:
+			ffsdir->d_type = DT_REG;
+			break;
+		case EXT2_FT_DIR:
+			ffsdir->d_type = DT_DIR;
+			break;
+		case EXT2_FT_CHRDEV:
+			ffsdir->d_type = DT_CHR;
+			break;
+		case EXT2_FT_BLKDEV:
+			ffsdir->d_type = DT_BLK;
+			break;
+		case EXT2_FT_FIFO:
+			ffsdir->d_type = DT_FIFO;
+			break;
+		case EXT2_FT_SOCK:
+			ffsdir->d_type = DT_SOCK;
+			break;
+		case EXT2_FT_SYMLINK:
+			ffsdir->d_type = DT_LNK;
+			break;
+		default:
+			ffsdir->d_type = DT_UNKNOWN;
+			break;
+		}
+	} else
+		ffsdir->d_type = DT_UNKNOWN;
 #ifdef DIAGNOSTIC
 	/*
 	 * XXX Right now this can't happen, but if one day
@@ -138,14 +168,16 @@ ext2fs_readdir(void *v)
 	struct dirent dstd;
 	struct uio auio;
 	struct iovec aiov;
-	caddr_t dirbuf;
+	char *dirbuf;
 	off_t off = uio->uio_offset;
-	int e2d_reclen;
+	size_t pos, bufleft;
+	int reclen, blkleft;
 
 	if (vp->v_type != VDIR)
 		return (ENOTDIR);
 
-	e2fs_count = uio->uio_resid;
+	/* malloc(9) panics above MALLOC_MAX; getdents(2) allows INT_MAX. */
+	e2fs_count = MIN(uio->uio_resid, MAXBSIZE);
 	entries = (uio->uio_offset + e2fs_count) & (fs->e2fs_bsize - 1);
 
 	/* Make sure we don't return partial entries. */
@@ -165,14 +197,30 @@ ext2fs_readdir(void *v)
 	error = VOP_READ(ap->a_vp, &auio, 0, ap->a_cred);
 	if (error == 0) {
 		readcnt = e2fs_count - auio.uio_resid;
-		dp = (struct ext2fs_direct *) dirbuf;
-		while ((char *) dp < (char *) dirbuf + readcnt) {
-			e2d_reclen = letoh16(dp->e2d_reclen);
-			if (e2d_reclen == 0) {
-				error = EIO;
-				break;
+		pos = 0;	/* where off is in dirbuf */
+		while (pos + EXT2FS_DIRSIZ(0) <= readcnt) {
+			dp = (struct ext2fs_direct *)(dirbuf + pos);
+			reclen = letoh16(dp->e2d_reclen);
+			blkleft = fs->e2fs_bsize - (off & (fs->e2fs_bsize - 1));
+			bufleft = readcnt - pos;
+			/*
+			 * As in ext2fs_search_dirblock(), an entry holds its
+			 * name, is a multiple of 4 long and ends inside its
+			 * block (so a header that would cross the block's end
+			 * is bad too).  It must also end inside the bytes read.
+			 * The offset comes from the user (lseek, seekdir), so a
+			 * bad entry need not be corruption: skip to the next
+			 * block quietly, as ufs_readdir() does, and leave
+			 * reporting to lookup.
+			 */
+			if (reclen < EXT2FS_DIRSIZ(dp->e2d_namlen) ||
+			    reclen % 4 != 0 ||
+			    reclen > blkleft || reclen > bufleft) {
+				off += blkleft;
+				pos += blkleft;
+				continue;
 			}
-			ext2fs_dirconv2ffs(dp, &dstd);
+			ext2fs_dirconv2ffs(&fs->e2fs, dp, &dstd);
 			if (memchr(dstd.d_name, '/', dstd.d_namlen) != NULL) {
 				error = EINVAL;
 				break;
@@ -180,13 +228,12 @@ ext2fs_readdir(void *v)
 			if (dstd.d_reclen > uio->uio_resid) {
 				break;
 			}
-			dstd.d_off = off + e2d_reclen;
+			dstd.d_off = off + reclen;
 			if ((error = uiomove((caddr_t)&dstd, dstd.d_reclen, uio)) != 0) {
 				break;
 			}
-			off = off + e2d_reclen;
-			/* advance dp */
-			dp = (struct ext2fs_direct *) ((char *)dp + e2d_reclen);
+			off += reclen;
+			pos += reclen;
 		}
 		/* we need to correct uio_offset */
 		uio->uio_offset = off;
@@ -613,6 +660,7 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 	struct vnode *vdp;
 	int offset = *entryoffsetinblockp;
 	int dirblksize = ip->i_e2fs->e2fs_bsize;
+	int reclen;
 	size_t namlen;
 
 	vdp = ITOV(ip);
@@ -628,13 +676,16 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 		 * directory. Complete checks can be run by patching
 		 * "dirchk" to be true.
 		 */
-		if (ep->e2d_reclen == 0 ||
+		reclen = letoh16(ep->e2d_reclen);
+		if (reclen < EXT2FS_DIRSIZ(ep->e2d_namlen) || reclen % 4 != 0 ||
+		    reclen > dirblksize - offset ||
 		    (dirchk && ext2fs_dirbadentry(vdp, ep, offset))) {
 			int i;
 			ufs_dirbad(ip, ip->i_offset, "mangled entry");
 			i = dirblksize - (offset & (dirblksize - 1));
 			ip->i_offset += i;
 			offset += i;
+			ep = (struct ext2fs_direct *)((char *)data + offset);
 			continue;
 		}
 
@@ -645,7 +696,7 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 		 * compaction is viable.
 		 */
 		if (ssp->slotstatus != FOUND) {
-			int size = letoh16(ep->e2d_reclen);
+			int size = reclen;
 
 			if (ep->e2d_ino != 0)
 				size -= EXT2FS_DIRSIZ(ep->e2d_namlen);
@@ -653,7 +704,7 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 				if (size >= ssp->slotneeded) {
 					ssp->slotstatus = FOUND;
 					ssp->slotoffset = ip->i_offset;
-					ssp->slotsize = letoh16(ep->e2d_reclen);
+					ssp->slotsize = reclen;
 				} else if (ssp->slotstatus == NONE) {
 					ssp->slotfreespace += size;
 					if (ssp->slotoffset == -1)
@@ -661,7 +712,7 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 					if (ssp->slotfreespace >= ssp->slotneeded) {
 						ssp->slotstatus = COMPACT;
 						ssp->slotsize = ip->i_offset +
-							  letoh16(ep->e2d_reclen) - ssp->slotoffset;
+						    reclen - ssp->slotoffset;
 					}
 				}
 			}
@@ -684,8 +735,8 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 			}
 		}
 		*prevoffp = ip->i_offset;
-		ip->i_offset += letoh16(ep->e2d_reclen);
-		offset += letoh16(ep->e2d_reclen);
+		ip->i_offset += reclen;
+		offset += reclen;
 		*entryoffsetinblockp = offset;
 		if (ep->e2d_ino)
 			*endusefulp = ip->i_offset;
@@ -696,6 +747,11 @@ ext2fs_search_dirblock(struct inode *ip, void *data, int *foundp,
 		ep = (struct ext2fs_direct *) ((char *)data + offset);
 	}
 
+	/* Less than a header left: the rest of the block is unused. */
+	if (offset < dirblksize) {
+		ip->i_offset += dirblksize - offset;
+		*entryoffsetinblockp = dirblksize;
+	}
 	return (0);
 }
 
@@ -735,7 +791,7 @@ ext2fs_dirbadentry(struct vnode *dp, struct ext2fs_direct *de,
 		    "offset=%d, inode=%u, rec_len=%d, name_len=%d \n",
 		    error_msg, entryoffsetinblock, letoh32(de->e2d_ino),
 		    reclen, namlen);
-		panic(__func__);
+		return (1);
 	}
 	return (0);
 }

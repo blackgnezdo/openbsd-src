@@ -347,8 +347,9 @@ mke2fs(const char *fsys, int f)
 
 	sblock.e2fs.e2fs_ipg = inodes_per_cg;
 
-	sblock.e2fs.e2fs_mtime = 0;
-	sblock.e2fs.e2fs_wtime = (u_int32_t)tv.tv_sec;
+	e2fs_set_time(&sblock.e2fs, e2fs_mtime, 0);
+	e2fs_set_time(&sblock.e2fs, e2fs_wtime, tv.tv_sec);
+	e2fs_set_time(&sblock.e2fs, e2fs_mkfs_time, tv.tv_sec);
 	sblock.e2fs.e2fs_mnt_count = 0;
 	/* XXX: should add some entropy to avoid checking all fs at once? */
 	sblock.e2fs.e2fs_max_mnt_count = EXT2_DEF_MAX_MNT_COUNT;
@@ -357,7 +358,7 @@ mke2fs(const char *fsys, int f)
 	sblock.e2fs.e2fs_state = E2FS_ISCLEAN;
 	sblock.e2fs.e2fs_beh = E2FS_BEH_DEFAULT;
 	sblock.e2fs.e2fs_minrev = 0;
-	sblock.e2fs.e2fs_lastfsck = (u_int32_t)tv.tv_sec;
+	e2fs_set_time(&sblock.e2fs, e2fs_lastfsck, tv.tv_sec);
 	sblock.e2fs.e2fs_fsckintv = EXT2_DEF_FSCKINTV;
 
 	/*
