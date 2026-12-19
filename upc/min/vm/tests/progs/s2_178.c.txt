@@ -1,0 +1,49 @@
+/*
+ * 1.78 (userland): fuse_main() must return 0 after a clean unmount.
+ * Not built by buildprogs (it needs -lfuse and ends in .txt); s2user.sh
+ * compiles it:  cc -x c -o s2_178 s2_178.c.txt -lfuse
+ *
+ * usage: s2_178 -f MOUNTPOINT      (foreground, exits when unmounted)
+ *
+ * An empty file system with a root directory only.  The exit status of the
+ * daemon after "umount MOUNTPOINT" is the check: stock libfuse returns -1
+ * from fuse_session_loop() and fuse_main() turns that into exit status 1.
+ */
+#define FUSE_USE_VERSION 26
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <errno.h>
+#include <fuse.h>
+#include <string.h>
+
+static int
+s_getattr(const char *path, struct stat *st)
+{
+	memset(st, 0, sizeof *st);
+	if (strcmp(path, "/") == 0) {
+		st->st_mode = S_IFDIR | 0755;
+		st->st_nlink = 2;
+		return 0;
+	}
+	return -ENOENT;
+}
+
+static int
+s_readdir(const char *path, void *buf, fuse_fill_dir_t filler, off_t off,
+    struct fuse_file_info *fi)
+{
+	filler(buf, ".", NULL, 0);
+	filler(buf, "..", NULL, 0);
+	return 0;
+}
+
+static struct fuse_operations ops = {
+	.getattr = s_getattr,
+	.readdir = s_readdir,
+};
+
+int
+main(int argc, char **argv)
+{
+	return fuse_main(argc, argv, &ops, NULL);
+}

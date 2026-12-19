@@ -1,0 +1,17 @@
+S2: second batch of series1 runtime checks (17 ids + 2 userland guards). Same kernels S0 (409832006bc) and S1 (fc457eab940, with the 1.147 fixup) as S1/S1b, no rebuild. Do the guest steps in upc/ on claude/upc-kasan-tests.
+
+1. Copy from origin/claude/project-thread-5ho3vv (upc/min/vm/tests/) to the same names under upc/tests/ (new files only, s1lib.sh is unchanged):
+   suites/: s2lib.sh s2safe.sh s2nfs.sh s2p1.10.sh s2p1.125.sh s2p1.126.sh s2p1.230.sh s2p1.188.sh s2p1.80.sh s2p1.81.sh s2user.sh
+   progs/:  s2_rpc.h s2_86.c s2_93.c s2_106.c s2_125.c s2_147.c s2_148.c s2_149.c s2_174.c s2_183.c s2_186.c s2_188.c s2_203.c s2_230.c s2_bcs.c s2_hog.c s2_178.c.txt
+   batch-S2.sh   (chmod +x)
+   (s2_178.c.txt must keep that name: buildprogs compiles every progs/*.c with -lkvm only and s2_178 needs -lfuse; s2user.sh builds it.)
+   If a "cc s2_*" line shows up as FAIL in a log, send me the cc error text and the log name.
+2. Run tests/batch-S2.sh (steps safe-S0 safe-S1 nfs-S0 nfs-S1 p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1 p1.126-S0 p1.126-S1 p1.230-S0 p1.230-S1 p1.188-S0 p1.188-S1 p1.80-S0 p1.80-S1 p1.81-S0 p1.81-S1 user-S0; about 50 min, 55 worst). Needs ssh home and the S0/S1 kernels in ~/upck/kern as before. p1.80/p1.81 run with --mem 256M --disk 700, p1.10/p1.125 with --no-fsck (they put RAID partitions on sd1): the batch does that itself. A step can be given alone, e.g. tests/batch-S2.sh safe-S0 safe-S1. If the whole run is too long, edit nothing: just run the steps in the order above and stop whenever; every step is independent.
+3. Commit logs/summary-S2.txt and the S2-* logs to claude/upc-kasan-tests and push.
+Expected (S0 / S1):
+ - s2safe: 1.174 1.93 1.186 1.06 1.183 BUG / OK.
+ - s2nfs: 1.148 1.149 1.86 1.203 BUG / OK; 1.147 OK / OK (it guards the fixup 4ade3af6541, it does not separate; BUG on S1 would mean the fixup is not in that kernel).
+ - Races, probabilistic: p1.10, p1.125, p1.188: panic or hang on S0 (that panic is the BUG outcome, no S1CHK line), otherwise OK on S0 means "not hit"; S1 must be OK. p1.126 and p1.230: BUG on S0 only if the race is hit, else OK; S1 OK.
+ - p1.80: S0 BUG or SKIP (SKIP = pool "swp vnd" never above 8), S1 OK. p1.81: S0 BUG (SKIP if loopback NFS swap stalls), S1 OK.
+ - user-S0: 1.78 and 1.191 are userland (libfuse, pstat) and show only whether the guest image has the fixes; BUG expected, same either way.
+Anything else (OK on S0 for a deterministic id, BUG or SKIP on S1, an S1 panic, an upcrun HANG on S1): send me the S1CHK line and the log name. Not in the batch, with reasons in RUNBOOK-S1.md section S2: 1.209 (no observable), 1.110 and 1.111 (SBIOCPROBE/SBIOCDETACH are unreachable: bio(4) returns ENOTTY for them).

@@ -167,3 +167,163 @@ the suite without `END`); read the S1CHK lines and the fault, not the status.
 
 Nothing was dropped. 1.88 and 1.94 differ from the review's recipe for the
 reasons above; 1.83 needs a hand-made RPC.
+
+---
+
+# S2: runtime checks, second batch (wave V2)
+
+## Why and what
+
+The 22 ids with a `vm: yes` idea that S1/S1b did not cover: 1.06 1.10 1.78
+1.80 1.81 1.86 1.93 1.110 1.111 1.125 1.126 1.147 1.148 1.149 1.174 1.183 1.186
+1.188 1.191 1.203 1.209 1.230. Same harness, same two kernels as S1b (S0 =
+stock `409832006bc`, S1 = `fc457eab940`, which has 1.147 with its fixup
+`4ade3af6541`); no rebuild, `sys/` has not changed since. Same line format
+`S1CHK <id> OK|BUG|SKIP detail`; BUG = stock behaviour, OK = fixed. Files are
+all new (`s1lib.sh` is unchanged): `tests/suites/s2lib.sh s2safe.sh s2nfs.sh
+s2p1.10.sh s2p1.125.sh s2p1.126.sh s2p1.188.sh s2p1.230.sh s2p1.80.sh s2p1.81.sh
+s2user.sh`, `tests/progs/s2_*.c s2_rpc.h s2_178.c.txt`, `tests/batch-S2.sh`.
+`s2_178.c.txt` is deliberately not `*.c`: it needs `-lfuse` and `buildprogs`
+would fail on it; `s2user.sh` compiles it.
+
+Run (about 50 minutes, 55 at worst; S0 steps that panic are shorter):
+
+    cp -R upc/min/vm/tests/. upc/tests/
+    tests/batch-S2.sh                # logs/summary-S2.txt
+    tests/batch-S2.sh safe-S0 safe-S1       # or single steps
+
+Steps: `safe-S0 safe-S1 nfs-S0 nfs-S1 p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1
+p1.126-S0 p1.126-S1 p1.230-S0 p1.230-S1 p1.188-S0 p1.188-S1 p1.80-S0 p1.80-S1
+p1.81-S0 p1.81-S1 user-S0`. `p1.80` and `p1.81` run with `--mem 256M --disk
+700`; `p1.10` and `p1.125` relabel sd1 with RAID partitions and run with
+`--no-fsck`. The race steps run for `S2LOOP` seconds (p1.10, p1.125: 150,
+p1.126: 120) or `S2SECS` (p1.230: 90); override with `--env S2LOOP=60` in
+`batch-S2.sh` (edit the `r` line) if the total is too long. A step on S0 may
+end FAIL (panic/hang): read the S1CHK lines and the fault.
+
+## Expected results
+
+| suite | id | S0 | S1 | what is observed |
+|---|---|---|---|---|
+| s2safe | 1.174 | BUG | OK | two dirty shared pages, RLIMIT_FSIZE 0 so every pageout write gets EFBIG, then limit restored and `msync(MS_SYNC\|MS_INVALIDATE)`: pages were marked clean (data zero on disk) / stay dirty (data written). |
+| s2safe | 1.93 | BUG | OK | (a) execve of an ELF open for writing: ETXTBSY on both (control); (b) execve of a `#!` script open for writing: runs / ETXTBSY; (c) file mapped read-only by the parent, a child execve()s it with 600 KB of arguments (E2BIG after the image was prepared), then open(O_WRONLY): ETXTBSY (VTEXT left set) / allowed. |
+| s2safe | 1.186 | BUG | OK | quota.user cut in the middle of uid 100's record (ihardlimit 100 in the first half), quotaon, create a file as uid 100: succeeds (half record used) / EIO. |
+| s2safe | 1.06 | BUG | OK | write-error FFS (uappnd on the backing file, as 1.11/1.207), `ftruncate(fd, 0)` of a 20K file: returns 0 / returns the write error. |
+| s2safe | 1.183 | BUG | OK | same setup, `fchmod 0600` + `fsync` (fails on both), writes allowed again, sync, remount: mode 0644 (change lost) / 0600 (retried: IN_MODIFIED restored). |
+| s2nfs | 1.147 | OK | OK | 3000 GETATTR calls with distinct xids from an unprivileged UDP port (dropped by nfsd), then a GETATTR from a reserved port: answered on both. A BUG would mean the fixup is missing (S1 without `4ade3af6541` fills the cache with in-progress entries and nfsd goes silent). Does NOT separate S0 from S1. |
+| s2nfs | 1.148 | BUG | OK | one TCP write: NULL xid1, NULL xid2, empty last-fragment record, NULL xid3; stock answers only xid 3, patched all three (10 connections). |
+| s2nfs | 1.149 | BUG | OK | 3000 TCP connections that send a 100 byte non-final fragment and close: `netstat -m` mbufs in use grows by about 3000 / stays flat. |
+| s2nfs | 1.86 | BUG | OK | 100 NFSv3 RENAMEs with a valid source and a 16 byte target handle: pool `namei` in use grows by about 100 / stays flat. |
+| s2nfs | 1.203 | BUG | OK | fake NFSv2 server (in the test program) answering MSG_DENIED to 1500 LOOKUPs of a real mounted client: mbufs in use grow by about 1500 / stay flat. |
+| s2p1.10 | 1.10 | panic or hang, else OK | OK | softraid RAID1 on sd1a+sd1d, four dd writers on the raw volume, `bioctl -d` after 0.1-0.7 s, repeated. Stock: scsi_link_shutdown() DIAGNOSTIC panic or `bioctl -d` stuck in `pendxs`. S0 may survive (race). |
+| s2p1.125 | 1.125 | panic, else OK | OK | degraded RAID1, BIOCSETSTATE(rebuild onto sd1e) and BIOCDELETERAID back to back from one process (`s2_125`). Stock: rebuild start/thread on the freed discipline. S0 may survive (race). |
+| s2p1.126 | 1.126 | hang, else OK | OK | RAID1 of vnd0 (backing file on an FFS, marked uappnd while the writers run) and vnd1, four dd writers on the same range, then `bioctl -d`: stock may hang in vwaitforoutput (chunk v_numoutput stuck), reported as BUG after 30 s. S0 may survive (race, and the requeue path is not verified to be reachable). |
+| s2p1.230 | 1.230 | BUG, else OK | OK | two process pairs doing `mv a/x b/y/x` / `mv b/y a/x/y` loops for 90 s, umount, `fsck_ffs -fn`: stock may leave an unreferenced loop. S0 may survive (race). |
+| s2p1.188 | 1.188 | panic or pool corruption, else OK | OK | 300 failed NFSv2 mounts against a fake server that denies GETATTR, then ~2 x maxvnodes files read to recycle vnodes and 5 s of timers. Stock: use after free. S0 may survive. |
+| s2p1.80 | 1.80 | BUG or SKIP | OK | swap file on FFS on sd1a, 256 MB guest, hog of 1.3 x RAM. Stock layout has the pool `swp vnd` (BUG if more than 8 items were ever in use, SKIP if the pressure did not build the queue); patched has no such pool and a `swfile` kthread (OK). Also BUG if the hog or `swapctl -d` stalls. |
+| s2p1.81 | 1.81 | BUG (SKIP if the loopback NFS swap stalls) | OK | swap file on a loopback NFS mount, same hog; `vfs.generic.bcachestat` pendingreads/pendingwrites after quiesce: +8 or more / +0..1. |
+| s2user | 1.78 | BUG | BUG | userland (see below) |
+| s2user | 1.191 | BUG | not run | userland (see below) |
+
+## How the checks work, and where they differ from the reviews
+
+- **1.06, 1.183** use the `all` mode of the write-error setup (uappnd on the
+  backing file, host FFS on sd1a), like 1.11/1.207. 1.06 relies on stock
+  `ffs_truncate()` overwriting `allerror` with `vinvalbuf()`'s 0 (shrink to
+  0, no V_SAVE); the review's "never-written block" variant is not needed.
+  1.183 cannot look at `fs_fmod`/`IN_MODIFIED` directly: `fsync` forces the
+  synchronous update (it fails on both kernels, the control), the program
+  exits (ufs_inactive does `UFS_UPDATE(ip, 0)` only if `IN_MODIFIED` is
+  set), then the mode is compared after sync and remount. An fsync of a file
+  that stays open would write the in-core inode on stock too (waitfor != 0
+  ignores the flag), which is why the file is closed first.
+- **1.174** uses EFBIG from RLIMIT_FSIZE 0 so that `uvn_io` fails for a real
+  reason, not the short write of 1.173 (that S1b check cannot tell 1.173 and
+  1.174 apart, both are in S1). The review's ENOSPC idea needs a sparse
+  mmap on a full FS and gives only async errors.
+- **1.93**: the race itself (a writer opening the file while exec sleeps in
+  the header/interpreter reads) has no observable that is different on S0:
+  both exec a coherent image or the writer fails. It is not tested. The
+  deterministic differences the patch also makes are: scripts now get the
+  open-for-writing check (b), and a failed exec no longer marks the vnode
+  VTEXT (c; the review's "failed exec leaves VTEXT on unrelated mmap-only
+  vnodes"). `/bin/echo` copies and a two-line script on the guest's root
+  filesystem are used; if /var/tmp is noexec the control (a) fails and the
+  line is SKIP.
+- **1.186**: the review's read-error double LIST_REMOVE and the concurrent
+  dqget cannot be provoked (no read errors, no way to hold a dquot read);
+  only the short record is checked. The quota file is switched on with
+  quotactl(2) (no fstab entry needed).
+- **1.147**: the original bug (an in-progress entry recycled) needs more than
+  2048 requests while one request is still running in nfsd (a request that
+  blocks for the length of 2048 others). No way was found to stall one nfsd
+  request from userland, so it is not tested. What is tested is the fixup:
+  the review's own DoS, which S1 must not have. S0 and S1 are both expected
+  OK; BUG on S1 means `4ade3af6541` is not in the kernel.
+- **1.148, 1.149, 1.86**: hand-made RPC from a loopback TCP socket to nfsd
+  (`s2_rpc.h`, reserved port via bindresvport for 1.86 whose procedure is
+  not exempt from the port check; 1.148/1.149 use NULL calls or no call at
+  all). The verdicts are kernel counters (mbufs in use, pool `namei` in use),
+  not unmount: the first two leak mbufs only, and counting works with the
+  exported filesystem left mounted. The thresholds leave a wide gap
+  (stock grows by about N, patched by a handful).
+- **1.203**: a real nfsd never answers MSG_DENIED to a client it accepted (an
+  unprivileged source port is dropped silently, and AUTH_TOOWEAK is only
+  sent to TCP port 20), so the review's loopback recipe cannot reach the
+  client leak. `s2_203` starts a fake NFSv2 server on a UDP port (child
+  process of the program), mounts it with mount(2) (`MOUNT_NFS`, soft) and
+  stats names that do not exist; every LOOKUP is answered MSG_DENIED.
+- **1.188** uses the same fake server with every call denied, so
+  `mountnfs()` fails after `nfs_nget()` (the review used an invalid file
+  handle against a real server; the result is the same code path and needs
+  no handle). A panic is the expected S0 outcome but not guaranteed within
+  300 mounts.
+- **1.10, 1.125, 1.126** are races. 1.10 and 1.125 use partitions of sd1 as
+  softraid chunks (`raid_label`, `raid_zero`, `raid_create` in `s2lib.sh`;
+  the first MB of each chunk is cleared before each volume). 1.125 uses
+  ioctls (`s2_125.c`, structures from dev/biovar.h) because two bioctl(8)
+  runs are far slower than the thread start. 1.126 needs a failing chunk:
+  the chunk's backing file on the sd1a FFS is made uappnd after the volume
+  exists (every write fails once, the chunk goes offline: one failure per
+  volume, so the loop creates many volumes). Whether that makes writes
+  collide and requeue (`sr_raid_recreate_wu`) was not verified: a clean S0
+  run is not proof of anything. All three report OK with "race may not have
+  been hit" when nothing happened; that is **not** a pass of the patch.
+- **1.230** needs a window inside `ufs_checkpath`'s sleeps; cached
+  ancestors do not sleep, so S0 may well survive 90 s. fsck is the only
+  detector (a loop is unreachable from the root).
+- **1.80**: the stall the patch removes needs extreme pressure; what a 256 MB
+  guest can show is the unbounded queue (pool `swp vnd`, sampled every 0.3 s
+  with `vmstat -m`) and the new layout. If the hog does not reach 8 queued
+  transfers on S0 the line is SKIP.
+- **1.81**: `vfs.generic.bcachestat` is not printable by sysctl(8) in this
+  tree (`s2_bcs.c` reads it). Swap over NFS to the guest's own nfsd can
+  deadlock under pressure on either kernel; that is SKIP ("stalled"), and an
+  upcrun HANG is not a result for this id.
+
+## Dropped, and userland-only
+
+- **1.209**: dropped. The patch changes the state of `fs_fmod` after a failed
+  summary/superblock write. Userland can fail `ffs_sbwrite()` only through
+  `umount`/`mount -u`, and in S1 those paths clear `fs_fmod` themselves
+  (1.214: failed umount makes the mount read-only), while `ffs_sync()` only
+  needs the patch with `stall != 0` (reboot/suspend) or when the superblock
+  write fails after the summary write succeeded, which needs a failure
+  selective to the superblock block (uappnd and a full host fail every
+  block). No observable differs on S0 and S1; the review itself says "prefer
+  cbmc".
+- **1.110, 1.111**: dropped. Both need SBIOCPROBE/SBIOCDETACH on a scsibus, but
+  in this tree `bioioctl()` (sys/dev/bio.c) has no case for them, so
+  `ioctl(/dev/bio, SBIOCPROBE)` returns ENOTTY, and `scsibusbioctl()` is only
+  reached for the BIOC* commands listed there (none of which it handles).
+  The scsibus has no other ioctl node, `atascsi_probe()` is only called with
+  LUN > 0 for port-multiplier ports, and `atascsi_free()` needs a device
+  unplug (qemu's ahci offers none to the guest). The `vm: yes` of both
+  reviews is wrong for this tree.
+- **1.78, 1.191** are userland patches (`lib/libfuse`, `usr.sbin/pstat`): the
+  two kernels cannot change their result, which only shows whether the guest
+  image's own libfuse/pstat has the fix (BUG expected). Kept in `s2user` as
+  guards and run once, on S0: pstat reads `struct vnode` through kvm and
+  series1 1.93 adds a field in the middle of it (the base `pstat` would
+  print garbage on S1). To test the patches themselves, install userland built
+  from the branch in the guest image and rerun `user-S0`.
