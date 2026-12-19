@@ -2640,7 +2640,6 @@ err:
 			    ATA_LOG_10H_TYPE_TAG_MASK;
 
 			if (err_slot >= ap->ap_sc->sc_ncmds - 1) {
-				*err_slotp = -1;
 				rc = EINVAL;
 				goto restore;
 			}

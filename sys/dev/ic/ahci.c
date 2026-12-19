@@ -2636,13 +2636,13 @@ err:
 			rc = ESRCH;
 		} else {
 			/* Copy back the log record as a D2H register FIS. */
-			*err_slotp = err_slot = log->err_regs.type &
+			err_slot = log->err_regs.type &
 			    ATA_LOG_10H_TYPE_TAG_MASK;
-
 			if (err_slot >= ap->ap_sc->sc_ncmds - 1) {
 				rc = EINVAL;
 				goto restore;
 			}
+			*err_slotp = err_slot;
 			ccb = &ap->ap_ccbs[err_slot];
 			memcpy(&ccb->ccb_xa.rfis, &log->err_regs,
 			    sizeof(struct ata_fis_d2h));
