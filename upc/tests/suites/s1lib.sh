@@ -1,8 +1,7 @@
 # Sourced by the S1 suites after /root/upc/lib.sh.  Plain /bin/sh (ksh).
 #
-# Layout: every filesystem used here lives on a vnd over a file in $IMGD (the
-# guest root filesystem), so the test disk sd1 is never touched.
-#   vnd3 -> $IMGD/host.img   "host" FFS mounted on $HM      (write-error group)
+# Layout: the write-error group's "host" FFS is sd1a (24M of the test disk,
+# mounted on $HM); every other filesystem lives on a vnd over a file in $IMGD.
 #   vnd0 -> $HM/back         sparse backing file, the "lower" FFS on vnd0a
 #                            mounted on $VM
 #   other checks put the lower filesystem on vnd0 over $IMGD/*.img directly.
@@ -59,12 +58,12 @@ s1_clean() {
 #          inodes of an FFS1) still take writes.
 #   all:   backing file marked uappnd.  Every write at an offset other than the
 #          end of the file fails with EPERM (ffs_write), existing blocks too.
+# The host filesystem is on the test disk sd1, not on a vnd: series1 1.141
+# refuses a vnd whose backing file lives on another vnd.
 host_up() {
-	dd if=/dev/zero of=$IMGD/host.img bs=1m count=24 2>/dev/null &&
-	vnconfig vnd3 $IMGD/host.img &&
-	lbl vnd3 "" &&
-	newfs -q -m 0 -b 8192 -f 1024 /dev/rvnd3a >/dev/null &&
-	mount /dev/vnd3a $HM
+	lbl sd1 24M &&
+	newfs -q -m 0 -b 8192 -f 1024 /dev/rsd1a >/dev/null &&
+	mount /dev/sd1a $HM
 }
 low_up() {
 	dd if=/dev/zero of=$HM/back bs=1m count=0 seek=16 2>/dev/null &&
@@ -112,8 +111,6 @@ werr_teardown() {
 	umount $VM >/dev/null 2>&1 || umount -f $VM >/dev/null 2>&1
 	vnconfig -u vnd0 >/dev/null 2>&1
 	umount $HM >/dev/null 2>&1 || umount -f $HM >/dev/null 2>&1
-	vnconfig -u vnd3 >/dev/null 2>&1
-	rm -f $IMGD/host.img
 }
 
 # ------------------------------------------------------------------------- nfs
