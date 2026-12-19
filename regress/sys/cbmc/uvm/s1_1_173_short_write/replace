@@ -1,0 +1,5 @@
+VOP_WRITE:model_vop_write
+VOP_READ:model_vop_read
+vn_lock:model_vn_lock
+uvm_pagermapin:model_pagermapin
+rw_write_held:model_rw_write_held

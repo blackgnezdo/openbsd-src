@@ -1,0 +1,4 @@
+ffs_vfsops.c:error = ffs_sbwrite(ump, MNT_WAIT, 1);
+ffs_vfsops.c:fs->fs_contigdirs = dirs;
+ffs_vfsops.c:free(dirs, M_UFSMNT, fs->fs_ncg);
+ffs_vfsops.c:dfs->fs_clean = 0;

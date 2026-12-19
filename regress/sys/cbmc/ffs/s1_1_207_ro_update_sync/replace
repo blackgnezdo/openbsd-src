@@ -1,0 +1,7 @@
+getblk:model_getblk
+bwrite:model_bwrite
+bawrite:model_bawrite
+bdwrite:model_bdwrite
+kmalloc:model_kmalloc
+__builtin_memcpy:model_memcpy
+ffs_flushfiles:model_flushfiles

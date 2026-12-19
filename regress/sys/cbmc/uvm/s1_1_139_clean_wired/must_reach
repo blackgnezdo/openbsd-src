@@ -1,0 +1,3 @@
+uvm_map.c:return EBUSY;
+uvm_map.c:vm_map_busy(map);
+uvm_map.c:rv = uobj->pgops->pgo_flush(uobj,

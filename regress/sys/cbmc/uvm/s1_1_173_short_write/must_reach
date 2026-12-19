@@ -1,0 +1,5 @@
+uvm_vnode.c:result = VOP_WRITE(vn, &uio,
+uvm_vnode.c:result = EIO;
+uvm_vnode.c:return VM_PAGER_OK;
+uvm_vnode.c:return VM_PAGER_ERROR;
+uvm_vnode.c:memset((void *) (kva + got), 0,

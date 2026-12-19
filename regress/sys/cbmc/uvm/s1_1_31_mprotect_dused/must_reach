@@ -1,0 +1,4 @@
+uvm_map.c:dused += uvmspace_dused(
+uvm_map.c:error = ENOMEM;
+uvm_map.c:((struct vmspace *)map)->vm_dused +=
+uvm_map.c:((struct vmspace *)map)->vm_dused -=

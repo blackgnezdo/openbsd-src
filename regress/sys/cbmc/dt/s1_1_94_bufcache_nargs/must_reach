@@ -1,0 +1,2 @@
+dt_prov_static.c:args[i] = va_arg(ap, uintptr_t);
+dt_prov_static.c:dtev->dtev_args[0] = args[0];

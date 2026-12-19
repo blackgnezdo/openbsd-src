@@ -1,0 +1,4 @@
+dt_pcb_ring_get:model_ring_get
+dt_pcb_ring_consume:model_ring_consume
+smr_read_enter:model_smr
+smr_read_leave:model_smr

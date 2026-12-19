@@ -1,0 +1,9 @@
+vm_map_lock_ln
+vm_map_unlock_ln
+vm_map_assert_anylock_ln
+uvm_map_lock_entry
+uvm_map_unlock_entry
+uvm_fault_unwire_locked
+uvm_map_pageable
+pmap_protect
+pmap_update

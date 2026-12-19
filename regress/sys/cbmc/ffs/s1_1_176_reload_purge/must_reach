@@ -1,0 +1,4 @@
+ffs_vfsops.c:*ip->i_din1 = *((struct ufs1_dinode *)bp->b_data +
+ffs_vfsops.c:cache_purge(vp);
+ffs_vfsops.c:vgonel(vp, fra->p);
+ffs_vfsops.c:vput(vp);

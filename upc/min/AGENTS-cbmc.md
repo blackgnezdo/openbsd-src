@@ -72,3 +72,10 @@ When done, reply with one line per id:
 - Failed builds count against the budget: check with CBMC_DRY=1 first.
 - Never wrap cbmc.sh in `timeout`; use CBMC_TIMEOUT.
 - A kernel file #included from sys/dev/usb (via `included`) silently uses the original from -I sys/dev/usb: VACUOUS anchors, overrides ignored. Compile it as `sources` and list functions in `keep`.
+
+## Readability follow-ups (Greg, 2026-12-19)
+
+If the patch's new code could be made easier to read locally (a clearer
+condition, a helper, a better name, a comment that says why), add a line
+`readability: <idea>` to the note. It is a follow-up idea for later, not a
+reason to hold the patch; write `readability: -` when there is none.

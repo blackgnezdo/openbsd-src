@@ -1,0 +1,5 @@
+ffs_vnops.c:ioerror = bwrite(bp);
+ffs_vnops.c:error = ioerror;
+ffs_vnops.c:bdwrite(bp);
+ffs_vnops.c:error = uiomove(bp->b_data + blkoffset, xfersize, uio);
+ffs_vnops.c:ip->i_flag |= IN_CHANGE | IN_UPDATE;
