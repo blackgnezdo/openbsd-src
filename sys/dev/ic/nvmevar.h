@@ -50,6 +50,9 @@ struct nvme_ccb {
 
 	u_int16_t		ccb_id;
 	u_int16_t		ccb_cqe_flags;
+	u_int			ccb_flags;	/* sc_ccb_mtx */
+#define NVME_CCB_ORPHAN		0x1	/* timed out, still on the controller */
+#define NVME_CCB_PUTWAIT	0x2	/* put while orphaned */
 };
 SIMPLEQ_HEAD(nvme_ccb_list, nvme_ccb);
 

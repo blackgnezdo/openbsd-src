@@ -49,8 +49,10 @@ call_done(struct nvme_softc *sc, struct nvme_ccb *ccb)
 		nvme_poll_done(sc, ccb);
 	else if (ccb->ccb_done == model_done)
 		model_done(sc, ccb);
+	else if (ccb->ccb_done == nvme_poll_orphan)
+		nvme_poll_orphan(sc, ccb);
 	else
-		__CPROVER_assert(0, "ccb_done is nvme_poll_done or model_done");
+		__CPROVER_assert(0, "ccb_done is nvme_poll_done, nvme_poll_orphan or model_done");
 }
 
 void
@@ -79,7 +81,7 @@ model_q_complete(struct nvme_softc *sc, struct nvme_queue *q)
 void
 model_done(struct nvme_softc *sc, struct nvme_ccb *ccb)
 {
-	__CPROVER_assert(ccb->ccb_done == model_done,
+	__CPROVER_assert(ccb->ccb_done != nvme_poll_done,
 	    "nvme_poll: completion callback restored before it is called");
 	__CPROVER_assert(ccb->ccb_cookie == g_cookie,
 	    "nvme_poll: cookie restored before the callback is called");
@@ -101,6 +103,7 @@ main(void)
 	int rv;
 
 	g_ccb = ccb;
+	SIMPLEQ_INIT(&g_sc.sc_ccb_list);
 	g_k = nondet_uint() % 4;
 	g_cookie = CBMC_NEW(struct nvme_sqe_q);
 	ccb->ccb_done = model_done;
@@ -113,12 +116,19 @@ main(void)
 	    "nvme_poll calls the completion callback once");
 	__CPROVER_assert(rv == (g_flags_in_done & ~NVME_CQE_PHASE),
 	    "nvme_poll returns the status stored by the completion");
-	__CPROVER_assert(ccb->ccb_done == model_done,
-	    "nvme_poll leaves the caller's callback in place");
-	if (g_k == 0) {
-		/* late CQE of the timed-out command */
-		ccb->ccb_cqe_flags = nondet_ushort();
-		call_done(&g_sc, ccb);
-	}
+	if (g_k != 0)
+		__CPROVER_assert(ccb->ccb_done == model_done,
+		    "nvme_poll leaves the caller's callback in place");
+	else
+		__CPROVER_assert(NVME_CQE_SC(rv) != NVME_CQE_SC_SUCCESS,
+		    "a timed out command is not reported as a success");
+	/* the caller releases the command (scsi_io_put) */
+	nvme_ccb_put(&g_sc, ccb);
+	if (g_k != 0)
+		__CPROVER_assert(SIMPLEQ_FIRST(&g_sc.sc_ccb_list) == ccb,
+		    "a completed command goes back to the free list");
+	else
+		__CPROVER_assert(SIMPLEQ_EMPTY(&g_sc.sc_ccb_list),
+		    "a timed out command stays out of the free list");
 	return (0);
 }

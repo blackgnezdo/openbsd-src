@@ -74,6 +74,7 @@ int	nvme_poll(struct nvme_softc *, struct nvme_queue *, struct nvme_ccb *,
 	    void (*)(struct nvme_softc *, struct nvme_ccb *, void *), u_int32_t);
 void	nvme_poll_fill(struct nvme_softc *, struct nvme_ccb *, void *);
 void	nvme_poll_done(struct nvme_softc *, struct nvme_ccb *);
+void	nvme_poll_orphan(struct nvme_softc *, struct nvme_ccb *);
 void	nvme_sqe_fill(struct nvme_softc *, struct nvme_ccb *, void *);
 void	nvme_empty_done(struct nvme_softc *, struct nvme_ccb *);
 
@@ -1169,12 +1170,39 @@ nvme_poll(struct nvme_softc *sc, struct nvme_queue *q, struct nvme_ccb *ccb,
 		nvme_barrier(sc, NVME_CSTS, 4, BUS_SPACE_BARRIER_READ);
 	}
 
+	if (!ISSET(state.c.flags, NVME_CQE_PHASE)) {
+		/*
+		 * Timed out.  The controller may still complete the
+		 * command: keep the ccb out of the free list until it does,
+		 * and let that completion reach only nvme_poll_orphan.
+		 */
+		mtx_enter(&sc->sc_ccb_mtx);
+		SET(ccb->ccb_flags, NVME_CCB_ORPHAN);
+		mtx_leave(&sc->sc_ccb_mtx);
+		ccb->ccb_cqe_flags = NVME_CQE_SCT_GENERIC |
+		    NVME_CQE_SC_CMD_ABRT_REQD;
+		ccb->ccb_done = nvme_poll_orphan;
+	} else
+		ccb->ccb_done = done;
 	flags = ccb->ccb_cqe_flags & ~NVME_CQE_PHASE;
 	ccb->ccb_cookie = cookie;
-	ccb->ccb_done = done;
 	done(sc, ccb);
 
 	return (flags);
+}
+
+/* Late completion of a command nvme_poll() gave up on. */
+void
+nvme_poll_orphan(struct nvme_softc *sc, struct nvme_ccb *ccb)
+{
+	int put;
+
+	mtx_enter(&sc->sc_ccb_mtx);
+	put = ISSET(ccb->ccb_flags, NVME_CCB_PUTWAIT);
+	ccb->ccb_flags = 0;
+	if (put)
+		SIMPLEQ_INSERT_HEAD(&sc->sc_ccb_list, ccb, ccb_entry);
+	mtx_leave(&sc->sc_ccb_mtx);
 }
 
 void
@@ -1439,7 +1467,7 @@ nvme_ccbs_alloc(struct nvme_softc *sc, u_int nccbs)
 	u_int i;
 
 	sc->sc_ccbs = mallocarray(nccbs, sizeof(*ccb), M_DEVBUF,
-	    M_WAITOK | M_CANFAIL);
+	    M_WAITOK | M_CANFAIL | M_ZERO);
 	if (sc->sc_ccbs == NULL)
 		return (1);
 
@@ -1503,7 +1531,10 @@ nvme_ccb_put(void *cookie, void *io)
 	struct nvme_ccb *ccb = io;
 
 	mtx_enter(&sc->sc_ccb_mtx);
-	SIMPLEQ_INSERT_HEAD(&sc->sc_ccb_list, ccb, ccb_entry);
+	if (ISSET(ccb->ccb_flags, NVME_CCB_ORPHAN))
+		SET(ccb->ccb_flags, NVME_CCB_PUTWAIT);
+	else
+		SIMPLEQ_INSERT_HEAD(&sc->sc_ccb_list, ccb, ccb_entry);
 	mtx_leave(&sc->sc_ccb_mtx);
 }
 
