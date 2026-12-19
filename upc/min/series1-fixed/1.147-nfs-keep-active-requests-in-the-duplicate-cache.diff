@@ -1,0 +1,65 @@
+1.147-nfs-keep-active-requests-in-the-duplicate-cache.diff
+
+Keep active NFS requests in the duplicate cache.
+
+Recycle only completed, unlocked entries. A procedure releases the
+entry lock before it runs, so testing that lock alone can discard an
+in-progress request and allow a retransmission to execute again.
+
+Do not sleep between a cache miss and insertion of its entry. If an
+entry cannot be allocated or every entry is active, drop the request
+and let the client retry.
+
+Mark the entry done when nfsd drops a request from an unprivileged port
+or a procedure returns no reply. Otherwise those entries stay in
+progress forever, and 2048 of them make the server drop every new UDP
+request.
+
+--- sys/nfs/nfs_srvcache.c
++++ sys/nfs/nfs_srvcache.c
+@@ -175,16 +175,19 @@ nfsrv_getcache(struct nfsrv_descript *nd
+ 
+ 	nfsstats.srvcache_misses++;
+ 	if (numnfsrvcache < desirednfsrvcache) {
+-		rp = malloc(sizeof(*rp), M_NFSD, M_WAITOK|M_ZERO);
++		rp = malloc(sizeof(*rp), M_NFSD, M_NOWAIT|M_ZERO);
++		if (rp == NULL)
++			return (RC_DROPIT);
+ 		numnfsrvcache++;
+ 		rp->rc_flag = RC_LOCKED;
+ 	} else {
+-		rp = TAILQ_FIRST(&nfsrvlruhead);
+-		while ((rp->rc_flag & RC_LOCKED) != 0) {
+-			rp->rc_flag |= RC_WANTED;
+-			tsleep_nsec(rp, PZERO-1, "nfsrc", INFSLP);
+-			rp = TAILQ_FIRST(&nfsrvlruhead);
++		TAILQ_FOREACH(rp, &nfsrvlruhead, rc_lru) {
++			if (rp->rc_state == RC_DONE &&
++			    (rp->rc_flag & RC_LOCKED) == 0)
++				break;
+ 		}
++		if (rp == NULL)
++			return (RC_DROPIT);
+ 		rp->rc_flag |= RC_LOCKED;
+ 		LIST_REMOVE(rp, rc_hash);
+ 		TAILQ_REMOVE(&nfsrvlruhead, rp, rc_lru);
+--- sys/nfs/nfs_syscalls.c
++++ sys/nfs/nfs_syscalls.c
+@@ -399,7 +399,8 @@ loop:
+ 		 * sure that the client is using a reserved source port.
+ 		 */
+ 		if (nd->nd_procnum != 0 && nfssvc_checknam(nd->nd_nam) == -1) {
+-			/* drop it */
++			/* drop it, but do not leave its cache entry in use */
++			nfsrv_updatecache(nd, 0, NULL);
+ 			m_freem(nd->nd_mrep);
+ 			m_freem(nd->nd_nam2);
+ 			break;
+@@ -407,6 +408,7 @@ loop:
+ 		error = (*(nfsrv3_procs[nd->nd_procnum]))(nd, slp, nfsd->nfsd_procp, &mreq);
+ 		if (mreq == NULL) {
+ 			if (nd != NULL) {
++				nfsrv_updatecache(nd, 0, NULL);
+ 				m_freem(nd->nd_nam2);
+ 				m_freem(nd->nd_mrep);
+ 			}

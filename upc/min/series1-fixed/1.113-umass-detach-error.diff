@@ -1,0 +1,41 @@
+1.113-umass-detach-error.diff
+
+umass: retain the SCSI bus when child detachment fails
+
+Do not free the SCSI bus and command pool after config_detach returns
+an error. The attached child still uses that storage. umass_detach()
+has already dropped its reference by then; take it back, so a later
+detach still waits for users of the softc.
+
+--- sys/dev/usb/umass.c
++++ sys/dev/usb/umass.c
+@@ -637,8 +637,13 @@ umass_detach(struct device *self, int fl
+ 	splx(s);
+ 
+ 	rv = umass_scsi_detach(sc, flags);
+-	if (rv != 0)
++	if (rv != 0) {
++		/* Still attached: take back the reference dropped above. */
++		s = splusb();
++		sc->sc_refcnt++;
++		splx(s);
+ 		return (rv);
++	}
+ 
+ 	umass_disco(sc);
+ 
+--- sys/dev/usb/umass_scsi.c
++++ sys/dev/usb/umass_scsi.c
+@@ -134,8 +134,11 @@ umass_scsi_detach(struct umass_softc *sc
+ 	int rv = 0;
+ 
+ 	if (scbus != NULL) {
+-		if (scbus->sc_child != NULL)
++		if (scbus->sc_child != NULL) {
+ 			rv = config_detach(scbus->sc_child, flags);
++			if (rv != 0)
++				return (rv);
++		}
+ 		free(scbus, M_USBDEV, sizeof(*scbus));
+ 		sc->bus = NULL;
+ 	}

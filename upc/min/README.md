@@ -24,6 +24,8 @@ Columns:
   - `cbmc-ok`: CBMC target VERIFIED on the patch and VIOLATED on the pre-patch file (upc/min/cbmc/<id>.md)
   - `cbmc-finding`: the CBMC target shows the patch itself is wrong
   - `needs-fix`: the patch is wrong by reading (see the review note)
+  - `fixed`: a finding was fixed by a fixup commit on this branch (commit column);
+    the corrected diff is in upc/min/series1-fixed/
   - `vm-queued` / `vm-pass` / `vm-fail`
   - `ready`: can be sent on its own
   - `sent`: mailed (date in `sent`)

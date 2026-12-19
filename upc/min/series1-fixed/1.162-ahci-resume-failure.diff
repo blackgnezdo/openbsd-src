@@ -1,0 +1,26 @@
+1.162-ahci-resume-failure.diff
+
+ahci: mark ports that fail to initialize during resume
+
+Mark a port unusable when its initialization fails during resume, so
+the existing command path rejects its I/O, and say so on the console.
+Resume the child devices as before: returning an error would leave the
+healthy ports, and the rest of the machine, unresumed.
+
+--- sys/dev/ic/ahci.c
++++ sys/dev/ic/ahci.c
+@@ -374,8 +374,12 @@ ahci_activate(struct device *self, int a
+ 		ahci_write(sc, AHCI_REG_CAP, sc->sc_cap);
+ 
+ 		for (i = 0; i < AHCI_MAX_PORTS; i++) {
+-			if (sc->sc_ports[i] != NULL)
+-				ahci_port_init(sc, i);
++			if (sc->sc_ports[i] != NULL && ahci_port_init(sc, i) != 0) {
++				/* Fail this port's I/O; resume the others. */
++				printf("%s: unable to resume\n",
++				    PORTNAME(sc->sc_ports[i]));
++				sc->sc_ports[i]->ap_state = AP_S_FATAL_ERROR;
++			}
+ 		}
+ 
+ 		/* Enable interrupts */

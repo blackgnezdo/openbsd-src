@@ -1,0 +1,106 @@
+1.160-nvme-poll-result.diff
+
+nvme: save the polling result before invoking completion
+
+A completion callback can immediately return its command to the free
+list. Save the result before calling it so nvme_poll does not read a
+command another request may already be using. Restore the saved
+callback along with its cookie before invoking it.
+
+When polling times out, the controller may still complete the command.
+Report an aborted status instead of stale flags, send a late completion
+to nvme_poll_orphan instead of the caller's callback, and keep the
+command out of the free list until that completion arrives.
+
+--- sys/dev/ic/nvme.c
++++ sys/dev/ic/nvme.c
+@@ -74,6 +74,7 @@ int	nvme_poll(struct nvme_softc *, struc
+ 	    void (*)(struct nvme_softc *, struct nvme_ccb *, void *), u_int32_t);
+ void	nvme_poll_fill(struct nvme_softc *, struct nvme_ccb *, void *);
+ void	nvme_poll_done(struct nvme_softc *, struct nvme_ccb *);
++void	nvme_poll_orphan(struct nvme_softc *, struct nvme_ccb *);
+ void	nvme_sqe_fill(struct nvme_softc *, struct nvme_ccb *, void *);
+ void	nvme_empty_done(struct nvme_softc *, struct nvme_ccb *);
+ 
+@@ -1148,6 +1149,7 @@ nvme_poll(struct nvme_softc *sc, struct
+ 	void (*done)(struct nvme_softc *, struct nvme_ccb *);
+ 	void *cookie;
+ 	int64_t us;
++	u_int16_t flags;
+ 
+ 	memset(&state, 0, sizeof(state));
+ 	(*fill)(sc, ccb, &state.s);
+@@ -1167,10 +1169,39 @@ nvme_poll(struct nvme_softc *sc, struct
+ 		nvme_barrier(sc, NVME_CSTS, 4, BUS_SPACE_BARRIER_READ);
+ 	}
+ 
++	if (!ISSET(state.c.flags, NVME_CQE_PHASE)) {
++		/*
++		 * Timed out.  The controller may still complete the
++		 * command: keep the ccb out of the free list until it does,
++		 * and let that completion reach only nvme_poll_orphan.
++		 */
++		mtx_enter(&sc->sc_ccb_mtx);
++		SET(ccb->ccb_flags, NVME_CCB_ORPHAN);
++		mtx_leave(&sc->sc_ccb_mtx);
++		ccb->ccb_cqe_flags = NVME_CQE_SCT_GENERIC |
++		    NVME_CQE_SC_CMD_ABRT_REQD;
++		ccb->ccb_done = nvme_poll_orphan;
++	} else
++		ccb->ccb_done = done;
++	flags = ccb->ccb_cqe_flags & ~NVME_CQE_PHASE;
+ 	ccb->ccb_cookie = cookie;
+ 	done(sc, ccb);
+ 
+-	return (ccb->ccb_cqe_flags & ~NVME_CQE_PHASE);
++	return (flags);
++}
++
++/* Late completion of a command nvme_poll() gave up on. */
++void
++nvme_poll_orphan(struct nvme_softc *sc, struct nvme_ccb *ccb)
++{
++	int put;
++
++	mtx_enter(&sc->sc_ccb_mtx);
++	put = ISSET(ccb->ccb_flags, NVME_CCB_PUTWAIT);
++	ccb->ccb_flags = 0;
++	if (put)
++		SIMPLEQ_INSERT_HEAD(&sc->sc_ccb_list, ccb, ccb_entry);
++	mtx_leave(&sc->sc_ccb_mtx);
+ }
+ 
+ void
+@@ -1435,7 +1466,7 @@ nvme_ccbs_alloc(struct nvme_softc *sc, u
+ 	u_int i;
+ 
+ 	sc->sc_ccbs = mallocarray(nccbs, sizeof(*ccb), M_DEVBUF,
+-	    M_WAITOK | M_CANFAIL);
++	    M_WAITOK | M_CANFAIL | M_ZERO);
+ 	if (sc->sc_ccbs == NULL)
+ 		return (1);
+ 
+@@ -1499,7 +1530,10 @@ nvme_ccb_put(void *cookie, void *io)
+ 	struct nvme_ccb *ccb = io;
+ 
+ 	mtx_enter(&sc->sc_ccb_mtx);
+-	SIMPLEQ_INSERT_HEAD(&sc->sc_ccb_list, ccb, ccb_entry);
++	if (ISSET(ccb->ccb_flags, NVME_CCB_ORPHAN))
++		SET(ccb->ccb_flags, NVME_CCB_PUTWAIT);
++	else
++		SIMPLEQ_INSERT_HEAD(&sc->sc_ccb_list, ccb, ccb_entry);
+ 	mtx_leave(&sc->sc_ccb_mtx);
+ }
+ 
+--- sys/dev/ic/nvmevar.h
++++ sys/dev/ic/nvmevar.h
+@@ -50,6 +50,9 @@ struct nvme_ccb {
+ 
+ 	u_int16_t		ccb_id;
+ 	u_int16_t		ccb_cqe_flags;
++	u_int			ccb_flags;	/* sc_ccb_mtx */
++#define NVME_CCB_ORPHAN		0x1	/* timed out, still on the controller */
++#define NVME_CCB_PUTWAIT	0x2	/* put while orphaned */
+ };
+ SIMPLEQ_HEAD(nvme_ccb_list, nvme_ccb);
+ 
