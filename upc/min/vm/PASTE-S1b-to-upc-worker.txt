@@ -1,0 +1,6 @@
+S1b: rerun of the S1 checks that did not separate the kernels, with the harness fixed. Same kernels S0 and S1 as S1, no rebuild.
+
+1. In the upc/ checkout on claude/upc-kasan-tests, copy from origin/claude/project-thread-5ho3vv (upc/min/vm/tests/) to the same names under upc/tests/: suites/s1lib.sh, suites/s1p1.100.sh, suites/s1p1.84.sh, progs/s1_100.c, progs/s1_nfs83.c, batch-S1b.sh. (progs/s1_97.c and progs/s1_common.h there already carry your 59c28a6df fixes.)
+2. Run tests/batch-S1b.sh (safe-S0 safe-S1 nfs-S0 nfs-S1 p1.100-S0 p1.100-S1 p1.84-S0 p1.84-S1, about 15 min). The write-error group now puts its host FFS on sd1a, so the host fsck at the end checks it.
+3. Commit logs/summary-S1b.txt and the S1b-* logs to claude/upc-kasan-tests and push.
+Expected: 1.05 1.212 1.11 1.12 1.207 1.214 BUG on S0 and OK on S1; 1.100 BUG on S0, OK on S1 (SKIP if every probe address is mapped); 1.83 BUG on S0, OK on S1; 1.84 a panic or BUG on S0, OK on S1. 1.32 stays OK on both (not observable at run time) and 1.94 stays SKIP (needs kern.allowdt=1 before securelevel rises; only if you can add it to the guest image's /etc/sysctl.conf, do so and say so). Anything else is a finding: send the line and the log name.

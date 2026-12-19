@@ -11,8 +11,8 @@
  *          kernel trap
  *   patched: the knote reports EV_EOF
  */
-#include <sys/event.h>
 #include "s1_common.h"
+#include <sys/event.h>
 
 int
 main(int argc, char **argv)

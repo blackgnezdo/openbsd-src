@@ -18,6 +18,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <rpc/rpc.h>
 #include <sys/mount.h>
 
 static unsigned char msg[1024];
@@ -105,6 +106,12 @@ main(int argc, char **argv)
 	if ((s = socket(AF_INET, SOCK_STREAM, 0)) == -1)
 		err(1, "socket");
 	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+	/*
+	 * nfsd drops every request but NULL from an unprivileged source port
+	 * without a reply (nfssvc_checknam); S1 got "no reply from nfsd".
+	 */
+	if (bindresvport(s, NULL) == -1)
+		err(1, "bindresvport");
 	memset(&sin, 0, sizeof sin);
 	sin.sin_len = sizeof sin;
 	sin.sin_family = AF_INET;

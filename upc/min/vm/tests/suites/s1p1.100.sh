@@ -1,7 +1,6 @@
-# 1.100: madvise(addr, 0, MADV_FREE) at the end of an anonymous mapping that is
-# followed by a hole.  A stock kernel panics in uvm_map_clean/amap_lookup (or
-# spins in the kernel and upcrun reports HANG): that is the BUG outcome and
-# there is then no S1CHK line.  Patched: returns 0.
+# 1.100: msync and madvise(MADV_FREE) of a page below every mapping (progs/s1_100.c).
+# Stock returns 0 (BUG), patched fails.  S1 showed the old len == 0 recipe
+# does not reach the bug: stock returned 0 without a panic.
 . /root/upc/lib.sh
 . /root/upc/s1lib.sh
 say "BEGIN s1p1.100"

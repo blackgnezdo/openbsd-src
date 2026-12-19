@@ -17,7 +17,7 @@ c184() {
 	echo "INFO $(mount | grep " on $N1 ")"
 	mkfifo $N1/ctl84 2>/tmp/c184.ctl || { v 1.84 SKIP "control mkfifo over NFSv2 failed: $(cat /tmp/c184.ctl)"; return; }
 	_n=0
-	while [ $_n -lt 5000 ] && : 2>/dev/null > $T1/x$_n; do _n=$((_n + 1)); done
+	while [ $_n -lt 5000 ] && touch $T1/x$_n 2>/dev/null; do _n=$((_n + 1)); done
 	echo "INFO server out of inodes after $_n files ($(df -i $T1 | tail -1))"
 	[ $_n -gt 0 ] || { v 1.84 SKIP "could not create files on the server"; return; }
 	echo "INFO about to mkfifo on the NFSv2 client with the server out of inodes"
@@ -32,6 +32,8 @@ c184() {
 		v 1.84 SKIP "mkfifo failed: $(cat /tmp/c184.err)"
 	fi
 }
+# A redirection that fails on the special builtin ":" exits the shell, so the
+# inode-filling loop uses touch (S1: "no verdict line (exit 1)").
 chk 1.84 c184
 umount $N1 >/dev/null 2>&1
 case "$_l" in
