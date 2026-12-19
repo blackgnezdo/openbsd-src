@@ -1,3 +1,4 @@
+# (S2b: raid_label puts the partitions past sector 0, see s2lib.sh)
 # 1.10: scsi_detach_link() must deactivate the child (sd) before it drains the
 # link.  A softraid RAID1 volume (two partitions of sd1) is deleted with
 # bioctl -d (scsi_detach_lun with DETACH_FORCE) while four dd processes write
@@ -20,7 +21,7 @@ c110() {
 	raid_label 12M || { v 1.10 SKIP "could not put RAID partitions on sd1"; return; }
 	_t0=$(date +%s); _i=0; _nf=0
 	while [ $(( $(date +%s) - _t0 )) -lt $S2LOOP ]; do
-		raid_zero
+		raid_zero || { v 1.10 SKIP "the disklabel of sd1 is gone after raid_zero"; return; }
 		raid_create /dev/sd1a /dev/sd1d || {
 			_nf=$((_nf + 1))
 			echo "INFO create failed: $(tr '\n' ' ' < /tmp/raid.out)"

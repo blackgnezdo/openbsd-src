@@ -7,8 +7,9 @@
 # kthread "swfile" and reserves swd_maxactive (8) transfers) and the swap
 # usage.
 #   BUG   stock pool item count went above 8, or the hog / swapctl -d stalled
-#   OK    patched layout (no "swp vnd" pool, swfile thread) and the hog and
-#         swapctl -d finished
+#   OK    patched layout (the "swp vnd" pool never appears in vmstat -m, which
+#         lists a pool only after its first use; swfile thread) and the hog
+#         and swapctl -d finished
 #   SKIP  stock layout whose pool never passed 8 (not enough pressure), or no
 #         paging to the file at all
 # The real bug (the pagedaemon sleeping in pool_get/VOP_BMAP) needs extreme
@@ -42,8 +43,9 @@ c180() {
 	chmod 600 $HM/swap
 	swapctl -a $HM/swap > /tmp/swapa.out 2>&1 || { v 1.80 SKIP "swapctl -a failed: $(tr '\n' ' ' < /tmp/swapa.out)"; return; }
 	_kt=$(ps -axk 2>/dev/null | grep -c '[s]wfile')
-	_pool=$(poolinuse "swp vnd")
-	echo "INFO physmem $_pm MB, swap file $_sw MB, swfile kthreads: $_kt, 'swp vnd' pool: ${_pool:-absent}"
+	# vmstat -m lists a pool only after its first use: "absent" here says
+	# nothing (S2 S0 run), the layout is decided by what the sampler sees
+	echo "INFO physmem $_pm MB, swap file $_sw MB, swfile kthreads: $_kt, 'swp vnd' in vmstat -m before the hog: $(poolinuse 'swp vnd')"
 	rm -f /tmp/s2.stop /tmp/s2.samples
 	sampler &
 	_sp=$!
@@ -70,11 +72,11 @@ c180() {
 		v 1.80 BUG "the hog saw wrong data or died (rc $_hrc)"
 	elif [ -z "$_su" ] || [ "$_su" = 0 ]; then
 		v 1.80 SKIP "no paging to the swap file happened (hog $_hog MB, physmem $_pm MB)"
-	elif [ -z "$_pool" ]; then
+	elif [ "$_mx" = 0 ]; then
 		if [ "$_kt" -gt 0 ]; then
-			v 1.80 OK "no 'swp vnd' pool, per-file swfile thread present, hog and swapctl -d finished (swap usage $_su KB)"
+			v 1.80 OK "no 'swp vnd' pool ever listed, per-file swfile thread present, hog and swapctl -d finished (swap usage $_su KB)"
 		else
-			v 1.80 SKIP "no 'swp vnd' pool but no swfile thread seen"
+			v 1.80 SKIP "no 'swp vnd' pool and no swfile thread seen"
 		fi
 	elif [ "$_mx" -gt 8 ]; then
 		v 1.80 BUG "stock swap file queue: up to $_mx transfer buffers outstanding on a file limited to 8 active (swap usage $_su KB)"
