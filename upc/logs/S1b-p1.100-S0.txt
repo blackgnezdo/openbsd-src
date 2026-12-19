@@ -1,0 +1,13 @@
+== phase s1p1.100
+  UPC 08:45:14 BEGIN s1p1.100
+  UPC 08:45:14 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 08:45:14 ncpu 4 physmem 2130706432
+  UPC 08:45:14 upc inactive 
+  UPC 08:45:17 CHECK 1.100: s1_100
+  UPC 08:45:17 S1CHK 1.100 OK unmapped 0x10000: msync Bad address, madvise Bad address
+  UPC 08:45:17 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S0 suite=s1p1.100 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.100-S0.log

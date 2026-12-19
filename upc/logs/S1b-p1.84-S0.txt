@@ -1,0 +1,40 @@
+== phase s1p1.84
+  UPC 08:43:48 BEGIN s1p1.84
+  UPC 08:43:48 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 08:43:48 ncpu 4 physmem 2130706432
+  UPC 08:43:48 upc inactive 
+  UPC 08:43:50 FAIL cc s1_100
+  UPC 08:43:52 CHECK 1.84: c184
+  FAULT: panic:
+== failure summary ==
+/mnt/t: create/symlink failed, no inodepanic: pool_do_put: namei: double pool_put: 0xffff80002091d400
+Stopped at      db_enter+0x14:  popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+*171125  31013      0           0          0    3K nfsd
+db_enter() at db_enter+0x14
+panic(ffffffff8264bc65) at panic+0xd5
+pool_do_put(ffffffff82ba2400,ffff80002091d400) at pool_do_put+0x23f
+pool_put(ffffffff82ba2400,ffff80002091d400) at pool_put+0x79
+nfsrv_create(ffffee80660abd20,ffff80000c6c5280,ffff8000d0bff768,ffff8000850851a8) at nfsrv_create+0x9ad
+nfssvc_nfsd(ffff80001f501640) at nfssvc_nfsd+0x313
+sys_nfssvc(ffff8000d0bff768,ffff8000850853c0,ffff800085085340) at sys_nfssvc+0x1b2
+syscall(ffff8000850853c0) at syscall+0x5d5
+Xsyscall() at Xsyscall+0x128
+end of kernel
+end trace frame: 0x7627893e7780, count: 6
+
+== symbolized backtrace ==
+  db_enter+0x14                /home/greg/upck/tree/S0/sys/arch/amd64/amd64/db_interface.c:438
+  panic+0xd5                   /home/greg/upck/tree/S0/sys/kern/subr_prf.c:227
+  pool_do_put+0x23f            /home/greg/upck/tree/S0/sys/kern/subr_pool.c:316
+  pool_put+0x79                /home/greg/upck/tree/S0/sys/kern/subr_pool.c:805
+  nfsrv_create+0x9ad           /home/greg/upck/tree/S0/sys/nfs/nfs_serv.c:1152
+  nfssvc_nfsd+0x313            /home/greg/upck/tree/S0/sys/nfs/nfs_syscalls.c:0
+  sys_nfssvc+0x1b2             /home/greg/upck/tree/S0/sys/nfs/nfs_syscalls.c:197
+  syscall+0x5d5                /home/greg/upck/tree/S0/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: FAIL kern=S0 suite=s1p1.84 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.84-S0.log

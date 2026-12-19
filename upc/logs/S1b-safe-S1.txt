@@ -1,0 +1,54 @@
+== phase s1safe
+  UPC 08:42:17 BEGIN s1safe
+  UPC 08:42:17 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 08:42:17 ncpu 4 physmem 2130706432
+  UPC 08:42:17 upc inactive 
+  UPC 08:42:18 FAIL cc s1_100
+  UPC 08:42:20 CHECK 1.32: c132
+  UPC 08:42:20 S1CHK 1.32 OK huge value refused (EINVAL) for: vm.anonmin vm.vtextmin vm.vnodemin
+  UPC 08:42:20 CHECK 1.31: s1_131 /var/tmp/s1/f131
+  UPC 08:42:20 S1CHK 1.31 OK a: mprotect of a 96M file mapping under a 64M data limit succeeded; b: 24M anon mmap refused (ENOMEM), the 32M charge is intact
+  UPC 08:42:20 CHECK 1.139: s1_139 /var/tmp/s1/f139
+  UPC 08:42:20 S1CHK 1.139 OK msync(MS_INVALIDATE) of a wired page returned EBUSY
+  UPC 08:42:20 CHECK 1.88: s1_188
+  UPC 08:42:21 S1CHK 1.88 OK after munlock wired is back to the start (+0 of 128 pages)
+  UPC 08:42:21 CHECK 1.173: s1_173 /var/tmp/s1/f173
+  UPC 08:42:21 S1CHK 1.173 OK msync reported the short write (Bad address), pages 1..3 lost: 0
+  UPC 08:42:21 CHECK 1.141: c141
+  UPC 08:42:21 S1CHK 1.141 OK vnd on a vnd refused with EINVAL, plain file accepted
+  UPC 08:42:21 CHECK 1.142: c142
+  UPC 08:42:22 S1CHK 1.142 OK bytes past the returned count are untouched
+  UPC 08:42:22 CHECK 1.150: s1_150
+  UPC 08:42:22 S1CHK 1.150 OK oldlen is 624, the size of struct nfsstats (buffer was 1248)
+  UPC 08:42:22 CHECK 1.94: s1_94
+  UPC 08:42:22 S1CHK 1.94 OK tracepoint:vfs:bufcache_rel has 2 args; tracepoint:vfs:bufcache_take has 2 args; 
+  UPC 08:42:22 CHECK 1.05: c105
+  UPC 08:42:23 S1CHK 1.05 OK O_SYNC write failed: No space left on device
+  UPC 08:42:23 CHECK 1.212: c212
+  UPC 08:42:24 S1CHK 1.212 SKIP 6 writes failed on the data block only, 0 succeeded: the extension write did not fail here
+  UPC 08:42:24 CHECK 1.11: c111
+  UPC 08:42:24 S1CHK 1.11 OK rw mount refused: mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted 
+  UPC 08:42:24 CHECK 1.12: c112
+  UPC 08:42:24 S1CHK 1.12 OK update refused (mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted ), the filesystem stays read-only
+  UPC 08:42:24 CHECK 1.176: c176
+  UPC 08:42:25 S1CHK 1.176 OK after reload the new name is found and the old name is gone
+  UPC 08:42:25 CHECK 1.207: c207
+  UPC 08:42:25 S1CHK 1.207 OK update refused (mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted ), the filesystem stays read-write
+  UPC 08:42:25 CHECK 1.214: c214
+  UPC 08:42:30 S1CHK 1.214 OK (a) OK no write to the device (b) OK update refused (c) OK failed umount left the mount read-only 
+  UPC 08:42:30 CHECK 1.208: c208
+  UPC 08:42:30 S1CHK 1.208 OK reload refused a different geometry with EINVAL
+  UPC 08:42:30 END rc=1
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/h
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+2 files, 1545 used, 28430 free (14 frags, 3552 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=S1 suite=s1safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-safe-S1.log

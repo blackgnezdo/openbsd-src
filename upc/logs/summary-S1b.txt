@@ -1,0 +1,72 @@
+17:41:47 S1b start: safe-S0 safe-S1 nfs-S0 nfs-S1 p1.100-S0 p1.100-S1 p1.84-S0 p1.84-S1; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+17:42:10 S1b-safe-S0: UPCRUN STATUS: FAIL kern=S0 suite=s1safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-safe-S0.log
+    panic: Data modified on freelist: word 4 of object 0xffff80000b1fb800 size 0x310 previous type free (0x0 != 0xdeaf4152)
+    Stopped at      db_enter+0x14:  popq    %rbp
+    S1CHK 1.32 OK huge value refused (EINVAL) for: vm.anonmin vm.vtextmin vm.vnodemin
+    S1CHK 1.31 BUG a: mprotect of a file mapping charged the data limit (ENOMEM); b: 24M anon mmap succeeded after 32M anon + a file mprotect NONE (a charge was released twice)
+    S1CHK 1.139 BUG msync(MS_INVALIDATE) of a wired page returned 0
+    S1CHK 1.88 BUG after munlock 128 of 128 pages stay wired (wire references leaked by faults in the wired entry)
+    S1CHK 1.173 BUG msync returned 0 after a short vnode write (pages 1..3 lost: 3)
+    S1CHK 1.141 BUG vnd on a vnd was accepted (file in vnd fs: accepted, vnd block device: accepted)
+    S1CHK 1.142 BUG 65532 bytes past the returned count were scrambled (first at +0)
+    S1CHK 1.150 BUG oldlen is the buffer size 1248, struct nfsstats is 624
+    S1CHK 1.94 BUG tracepoint:vfs:bufcache_rel has 3 args; tracepoint:vfs:bufcache_take has 3 args; 
+    S1CHK 1.05 BUG O_SYNC write returned 8192 although the block could not be written
+    S1CHK 1.212 BUG all 6 writes succeeded although moved fragments could not be written
+    S1CHK 1.11 BUG rw mount succeeded although the superblock write failed
+    S1CHK 1.12 BUG ro to rw update succeeded although the superblock write failed
+    S1CHK 1.176 BUG stale names after reload: new name No such file or directory, old name found
+    S1CHK 1.207 BUG rw to ro update succeeded although dirty data could not be written (now read-only)
+    S1CHK 1.214 BUG (a) BUG superblock rewritten on a read-only mount (b) BUG rw to ro update reported success although the clean marker write failed (c) BUG failed umount left the mount read-write with the dirty marker cleared in memory 
+17:42:33 S1b-safe-S1: UPCRUN STATUS: FAIL kern=S1 suite=s1safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-safe-S1.log
+    UPC 08:42:30 END rc=1
+    S1CHK 1.32 OK huge value refused (EINVAL) for: vm.anonmin vm.vtextmin vm.vnodemin
+    S1CHK 1.31 OK a: mprotect of a 96M file mapping under a 64M data limit succeeded; b: 24M anon mmap refused (ENOMEM), the 32M charge is intact
+    S1CHK 1.139 OK msync(MS_INVALIDATE) of a wired page returned EBUSY
+    S1CHK 1.88 OK after munlock wired is back to the start (+0 of 128 pages)
+    S1CHK 1.173 OK msync reported the short write (Bad address), pages 1..3 lost: 0
+    S1CHK 1.141 OK vnd on a vnd refused with EINVAL, plain file accepted
+    S1CHK 1.142 OK bytes past the returned count are untouched
+    S1CHK 1.150 OK oldlen is 624, the size of struct nfsstats (buffer was 1248)
+    S1CHK 1.94 OK tracepoint:vfs:bufcache_rel has 2 args; tracepoint:vfs:bufcache_take has 2 args; 
+    S1CHK 1.05 OK O_SYNC write failed: No space left on device
+    S1CHK 1.212 SKIP 6 writes failed on the data block only, 0 succeeded: the extension write did not fail here
+    S1CHK 1.11 OK rw mount refused: mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted 
+    S1CHK 1.12 OK update refused (mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted ), the filesystem stays read-only
+    S1CHK 1.176 OK after reload the new name is found and the old name is gone
+    S1CHK 1.207 OK update refused (mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted ), the filesystem stays read-write
+    S1CHK 1.214 OK (a) OK no write to the device (b) OK update refused (c) OK failed umount left the mount read-only 
+    S1CHK 1.208 OK reload refused a different geometry with EINVAL
+17:42:52 S1b-nfs-S0: UPCRUN STATUS: FAIL kern=S0 suite=s1nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-nfs-S0.log
+    UPC 08:42:46 END rc=1
+    S1CHK 1.25 BUG chmod 01644: Input/output error; unlink in sticky dir: Input/output error; rename in sticky dir: Input/output error; 
+    S1CHK 1.83 BUG guarded create answered EXIST but the exported filesystem cannot be unmounted (umount: /mnt/t: Device busy ): the leaf vnode was leaked
+17:43:10 S1b-nfs-S1: UPCRUN STATUS: FAIL kern=S1 suite=s1nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-nfs-S1.log
+    UPC 08:43:04 END rc=1
+    S1CHK 1.25 OK chmod 01644: Invalid argument; unlink in sticky dir: Permission denied; rename in sticky dir: Permission denied; 
+    S1CHK 1.83 OK guarded create of an existing file answered EXIST and the exported filesystem unmounts
+17:43:26 S1b-p1.100-S0: UPCRUN STATUS: FAIL kern=S0 suite=s1p1.100 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.100-S0.log
+    UPC 08:43:20 END rc=1
+    S1CHK 1.100 SKIP no verdict line (exit 127)
+17:43:41 S1b-p1.100-S1: UPCRUN STATUS: FAIL kern=S1 suite=s1p1.100 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.100-S1.log
+    UPC 08:43:35 END rc=1
+    S1CHK 1.100 SKIP no verdict line (exit 127)
+17:43:56 S1b-p1.84-S0: UPCRUN STATUS: FAIL kern=S0 suite=s1p1.84 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.84-S0.log
+    panic: pool_do_put: namei: double pool_put: 0xffff80002091d400
+    Stopped at      db_enter+0x14:  popq    %rbp
+17:44:32 S1b-p1.84-S1: UPCRUN STATUS: FAIL kern=S1 suite=s1p1.84 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.84-S1.log
+    UPC 08:44:29 END rc=1
+17:44:32 S1b DONE safe-S0 safe-S1 nfs-S0 nfs-S1 p1.100-S0 p1.100-S1 p1.84-S0 p1.84-S1
+17:45:07 S1b start: p1.100-S0 p1.100-S1; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+17:45:20 S1b-p1.100-S0: UPCRUN STATUS: PASS kern=S0 suite=s1p1.100 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.100-S0.log
+    UPC 08:45:17 END rc=0
+    S1CHK 1.100 OK unmapped 0x10000: msync Bad address, madvise Bad address
+17:45:37 S1b-p1.100-S1: UPCRUN STATUS: PASS kern=S1 suite=s1p1.100 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.100-S1.log
+    UPC 08:45:31 END rc=0
+    S1CHK 1.100 OK unmapped 0x10000: msync Bad address, madvise Bad address
+17:45:37 S1b DONE p1.100-S0 p1.100-S1
+17:45:52 S1b start: p1.84-S1; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+17:46:06 S1b-p1.84-S1: UPCRUN STATUS: PASS kern=S1 suite=s1p1.84 fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-p1.84-S1.log
+    UPC 08:46:03 END rc=0
+    S1CHK 1.84 OK mkfifo failed with ENOSPC and the server carries on
+17:46:06 S1b DONE p1.84-S1

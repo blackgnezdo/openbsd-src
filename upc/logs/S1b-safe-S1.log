@@ -1,0 +1,203 @@
+
+==== phase s1safe ====
+Connected to /dev/ttyp6 (speed 115200)
+[ using 4983152 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/S1
+real mem = 2130706432 (2032MB)
+avail mem = 2025398272 (1931MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.08 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.00 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:66:4c
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 64MB, 512 bytes/sector, 131072 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+kern.allowkmem: 0 -> 1
+kern.allowdt: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 19 08:42:16 kasan syslogd[37154]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+UPC 08:42:17 BEGIN s1safe
+UPC 08:42:17 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+UPC 08:42:17 ncpu 4 physmem 2130706432
+UPC 08:42:17 upc inactive 
+UPC 08:42:18 FAIL cc s1_100
+/root/upc/progs/s1_100.c:41:7: warning: call to undeclared function 'mincore'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+   41 |                 if (mincore(a, ps, &vec) == 0) {
+      |                     ^
+In file included from /root/upc/progs/s1_100.c:22:
+/root/upc/progs/s1_common.h:59:1: warning: unused function 's1_vnd_set' [-Wunused-function]
+   59 | s1_vnd_set(int unit, const char *file, const unsigned char *key, int keylen)
+      | ^~~~~~~~~~
+/root/upc/progs/s1_common.h:82:1: warning: unused function 's1_vnd_clr' [-Wunused-function]
+   82 | s1_vnd_clr(int unit)
+      | ^~~~~~~~~~
+3 warnings generated.
+ld: error: undefined symbol: mincore
+>>> referenced by s1_100.c
+>>>               /tmp/s1_100-f95b8e.o:(main)
+cc: error: linker command failed with exit code 1 (use -v to see invocation)
+UPC 08:42:20 CHECK 1.32: c132
+  INFO vm.anonmin: old 0, after set to 2147483640: 0 (sysctl: vm.anonmin: Invalid argument ), restored 0
+  INFO vm.vtextmin: old 0, after set to 2147483640: 0 (sysctl: vm.vtextmin: Invalid argument ), restored 0
+  INFO vm.vnodemin: old 0, after set to 2147483640: 0 (sysctl: vm.vnodemin: Invalid argument ), restored 0
+UPC 08:42:20 S1CHK 1.32 OK huge value refused (EINVAL) for: vm.anonmin vm.vtextmin vm.vnodemin
+UPC 08:42:20 CHECK 1.31: s1_131 /var/tmp/s1/f131
+  INFO a: mprotect of a 96M file mapping under a 64M data limit succeeded
+  INFO b: 24M anon mmap refused (ENOMEM), the 32M charge is intact
+UPC 08:42:20 S1CHK 1.31 OK a: mprotect of a 96M file mapping under a 64M data limit succeeded; b: 24M anon mmap refused (ENOMEM), the 32M charge is intact
+UPC 08:42:20 CHECK 1.139: s1_139 /var/tmp/s1/f139
+  INFO msync wired page: -1 (Device busy); msync unwired page: 0 (ok)
+UPC 08:42:20 S1CHK 1.139 OK msync(MS_INVALIDATE) of a wired page returned EBUSY
+UPC 08:42:20 CHECK 1.88: s1_188
+  INFO uvmexp.wired: before mlock 1, after mlock 129, after munlock 1 (128 pages)
+UPC 08:42:21 S1CHK 1.88 OK after munlock wired is back to the start (+0 of 128 pages)
+UPC 08:42:21 CHECK 1.173: s1_173 /var/tmp/s1/f173
+  INFO msync under the limit: -1 (Bad address); second msync(MS_INVALIDATE): 0; pages 1..3 with lost data: 0
+UPC 08:42:21 S1CHK 1.173 OK msync reported the short write (Bad address), pages 1..3 lost: 0
+UPC 08:42:21 CHECK 1.141: c141
+  INFO vnd on a file in a vnd-backed fs: Invalid argument; vnd on the vnd block device: Invalid argument; control: configured
+UPC 08:42:21 S1CHK 1.141 OK vnd on a vnd refused with EINVAL, plain file accepted
+UPC 08:42:21 CHECK 1.142: c142
+  INFO pread returned 262144 (errno 0), 0 bytes after it were modified (first at 0, 0 in the first 64k)
+UPC 08:42:22 S1CHK 1.142 OK bytes past the returned count are untouched
+UPC 08:42:22 CHECK 1.150: s1_150
+  INFO sizeof nfsstats 624, buffer 1248, oldlen returned 624
+UPC 08:42:22 S1CHK 1.150 OK oldlen is 624, the size of struct nfsstats (buffer was 1248)
+UPC 08:42:22 CHECK 1.94: s1_94
+  INFO 487 probes listed; tracepoint:vfs:bufcache_rel has 2 args; tracepoint:vfs:bufcache_take has 2 args; 
+UPC 08:42:22 S1CHK 1.94 OK tracepoint:vfs:bufcache_rel has 2 args; tracepoint:vfs:bufcache_take has 2 args; 
+UPC 08:42:22 CHECK 1.05: c105
+
+/mnt/h: write failed, file system is full
+
+/mnt/h: write failed, file system is full
+  INFO O_SYNC write of 8192 bytes returned -1 (No space left on device)
+UPC 08:42:23 S1CHK 1.05 OK O_SYNC write failed: No space left on device
+UPC 08:42:23 CHECK 1.212: c212
+  INFO /mnt/v/d212/e00: pwrite -1 (No space left on device), size now 100
+  INFO /mnt/v/d212/e01: pwrite -1 (No space left on device), size now 100
+  INFO /mnt/v/d212/e02: pwrite -1 (No space left on device), size now 100
+  INFO /mnt/v/d212/e03: pwrite -1 (No space left on device), size now 100
+  INFO /mnt/v/d212/e04: pwrite -1 (No space left on device), size now 100
+  INFO /mnt/v/d212/e05: pwrite -1 (No space left on device), size now 100
+UPC 08:42:24 S1CHK 1.212 SKIP 6 writes failed on the data block only, 0 succeeded: the extension write did not fail here
+UPC 08:42:24 CHECK 1.11: c111
+  INFO mount rc 1: mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted 
+UPC 08:42:24 S1CHK 1.11 OK rw mount refused: mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted 
+UPC 08:42:24 CHECK 1.12: c112
+  INFO mount -u -o rw rc 1, mount now read-only: mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted 
+UPC 08:42:24 S1CHK 1.12 OK update refused (mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted ), the filesystem stays read-only
+UPC 08:42:24 CHECK 1.176: c176
+  INFO after reload: lookup of the new name found, of the old name No such file or directory
+UPC 08:42:25 S1CHK 1.176 OK after reload the new name is found and the old name is gone
+UPC 08:42:25 CHECK 1.207: c207
+  INFO mount -u -o ro rc 1, mount now read-write: mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted 
+UPC 08:42:25 S1CHK 1.207 OK update refused (mount_ffs: /dev/vnd0a on /mnt/v: Operation not permitted ), the filesystem stays read-write
+UPC 08:42:25 CHECK 1.214: c214
+  INFO 1.214a: mount -u -o noatime rc 0, backing file mtime 1797698545 -> 1797698545
+  INFO 1.214b: mount -u -o ro rc 1
+  INFO 1.214c: umount rc 1, mount now read-only
+UPC 08:42:30 S1CHK 1.214 OK (a) OK no write to the device (b) OK update refused (c) OK failed umount left the mount read-only 
+UPC 08:42:30 CHECK 1.208: c208
+  INFO reload of a filesystem with another block size: Invalid argument
+UPC 08:42:30 S1CHK 1.208 OK reload refused a different geometry with EINVAL
+UPC 08:42:30 END rc=1
+starting local daemons: cron.
+Sat Dec 19 08:42:30 PST 2026
+
+==== host fsck_ffs -fn ====
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/h
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+2 files, 1545 used, 28430 free (14 frags, 3552 blocks, 0.0% fragmentation)

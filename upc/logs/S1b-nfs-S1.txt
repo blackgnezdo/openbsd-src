@@ -1,0 +1,16 @@
+== phase s1nfs
+  UPC 08:42:58 BEGIN s1nfs
+  UPC 08:42:58 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 08:42:58 ncpu 4 physmem 2130706432
+  UPC 08:42:58 upc inactive 
+  UPC 08:43:00 FAIL cc s1_100
+  UPC 08:43:03 CHECK 1.25: c125
+  UPC 08:43:03 S1CHK 1.25 OK chmod 01644: Invalid argument; unlink in sticky dir: Permission denied; rename in sticky dir: Permission denied; 
+  UPC 08:43:03 CHECK 1.83: c183
+  UPC 08:43:04 S1CHK 1.83 OK guarded create of an existing file answered EXIST and the exported filesystem unmounts
+  UPC 08:43:04 END rc=1
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: FAIL kern=S1 suite=s1nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-nfs-S1.log

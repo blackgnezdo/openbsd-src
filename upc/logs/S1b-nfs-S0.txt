@@ -1,0 +1,17 @@
+== phase s1nfs
+  UPC 08:42:40 BEGIN s1nfs
+  UPC 08:42:40 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 08:42:40 ncpu 4 physmem 2130706432
+  UPC 08:42:40 upc inactive 
+  UPC 08:42:42 FAIL cc s1_100
+  UPC 08:42:45 CHECK 1.25: c125
+  UPC 08:42:45 S1CHK 1.25 BUG chmod 01644: Input/output error; unlink in sticky dir: Input/output error; rename in sticky dir: Input/output error; 
+  UPC 08:42:45 CHECK 1.83: c183
+  UPC 08:42:46 S1CHK 1.83 BUG guarded create answered EXIST but the exported filesystem cannot be unmounted (umount: /mnt/t: Device busy ): the leaf vnode was leaked
+  UPC 08:42:46 1.83: leaving /mnt/t mounted (stock behaviour or inconclusive)
+  UPC 08:42:46 END rc=1
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: FAIL kern=S0 suite=s1nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S1b-nfs-S0.log
