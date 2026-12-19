@@ -637,8 +637,13 @@ umass_detach(struct device *self, int flags)
 	splx(s);
 
 	rv = umass_scsi_detach(sc, flags);
-	if (rv != 0)
+	if (rv != 0) {
+		/* Still attached: take back the reference dropped above. */
+		s = splusb();
+		sc->sc_refcnt++;
+		splx(s);
 		return (rv);
+	}
 
 	umass_disco(sc);
 
