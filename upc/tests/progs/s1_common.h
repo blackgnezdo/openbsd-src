@@ -5,6 +5,7 @@
  * and exits 0 (the verdict is in the line, not in the exit status).
  * Details must not contain the words that upcrun.py treats as a fault.
  */
+#include <sys/param.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
