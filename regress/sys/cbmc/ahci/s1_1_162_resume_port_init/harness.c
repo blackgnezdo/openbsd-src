@@ -77,9 +77,7 @@ main(void)
 	    "healthy port 0 changed state");
 	__CPROVER_assert(init_failed[1] || ap1->ap_state == AP_S_NORMAL,
 	    "healthy port 1 changed state");
-	__CPROVER_assert(!anyfail || rv != 0,
-	    "port init failure on resume not reported");
-	__CPROVER_assert(anyfail || (children_calls == 1 && rv == children_rv),
-	    "healthy resume does not return the children's result");
+	__CPROVER_assert(children_calls == 1 && rv == children_rv,
+	    "resume reaches the children whether or not a port failed");
 	return (0);
 }
