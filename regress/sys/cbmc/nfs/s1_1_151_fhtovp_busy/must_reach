@@ -1,0 +1,5 @@
+nfs_srvsubs.c:error = VFS_CHECKEXP(mp, nam, &exflags, &credanon);
+nfs_srvsubs.c:error = VFS_FHTOVP(mp, &fhp->fh_fid, vpp);
+nfs_srvsubs.c:vput(*vpp);
+nfs_srvsubs.c:*rdonlyp = 1;
+nfs_srvsubs.c:*rdonlyp = 0;

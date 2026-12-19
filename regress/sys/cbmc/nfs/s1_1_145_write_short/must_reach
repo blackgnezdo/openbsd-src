@@ -1,0 +1,4 @@
+nfs_serv.c:error = VOP_WRITE(vp, uiop, ioflags, cred);
+nfs_serv.c:nfsstats.srvvop_writes++;
+nfs_serv.c:tl = nfsm_build(&mb, 4 * NFSX_UNSIGNED);
+nfs_serv.c:fp = nfsm_build(&mb, NFSX_V2FATTR);

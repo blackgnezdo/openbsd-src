@@ -1,0 +1,4 @@
+mfii.c:sensor_task_unregister(sc->sc_sensor_task);
+mfii.c:bio_unregister(&sc->sc_dev);
+mfii.c:sensordev_deinstall(&sc->sc_sensordev);
+mfii.c:bus_space_unmap(sc->sc_iot, sc->sc_ioh, sc->sc_ios);

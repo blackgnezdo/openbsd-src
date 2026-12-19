@@ -1,0 +1,6 @@
+mfii_mgmt:model_mgmt
+mfii_get_cfg:model_get_cfg
+mfii_init_ld_sensor:model_noop
+scsi_probe_target:model_probe
+scsi_activate:model_activate
+scsi_detach_target:model_detach

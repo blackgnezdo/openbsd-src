@@ -1,0 +1,3 @@
+--unwind 3
+--signed-overflow-check
+--conversion-check

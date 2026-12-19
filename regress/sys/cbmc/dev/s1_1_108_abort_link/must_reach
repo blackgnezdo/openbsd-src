@@ -1,0 +1,3 @@
+mfii.c:SIMPLEQ_INSERT_TAIL(&ccbs, ccb, ccb_link);
+mfii.c:mfii_abort(sc, accb,
+mfii.c:ccb->ccb_done(sc, ccb);

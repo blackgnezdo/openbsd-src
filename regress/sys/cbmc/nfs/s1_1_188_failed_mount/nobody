@@ -1,0 +1,5 @@
+nfs_ninit
+vfs_getnewfsid
+nfs_disconnect
+m_freem
+VOP_UNLOCK

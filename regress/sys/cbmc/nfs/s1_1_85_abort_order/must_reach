@@ -1,0 +1,6 @@
+nfs_serv.c:error = VOP_MKNOD(nd.ni_dvp, &nd.ni_vp, &nd.ni_cnd,
+nfs_serv.c:nd.ni_cnd.cn_nameiop = LOOKUP;
+nfs_serv.c:vp = nd.ni_vp;
+nfs_serv.c:nd.ni_cnd.cn_cred = cred;
+nfs_serv.c:error = vfs_lookup(&nd);
+nfs_serv.c:error = EEXIST;

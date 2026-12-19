@@ -1,0 +1,6 @@
+mfii_init_ld_sensor:model_init_ld_sensor
+sensor_task_register:model_task_register
+sensor_task_unregister:model_task_unregister
+bio_unregister:model_bio_unregister
+config_detach_children:model_detach_children
+mfii_dmamem_free:model_dmamem_free

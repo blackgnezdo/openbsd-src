@@ -17,15 +17,15 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.30	uvm	uvm-recheck-wiring-and-access-on-every-fault-lookup	-	yes	yes	yes	uvm/s1_1_30_refault_reset patched=VERIFIED prepatch=VIOLATED	no	7ceb6ddc284	cbmc-ok	-	sys/uvm/uvm_fault.c
 1.31	uvm	uvm-charge-only-anonymous-mappings-in-mprotect	-	yes	yes	yes	uvm/s1_1_31_mprotect_dused patched=VERIFIED prepatch=VIOLATED	S1 pass (BUG on S0, OK on S1)	287cd61b396	cbmc-ok	-	sys/uvm/uvm_map.c
 1.32	uvm	uvm-bound-reclaim-percentages-before-adding-them	-	yes	yes	yes	uvm/s1_1_32_minpct_sum patched=VERIFIED prepatch=VIOLATED	no: S0 also refuses (compiler folds the overflowed sum); CBMC only	235ec12b80e	cbmc-ok	-	sys/uvm/uvm_meter.c
-1.33	nfs	nfs-bound-attribute-cache-age-before-conversion	-	yes	no	yes	candidate	no	d232b951d81	reviewed	-	sys/nfs/nfs_subs.c
+1.33	nfs	nfs-bound-attribute-cache-age-before-conversion	-	yes	no	yes	nfs/s1_1_33_attrtimeo_range patched=VERIFIED prepatch=VIOLATED	no	d232b951d81	cbmc-ok	-	sys/nfs/nfs_subs.c
 1.78	libfuse	libfuse-return-success-after-a-clean-session-exit	-	yes	yes	yes	libfuse/s1_1_78_session_loop patched=VERIFIED prepatch=VIOLATED	yes	7c8bbeea09e	cbmc-ok	-	lib/libfuse/fuse_session.c
 1.79	uvm	uvm-check-for-vnd-only-on-block-devices	-	no	-	-	-	-	upstream ef11feef632	committed	2026-12-18	sys/uvm/uvm_swap.c
 1.80	uvm	uvm-bound-outstanding-swap-file-transfers	-	yes	yes	concern	uvm/s1_1_80_swapfile_refuse patched=VERIFIED prepatch=VIOLATED	yes	93329a2cbce	cbmc-ok	-	sys/uvm/uvm_pager.c,sys/uvm/uvm_pdaemon.c,sys/uvm/uvm_swap.c,sys/uvm/uvm_swap.h
-1.81	nfs	nfs-omit-raw-io-from-buffer-cache-counters	-	no	yes	yes	no	yes	f8373271601	reviewed	-	sys/nfs/nfs_bio.c
+1.81	nfs	nfs-omit-raw-io-from-buffer-cache-counters	-	no	yes	yes	nfs/s1_1_81_raw_counters patched=VERIFIED prepatch=VIOLATED	yes	f8373271601	cbmc-ok	-	sys/nfs/nfs_bio.c
 1.82	nfs	nfs-copy-the-anonymous-credential-before-vnode-lookup	-	no	yes	yes	nfs/s1_1_82_anoncred patched=VERIFIED prepatch=VIOLATED	no	28a8bfcbbed	cbmc-ok	-	sys/nfs/nfs_srvsubs.c
 1.83	nfs	nfs-release-the-leaf-on-create-errors	-	yes	yes	yes	nfs/s1_1_83_create_leaf patched=VERIFIED prepatch=VIOLATED	S1b pass	b864f5de51d	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.84	nfs	nfs-avoid-freeing-the-path-twice-after-a-failed-mknod	-	yes	yes	yes	nfs/s1_1_84_mknod_pnbuf patched=VERIFIED prepatch=VIOLATED	S1b pass (S0 panics: namei double pool_put in nfsrv_create)	ec9a67f88eb	cbmc-ok	-	sys/nfs/nfs_serv.c
-1.85	nfs	nfs-abort-a-create-before-releasing-the-directory	-	yes	unclear	yes	no	no	976279ed9f1	reviewed	-	sys/nfs/nfs_serv.c
+1.85	nfs	nfs-abort-a-create-before-releasing-the-directory	-	yes	unclear	yes	nfs/s1_1_85_abort_order patched=VERIFIED prepatch=VIOLATED	no	976279ed9f1	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.86	nfs	nfs-release-the-source-lookup-on-rename-decode-errors	-	yes	yes	yes	nfs/s1_1_86_rename_decode patched=VERIFIED prepatch=VIOLATED	yes	88bffe7c984	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.87	ffs	ffs-retain-blocks-after-failed-truncate-pointer-updates	1.06	yes	yes	yes	ffs/s1_1_87_truncate_release patched=VERIFIED prepatch=VIOLATED	no	733b2528129	cbmc-ok	-	sys/ufs/ffs/ffs_inode.c
 1.88	uvm	uvm-retain-wires-across-private-and-vnode-faults	1.30	no	yes	concern	uvm/s1_1_88_wire_once patched=VERIFIED prepatch=VIOLATED	S1 pass (BUG on S0, OK on S1)	5de0db27aeb	cbmc-ok	-	sys/uvm/uvm_fault.c,sys/uvm/uvm_fault.h,sys/uvm/uvm_map.c
@@ -44,9 +44,9 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.104	nvme	nvme-status-type	-	no	yes	yes	dev/s1_1_104_status_type patched=VERIFIED prepatch=VIOLATED	no	df98fe3c98b	cbmc-ok	-	sys/dev/ic/nvme.c
 1.105	nvme	nvme-ready-read	-	no	yes	yes	dev/s1_1_105_ready_read patched=VERIFIED prepatch=VIOLATED	no	1a781f7dfb4	cbmc-ok	-	sys/dev/ic/nvme.c
 1.106	vioblk	vioblk-segment-size	-	no	unclear	yes	no	no	741ea5bd9b8	reviewed	-	sys/dev/pv/vioblk.c
-1.107	mfii	mfii-pci-context	-	yes	yes	yes	no	no	f73bb263aee	reviewed	-	sys/dev/pci/mfii.c
-1.108	mfii	mfii-abort-link	-	no	yes	yes	no	no	6e1e7fcdd96	reviewed	-	sys/dev/pci/mfii.c
-1.109	mfii	mfii-abort-target	1.108	no	yes	yes	no	no	1ed5571c901	reviewed	-	sys/dev/pci/mfii.c
+1.107	mfii	mfii-pci-context	-	yes	yes	yes	dev/s1_1_107_pci_context patched=VERIFIED prepatch=VIOLATED	no	f73bb263aee	cbmc-ok	-	sys/dev/pci/mfii.c
+1.108	mfii	mfii-abort-link	-	no	yes	yes	dev/s1_1_108_abort_link patched=VERIFIED prepatch=VIOLATED	no	6e1e7fcdd96	cbmc-ok	-	sys/dev/pci/mfii.c
+1.109	mfii	mfii-abort-target	1.108	no	yes	yes	dev/s1_1_109_abort_target patched=VERIFIED prepatch=VIOLATED	no	1ed5571c901	cbmc-ok	-	sys/dev/pci/mfii.c
 1.110	atascsi	atascsi-missing-port	-	yes	yes	yes	atascsi/s1_1_110_missing_port patched=VERIFIED prepatch=VIOLATED	yes	8194dc0a8a4	cbmc-ok	-	sys/dev/ata/atascsi.c
 1.111	atascsi	atascsi-port-array	-	no	yes	yes	atascsi/s1_1_111_port_array patched=VERIFIED prepatch=VIOLATED	yes	0c15446b9d4	cbmc-ok	-	sys/dev/ata/atascsi.c
 1.112	atascsi	atascsi-nosleep	-	no	unclear	yes	no	no	05eeba3e0da	reviewed	-	sys/dev/ata/atascsi.c
@@ -60,13 +60,13 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.120	ahci	ahci-ncq-map	-	yes	unclear	yes	ahci/s1_1_120_ncq_map patched=VERIFIED prepatch=VIOLATED	no	674afdaf8d9	cbmc-ok	-	sys/dev/ic/ahci.c
 1.121	ahci	ahci-ncq-tag	-	yes	yes	concern	ahci/s1_1_121_ncq_tag VERIFIED with fixup (finding target); see upc/min/cbmc/1.121.md	no	c1d6aebb9cc+fixup 6e1fbcaa677	fixed	-	sys/dev/ic/ahci.c
 1.122	mfii	mfii-reply-depth	-	yes	yes	yes	dev/s1_1_122_mfii_replyq patched=VERIFIED prepatch=VIOLATED	no	2d7a0e54b08	cbmc-ok	-	sys/dev/pci/mfii.c
-1.123	mfii	mfii-missing-bus	-	yes	yes	yes	no	no	2f75d81fd42	reviewed	-	sys/dev/pci/mfii.c
+1.123	mfii	mfii-missing-bus	-	yes	yes	yes	dev/s1_1_123_missing_bus patched=VERIFIED prepatch=VIOLATED	no	2f75d81fd42	cbmc-ok	-	sys/dev/pci/mfii.c
 1.124	mpii	mpii-dma-sync	-	no	yes	yes	no	no	32d28e43777	reviewed	-	sys/dev/pci/mpii.c
 1.125	softraid	softraid-rebuild-start	-	no	yes	yes	no	yes	84b97f73b6f	reviewed	-	sys/dev/softraid.c
 1.126	softraid	softraid-write-count	-	no	yes	yes	no	yes	f579c4893ff	reviewed	-	sys/dev/softraid.c
 1.129	xbf	xbf-detach-ring	-	no	yes	yes	no	no	3ccf81fecfb	reviewed	-	sys/dev/pv/xbf.c
 1.130	nvme	nvme-control-detach	-	yes	yes	yes	no	no	5081c05357f	reviewed	-	sys/dev/ic/nvme.c,sys/dev/ic/nvmevar.h
-1.131	mfii	mfii-sensor-detach	-	no	yes	yes	no	no	8d0e3c8fef9	reviewed	-	sys/dev/pci/mfii.c
+1.131	mfii	mfii-sensor-detach	-	no	yes	yes	dev/s1_1_131_sensor_detach patched=VERIFIED prepatch=VIOLATED	no	8d0e3c8fef9	cbmc-ok	-	sys/dev/pci/mfii.c
 1.132	mfii	mfii-sensor-allocation	-	no	yes	yes	no	no	0173e283398	reviewed	-	sys/dev/pci/mfii.c
 1.133	mfii	mfii-detach-children	-	no	yes	yes	no	no	d774f7dc2a5	reviewed	-	sys/dev/pci/mfii.c
 1.134	mfii	mfii-init-dma	-	no	yes	yes	no	no	6534c818103	reviewed	-	sys/dev/pci/mfii.c
@@ -79,12 +79,12 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.142	vnd	vnd-decrypt-only-complete-sectors-after-a-short-read	1.24	no	yes	yes	dev/s1_1_142_short_read patched=VERIFIED prepatch=VIOLATED	S1 pass (BUG on S0, OK on S1)	02a6e1a8424	cbmc-ok	-	sys/dev/vnd.c
 1.143	vnd	vnd-retain-the-backing-vnode-while-querying-attributes	-	yes	yes	yes	no	no	4363401f2d6	reviewed	-	sys/dev/vnd.c
 1.144	vnd	vnd-retain-the-configuration-during-label-ioctls	1.24	no	yes	yes	no	no	c40e81f851b	reviewed	-	sys/dev/vnd.c
-1.145	nfs	nfs-reject-incomplete-server-writes	-	no	unclear	concern	no	no	2210814dfd9	reviewed	-	sys/nfs/nfs_serv.c
+1.145	nfs	nfs-reject-incomplete-server-writes	-	no	unclear	concern	nfs/s1_1_145_write_short patched=VERIFIED prepatch=VIOLATED	no	2210814dfd9	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.147	nfs	nfs-keep-active-requests-in-the-duplicate-cache	-	no	yes	concern	nfs/s1_1_147_inprog_leak VERIFIED with fixup (finding target); see upc/min/cbmc/1.147.md	yes	dfe7e2a445f+fixup 4ade3af6541	fixed	-	sys/nfs/nfs_srvcache.c
 1.148	nfs	nfs-queue-only-present-tcp-records	-	no	yes	yes	nfs/s1_1_148_empty_record patched=VERIFIED prepatch=VIOLATED	yes	04a971e58f1	cbmc-ok	-	sys/nfs/nfs_socket.c
 1.149	nfs	nfs-free-incomplete-tcp-records-on-close	-	no	yes	yes	nfs/s1_1_149_zapsock_frag patched=VERIFIED prepatch=VIOLATED	yes	4d62b24b744	cbmc-ok	-	sys/nfs/nfs_syscalls.c
 1.150	nfs	nfs-report-the-statistics-sysctl-length	-	no	yes	yes	nfs/s1_1_150_stats_oldlen patched=VERIFIED prepatch=VIOLATED	S1 pass (BUG on S0, OK on S1)	b7c80a5e2cb	cbmc-ok	-	sys/nfs/nfs_vfsops.c
-1.151	nfs	nfs-keep-the-mount-during-file-handle-lookup	1.82	no	yes	concern	no	no	a6c282f9244	reviewed	-	sys/nfs/nfs_srvsubs.c
+1.151	nfs	nfs-keep-the-mount-during-file-handle-lookup	1.82	no	yes	concern	nfs/s1_1_151_fhtovp_busy patched=VERIFIED prepatch=VIOLATED	no	a6c282f9244	cbmc-ok	-	sys/nfs/nfs_srvsubs.c
 1.156	nvme	nvme-reset-dma	-	no	unclear	yes	no	no	be503d5495b	reviewed	-	sys/dev/ic/nvme.c
 1.159	mpi	mpi-attach-cleanup	1.117	no	yes	yes	no	no	daaeff11438	reviewed	-	sys/dev/ic/mpi.c,sys/dev/ic/mpivar.h,sys/dev/pci/mpi_pci.c
 1.160	nvme	nvme-poll-result	-	no	unclear	yes	dev/s1_1_160_late_done VERIFIED with fixup (finding target); see upc/min/cbmc/1.160.md	no	cdbb032a2cf+fixup 6446838bd7d	fixed	-	sys/dev/ic/nvme.c
@@ -105,7 +105,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.183	ffs	ffs-retain-pending-inode-updates-after-io-errors	-	no	yes	yes	ffs/s1_1_183_update_retry patched=VERIFIED prepatch=VIOLATED	yes	58efc9aada1	cbmc-ok	-	sys/ufs/ffs/ffs_inode.c
 1.185	ufs	ufs-calculate-quota-file-offsets-with-off-t	-	no	yes	yes	ufs/s1_1_185_quota_offset patched=VERIFIED prepatch=VIOLATED	no	bc40c553f19	cbmc-ok	-	sys/ufs/ufs/ufs_quota.c
 1.186	ufs	ufs-reject-partial-quota-records	-	no	yes	yes	ufs/s1_1_186_dqget_partial patched=VERIFIED prepatch=VIOLATED	yes	20de9117f52	cbmc-ok	-	sys/ufs/ufs/ufs_quota.c
-1.188	nfs	nfs-drain-a-failed-mount-before-freeing-it	-	no	yes	yes	no	yes	59d497de0f2	reviewed	-	sys/nfs/nfs_vfsops.c
+1.188	nfs	nfs-drain-a-failed-mount-before-freeing-it	-	no	yes	yes	nfs/s1_1_188_failed_mount patched=VERIFIED prepatch=VIOLATED	yes	59d497de0f2	cbmc-ok	-	sys/nfs/nfs_vfsops.c
 1.191	pstat	pstat-print-a-dash-when-no-inode-flags-are-displayed	-	yes	yes	yes	- patched=gave-up prepatch=gave-up	yes	090ef8590eb	reviewed	-	usr.sbin/pstat/pstat.c
 1.194	vfs	vfs-reference-the-covered-vnode-before-releasing-the-root	-	no	yes	yes	vfs/s1_1_194_getcwd_covered patched=VERIFIED prepatch=VIOLATED	no	0875ca25928	cbmc-ok	-	sys/kern/vfs_getcwd.c,sys/kern/vfs_lookup.c
 1.201	ufs	ufs-stop-rename-after-a-failed-parent-entry-write	-	no	yes	concern	ufs/s1_1_201_rename_dotdot_fail patched=VERIFIED prepatch=VIOLATED	no	0b3f6588dd2	cbmc-ok	-	sys/ufs/ufs/ufs_vnops.c

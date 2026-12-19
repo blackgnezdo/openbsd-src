@@ -1,0 +1,4 @@
+nfs_bio.c:nfsstats.read_bios++;
+nfs_bio.c:nfsstats.readlink_bios++;
+nfs_bio.c:nfsstats.write_bios++;
+nfs_bio.c:biodone(bp);

@@ -1,0 +1,3 @@
+mfii.c:if (sc->sc_pd == NULL || sc->sc_pd->pd_scsibus == NULL)
+mfii.c:if (sc->sc_scsibus == NULL)
+mfii.c:free(sc->sc_pd, M_DEVBUF, sizeof(*sc->sc_pd));

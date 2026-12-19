@@ -1,0 +1,5 @@
+nfs_vfsops.c:(void)vflush(mp, NULL, FORCECLOSE);
+nfs_vfsops.c:timeout_add(&nmp->nm_rtimeout, 0);
+nfs_vfsops.c:error = VOP_GETATTR(vp, &attr, p->p_ucred, p);
+nfs_vfsops.c:*vpp = vp;
+nfs_vfsops.c:free(nmp, M_NFSMNT, sizeof(*nmp));

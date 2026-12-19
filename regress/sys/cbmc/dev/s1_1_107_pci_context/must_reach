@@ -1,0 +1,2 @@
+mfii.c:sc->sc_ih = pci_intr_establish(sc->sc_pc, ih, IPL_BIO,
+mfii.c:mfii_dmamem_free(sc, sc->sc_sgl);

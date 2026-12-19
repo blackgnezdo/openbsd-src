@@ -1,0 +1,3 @@
+mfii.c:mfii_abort(sc, accb,
+mfii.c:io->function = MFII_FUNCTION_LDIO_REQUEST;
+mfii.c:io->function = 0;
