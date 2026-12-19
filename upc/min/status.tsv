@@ -1,11 +1,11 @@
 id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	state	sent	files
 1.04	bufq	bufq-drain-throttled-writers-before-destroying-a-queue	-	no	yes	yes	no	no	5c27c8681fe	reviewed	-	sys/kern/kern_bufq.c
-1.05	ffs	ffs-return-synchronous-data-write-errors	-	yes	yes	yes	no	S1: BUG on S0; S1 setup failed (vnd-on-vnd now refused), rerun in S1b	88bc6a52721	reviewed	-	lib/libc/sys/write.2,sys/ufs/ffs/ffs_vnops.c
+1.05	ffs	ffs-return-synchronous-data-write-errors	-	yes	yes	yes	no	S1b pass	88bc6a52721	reviewed	-	lib/libc/sys/write.2,sys/ufs/ffs/ffs_vnops.c
 1.06	ffs	ffs-preserve-the-first-error-from-ffs-truncate	-	yes	yes	yes	no	yes	c56a04dff0f	reviewed	-	lib/libc/sys/truncate.2,sys/ufs/ffs/ffs_inode.c
 1.07	ffs	ffs-update-the-vm-size-with-the-inode-size	-	yes	yes	yes	no	no	a3995026f91	reviewed	-	lib/libc/sys/truncate.2,sys/ufs/ffs/ffs_inode.c
 1.10	scsi	scsi-deactivate-the-child-before-draining-its-link	-	no	yes	yes	no	yes	9d78fda5a07	reviewed	-	sys/scsi/scsiconf.c
-1.11	ffs	ffs-require-the-dirty-marker-on-a-new-writable-mount	-	yes	yes	yes	ffs/s1_1_11_mount_dirty patched=VERIFIED prepatch=VIOLATED	S1: BUG on S0; S1 setup failed (vnd-on-vnd now refused), rerun in S1b	6ac4331a834	cbmc-ok	-	lib/libc/sys/mount.2,sys/ufs/ffs/ffs_vfsops.c
-1.12	ffs	ffs-mark-the-filesystem-dirty-before-enabling-writes	1.11	yes	yes	yes	no	S1: BUG on S0; S1 setup failed (vnd-on-vnd now refused), rerun in S1b	17f503c4a3b	reviewed	-	lib/libc/sys/mount.2,sys/ufs/ffs/ffs_vfsops.c
+1.11	ffs	ffs-require-the-dirty-marker-on-a-new-writable-mount	-	yes	yes	yes	ffs/s1_1_11_mount_dirty patched=VERIFIED prepatch=VIOLATED	S1b pass	6ac4331a834	cbmc-ok	-	lib/libc/sys/mount.2,sys/ufs/ffs/ffs_vfsops.c
+1.12	ffs	ffs-mark-the-filesystem-dirty-before-enabling-writes	1.11	yes	yes	yes	no	S1b pass	17f503c4a3b	reviewed	-	lib/libc/sys/mount.2,sys/ufs/ffs/ffs_vfsops.c
 1.13	fork	fork-take-directory-references-after-sleeping-allocations	-	yes	-	-	-	-	upstream 24655421c0e	committed	2026-12-18	sys/kern/kern_descrip.c,sys/kern/kern_fork.c
 1.14	vfs	vfs-handle-vfs-root-errors-on-a-new-mount	-	yes	unclear	concern	no	no	1f119636e5b	reviewed	-	lib/libc/sys/mount.2,sys/kern/vfs_syscalls.c
 1.21	nvme	nvme-bound-the-identify-transfer-size-calculation	-	no	yes	yes	dev/s1_1_21_identify_mdts patched=VERIFIED prepatch=VIOLATED	no	1d817e28fa3	cbmc-ok	-	sys/dev/ic/nvme.c
@@ -23,8 +23,8 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.80	uvm	uvm-bound-outstanding-swap-file-transfers	-	yes	yes	concern	no	yes	93329a2cbce	reviewed	-	sys/uvm/uvm_pager.c,sys/uvm/uvm_pdaemon.c,sys/uvm/uvm_swap.c,sys/uvm/uvm_swap.h
 1.81	nfs	nfs-omit-raw-io-from-buffer-cache-counters	-	no	yes	yes	no	yes	f8373271601	reviewed	-	sys/nfs/nfs_bio.c
 1.82	nfs	nfs-copy-the-anonymous-credential-before-vnode-lookup	-	no	yes	yes	nfs/s1_1_82_anoncred patched=VERIFIED prepatch=VIOLATED	no	28a8bfcbbed	cbmc-ok	-	sys/nfs/nfs_srvsubs.c
-1.83	nfs	nfs-release-the-leaf-on-create-errors	-	yes	yes	yes	nfs/s1_1_83_create_leaf patched=VERIFIED prepatch=VIOLATED	S1 SKIP on both (harness), reworked in S1b	b864f5de51d	cbmc-ok	-	sys/nfs/nfs_serv.c
-1.84	nfs	nfs-avoid-freeing-the-path-twice-after-a-failed-mknod	-	yes	yes	yes	nfs/s1_1_84_mknod_pnbuf patched=VERIFIED prepatch=VIOLATED	S1 SKIP on both (harness), reworked in S1b	ec9a67f88eb	cbmc-ok	-	sys/nfs/nfs_serv.c
+1.83	nfs	nfs-release-the-leaf-on-create-errors	-	yes	yes	yes	nfs/s1_1_83_create_leaf patched=VERIFIED prepatch=VIOLATED	S1b pass	b864f5de51d	cbmc-ok	-	sys/nfs/nfs_serv.c
+1.84	nfs	nfs-avoid-freeing-the-path-twice-after-a-failed-mknod	-	yes	yes	yes	nfs/s1_1_84_mknod_pnbuf patched=VERIFIED prepatch=VIOLATED	S1b pass (S0 panics: namei double pool_put in nfsrv_create)	ec9a67f88eb	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.85	nfs	nfs-abort-a-create-before-releasing-the-directory	-	yes	unclear	yes	no	no	976279ed9f1	reviewed	-	sys/nfs/nfs_serv.c
 1.86	nfs	nfs-release-the-source-lookup-on-rename-decode-errors	-	yes	yes	yes	nfs/s1_1_86_rename_decode patched=VERIFIED prepatch=VIOLATED	yes	88bffe7c984	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.87	ffs	ffs-retain-blocks-after-failed-truncate-pointer-updates	1.06	yes	yes	yes	ffs/s1_1_87_truncate_release patched=VERIFIED prepatch=VIOLATED	no	733b2528129	cbmc-ok	-	sys/ufs/ffs/ffs_inode.c
@@ -32,13 +32,13 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.90	mpii	mpii-timeout	-	yes	yes	yes	dev/s1_1_90_mpii_tmo_queue patched=VERIFIED prepatch=VIOLATED	no	492cfa1a290	cbmc-ok	-	sys/dev/pci/mpii.c
 1.92	vfs	vfs-retain-the-mount-across-quota-operations	-	yes	yes	yes	no	no	94127d00ee7	reviewed	-	sys/kern/vfs_subr.c,sys/kern/vfs_syscalls.c,sys/sys/mount.h
 1.93	exec	exec-exclude-writers-during-image-preparation	-	yes	yes	concern	no	yes	662706046a6	reviewed	-	sys/kern/exec_elf.c,sys/kern/exec_subr.c,sys/kern/kern_exec.c,sys/kern/vfs_subr.c,sys/kern/vfs_vnops.c,sys/nfs/nfs_serv.c,sys/sys/vnode.h,sys/uvm/uvm_vnode.c
-1.94	dt	dt-correct-the-buffer-cache-probe-arguments	-	no	yes	yes	no	S1 SKIP: /dev/dt needs kern.allowdt	a16a97a767b	reviewed	-	sys/dev/dt/dt_prov_static.c
+1.94	dt	dt-correct-the-buffer-cache-probe-arguments	-	no	yes	yes	no	S1b pass (kern.allowdt=1 in guest image)	a16a97a767b	reviewed	-	sys/dev/dt/dt_prov_static.c
 1.95	ffs	ffs-account-for-the-offset-after-short-buffer-io	-	no	unclear	yes	ffs/s1_1_95_short_buf_io patched=VERIFIED prepatch=VIOLATED	no	36ecb3e1934	cbmc-ok	-	sys/ufs/ffs/ffs_vnops.c
 1.96	ffs	ffs-lock-the-vnode-before-flushing-deferred-timestamps	-	no	yes	yes	ffs/s1_1_96_sync_vnode patched=VERIFIED prepatch=VIOLATED	no	dd2dafc5a54	cbmc-ok	-	sys/ufs/ffs/ffs_vfsops.c
 1.97	ufs	ufs-handle-read-events-after-inode-reclaim	-	no	yes	yes	ufs/s1_1_97_filt_ufsread patched=VERIFIED prepatch=VIOLATED	S1 pass (S0 panics in filt_ufsread, OK on S1)	889f446fa68	cbmc-ok	-	sys/ufs/ufs/ufs_vnops.c
 1.98	vfs	vfs-honor-nowait-while-a-vnode-is-being-reclaimed	-	no	yes	yes	vfs/s1_1_98_vn_lock patched=VERIFIED prepatch=VIOLATED	no	922f88441ef	cbmc-ok	-	sys/kern/vfs_vnops.c
 1.99	vfs	vfs-count-a-lock-attempt-through-its-rollback	1.98	no	yes	yes	vfs/s1_1_98_vn_lock patched=VERIFIED prepatch=VIOLATED	no	24741110bc6	cbmc-ok	-	sys/kern/vfs_vnops.c
-1.100	uvm	uvm-reject-an-unmapped-start-in-map-cleaning	-	no	yes	yes	no	S1 no difference: check did not reach the bug, reworked in S1b	cbe3d0670ae	reviewed	-	sys/uvm/uvm_map.c
+1.100	uvm	uvm-reject-an-unmapped-start-in-map-cleaning	-	no	unclear	yes	no	S1b: no difference; no unmapped address without a map entry below it was found, first == NULL not reached from userland	cbe3d0670ae	reviewed	-	sys/uvm/uvm_map.c
 1.102	nvme	nvme-allocation	-	no	yes	yes	dev/s1_1_102_alloc_unwind patched=VERIFIED prepatch=VIOLATED	no	b57ad255455	cbmc-ok	-	sys/dev/ic/nvme.c
 1.103	nvme	nvme-control-pool	-	yes	yes	yes	no	no	a9bee79f72d	reviewed	-	sys/dev/ic/nvme.c
 1.104	nvme	nvme-status-type	-	no	yes	yes	dev/s1_1_104_status_type patched=VERIFIED prepatch=VIOLATED	no	df98fe3c98b	cbmc-ok	-	sys/dev/ic/nvme.c
@@ -114,13 +114,13 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.204	nfs	nfs-initialize-uio-offsets-for-mbuf-copies	-	yes	no	yes	no	no	155837239cb	reviewed	-	sys/nfs/nfs_subs.c
 1.205	ypconnect	ypconnect-reject-incomplete-binding-records	-	yes	unclear	yes	no	no	147e0e61c2e	reviewed	-	sys/kern/uipc_syscalls.c
 1.206	ffs	ffs-check-the-inode-range-before-releasing-the-buffer	-	no	yes	yes	ffs/s1_1_206_checkrange patched=VERIFIED prepatch=VIOLATED	no	5b682f5f1bf	cbmc-ok	-	sys/ufs/ffs/ffs_vfsops.c
-1.207	ffs	ffs-stop-a-read-only-update-after-sync-failure	-	yes	yes	yes	no	S1: BUG on S0; S1 setup failed (vnd-on-vnd now refused), rerun in S1b	12a634efe12	reviewed	-	sys/ufs/ffs/ffs_vfsops.c
-1.208	ffs	ffs-preserve-superblock-storage-during-reload	-	no	yes	yes	ffs/s1_1_208_reload_geometry patched=VERIFIED prepatch=VIOLATED	S1 pass (BUG on S0, OK on S1)	de80b0e64a1	cbmc-ok	-	sys/ufs/ffs/ffs_vfsops.c
+1.207	ffs	ffs-stop-a-read-only-update-after-sync-failure	-	yes	yes	yes	no	S1b pass	12a634efe12	reviewed	-	sys/ufs/ffs/ffs_vfsops.c
+1.208	ffs	ffs-preserve-superblock-storage-during-reload	-	no	yes	yes	ffs/s1_1_208_reload_geometry patched=VERIFIED prepatch=VIOLATED	S1 pass; S1b S0: Data modified on freelist (size 0x310) after the reload, as CBMC predicted (fs_maxcluster overflow)	de80b0e64a1	cbmc-ok	-	sys/ufs/ffs/ffs_vfsops.c
 1.209	ffs	ffs-retain-superblock-changes-after-output-errors	-	no	yes	yes	ffs/s1_1_209_sbwrite_fmod patched=VERIFIED prepatch=VIOLATED	yes	094e94d800e	cbmc-ok	-	sys/ufs/ffs/ffs_vfsops.c
 1.210	ffs	ffs-check-the-full-block-range-before-freeing	-	no	yes	yes	ffs/s1_1_210_blkfree_range patched=VERIFIED prepatch=VIOLATED	no	7278fa617ab	cbmc-ok	-	sys/ufs/ffs/ffs_alloc.c
 1.211	ffs	ffs-complete-inode-block-initialization-before-allocation	-	no	yes	yes	ffs/s1_1_211_nodealloc_write patched=VERIFIED prepatch=VIOLATED	no	b93e75160a5	cbmc-ok	-	sys/ufs/ffs/ffs_alloc.c
-1.212	ffs	ffs-return-fragment-extension-write-errors	-	no	yes	yes	no	S1: BUG on S0; S1 setup failed (vnd-on-vnd now refused), rerun in S1b	a1b6289b889	reviewed	-	sys/ufs/ffs/ffs_balloc.c
-1.214	ffs	ffs-keep-failed-clean-transitions-read-only	1.12	no	yes	concern	no	S1: BUG on S0; S1 setup failed (vnd-on-vnd now refused), rerun in S1b	1e67b2b56a5	reviewed	-	sys/kern/vfs_syscalls.c,sys/sys/mount.h,sys/ufs/ffs/ffs_vfsops.c
+1.212	ffs	ffs-return-fragment-extension-write-errors	-	no	yes	yes	no	S1b: S0 all 6 writes succeed; S1 all fail but on the data block (1.05), so the extension path is not isolated	a1b6289b889	reviewed	-	sys/ufs/ffs/ffs_balloc.c
+1.214	ffs	ffs-keep-failed-clean-transitions-read-only	1.12	no	yes	concern	no	S1b pass	1e67b2b56a5	reviewed	-	sys/kern/vfs_syscalls.c,sys/sys/mount.h,sys/ufs/ffs/ffs_vfsops.c
 1.221	ahci	ahci-fdt-detach	-	no	unclear	yes	ahci/s1_1_221_fdt_detach patched=VERIFIED prepatch=VIOLATED	no	2b0e524aac2	cbmc-ok	-	sys/dev/fdt/ahci_fdt.c
 1.225	vfs	vfs-reject-negative-vnode-io-lengths	-	no	unclear	yes	vfs/s1_1_225_vn_rdwr_neg patched=VERIFIED prepatch=VIOLATED	no	3c3422dce10	cbmc-ok	-	sys/kern/vfs_vnops.c
 1.227	mpii	mpii-device-handle	-	no	yes	yes	no	no	50cec6c1155	reviewed	-	sys/dev/pci/mpii.c
