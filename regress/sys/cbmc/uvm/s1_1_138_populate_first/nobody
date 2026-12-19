@@ -1,0 +1,5 @@
+counters_inc
+uvm_pageactivate
+uvm_pagewire
+uvm_anon_dropswap
+wakeup

@@ -1,0 +1,4 @@
+vm_map_lock_ln
+vm_map_unlock_ln
+vm_map_busy_ln
+vm_map_unbusy_ln

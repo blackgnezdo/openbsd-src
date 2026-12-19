@@ -1,0 +1,5 @@
+ffs_mount
+ffs_sbupdate
+ffs_sbwrite
+ffs1_compat_write
+ffs_unmount

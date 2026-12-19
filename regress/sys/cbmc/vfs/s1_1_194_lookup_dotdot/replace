@@ -1,0 +1,5 @@
+VOP_LOOKUP:model_vop_lookup
+vref:model_vref
+vput:model_vput
+vrele:model_vrele
+vn_lock:model_vn_lock

@@ -1,0 +1,6 @@
+vfs_getcwd.c:lvp = lvp->v_mount->mnt_vnodecovered;
+vfs_getcwd.c:vput(tvp);
+vfs_getcwd.c:error = vn_lock(lvp, LK_EXCLUSIVE | LK_RETRY);
+vfs_getcwd.c:error = vfs_getcwd_getcache(&lvp, &uvp, &bp, bufp);
+vfs_getcwd.c:error = ENOENT;
+vfs_getcwd.c:vrele(rvp);

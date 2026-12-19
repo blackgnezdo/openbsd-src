@@ -1,0 +1,4 @@
+pmap_clear_modify
+wakeup
+_kernel_lock
+_kernel_unlock

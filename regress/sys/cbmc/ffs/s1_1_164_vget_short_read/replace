@@ -1,0 +1,10 @@
+bread:model_bread
+brelse:model_brelse
+getnewvnode:model_getnewvnode
+ufs_ihashget:model_ihashget
+ufs_ihashins:model_ihashins
+pool_get:model_pool_get
+vput:model_vput
+vrele:model_vrele
+ffs_vinit:model_vinit
+arc4random:model_arc4random

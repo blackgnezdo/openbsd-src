@@ -1,0 +1,7 @@
+uvm_swap_getsdp:model_getsdp
+uvm_pagermapin:model_pagermapin
+pool_get:model_pool_get
+buf_replacevnode:model_replacevnode
+VOP_STRATEGY:model_vop_strategy
+biowait:model_biowait
+_kernel_lock_held:model_kernel_lock_held

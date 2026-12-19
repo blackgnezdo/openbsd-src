@@ -1,0 +1,9 @@
+rw_enter
+rw_exit
+rw_status
+uvm_pagermapout
+wakeup
+_kernel_lock
+_kernel_unlock
+rwsleep_nsec
+tsleep_nsec

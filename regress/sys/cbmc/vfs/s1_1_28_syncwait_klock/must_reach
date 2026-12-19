@@ -1,0 +1,6 @@
+vfs_subr.c:sys_sync(p, NULL, NULL);
+vfs_subr.c:hold_count = __mp_release_all(&kernel_lock);
+vfs_subr.c:hold_count = 0;
+vfs_subr.c:__mp_acquire_count(&kernel_lock, hold_count);
+vfs_subr.c:DELAY(40000 * iter);
+vfs_subr.c:return nbusy;

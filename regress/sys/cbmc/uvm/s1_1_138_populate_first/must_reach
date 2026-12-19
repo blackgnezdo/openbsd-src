@@ -1,0 +1,4 @@
+uvm_fault.c:pmap_populate(ufi->orig_map->pmap, ufi->orig_rvaddr);
+uvm_fault.c:return ERESTART;
+uvm_fault.c:pg = uobjpage;		/* map in the actual object */
+uvm_fault.c:return 0;

@@ -1,0 +1,5 @@
+uvm_swap.c:buf_replacevnode(bp, swapdev_vp);
+uvm_swap.c:VOP_STRATEGY(bp->b_vp, bp);
+uvm_swap.c:(void) biowait(bp);
+uvm_swap.c:uvm_swap_buf_put(bp);
+uvm_swap.c:return (VM_PAGER_PEND);

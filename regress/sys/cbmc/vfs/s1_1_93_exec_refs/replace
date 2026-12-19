@@ -1,0 +1,3 @@
+uvm_vnp_uncache:model_uncache
+VOP_ISLOCKED:model_islocked
+_kernel_lock_held:model_kernel_lock_held

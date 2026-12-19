@@ -1,0 +1,4 @@
+uvmfault_lookup:model_lookup
+uvmfault_unlockmaps:model_unlockmaps
+uvm_fault_upper_lookup:model_upper_lookup
+uvm_fault_lower:model_lower

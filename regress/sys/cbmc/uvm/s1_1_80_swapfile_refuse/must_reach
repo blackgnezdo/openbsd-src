@@ -1,0 +1,3 @@
+uvm_swap.c:bp = sw_reg_get(sdp, pflag == PR_WAITOK);
+uvm_swap.c:if (bp == NULL)
+uvm_swap.c:return (VM_PAGER_AGAIN);

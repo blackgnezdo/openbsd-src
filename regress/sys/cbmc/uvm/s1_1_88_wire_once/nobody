@@ -1,0 +1,4 @@
+counters_inc
+wakeup
+uvm_pageactivate
+pmap_update

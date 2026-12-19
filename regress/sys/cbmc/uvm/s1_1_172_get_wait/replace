@@ -1,0 +1,7 @@
+rw_enter:model_rw_enter
+rw_exit:model_rw_exit
+rw_status:model_rw_status
+uvm_pagelookup:model_pagelookup
+uvm_pagealloc:model_pagealloc
+uvm_wait:model_wait
+uvn_io:model_uvn_io

@@ -1,0 +1,6 @@
+vfs_lookup.c:tdp = dp->v_mount->mnt_vnodecovered;
+vfs_lookup.c:vref(tdp);
+vfs_lookup.c:vput(dp);
+vfs_lookup.c:if ((error = VOP_LOOKUP(dp, &ndp->ni_vp, cnp)) != 0) {
+vfs_lookup.c:error = ENOENT;
+vfs_lookup.c:ndp->ni_vp = NULL;

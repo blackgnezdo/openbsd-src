@@ -1,0 +1,6 @@
+ufs_vnops.c:if ((error = ufs_checkpath(ip, dp, tcnp->cn_cred)) != 0) {
+ufs_vnops.c:if ((error = vfs_relookup(tdvp, &tvp, tcnp)) != 0)
+ufs_vnops.c:error = ufs_dirrewrite(xp, dp, newparent, DT_DIR, 0);
+ufs_vnops.c:if ((error = ufs_direnter(tdvp, NULL, &newdir, tcnp, NULL)) != 0) {
+ufs_vnops.c:error = ufs_dirremove(fdvp, xp, fcnp->cn_flags, 0);
+ufs_vnops.c:return (error);

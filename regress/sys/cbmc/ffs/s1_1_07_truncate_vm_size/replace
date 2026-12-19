@@ -1,0 +1,11 @@
+getblk:model_getblk
+bwrite:model_bwrite
+bdwrite:model_bdwrite
+bawrite:model_bawrite
+brelse:model_brelse
+VOP_STRATEGY:model_strategy
+biowait:model_biowait
+getinoquota:model_getinoquota
+ufs_quota_free_blocks2:model_quota_free
+vinvalbuf:model_vinvalbuf
+uvm_vnp_setsize:model_setsize

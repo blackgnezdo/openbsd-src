@@ -1,0 +1,4 @@
+ufs_quota.c:auio.uio_offset = (off_t)id * sizeof (struct dqblk);
+ufs_quota.c:error = VOP_READ(dqvp, &auio, 0, dq->dq_cred);
+ufs_quota.c:auio.uio_offset = (off_t)dq->dq_id * sizeof (struct dqblk);
+ufs_quota.c:error = VOP_WRITE(dqvp, &auio, 0, dq->dq_cred);

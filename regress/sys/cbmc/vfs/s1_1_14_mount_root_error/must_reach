@@ -1,0 +1,7 @@
+vfs_syscalls.c:error = VFS_MOUNT(mp, fspath, args, &nd, p);
+vfs_syscalls.c:error = VFS_ROOT(mp, &newdp);
+vfs_syscalls.c:undo = mount_abort(mp, p);
+vfs_syscalls.c:error = VFS_UNMOUNT(mp, MNT_FORCE, p);
+vfs_syscalls.c:TAILQ_INSERT_TAIL(&mountlist, mp, mnt_list);
+vfs_syscalls.c:vfs_mount_free(mp);
+vfs_syscalls.c:return (error);

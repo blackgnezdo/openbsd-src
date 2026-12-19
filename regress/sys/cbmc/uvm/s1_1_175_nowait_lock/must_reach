@@ -1,0 +1,4 @@
+uvm_vnode.c:result = VOP_WRITE(vn, &uio,
+uvm_vnode.c:result = VOP_READ(vn, &uio, 0, curproc->p_ucred);
+uvm_vnode.c:result = vn_lock(vn, LK_EXCLUSIVE | LK_RECURSEFAIL | lkflags);
+uvm_vnode.c:return VM_PAGER_OK;

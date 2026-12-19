@@ -1,0 +1,9 @@
+splraise
+spllower
+brelvp
+bgetvp
+bufremvn
+uvm_pagermapout
+pool_put
+mtx_enter
+mtx_leave

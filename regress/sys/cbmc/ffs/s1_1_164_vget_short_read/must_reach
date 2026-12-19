@@ -1,0 +1,6 @@
+ffs_vfsops.c:error = bread(ump->um_devvp, fsbtodb(fs, ino_to_fsba(fs, ino)),
+ffs_vfsops.c:vput(vp);
+ffs_vfsops.c:ip->i_din1 = pool_get(&ffs_dinode1_pool, PR_WAITOK);
+ffs_vfsops.c:*ip->i_din1 = *dp1;
+ffs_vfsops.c:ip->i_effnlink = DIP(ip, nlink);
+ffs_vfsops.c:*vpp = vp;

@@ -1,0 +1,9 @@
+uvmfault_lookup:model_lookup
+uvmfault_unlockmaps:model_unlockmaps
+uvmfault_unlockall:model_unlockall
+uvm_fault_upper_lookup:model_upper_lookup
+uvm_fault_lower_lookup:model_lower_lookup
+pmap_enter:model_pmap_enter
+pmap_extract:model_pmap_extract
+uvm_pagewire:model_pagewire
+rw_status:model_rw_status

@@ -1,0 +1,7 @@
+ffs_inode.c:vflags = ((length > 0) ? V_SAVE : 0) | V_SAVEMETA;
+ffs_inode.c:error = UFS_UPDATE(oip, 1);
+ffs_inode.c:error = ffs_indirtrunc(oip, indir_lbn[level],
+ffs_inode.c:error = ffs_indirtrunc(ip, nlbn, fsbtodb(fs, nb),
+ffs_inode.c:error = bwrite(bp);
+ffs_inode.c:allerror = bwrite(bp);
+ffs_inode.c:return (allerror);

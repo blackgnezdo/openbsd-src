@@ -1,0 +1,4 @@
+uvm_vnode.c:uvm_wait("uvn_getpage");
+uvm_vnode.c:rw_enter(uobj->vmobjlock, RW_WRITE);
+uvm_vnode.c:result = uvn_io((struct uvm_vnode *) uobj, &ptmp, 1,
+uvm_vnode.c:atomic_clearbits_int(&ptmp->pg_flags, PG_FAKE);

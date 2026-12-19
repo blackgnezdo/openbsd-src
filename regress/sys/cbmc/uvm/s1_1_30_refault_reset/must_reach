@@ -1,0 +1,4 @@
+uvm_fault.c:flt->access_type = access_type;
+uvm_fault.c:flt->enter_prot = ufi->entry->protection;
+uvm_fault.c:return EACCES;
+uvm_fault.c:error = uvm_fault_lower(&ufi, &flt, pages);

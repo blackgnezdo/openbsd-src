@@ -1,0 +1,3 @@
+uvm_fault.c:wire_count = uvm_fault_wire_count(ufi, flt, pg);
+uvm_fault.c:uvm_pagewire(pg);
+uvm_fault.c:return 0;

@@ -1,0 +1,5 @@
+ufs_vnops.c:error = ufs_dirrewrite(xp, dp, newparent, DT_DIR, 0);
+ufs_vnops.c:cache_purge(fdvp);
+ufs_vnops.c:error = ufs_dirremove(fdvp, xp, fcnp->cn_flags, 0);
+ufs_vnops.c:xp->i_flag &= ~IN_RENAME;
+ufs_vnops.c:vrele(ap->a_fvp);

@@ -1,0 +1,4 @@
+uvm_map.c:vm_map_lock(map);
+uvm_map.c:first = uvm_map_entrybyaddr(&map->addr, start);
+uvm_map.c:rv = uobj->pgops->pgo_flush(uobj,
+uvm_map.c:return EFAULT;

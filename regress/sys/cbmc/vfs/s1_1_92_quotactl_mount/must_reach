@@ -1,0 +1,4 @@
+vfs_syscalls.c:vrele(nd.ni_vp);
+vfs_syscalls.c:error = VFS_QUOTACTL(mp, SCARG(uap, cmd), SCARG(uap, uid),
+vfs_syscalls.c:return (ENOENT);
+vfs_syscalls.c:mp = nd.ni_vp->v_mount;

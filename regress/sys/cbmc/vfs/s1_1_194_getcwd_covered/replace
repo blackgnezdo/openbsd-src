@@ -1,0 +1,6 @@
+vfs_getcwd_getcache:model_getcache
+vfs_getcwd_scandir:model_scandir
+vref:model_vref
+vput:model_vput
+vrele:model_vrele
+vn_lock:model_vn_lock

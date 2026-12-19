@@ -1,0 +1,6 @@
+ufs_vnops.c:if ((error = vfs_relookup(fdvp, &fvp, fcnp)) != 0) {
+ufs_vnops.c:if (fvp == NULL) {
+ufs_vnops.c:vput(fdvp);
+ufs_vnops.c:error = ufs_dirremove(fdvp, xp, fcnp->cn_flags, 0);
+ufs_vnops.c:vrele(ap->a_fvp);
+ufs_vnops.c:return (error);

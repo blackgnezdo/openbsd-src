@@ -1,0 +1,5 @@
+vfs_vnops.c:vp->v_exec_refs++;
+vfs_vnops.c:vp->v_flag |= VTEXT;
+vfs_vnops.c:if (--vp->v_exec_refs != 0)
+vfs_vnops.c:vp->v_flag &= ~VTEXT;
+vfs_vnops.c:return (ETXTBSY);

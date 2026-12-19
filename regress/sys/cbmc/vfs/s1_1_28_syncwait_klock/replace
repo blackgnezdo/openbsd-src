@@ -1,0 +1,4 @@
+__mp_lock_held:model_mp_lock_held
+_kernel_lock_held:model_kernel_lock_held
+__mp_release_all:model_mp_release_all
+__mp_acquire_count:model_mp_acquire_count

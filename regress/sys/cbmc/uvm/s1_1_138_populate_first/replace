@@ -1,0 +1,9 @@
+uvmfault_anonget:model_anonget
+uvmfault_unlockall:model_unlockall
+uvm_fault_wire_count:model_wire_count
+uvm_fault_lower_lookup:model_lower_lookup
+pmap_enter:model_pmap_enter
+pmap_populate:model_pmap_populate
+uvm_swapisfull:model_swapisfull
+uvm_wait:model_wait
+rw_status:model_rw_status

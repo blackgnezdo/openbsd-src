@@ -1,0 +1,3 @@
+uvm_page.c:uvm_pagedequeue(pg);
+uvm_page.c:uvm_pageremove(pg);
+uvm_page.c:atomic_clearbits_int(&pg->pg_flags, flags_to_clear);
