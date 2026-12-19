@@ -1,0 +1,13 @@
+== phase s2p1.10
+  UPC 13:34:43 BEGIN s2p1.10
+  UPC 13:34:43 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 13:34:43 ncpu 4 physmem 2130706432
+  UPC 13:34:43 upc inactive 
+  UPC 13:34:48 CHECK 1.10: c110
+  UPC 13:34:48 S1CHK 1.10 SKIP bioctl -c failed 3 times: bioctl: could not open /dev/sd1a: Device not configured 
+  UPC 13:34:48 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=S1 suite=s2p1.10 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.10-S1.log

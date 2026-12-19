@@ -1,0 +1,29 @@
+== phase s2safe
+  UPC 13:30:30 BEGIN s2safe
+  UPC 13:30:30 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 13:30:30 ncpu 4 physmem 2130706432
+  UPC 13:30:30 upc inactive 
+  UPC 13:30:35 CHECK 1.174: s2_174 /var/tmp/s1/f174
+  UPC 13:30:35 S1CHK 1.174 BUG 2 of 2 pages lost their data after a failed pageout (msync returned 0)
+  UPC 13:30:35 CHECK 1.93: c93
+  UPC 13:30:35 S1CHK 1.93 BUG script with a writer was executed; a failed exec left the mapped file unwritable (ETXTBSY)
+  UPC 13:30:35 CHECK 1.186: c186
+  UPC 13:30:35 S1CHK 1.186 BUG a quota record that is only half in the file was used (create succeeded)
+  UPC 13:30:35 CHECK 1.06: c106
+  UPC 13:30:36 S1CHK 1.06 BUG ftruncate reported success although the inode could not be written
+  UPC 13:30:36 CHECK 1.183: c183
+  UPC 13:30:39 S1CHK 1.183 BUG mode change lost: IN_MODIFIED was cleared by the failed inode write
+  UPC 13:30:39 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/h
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+2 files, 1545 used, 28430 free (14 frags, 3552 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=S0 suite=s2safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-safe-S0.log

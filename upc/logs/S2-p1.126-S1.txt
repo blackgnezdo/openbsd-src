@@ -1,0 +1,53 @@
+== phase s2p1.126
+  UPC 13:35:50 BEGIN s2p1.126
+  UPC 13:35:50 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 13:35:50 ncpu 4 physmem 2130706432
+  UPC 13:35:50 upc inactive 
+  UPC 13:35:55 CHECK 1.126: c126
+  FAULT: panic:
+== failure summary ==
+panic: biodone already
+Stopped at      db_enter+0x14:  popq    %rbp
+    TID    PID    UID     PRFLAGS     PFLAGS  CPU  COMMAND
+ 286150  30713      0    0x100003          0    2K dd
+*337484  87468      0     0x14000      0x200    1  srdis
+db_enter() at db_enter+0x14
+panic(ffffffff82683e10) at panic+0xd5
+biodone(ffff800014c73670) at biodone+0x10c
+vndstrategy(ffff800014c73670) at vndstrategy+0x9c
+spec_strategy(ffff800071b09cf8) at spec_strategy+0x30
+VOP_STRATEGY(ffffee8068eee980,ffff800014c73670) at VOP_STRATEGY+0x3c
+sr_raid_startwu(ffff8000004f8b00) at sr_raid_startwu+0xef
+sr_wu_done_callback(ffff8000004f8b00) at sr_wu_done_callback+0x13f
+taskq_thread(ffff80000cb0c100) at taskq_thread+0x139
+end trace frame: 0x0, count: 6
+
+== symbolized backtrace ==
+  db_enter+0x14                /home/greg/upck/tree/S1/sys/arch/amd64/amd64/db_interface.c:438
+  panic+0xd5                   /home/greg/upck/tree/S1/sys/kern/subr_prf.c:227
+  biodone+0x10c                /home/greg/upck/tree/S1/sys/kern/vfs_bio.c:1150
+  vndstrategy+0x9c             /home/greg/upck/tree/S1/sys/dev/vnd.c:377
+  spec_strategy+0x30           /home/greg/upck/tree/S1/sys/kern/spec_vnops.c:448
+  VOP_STRATEGY+0x3c            /home/greg/upck/tree/S1/sys/kern/vfs_vops.c:0
+  sr_raid_startwu+0xef         /home/greg/upck/tree/S1/sys/dev/softraid.c:0
+  sr_wu_done_callback+0x13f    /home/greg/upck/tree/S1/sys/dev/softraid.c:2275
+  taskq_thread+0x139           /home/greg/upck/tree/S1/sys/kern/kern_task.c:452
+
+== host fsck_ffs -fn ==
+
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+FREE BLK COUNT(S) WRONG IN SUPERBLK
+SALVAGE? no
+
+SUMMARY INFORMATION BAD
+SALVAGE? no
+
+BLK(S) MISSING IN BIT MAPS
+SALVAGE? no
+
+2 files, 113 used, 29974 free (14 frags, 3745 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=S1 suite=s2p1.126 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.126-S1.log

@@ -1,0 +1,29 @@
+== phase s2safe
+  UPC 13:30:48 BEGIN s2safe
+  UPC 13:30:48 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 13:30:48 ncpu 4 physmem 2130706432
+  UPC 13:30:48 upc inactive 
+  UPC 13:30:53 CHECK 1.174: s2_174 /var/tmp/s1/f174
+  UPC 13:30:53 S1CHK 1.174 OK failed pageout kept the pages dirty, data written by the second msync (first msync: Bad address)
+  UPC 13:30:53 CHECK 1.93: c93
+  UPC 13:30:53 S1CHK 1.93 OK script with a writer: ETXTBSY; after a failed exec the mapped file can be opened for writing
+  UPC 13:30:53 CHECK 1.186: c186
+  UPC 13:30:53 S1CHK 1.186 OK partial quota record rejected with EIO
+  UPC 13:30:53 CHECK 1.06: c106
+  UPC 13:30:54 S1CHK 1.06 OK ftruncate failed: Operation not permitted
+  UPC 13:30:54 CHECK 1.183: c183
+  UPC 13:30:57 S1CHK 1.183 OK mode 0600 reached the disk: the failed inode update was retried
+  UPC 13:30:57 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/h
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+2 files, 1545 used, 28430 free (14 frags, 3552 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=S1 suite=s2safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-safe-S1.log

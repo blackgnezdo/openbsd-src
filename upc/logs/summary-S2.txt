@@ -1,0 +1,47 @@
+22:30:23 S2 start: safe-S0 safe-S1 nfs-S0 nfs-S1 p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1 p1.126-S0 p1.126-S1 p1.230-S0 p1.230-S1 p1.188-S0 p1.188-S1 p1.80-S0 p1.80-S1 p1.81-S0 p1.81-S1 user-S0; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+22:30:42 S2-safe-S0: UPCRUN STATUS: PASS kern=S0 suite=s2safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-safe-S0.log
+    UPC 13:30:39 END rc=0
+    S1CHK 1.174 BUG 2 of 2 pages lost their data after a failed pageout (msync returned 0)
+    S1CHK 1.93 BUG script with a writer was executed; a failed exec left the mapped file unwritable (ETXTBSY)
+    S1CHK 1.186 BUG a quota record that is only half in the file was used (create succeeded)
+    S1CHK 1.06 BUG ftruncate reported success although the inode could not be written
+    S1CHK 1.183 BUG mode change lost: IN_MODIFIED was cleared by the failed inode write
+22:31:03 S2-safe-S1: UPCRUN STATUS: PASS kern=S1 suite=s2safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-safe-S1.log
+    UPC 13:30:57 END rc=0
+    S1CHK 1.174 OK failed pageout kept the pages dirty, data written by the second msync (first msync: Bad address)
+    S1CHK 1.93 OK script with a writer: ETXTBSY; after a failed exec the mapped file can be opened for writing
+    S1CHK 1.186 OK partial quota record rejected with EIO
+    S1CHK 1.06 OK ftruncate failed: Operation not permitted
+    S1CHK 1.183 OK mode 0600 reached the disk: the failed inode update was retried
+22:32:45 S2-nfs-S0: UPCRUN STATUS: PASS kern=S0 suite=s2nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-nfs-S0.log
+    UPC 13:32:42 END rc=0
+    S1CHK 1.147 BUG nfsd stopped answering over UDP after 3000 calls dropped for their source port (cache full of in-progress entries)
+    S1CHK 1.148 BUG calls queued before the empty record were lost on 10 of 10 connections
+    S1CHK 1.149 BUG mbufs in use grew by 5829 for 3000 closed connections (ns_frag leaked)
+    S1CHK 1.86 BUG namei pool grew by 100 for 100 RENAMEs with a bad target (source lookup leaked)
+    S1CHK 1.203 BUG mbufs in use grew by 2851 for 1500 rejected RPCs (reply chains leaked)
+22:34:19 S2-nfs-S1: UPCRUN STATUS: PASS kern=S1 suite=s2nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-nfs-S1.log
+    UPC 13:34:16 END rc=0
+    S1CHK 1.147 OK nfsd still answers after 3000 calls dropped for their source port
+    S1CHK 1.148 OK all 10 connections got all 3 replies (0 unusable)
+    S1CHK 1.149 BUG mbufs in use grew by 2799 for 3000 closed connections (ns_frag leaked)
+    S1CHK 1.86 OK namei pool grew by 0 only for 100 RENAMEs with a bad target
+    S1CHK 1.203 OK mbufs in use grew by -152 only for 1500 rejected RPCs
+22:34:36 S2-p1.10-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.10 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.10-S0.log
+    UPC 13:34:31 END rc=0
+    S1CHK 1.10 SKIP bioctl -c failed 3 times: bioctl: could not open /dev/sd1a: Device not configured 
+22:34:54 S2-p1.10-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.10 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.10-S1.log
+    UPC 13:34:48 END rc=0
+    S1CHK 1.10 SKIP bioctl -c failed 3 times: bioctl: could not open /dev/sd1a: Device not configured 
+22:35:12 S2-p1.125-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.125 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.125-S0.log
+    UPC 13:35:06 END rc=0
+    S1CHK 1.125 SKIP bioctl -c failed 3 times: bioctl: could not open /dev/sd1a: Device not configured 
+22:35:29 S2-p1.125-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.125 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.125-S1.log
+    UPC 13:35:23 END rc=0
+    S1CHK 1.125 SKIP bioctl -c failed 3 times: bioctl: could not open /dev/sd1a: Device not configured 
+22:35:44 S2-p1.126-S0: UPCRUN STATUS: FAIL kern=S0 suite=s2p1.126 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.126-S0.log
+    panic: biodone already
+    Stopped at      db_enter+0x14:  popq    %rbp
+22:35:59 S2-p1.126-S1: UPCRUN STATUS: FAIL kern=S1 suite=s2p1.126 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.126-S1.log
+    panic: biodone already
+    Stopped at      db_enter+0x14:  popq    %rbp

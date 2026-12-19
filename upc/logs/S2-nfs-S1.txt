@@ -1,0 +1,21 @@
+== phase s2nfs
+  UPC 13:32:52 BEGIN s2nfs
+  UPC 13:32:52 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 13:32:52 ncpu 4 physmem 2130706432
+  UPC 13:32:52 upc inactive 
+  UPC 13:32:58 CHECK 1.147: s2_147 /mnt/t 3000
+  UPC 13:33:01 S1CHK 1.147 OK nfsd still answers after 3000 calls dropped for their source port
+  UPC 13:33:01 CHECK 1.148: s2_148 10
+  UPC 13:33:01 S1CHK 1.148 OK all 10 connections got all 3 replies (0 unusable)
+  UPC 13:33:01 CHECK 1.149: c149
+  UPC 13:34:07 S1CHK 1.149 BUG mbufs in use grew by 2799 for 3000 closed connections (ns_frag leaked)
+  UPC 13:34:07 CHECK 1.86: c186r
+  UPC 13:34:11 S1CHK 1.86 OK namei pool grew by 0 only for 100 RENAMEs with a bad target
+  UPC 13:34:11 CHECK 1.203: c203
+  UPC 13:34:16 S1CHK 1.203 OK mbufs in use grew by -152 only for 1500 rejected RPCs
+  UPC 13:34:16 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S1 suite=s2nfs fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-nfs-S1.log
