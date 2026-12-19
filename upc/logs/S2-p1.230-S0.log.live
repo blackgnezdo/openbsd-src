@@ -104,3 +104,15 @@ UPC 13:36:05 BEGIN s2p1.230
 UPC 13:36:05 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
 UPC 13:36:05 ncpu 4 physmem 2130706432
 UPC 13:36:05 upc inactive 
+UPC 13:36:10 CHECK 1.230: c230
+  INFO rename loops ran 90 seconds
+  INFO rename loops ran 90 seconds
+  INFO fsck_ffs -fn rc 0: UNREF DIR  I=1537  OWNER=root MODE=40755;UNREF DIR  I=1538  OWNER=root MODE=40755;UNREF DIR  I=3  OWNER=root MODE=40755;UNREF DIR  I=1026  OWNER=root MODE=40755;UNREF DIR I=3  OWNER=root MODE=40755;UNREF DIR I=1026  OWNER=root MODE=40755;
+UPC 13:37:41 S1CHK 1.230 OK no directory loop after 90 s of racing renames (fsck clean; race may not have been hit)
+UPC 13:37:41 END rc=0
+starting local daemons: cron.
+Sat Dec 19 13:37:41 PST 2026
+
+OpenBSD/amd64 (kasan.my.domain) (tty00)
+
+login: 

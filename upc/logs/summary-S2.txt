@@ -45,3 +45,33 @@
 22:35:59 S2-p1.126-S1: UPCRUN STATUS: FAIL kern=S1 suite=s2p1.126 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.126-S1.log
     panic: biodone already
     Stopped at      db_enter+0x14:  popq    %rbp
+22:37:47 S2-p1.230-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.230 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.230-S0.log
+    UPC 13:37:41 END rc=0
+    S1CHK 1.230 OK no directory loop after 90 s of racing renames (fsck clean; race may not have been hit)
+22:39:35 S2-p1.230-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.230 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.230-S1.log
+    UPC 13:39:29 END rc=0
+    S1CHK 1.230 OK no directory loop after 90 s of racing renames (fsck clean; race may not have been hit)
+22:40:02 S2-p1.188-S0: UPCRUN STATUS: FAIL kern=S0 suite=s2p1.188 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.188-S0.log
+    uvm_fault(0xfffff4806f02d740, 0x318, 0, 2) -> e
+    Stopped at      _rb_remove+0xfc:        movq    %rbx,0(%rsi)
+22:40:41 S2-p1.188-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.188 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.188-S1.log
+    UPC 13:40:38 END rc=0
+    S1CHK 1.188 OK 300 failed mounts, 12740 files read and 5 s of timers: no fault (S0 may need more tries)
+22:41:14 S2-p1.80-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.80 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.80-S0.log
+    UPC 13:41:11 END rc=0
+    S1CHK 1.80 SKIP no 'swp vnd' pool but no swfile thread seen
+22:41:52 S2-p1.80-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.80 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.80-S1.log
+    UPC 13:41:49 END rc=0
+    S1CHK 1.80 OK no 'swp vnd' pool, per-file swfile thread present, hog and swapctl -d finished (swap usage 326976 KB)
+23:02:35 S2-p1.81-S0: UPCRUN STATUS: FAIL kern=S0 suite=s2p1.81 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.81-S0.log
+    UPCRUN HANG: no marker in 1200s, breaking into ddb ====
+    Stopped at      db_enter+0x14:  popq    %rbp
+    Stopped at      x86_ipi_db+0x16:        leave
+23:03:31 S2-p1.81-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.81 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.81-S1.log
+    UPC 14:03:28 END rc=0
+    S1CHK 1.81 OK pendingreads +0, pendingwrites +0 after NFS swap I/O quiesced
+23:03:50 S2-user-S0: UPCRUN STATUS: PASS kern=S0 suite=s2user fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-user-S0.log
+    UPC 14:03:44 END rc=0
+    S1CHK 1.78 SKIP could not compile the fuse program
+    S1CHK 1.191 SKIP no inode lines recognised in pstat -v
+23:03:50 S2 DONE safe-S0 safe-S1 nfs-S0 nfs-S1 p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1 p1.126-S0 p1.126-S1 p1.230-S0 p1.230-S1 p1.188-S0 p1.188-S1 p1.80-S0 p1.80-S1 p1.81-S0 p1.81-S1 user-S0

@@ -1,0 +1,21 @@
+== phase s2p1.80
+  UPC 13:40:48 BEGIN s2p1.80
+  UPC 13:40:48 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 13:40:48 ncpu 4 physmem 251658240
+  UPC 13:40:48 upc inactive 
+  UPC 13:40:52 CHECK 1.80: c180
+  UPC 13:41:11 S1CHK 1.80 SKIP no 'swp vnd' pool but no swfile thread seen
+  UPC 13:41:11 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/h
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+3 files, 280481 used, 66614 free (14 frags, 8325 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=S0 suite=s2p1.80 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.80-S0.log

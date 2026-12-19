@@ -1,0 +1,30 @@
+== phase s2p1.188
+  UPC 13:39:42 BEGIN s2p1.188
+  UPC 13:39:42 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 13:39:42 ncpu 4 physmem 2130706432
+  UPC 13:39:42 upc inactive 
+  UPC 13:39:47 CHECK 1.188: c188
+  FAULT: uvm_fault(
+== failure summary ==
+
+
+== symbolized backtrace ==
+  _rb_remove+0xfc              /home/greg/upck/tree/S0/sys/kern/subr_tree.c:381
+  nfs_reclaim+0x8e             /home/greg/upck/tree/S0/sys/nfs/nfs_node.c:238
+  VOP_RECLAIM+0x4e             /home/greg/upck/tree/S0/sys/kern/vfs_vops.c:0
+  vclean_start+0x1e5           /home/greg/upck/tree/S0/sys/kern/vfs_subr.c:1136
+  vgonel+0x66                  /home/greg/upck/tree/S0/sys/kern/vfs_subr.c:1234
+  getnewvnode+0x32a            /home/greg/upck/tree/S0/sys/kern/vfs_subr.c:467
+  ffs_vget+0x92                /home/greg/upck/tree/S0/sys/ufs/ffs/ffs_vfsops.c:0
+  ufs_lookup+0xafd             /home/greg/upck/tree/S0/sys/ufs/ufs/ufs_lookup.c:0
+  VOP_LOOKUP+0x3f              /home/greg/upck/tree/S0/sys/kern/vfs_vops.c:0
+  vfs_lookup_internal+0x3cb    /home/greg/upck/tree/S0/sys/kern/vfs_lookup.c:0
+  namei+0x2fa                  /home/greg/upck/tree/S0/sys/kern/vfs_lookup.c:0
+  dofstatat+0xa7               /home/greg/upck/tree/S0/sys/kern/vfs_syscalls.c:0
+  syscall+0x60d                /home/greg/upck/tree/S0/sys/sys/syscall_mi.h:176
+  Xsyscall+0x128               ??:0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: FAIL kern=S0 suite=s2p1.188 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2-p1.188-S0.log
