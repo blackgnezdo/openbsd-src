@@ -35,13 +35,21 @@ main(void)
 	d0[0] = d1[0] = '\0';
 	for (i = 0; i < sizeof(cand) / sizeof(cand[0]); i++) {
 		void *a = (void *)cand[i];
-		char vec;
+		void *m;
 
-		/* mapped? mincore fails with ENOMEM on an unmapped page */
-		if (mincore(a, ps, &vec) == 0) {
-			s1info("0x%lx is mapped, skipped", cand[i]);
+		/*
+		 * mapped?  OpenBSD has no mincore(2); a fixed no-replace
+		 * mapping fails when anything is mapped there.  Unmap the
+		 * probe at once, so the address is a hole again.
+		 */
+		m = mmap(a, ps, PROT_NONE, MAP_ANON | MAP_PRIVATE | MAP_FIXED |
+		    __MAP_NOREPLACE, -1, 0);
+		if (m == MAP_FAILED) {
+			s1info("0x%lx is mapped (or not mappable: %s), skipped",
+			    cand[i], strerror(errno));
 			continue;
 		}
+		munmap(m, ps);
 		r = msync(a, ps, MS_SYNC);
 		e = errno;
 		r2 = madvise(a, ps, MADV_FREE);
