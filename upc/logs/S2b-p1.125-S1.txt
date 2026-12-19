@@ -1,0 +1,13 @@
+== phase s2p1.125
+  UPC 14:33:00 BEGIN s2p1.125
+  UPC 14:33:00 kernel OpenBSD 8.0-current (S1) #0: Fri Dec 18 23:11:48 PST 2026 (S1)
+  UPC 14:33:00 ncpu 4 physmem 2130706432
+  UPC 14:33:00 upc inactive 
+  UPC 14:33:05 CHECK 1.125: c125
+  UPC 14:33:05 S1CHK 1.125 SKIP could not put RAID partitions on sd1
+  UPC 14:33:05 END rc=0
+
+== host fsck_ffs -fn ==
+(skipped)
+
+UPCRUN STATUS: PASS kern=S1 suite=s2p1.125 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.125-S1.log

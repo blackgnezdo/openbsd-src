@@ -1,0 +1,49 @@
+== phase s2p1.81
+  UPC 14:48:57 BEGIN s2p1.81
+  UPC 14:48:57 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 14:48:57 ncpu 4 physmem 251658240
+  UPC 14:48:57 upc inactive 
+  UPC 14:49:01 CHECK 1.81: c181
+  FAULT: UPCRUN HANG
+== failure summary ==
+
+
+== symbolized backtrace ==
+  db_enter+0x14                /home/greg/upck/tree/S0/sys/arch/amd64/amd64/db_interface.c:438
+  comintr+0x2de                /home/greg/upck/tree/S0/sys/dev/ic/com.c:1086
+  intr_handler+0xa4            /home/greg/upck/tree/S0/sys/arch/amd64/amd64/intr.c:0
+  Xintr_ioapic_edge16_untramp+0x18f ??:0
+  _kernel_lock+0xa0            /home/greg/upck/tree/S0/sys/kern/kern_lock.c:142
+  softintr_dispatch+0xef       /home/greg/upck/tree/S0/sys/kern/kern_softintr.c:83
+  dosoftint+0x3f               /home/greg/upck/tree/S0/sys/arch/amd64/amd64/intr.c:0
+  Xsoftclock+0x27              ??:0
+  mi_switch+0x1e6              /home/greg/upck/tree/S0/sys/kern/sched_bsd.c:411
+  sleep_finish+0x165           /home/greg/upck/tree/S0/sys/kern/kern_synch.c:376
+  msleep_nsec+0xcc             /home/greg/upck/tree/S0/sys/kern/kern_synch.c:0
+  taskq_next_work+0x71         /home/greg/upck/tree/S0/sys/kern/kern_task.c:399
+  taskq_thread+0x10be          /home/greg/upck/tree/S0/sys/arch/amd64/amd64/cpu.c:1192
+  x86_ipi_db+0x16              /home/greg/upck/tree/S0/sys/arch/amd64/amd64/db_interface.c:394
+  x86_ipi_handler+0x80         /home/greg/upck/tree/S0/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x11e     ??:0
+  x86_ipi_db+0x16              /home/greg/upck/tree/S0/sys/arch/amd64/amd64/db_interface.c:394
+  x86_ipi_handler+0x80         /home/greg/upck/tree/S0/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  cpu_idle_cycle_hlt+0x11e     ??:0
+  x86_ipi_db+0x16              /home/greg/upck/tree/S0/sys/arch/amd64/amd64/db_interface.c:394
+  x86_ipi_handler+0x80         /home/greg/upck/tree/S0/sys/arch/amd64/amd64/ipi.c:106
+  Xresume_lapic_ipi+0x27       ??:0
+  __mp_acquire_count+0x80      /home/greg/upck/tree/S0/sys/kern/kern_lock.c:142
+  uvm_pageout+0x2d0e           /home/greg/upck/tree/S0/sys/dev/pci/drm/amd/display/dc/dml/dcn20/display_mode_vba_20v2.c:0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** Last Mounted on /mnt/t
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+2 files, 184425 used, 162670 free (14 frags, 20332 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: FAIL kern=S0 suite=s2p1.81 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.81-S0.log

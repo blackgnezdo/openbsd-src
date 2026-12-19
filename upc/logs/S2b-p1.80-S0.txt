@@ -1,0 +1,21 @@
+== phase s2p1.80
+  UPC 14:46:50 BEGIN s2p1.80
+  UPC 14:46:50 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 14:46:50 ncpu 4 physmem 251658240
+  UPC 14:46:50 upc inactive 
+  UPC 14:46:55 CHECK 1.80: c180
+  UPC 14:48:10 S1CHK 1.80 BUG stock swap file queue: up to 9 transfer buffers outstanding on a file limited to 8 active (swap usage 330664 KB)
+  UPC 14:48:10 END rc=0
+
+== host fsck_ffs -fn ==
+** /dev/rvnd2a (NO WRITE)
+** File system is already clean
+** Last Mounted on /mnt/h
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Cyl groups
+3 files, 280481 used, 66614 free (14 frags, 8325 blocks, 0.0% fragmentation)
+
+UPCRUN STATUS: PASS kern=S0 suite=s2p1.80 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.80-S0.log

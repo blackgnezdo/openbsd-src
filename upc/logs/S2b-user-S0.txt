@@ -1,0 +1,15 @@
+== phase s2user
+  UPC 15:00:32 BEGIN s2user
+  UPC 15:00:32 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 15:00:32 ncpu 4 physmem 2130706432
+  UPC 15:00:32 upc inactive 
+  UPC 15:00:37 CHECK 1.78: c178
+  UPC 15:00:37 S1CHK 1.78 OK fuse_main returned 0 after a clean umount (userland: this image's libfuse)
+  UPC 15:00:37 CHECK 1.191: c191
+  UPC 15:00:38 S1CHK 1.191 SKIP no inode lines recognised in pstat -v
+  UPC 15:00:38 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S0 suite=s2user fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-user-S0.log

@@ -1,0 +1,13 @@
+== phase s2p1.149
+  UPC 14:33:14 BEGIN s2p1.149
+  UPC 14:33:14 kernel OpenBSD 8.0-current (S0) #0: Fri Dec 18 23:09:44 PST 2026 (S0)
+  UPC 14:33:14 ncpu 4 physmem 2130706432
+  UPC 14:33:14 upc inactive 
+  UPC 14:33:20 CHECK 1.149: c149
+  UPC 14:39:42 S1CHK 1.149 BUG fragment loop left 3049 more mbufs in use than the control for 3000 closed connections (ns_frag leaked; fragments +3000, control +-102/+3)
+  UPC 14:39:42 END rc=0
+
+== host fsck_ffs -fn ==
+(no sd1a: nothing to check)
+
+UPCRUN STATUS: PASS kern=S0 suite=s2p1.149 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.149-S0.log

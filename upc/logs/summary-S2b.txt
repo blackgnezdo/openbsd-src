@@ -1,0 +1,37 @@
+23:32:11 S2b start: p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1 p1.149-S0 p1.149-S1 p1.80-S0 p1.80-S1 p1.81-S0 p1.81-S1 user-S0; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+23:32:26 S2b-p1.10-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.10 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.10-S0.log
+    UPC 14:32:23 END rc=0
+    S1CHK 1.10 SKIP could not put RAID partitions on sd1
+23:32:40 S2b-p1.10-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.10 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.10-S1.log
+    UPC 14:32:37 END rc=0
+    S1CHK 1.10 SKIP could not put RAID partitions on sd1
+23:32:54 S2b-p1.125-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.125 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.125-S0.log
+    UPC 14:32:51 END rc=0
+    S1CHK 1.125 SKIP could not put RAID partitions on sd1
+23:33:08 S2b-p1.125-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.125 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.125-S1.log
+    UPC 14:33:05 END rc=0
+    S1CHK 1.125 SKIP could not put RAID partitions on sd1
+23:39:45 S2b-p1.149-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.149 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.149-S0.log
+    UPC 14:39:42 END rc=0
+    S1CHK 1.149 BUG fragment loop left 3049 more mbufs in use than the control for 3000 closed connections (ns_frag leaked; fragments +3000, control +-102/+3)
+23:46:44 S2b-p1.149-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.149 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.149-S1.log
+    UPC 14:46:38 END rc=0
+    S1CHK 1.149 OK fragment loop left 53 more mbufs than the control for 3000 closed connections (fragments +2, control +-102/+0)
+23:48:13 S2b-p1.80-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.80 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.80-S0.log
+    UPC 14:48:10 END rc=0
+    S1CHK 1.80 BUG stock swap file queue: up to 9 transfer buffers outstanding on a file limited to 8 active (swap usage 330664 KB)
+23:48:50 S2b-p1.80-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.80 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.80-S1.log
+    UPC 14:48:47 END rc=0
+    S1CHK 1.80 OK no 'swp vnd' pool ever listed, per-file swfile thread present, hog and swapctl -d finished (swap usage 328128 KB)
+23:59:33 S2b-p1.81-S0: UPCRUN STATUS: FAIL kern=S0 suite=s2p1.81 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.81-S0.log
+    UPCRUN HANG: no marker in 600s, breaking into ddb ====
+    Stopped at      db_enter+0x14:  popq    %rbp
+    Stopped at      x86_ipi_db+0x16:        leave
+00:00:26 S2b-p1.81-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.81 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-p1.81-S1.log
+    UPC 15:00:23 END rc=0
+    S1CHK 1.81 OK pendingreads +0, pendingwrites +0 after NFS swap I/O quiesced
+00:00:41 S2b-user-S0: UPCRUN STATUS: PASS kern=S0 suite=s2user fsck=clean log=/home/claude/upc-kasan/upc/logs/S2b-user-S0.log
+    UPC 15:00:38 END rc=0
+    S1CHK 1.78 OK fuse_main returned 0 after a clean umount (userland: this image's libfuse)
+    S1CHK 1.191 SKIP no inode lines recognised in pstat -v
+00:00:41 S2b DONE p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1 p1.149-S0 p1.149-S1 p1.80-S0 p1.80-S1 p1.81-S0 p1.81-S1 user-S0
