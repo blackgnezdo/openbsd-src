@@ -1983,3 +1983,23 @@ sched/ (common/procsched.h)
 		reading: every return of uvm_fault_lower, uvm_fault_lower_io,
 		uvmfault_promote, udv_fault and drm_fault unlocks the map,
 		amap and object.
+	uvm/fault_objref_real
+		uvm/fault_objref with the real lower fault for an anonymous
+		object: uvm_fault, uvm_fault_upper_lookup, uvm_fault_lower,
+		uvm_fault_lower_lookup, uvm_fault_lower_upgrade,
+		uvm_fault_lower_io, uvmfault_unlockall and uvmfault_relock,
+		with uao_get, uao_reference, uao_detach and uao_free as the
+		pager.  Models: uvm_fault_check, the object and map locks
+		(ghost state; the upgrade may fail), one page (lookup,
+		allocation that may fail, free, wait), the sleeps, swap-in,
+		pmap_enter.  Besides the unmapping thread, a page daemon
+		busies the page and releases or frees it.  The tree is
+		VIOLATED (expect): the object is freed while uao_get sleeps
+		in uvm_wait (allocation failure) and used after it.
+		../fault_objref/patch.diff: VERIFIED.  The mutants of
+		uvm/fault_objref are killed, and two more: no object unlock
+		on uvm_fault_lower_io's ERESTART after a failed relock
+		(mutant_ioleak), no relock after uao_get's uvm_pagewait
+		(mutant_relock).  run.sh runs them.  Not covered: the anon
+		fault, amaps and promotion, wired faults, other pagers, one
+		object of one page.
