@@ -1,0 +1,20 @@
+08:19:13 S4 start: safe-S0 safe-S1 p1.164-S0 p1.164-S1 p1.14-S0 p1.14-S1; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+08:19:30 S4-safe-S0: UPCRUN STATUS: PASS kern=S0 suite=s4safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S4-safe-S0.log
+    UPC 23:19:27 END rc=0
+    S1CHK 1.95 BUG the read returned 100 bytes copied from beyond the 512 valid bytes of the block (offset 1024)
+08:19:49 S4-safe-S1: UPCRUN STATUS: PASS kern=S1 suite=s4safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S4-safe-S1.log
+    UPC 23:19:43 END rc=0
+    S1CHK 1.95 OK the read at offset 1024 of a block with 512 valid bytes returned 0 bytes
+08:20:08 S4-p1.164-S0: UPCRUN STATUS: PASS kern=S0 suite=s4p1.164 fsck=clean log=/home/claude/upc-kasan/upc/logs/S4-p1.164-S0.log
+    UPC 23:20:02 END rc=0
+    S1CHK 1.164 BUG inode 104 was built from the unread half of a short-read block (the handle came back stale, not EIO)
+08:20:27 S4-p1.164-S1: UPCRUN STATUS: PASS kern=S1 suite=s4p1.164 fsck=clean log=/home/claude/upc-kasan/upc/logs/S4-p1.164-S1.log
+    UPC 23:20:21 END rc=0
+    S1CHK 1.164 OK inode 104 lies in a short-read block: EIO
+08:20:46 S4-p1.14-S0: UPCRUN STATUS: PASS kern=S0 suite=s4p1.14 fsck=clean log=/home/claude/upc-kasan/upc/logs/S4-p1.14-S0.log
+    UPC 23:20:40 END rc=0
+    S1CHK 1.14 SKIP mount succeeded: VFS_ROOT did not fail on this kernel (expected on S0 without 1.164)
+08:21:05 S4-p1.14-S1: UPCRUN STATUS: PASS kern=S1 suite=s4p1.14 fsck=clean log=/home/claude/upc-kasan/upc/logs/S4-p1.14-S1.log
+    UPC 23:20:59 END rc=0
+    S1CHK 1.14 OK mount failed with EIO, the half-built mount was undone (not mounted) and a process with its cwd on the mount point kept the covered directory
+08:21:05 S4 DONE safe-S0 safe-S1 p1.164-S0 p1.164-S1 p1.14-S0 p1.14-S1
