@@ -4,6 +4,59 @@ Already sent to hackers@ (Greg's mail): 1.05 1.11 1.13 1.25 1.97 1.121 (adjusted
 Ranking: tier A = CBMC (patched VERIFIED, pre-patch VIOLATED) + VM (BUG on stock S0, OK on S1) + no open review concern; inside A, patches in the UPC complete diff first.
 Each applies alone to upstream 409832006bc unless a dependency is named. Readability ideas are follow-ups, not blockers.
 
+## Chris priority (hackers@ 2026-12-19 "core fixes from upc series0/series1")
+
+Ready and on Chris's list, send first: 1.12 1.06 1.207 1.208 1.176 1.183 1.173 1.139 1.188 1.87 1.210 1.211 (1.87 needs 1.06).
+
+Ready, not on his list: 1.31 1.83 1.84 1.86 1.203 1.148 1.149 1.150 1.186 1.94 1.125 1.143 1.24 1.142.
+
+On his list, not ready yet:
+- 1.07 ffs-update-the-vm-size-with-the-inode-size: VM: S3: no difference (S0 also faults beyond EOF after ENOSPC ftruncate)
+- 1.14 vfs-handle-vfs-root-errors-on-a-new-mount: VM: none; review concern open
+- 1.28 vfs-release-the-kernel-lock-only-when-held-in-vfs-syncwait: VM: none
+- 1.30 uvm-recheck-wiring-and-access-on-every-fault-lookup: VM: S3: dropped (wire leak not attributable apart from 1.88)
+- 1.80 uvm-bound-outstanding-swap-file-transfers: review concern open
+- 1.88 uvm-retain-wires-across-private-and-vnode-faults: review concern open
+- 1.92 vfs-retain-the-mount-across-quota-operations: VM: S3: dropped
+- 1.93 exec-exclude-writers-during-image-preparation: review concern open
+- 1.95 ffs-account-for-the-offset-after-short-buffer-io: VM: none
+- 1.96 ffs-lock-the-vnode-before-flushing-deferred-timestamps: VM: S3: dropped
+- 1.98 vfs-honor-nowait-while-a-vnode-is-being-reclaimed: VM: S3: dropped
+- 1.99 vfs-count-a-lock-attempt-through-its-rollback: VM: S3: dropped
+- 1.100 uvm-reject-an-unmapped-start-in-map-cleaning: VM: S1b: no difference; no unmapped address without a map entry below it was found, first == NULL not reached from userland
+- 1.137 uvm-dequeue-pages-before-clearing-their-object: VM: S3: both kernels hang in low memory at 256M (pagedaemon on uobjlk/inode); suite needs rethinking
+- 1.138 uvm-populate-page-tables-before-reporting-full-swap: VM: none
+- 1.164 ffs-reject-a-short-inode-block-read: VM: none
+- 1.170 ufs-release-the-parent-when-a-rename-source-disappears: VM: S3: race not hit
+- 1.171 ufs-recheck-the-link-source-after-locking-it: VM: S3: race not hit
+- 1.172 uvm-drop-the-object-lock-while-waiting-for-memory: VM: S3: not hit
+- 1.174 uvm-keep-failed-vnode-output-dirty: review concern open
+- 1.175 uvm-lock-the-vnode-for-a-concurrent-page-in: VM: none
+- 1.180 vfs-restart-the-shutdown-scan-after-writing-a-buffer: VM: none; review concern open
+- 1.194 vfs-reference-the-covered-vnode-before-releasing-the-root: VM: none
+- 1.201 ufs-stop-rename-after-a-failed-parent-entry-write: VM: none; review concern open
+- 1.202 unveil-retain-the-root-during-a-cover-lookup: VM: none
+- 1.206 ffs-check-the-inode-range-before-releasing-the-buffer: VM: S3: dropped
+- 1.209 ffs-retain-superblock-changes-after-output-errors: VM: no: no userland observable
+- 1.212 ffs-return-fragment-extension-write-errors: VM: S1b: S0 all 6 writes succeed; S1 all fail but on the data block (1.05), so the extension path is not isolated
+- 1.214 ffs-keep-failed-clean-transitions-read-only: review concern open
+- 1.225 vfs-reject-negative-vnode-io-lengths: VM: none
+- 1.230 ufs-serialize-directory-ancestry-checks-and-updates: VM: S2: race not hit on S0; review concern open
+- 0.64 hppa-preserve-saved-reference-and-modify-state: series0, not started
+- 0.65 hppa-test-access-rights-before-combining-aliases: series0, not started
+- 0.79 hppa-serialize-pte-updates-with-tlb-miss-handlers: series0, not started
+- 0.67 powerpc-retain-page-attributes-after-invalidation: series0, not started
+- 0.71 m88k-preserve-pte-bits-collected-during-invalidation: series0, not started
+- 0.89 alpha-retain-the-pmap-during-reference-fault-emulation: series0, not started
+- 0.92 i386-recheck-saved-page-attributes-after-the-pv-walk: series0, not started
+- 0.69 powerpc-preserve-requested-write-permission: series0, not started
+- 0.93 powerpc64-complete-reentry-of-an-existing-mapping: series0, not started
+- 0.54 mips64-correct-cache-alias-and-pv-cache-modes: series0, not started
+- 0.72 m88k-prepare-replacement-mappings-before-removal: series0, not started
+- 0.78 sparc64-complete-tsb-and-tlb-invalidation-on-mp: series0, not started
+
+Not in upc-min.tgz (Chris numbers a newer series): 0.79a 0.54a 0.53a 0.56a 0.100 1.88a-g 1.231.
+
 ## Tier A: ready (20)
 
 1. **1.12** ffs-mark-the-filesystem-dirty-before-enabling-writes (in UPC) — needs 1.11 (sent 2026-12-19)
