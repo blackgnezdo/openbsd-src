@@ -616,6 +616,18 @@ by entry flags (needs-copy, `goto lookup`) became live.  If the caller
 reads the out-parameter only on success, write the same constant on
 both outcomes and say so in the model's comment (uvm/fault_objref_check).
 
+**CBMC 6.8 aborts (exit 134, boolbv_map invariant)** on a call through
+a function-pointer table indexed by a value read from an object that
+may already be freed (`cdevsw[major(udv->u_device)].d_mmap`).  Make the
+index a constant (`#define major(x) ((void)(x), 0)` before the kernel
+file; the read stays pointer-checked) and bind the call in `fptargets`
+(uvm/fault_objref_udv).
+
+**A patch adds the only calls of a function** (the tree never reaches
+it): anchors in it make the tree run VACUOUS.  Keep them out of
+`must_reach` and let run.sh add them to a temporary copy of the target
+for the patch run (uvm/fault_objref_udv/run.sh).
+
 ## 4. Loop contracts
 
 README section "When a run exhausts time or memory", item 3, has the

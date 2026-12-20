@@ -1,0 +1,12 @@
+uvm_fault_check:model_fault_check
+rw_enter:model_rw_enter
+rw_exit:model_rw_exit
+rw_status:model_rw_status
+vm_map_lock_read_ln:model_map_lock_read
+vm_map_unlock_read_ln:model_map_unlock_read
+mtx_enter:model_mtx_enter
+mtx_leave:model_mtx_leave
+msleep_nsec:model_msleep
+uvm_wait:model_uvm_wait
+pmap_enter:model_pmap_enter
+uvm_obj_destroy:model_obj_destroy

@@ -1,0 +1,5 @@
+uvm_fault.c:error = uobj->pgops->pgo_fault(&ufi,
+uvm_device.c:return EACCES;
+uvm_device.c:retval = EACCES; /* XXX */
+uvm_device.c:uvm_wait("udv_fault");
+uvm_device.c:return retval;

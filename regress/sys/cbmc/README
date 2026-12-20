@@ -2033,3 +2033,18 @@ sched/ (common/procsched.h)
 		version only makes the relock fail.  Not covered: needs-copy
 		entries (amap_copy), submaps, entries with neither amap nor
 		object, the neighbour pages and MADV_SEQUENTIAL flush.
+	uvm/fault_objref_udv
+		The patch of uvm/fault_objref against the real device pager:
+		uvm_fault's pgo_fault branch with the real udv_fault,
+		udv_reference and udv_detach (uvm_fault_check a model).
+		Other threads: munmap of the entry (udv_detach as steps
+		under the object lock and udv_lock) and an udv_attach of the
+		same device (UVM_DEVICE_HOLD).  Tree VERIFIED (expect): R
+		uses the object only with the map locked.  Patch VERIFIED,
+		with R's own udv_detach sleeping on the attach's HOLD and
+		freeing the object reached (run.sh adds those anchors for
+		the patch run).  The four mutants of uvm/fault_objref are
+		killed, and three more: the reference moved after pgo_fault,
+		udv_detach without the HOLD check, without the re-increment
+		before its sleep.  Not covered: drm objects, creation of a
+		new object by udv_attach, the kernel lock, MULTIPROCESSOR.
