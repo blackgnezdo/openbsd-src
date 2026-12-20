@@ -23,8 +23,9 @@
  *        the object lock (R holds it in neither mode) and no busy page:
  *        free the resident page, then the object, its swap slot array
  *        and its lock;
- *  P  the page daemon (at most once): with the object write-locked,
- *     makes the resident page busy; later un-busies it, or frees it.
+ *  P  the page daemon (P_ROUNDS times, default 1): with the object
+ *     write-locked, makes the resident page busy; later un-busies it,
+ *     or frees it.
  * U finishes after R returns.
  *
  * Models of R's leaf functions (the "replace" file):
@@ -71,7 +72,8 @@
  *    (copy-on-write entries), wired faults, other pagers (uvn, udv:
  *    see uvm/fault_objref for the pgo_fault branch);
  *  - one object of one page, one entry, U, P and at most one other
- *    holder that does not go away; ENV_BURST; MAXRESTART; other
+ *    holder that does not go away; ENV_BURST, MAXRESTART and P_ROUNDS
+ *    (each can be set by a target that includes this file); other
  *    readers of the object lock only as upgrade failures;
  *  - sequential consistency, no MULTIPROCESSOR.
  */
@@ -122,7 +124,12 @@ static struct proc p0;
 #ifndef ENV_BURST
 #define ENV_BURST	2
 #endif
+#ifndef MAXRESTART
 #define MAXRESTART	2
+#endif
+#ifndef P_ROUNDS
+#define P_ROUNDS	1	/* times the page daemon busies the page */
+#endif
 
 struct uvmexp uvmexp;
 
@@ -145,6 +152,7 @@ static int allocfail;
 static int entry_present = 1;
 static int u_pc;	/* 0: U1 next, 1: U2, 2: U3, 3: done */
 static int p_pc;	/* 0: may busy, 1: holds the page busy, 2: done */
+static int p_rounds;
 
 static int
 r_busy(void)
@@ -226,7 +234,7 @@ p_step(void)
 		PG.pg_flags &= ~(PG_BUSY | PG_WANTED);
 		if (nondet_bool())
 			resident = 0;
-		p_pc = 2;
+		p_pc = ++p_rounds < P_ROUNDS ? 0 : 2;
 	}
 }
 
