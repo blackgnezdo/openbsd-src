@@ -2018,3 +2018,18 @@ sched/ (common/procsched.h)
 		the wiring lines reached; mutant_lateswap (patched, with
 		uao_dropswap moved after uvmfault_unlockall) is killed:
 		"set_swslot with the object write-locked".
+	uvm/fault_objref_check
+		uvm/fault_objref_real with REAL_CHECK 1: uvm_fault_check and
+		uvmfault_lookup are real; uvm_map_lookup_entry is a model
+		(one pageable map, one one-page entry, read or read/write;
+		it also carries the restart bound).  Tree VIOLATED (expect),
+		the patch VERIFIED with the EACCES and lookup-failure unlocks
+		reached.  run.sh runs the mutants of fault_objref_real and
+		three more, each killed: no map unlock before EACCES or after
+		a failed lookup ("uvm_fault returns with nothing locked"),
+		a relock version check that misses one munmap ("pmap_enter
+		with the map and the object locked").  Setting ufi->mapv
+		before vm_map_lock_read in uvmfault_lookup survives: a stale
+		version only makes the relock fail.  Not covered: needs-copy
+		entries (amap_copy), submaps, entries with neither amap nor
+		object, the neighbour pages and MADV_SEQUENTIAL flush.

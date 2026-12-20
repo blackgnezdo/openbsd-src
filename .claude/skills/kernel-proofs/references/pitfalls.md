@@ -608,6 +608,14 @@ list the harness builds).
 **Location coverage on a large concurrency model** (158k goals) did
 not finish. Use `concurrency/anchors.sh`.
 
+**A lookup model that writes a different pointer on failure**
+(`*entry = NULL` when it returns FALSE, `&E` on TRUE) made symex of
+the real `uvm_fault_check` time out, then run out of memory: CBMC no
+longer knew `ufi->entry` was `&E` on the success path, so loops guarded
+by entry flags (needs-copy, `goto lookup`) became live.  If the caller
+reads the out-parameter only on success, write the same constant on
+both outcomes and say so in the model's comment (uvm/fault_objref_check).
+
 ## 4. Loop contracts
 
 README section "When a run exhausts time or memory", item 3, has the

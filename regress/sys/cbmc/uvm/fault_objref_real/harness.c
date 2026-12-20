@@ -10,7 +10,9 @@
  * uvmfault_unlockmaps, uvmfault_relock; and, through the object's
  * aobj_pager, uao_get (PGO_LOCKED lookup and the PGO_SYNCIO path with
  * page allocation, waits for busy pages and swap-in), uao_reference,
- * uao_detach and uao_free.  uvm_fault_check is a model (below).
+ * uao_detach and uao_free.  uvm_fault_check is a model (below), unless
+ * REAL_CHECK is 1 (uvm/fault_objref_check): then uvm_fault_check and
+ * uvmfault_lookup are real too, and uvm_map_lookup_entry is the model.
  *
  * Other threads, at R's interleaving points (env_run: before R blocks
  * on the map or object lock, and in every sleep: uvm_wait,
@@ -29,7 +31,8 @@
  * U finishes after R returns.
  *
  * Models of R's leaf functions (the "replace" file):
- *  - uvm_fault_check: takes the map read lock (an interleaving point),
+ *  - REAL_CHECK 0 only: uvm_fault_check: takes the map read lock (an
+ *    interleaving point),
  *    EFAULT with nothing locked if the entry is gone, may return
  *    ERESTART unlocked (needs-copy); else the map stays read-locked,
  *    ufi->mapv = map->timestamp and flt is set up as uvm_fault_check
@@ -37,6 +40,19 @@
  *    amap: lower_lock_type RW_WRITE for a write fault (uvm_fault.c 845),
  *    else as uvm_fault() left it (RW_READ on amd64, RW_WRITE after a
  *    failed upgrade); after MAXRESTART restarts it returns EFAULT;
+ *    its outcomes (EFAULT with nothing locked, ERESTART unlocked,
+ *    0 locked) are some of the real ones; EACCES, wired entries and
+ *    the case 0 fault are not produced;
+ *  - REAL_CHECK 1 only: uvm_map_lookup_entry (uvm_map.c): the map is
+ *    at least read-locked (asserted).  Real outcomes: FALSE (no entry
+ *    at the address, or a hole entry), TRUE with *entry the entry
+ *    containing the address, and *entry is some entry or NULL when it
+ *    returns FALSE (its only caller, uvmfault_lookup, does not read it
+ *    then).  Model: *entry = &E always, TRUE while the
+ *    entry is present, FALSE once U1 removed it, and FALSE after
+ *    MAXRESTART+1 lookups (a bound on the restart loop: uvm_fault then
+ *    returns EFAULT with nothing locked); no hole entries, and a
+ *    lookup outside [E.start, E.end) is asserted absent;
  *  - rw_enter/rw_exit/rw_status on the object lock: R's mode is ghost
  *    state; RW_UPGRADE|RW_NOSLEEP may fail (another reader); each call
  *    reads the lock through R's pointer, so a freed lock is a pointer
@@ -69,7 +85,18 @@
  *    "count equals the holders".
  *
  * Not covered:
- *  - uvm_fault_check, the upper (anon) fault, amaps, promotion
+ *  - REAL_CHECK 0: uvm_fault_check and uvmfault_lookup (real in
+ *    uvm/fault_objref_check, with the entry's protection arbitrary
+ *    between read and read/write, and with WIRE_FAULT a wired count
+ *    of 0 or 1);
+ *  - REAL_CHECK 1: needs-copy entries (vm_map_upgrade, amap_copy: the
+ *    entry's etype is 0), amaps, submaps, hole entries, entries of
+ *    more than one page (nback = nforw = 0, so the MADV_SEQUENTIAL
+ *    flush is not entered), a map other than one pageable map
+ *    covering [0, 2 * PAGE_SIZE) with one entry, the case 0 fault
+ *    (an entry with neither amap nor object), more than MAXRESTART+1
+ *    lookups per fault (the model of uvm_map_lookup_entry returns FALSE);
+ *  - the upper (anon) fault, amaps, promotion
  *    (copy-on-write entries), wired faults unless WIRE_FAULT is 1
  *    (uvm/fault_objref_wired), other pagers (uvn, udv:
  *    see uvm/fault_objref for the pgo_fault branch);
@@ -131,6 +158,9 @@ static struct proc p0;
 #endif
 #ifndef WIRE_FAULT
 #define WIRE_FAULT	0	/* 1: the fault may be a VM_FAULT_WIRE fault */
+#endif
+#ifndef REAL_CHECK
+#define REAL_CHECK	0	/* 1: uvm_fault_check is real (see above) */
 #endif
 #ifndef P_ROUNDS
 #define P_ROUNDS	1	/* times the page daemon busies the page */
@@ -320,6 +350,31 @@ model_map_unlock_read(struct vm_map *m, char *file, int line)
 	r_map = 0;
 }
 
+#if REAL_CHECK
+/*
+ * uvm_map_lookup_entry: see the top comment for the outcomes.
+ * "restart bound": the code restarts only through uvm_fault_lower's
+ * paths; a lookup beyond MAXRESTART+1 fails, so the loop ends.
+ */
+boolean_t
+model_map_lookup_entry(struct vm_map *m, vaddr_t address,
+    struct vm_map_entry **entry)
+{
+	__CPROVER_assert(m == &map, "the map");
+	__CPROVER_assert(r_map, "uvm_map_lookup_entry with the map locked");
+	__CPROVER_assert(address >= E.start && address < E.end,
+	    "lookup inside the entry");
+	/*
+	 * *entry is &E on both outcomes: uvmfault_lookup reads it only on
+	 * TRUE, and a pointer that is NULL on one path makes CBMC lose
+	 * that ufi->entry is &E where the lookup succeeded.
+	 */
+	*entry = &E;
+	if (!entry_present || iters++ > MAXRESTART)
+		return (FALSE);
+	return (TRUE);
+}
+#else
 int
 model_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
     struct vm_anon ***ranons, vm_fault_t fault_type)
@@ -358,6 +413,7 @@ model_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 		flt->lower_lock_type = RW_WRITE;
 	return (0);
 }
+#endif
 
 struct vm_page *
 model_pagelookup(struct uvm_object *obj, voff_t off)
@@ -548,6 +604,15 @@ main(void)
 	E.end = PAGE_SIZE;
 	E.offset = 0;
 	E.protection = PROT_READ | PROT_WRITE;
+#if REAL_CHECK
+	map.flags |= VM_MAP_PAGEABLE;
+	map.min_offset = 0;
+	map.max_offset = 2 * PAGE_SIZE;
+	if (nondet_bool())
+		E.protection = PROT_READ;
+	if (WIRE_FAULT && nondet_bool())
+		E.wired_count = 1;
+#endif
 	E.etype = 0;
 	E.advice = MADV_NORMAL;
 	E.object.uvm_obj = O;
