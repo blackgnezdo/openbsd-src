@@ -28,7 +28,9 @@ Contents
 | `VERIFIED` or `VACUOUS`, UFS2 / NFS / MP code skipped | `#ifdef FFS2`, `NFSSERVER`, `NFSCLIENT`, `MULTIPROCESSOR` not defined by default | §1 `Code compiled out by #ifdef` |
 | `VACUOUS` + mutants ignored on `sys/dev/usb/*.c` | File listed in `included`; `-I$SYS/dev/usb` shadows `-I$W/included` -> compile in `sources` + `keep` | §1 `sys/dev/usb/*.c in included` |
 | `CBMC_TRACE=1` printed trace misses `=0`, `=NULL`, return values, `*outp = ...` | `cbmc.sh` 60-line summary strips `=0`/`=NULL`/`return_value_*`/`=&` -> open `<workdir>/trace.out` (first `Trace for` block) | §2 `CBMC_TRACE summary` |
-| Garbage / `invalid_object` reading `ip->i_e2fs` or `ip->i_e2din` | CBMC 6.8 bug on non-first member of a union of pointers -> `#define union struct` before headers | §2 `ip->i_e2fs` |
+| Garbage / `invalid_object` reading `ip->i_din2` (`DIP()`), `ip->i_e2fs`, or `ip->i_e2din` | CBMC 6.8 bug on non-first member of a union of pointers -> `#define union struct` before headers (`+ #define FFS2 1` for UFS2) | §2 `ip->i_e2fs` |
+| `VERIFIED` + `mutant_prefix` `VIOLATED`, yet hunks or `.c` files in patch never ran | Whole-patch `mutant_prefix` dies on 1 hunk (keyhole proof) -> add per-hunk `mutant_hunk<k>_*`, paired producer/consumer targets, and run `audit_patch_proof.sh` | §1 `Keyhole patch proofs` |
+| `VERIFIED`, yet an `"always return EIO"` or `"return min"` mutant also passes | One-sided `if (fail)` or range-only postconditions -> assert normal-path success / exact formula and add `mutant_overcorrect_*` | §1 `One-sided patch proofs` |
 | `VIOLATED` in `counters_inc` despite `counters_inc` in `nobody` | File in `sources` gets `counters_inc$link1` copy -> move file to `included` | §2 `counters_inc` |
 | `OOM` with `vars=0` after short `symex` | Symbolic-size object read via struct pointer -> constant-size buffer with data at the end | §3 `OOM, vars=0` |
 | `TIMEOUT` with tiny `symex` (<5 s) & modest `vars` (<300k) | 64-bit symbolic `UDIV`/`UMOD`/`UMUL` (`SEC_TO_NSEC(s) / limit` or `(a/b)*b <= a`) -> narrow operand bits (`0..255`) | §3 `64-bit division` |
@@ -47,6 +49,38 @@ early exits. A loop bound that is too small cuts paths silently unless
 `--unwinding-assertions` fires; `cbmc.sh` always passes it, but anchors
 are the only check that the interesting code ran. Require anchors in
 distinct deep cases and reject entry-level ones.
+
+**Keyhole patch proofs: `VERIFIED` + `mutant_prefix` `VIOLATED`, while
+most hunks or modified `.c` files never ran.** Reverting an entire patch
+in `mutant_prefix/` fails as soon as *any single hunk* is reached. In
+the `series1` pass, `uvm/s1_1_80_swapfile_refuse` checked 12 lines of a
+624-line 3-file patch; `vfs/s1_1_93_exec_refs` compiled 1 of 7 `.c`
+files and hand-scripted balanced `vn_exec_*` calls in `main()`;
+`vfs/s1_1_202_unveil_cover` left 2 of 4 `goto out` early-exit hunks
+unreachable; `ffs/s1_1_212_frag_extend` skipped `#ifdef FFS2`
+`ffs2_balloc` (fixed by `#define union struct` + `#define FFS2 1`); and
+`vfs/s1_1_04_bufq_drain` hand-copied `bufq_wait`'s patched `wakeup` into
+`harness.c`. Run `references/audit_patch_proof.sh`, compile every
+modified `.c` file (or build paired producer + consumer targets), never
+copy patched lines into `harness.c`, and build 1-hunk-at-a-time
+`mutant_hunk<k>_*/` directories from the patched source.
+
+**One-sided patch proofs: `VERIFIED`, and an over-correcting `"always
+fail"` mutant passes too.** Wrapping every postcondition inside `if
+(g_syncfail)` (`ffs/s1_1_207_ro_update_sync`), checking only short
+writes (`uvm/s1_1_173_short_write`, `nfs/s1_1_145_write_short`),
+asserting `g_vput <= 1` (`vfs/s1_1_205_ypconnect_short`, allowing `0`),
+or asserting only `minto <= r <= maxto` (`nfs/s1_1_33_attrtimeo_range`)
+lets a broken `return EIO;` or `return minto;` patch pass `VERIFIED`.
+Assert bidirectional `"iff"` postconditions with exact resource counts
+and verify a `mutant_overcorrect_*/` mutant dies.
+
+**VERIFIED with `--no-pointer-check` or `--no-bounds-check` in `opts`.**
+`dev/s1_1_22_hibernate_wakeup` added `--no-pointer-check` to silence a
+pre-existing 512-byte stack buffer cast in an adjacent helper, blinding
+the whole target to NULL/UAF dereferences. Never disable core checks in
+`opts`; stub or `replace` unrelated broken helpers and record them in
+`"Not covered"` and `FINDINGS`.
 
 **VERIFIED, with a function on the NOBODY line that should have had
 an effect.** A bodiless function returns an arbitrary value and
