@@ -1,0 +1,14 @@
+01:39:44 S2c start: p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+01:42:29 S2c-p1.10-S0: UPCRUN STATUS: PASS kern=S0 suite=s2p1.10 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2c-p1.10-S0.log
+    UPC 16:42:26 END rc=0
+    S1CHK 1.10 OK 90 detach-under-load cycles without panic or hang (race may not have been hit)
+01:45:17 S2c-p1.10-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.10 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2c-p1.10-S1.log
+    UPC 16:45:11 END rc=0
+    S1CHK 1.10 OK 90 detach-under-load cycles without panic or hang (race may not have been hit)
+01:45:32 S2c-p1.125-S0: UPCRUN STATUS: FAIL kern=S0 suite=s2p1.125 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2c-p1.125-S0.log
+    uvm_fault(0xffffffff82ba3618, 0xffff800005715268, 0, 2) -> e
+    Stopped at      sd_buf_done+0x63:       movl    $0,0x78(%r15)
+01:48:16 S2c-p1.125-S1: UPCRUN STATUS: PASS kern=S1 suite=s2p1.125 fsck=clean log=/home/claude/upc-kasan/upc/logs/S2c-p1.125-S1.log
+    UPC 16:48:13 END rc=0
+    S1CHK 1.125 OK 141 rebuild-then-delete pairs (141 iterations) without a fault (race may not have been hit)
+01:48:16 S2c DONE p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1
