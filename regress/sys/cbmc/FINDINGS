@@ -61,6 +61,21 @@ acpi/amlprims (cbmc)
 	The AML primitive readers read past the end of the scope; the
 	interface carries no bound.  A fix changes the interface.
 
+uvm/fault_objref_cow (cbmc): sys/uvm/uvm_fault.c, uvm_fault_lower,
+the amap_add failure after a promotion (1468-1485)
+	uvmfault_unlockall drops the amap lock, then uvm_anfree(anon)
+	runs with an_ref 1 (KASSERT(an_ref == 0) under DIAGNOSTIC) and
+	frees the anon and its page without the anon's lock (the amap's).
+	amap_populate then runs with nothing locked: it reads
+	ufi->entry after the map is unlocked, and for an amap of more
+	than UVM_AMAP_CHUNK slots amap_chunk_get links a new chunk into
+	the amap without its lock, after a PR_WAITOK pool_get that can
+	sleep while munmap frees the amap.  Reached only when amap_add's
+	PR_NOWAIT chunk allocation fails.  fix.diff (an_ref--, uvm_anfree
+	and amap_populate before the unlock) is VERIFIED with the
+	uvm_fault patch; run.sh.  Undecided: amap_populate's pool_get
+	then sleeps with the map read-locked and the amap write-locked.
+
 Unfixed, no target
 
 sys/isofs/udf/udf_vfsops.c, udf_find_partmaps and handlers (read)

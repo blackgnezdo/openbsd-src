@@ -2048,3 +2048,23 @@ sched/ (common/procsched.h)
 		udv_detach without the HOLD check, without the re-increment
 		before its sleep.  Not covered: drm objects, creation of a
 		new object by udv_attach, the kernel lock, MULTIPROCESSOR.
+	uvm/fault_objref_cow
+		uvm/fault_objref_real with COW 1: a copy-on-write entry with
+		an amap, so a write fault promotes the object page into a new
+		anon.  Real besides fault_objref_real's code: uvmfault_promote,
+		uvm_fault_upper_upgrade, uvm_anon.c.  Models: the amap with
+		one slot (amap_lookup, amap_add, which may fail as its chunk
+		allocation can, amap_populate), its lock as a second lock,
+		the anon page, uvm_pagecopy, uvm_fault_upper (unlocks).
+		munmap also drops the amap (freeing it, its lock and anon) and
+		frees the entry; another fault may add an anon.  The tree is
+		VIOLATED (expect), besides the object use after free, on the
+		amap_add failure path (FINDINGS): uvm_anfree with an_ref 1
+		after the amap is unlocked, and amap_populate's unlocked chunk
+		list change.  The patch alone keeps those; fix.diff alone
+		keeps the use after free; both: VERIFIED, with the promotion,
+		uvm_anfree and amap_populate lines reached.  Mutants of the
+		fix: no an_ref-- (mutant_noderef), the unlock before
+		amap_populate (mutant_unlockpop).  run.sh (about an hour).
+		Not covered: the anon fault, amap_copy and needs-copy, more
+		than one slot, the amap's chunk structure, AMAP_SHARED.
