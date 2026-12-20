@@ -20,6 +20,26 @@ Contents
 7. Fixes and mutants
 8. What the checker does not look at
 
+## Quick symptom jump table
+
+| What you see | Likely cause | Jump to |
+|---|---|---|
+| `VERIFIED` or `VACUOUS`, branch on flag/refcount never taken | amd64 `atomic_*` (`atomic_setbits_int`, `atomic_inc_int`, `atomic_cas_uint`) is inline `asm` -> silent no-op in CBMC | §1 `amd64 atomic_*`, §8 |
+| `VERIFIED` or `VACUOUS`, UFS2 / NFS / MP code skipped | `#ifdef FFS2`, `NFSSERVER`, `NFSCLIENT`, `MULTIPROCESSOR` not defined by default | §1 `Code compiled out by #ifdef` |
+| `VACUOUS` + mutants ignored on `sys/dev/usb/*.c` | File listed in `included`; `-I$SYS/dev/usb` shadows `-I$W/included` -> compile in `sources` + `keep` | §1 `sys/dev/usb/*.c in included` |
+| `CBMC_TRACE=1` printed trace misses `=0`, `=NULL`, return values, `*outp = ...` | `cbmc.sh` 60-line summary strips `=0`/`=NULL`/`return_value_*`/`=&` -> open `<workdir>/trace.out` (first `Trace for` block) | §2 `CBMC_TRACE summary` |
+| Garbage / `invalid_object` reading `ip->i_e2fs` or `ip->i_e2din` | CBMC 6.8 bug on non-first member of a union of pointers -> `#define union struct` before headers | §2 `ip->i_e2fs` |
+| `VIOLATED` in `counters_inc` despite `counters_inc` in `nobody` | File in `sources` gets `counters_inc$link1` copy -> move file to `included` | §2 `counters_inc` |
+| `OOM` with `vars=0` after short `symex` | Symbolic-size object read via struct pointer -> constant-size buffer with data at the end | §3 `OOM, vars=0` |
+| `TIMEOUT` with tiny `symex` (<5 s) & modest `vars` (<300k) | 64-bit symbolic `UDIV`/`UMOD`/`UMUL` (`SEC_TO_NSEC(s) / limit` or `(a/b)*b <= a`) -> narrow operand bits (`0..255`) | §3 `64-bit division` |
+| Huge `vars` (>500k), tiny `symex` | Untyped byte-array `malloc`/`pool_get`, or byte writes into mbuf union -> `CBMC_NEW` typed objects | §3 |
+| `goto-instrument` exits silently or `"Inner loop ... unwind it first"` | Typedef (`u_char`) in `loops` clause, or looping callee (`do {} while(0)` counts) inside contracted loop | §4 |
+| `conflicting function declarations 'log'` | Kernel `log()` collides with CBMC builtin `log(double)` -> `#define log kern_log_model` or `nobody` | §2 `log` |
+| `cbmc` exit 134 (`boolbv_map.cpp` / width invariant) | Incomplete `extern` table defined after `#include`, or symbolic read of `iftovt_tab[]` (`IFTOVT`) | §2 `exit 134` |
+| Native `FINDING` on `pool_get` count or zero-assumed field | `replace` skips `common/` functions natively (`#ifndef NATIVE_SHIM_H`); `CBMC_NEW` fills `0xbe` natively | §2 `Native FINDING` |
+| Mutant `UNQUALIFIED` under `suite.sh -m` | Redundant check, missing assertion, or masked by bounds/models -> classify, never swap silently | §2, §7 |
+| Fix fails off-by-one on slot `N - 1` | Reserved recovery/sentinel slot in `0 .. N-1` array (e.g. `ap_ccbs[sc_ncmds - 1]` is `ap_ccb_err`) | §7 `Reserved sentinel slots` |
+
 ## 1. Results that look good and are not
 
 **VERIFIED, few or shallow anchors.** The proof may cover only the
@@ -203,6 +223,35 @@ cosmetic one, rerun the tree flavour as well as the patched one. A
 tree result from before the edit hides a harness regression (a
 dangling `else` changed which assertions ran).
 
+**VERIFIED or VACUOUS because amd64 `atomic_*` inline asm did
+nothing.** In `sys/arch/amd64/include/atomic.h`, `_atomic_*` and
+`x86_atomic_*` (`#define atomic_setbits_int x86_atomic_setbits_u32`,
+`atomic_clearbits_int`, `atomic_inc_int`, `atomic_dec_int_nv`,
+`atomic_cas_uint`) are `static inline` functions using `__asm
+volatile(...)`. CBMC ignores inline asm with no warning and no entry
+on `NOBODY`: flags (`PG_BUSY`, `P_INSCHED`) and refcounts never
+change. For `#include`d kernel files, `#include <sys/atomic.h>` first,
+then `#undef` and `#define` the used `atomic_*` operations as plain C
+(or scheduler interleaving hooks) before `#include`ing the `.c` file
+(`uvm/s1_1_174_flush_failed`, `common/procsched.h`). In `sources`
+files, `static inline` copies become `*$link1` and evade `replace`!
+
+**VERIFIED or VACUOUS because `#ifdef` code was compiled out.**
+`cbmc.sh` defines `_KERNEL`, `__OpenBSD__`, `DIAGNOSTIC` and
+`NBPFILTER 1` only. Code under `#ifdef FFS2` (UFS2), `#ifdef
+NFSSERVER`, `#ifdef NFSCLIENT`, `#ifdef MULTIPROCESSOR` or `#ifdef
+INET6` is omitted unless `#define`d in `harness.c` before `#include`
+(`ffs/s1_1_211_nodealloc_write`) or added via `config`. Inspect
+`$W/<file>.i` (`CBMC_KEEP=1`) when an anchor in `#ifdef` code is
+unreached.
+
+**VACUOUS and ignored mutants on `sys/dev/usb/*.c` in `included`.**
+`cbmc.sh` puts `-I$SYS/dev/usb` ahead of `-I$W/included`. An
+`#include "usb_subr.c"` therefore compiles the un-staged file in
+`sys/dev/usb/` while `must_reach` and `CBMC_OVERRIDE_DIR` use
+`$W/included/`. Always compile `sys/dev/usb/*.c` through `sources` and
+`keep`, never `included`.
+
 ## 2. Results that look bad and are not
 
 **Native FINDING on signed overflow in a nondet time or counter.**
@@ -260,9 +309,20 @@ Confirm the bug with a minimal repro before blaming the kernel.
 **UNQUALIFIED with `--stop-on-fail`.** `cbmc.sh` misparses CBMC's
 stop-on-fail output. Read the FAILURE lines, not the RESULT word.
 
-**`CBMC_TRACE` summary shows a trace that is not the violation.** It
-can print a no-body marker trace. The trace of the violated assertion
-is in `trace.out`.
+**`CBMC_TRACE` summary omits `=0`/`=NULL`/return values or shows a
+no-body marker.** `cbmc.sh` filters its 60-line printed `assignments:`
+block by stripping `=0`, `=0u`, `=0ul`, `=NULL`, `return_value_*`,
+`=&` and cast-pointer byte writes, and prints bare line numbers across
+`#include`d files. Whenever a zero/NULL assignment, return value, out-pointer write
+(`*err_slotp = ...`) or cast struct buffer matters, slice block 1 of
+`<workdir>/trace.out` (note that block 1 also contains intermediate
+`Violated property: ... no body for callee ...` markers before the
+real `Violated property:` at its end, plus huge `{ ... }` struct
+literals from `memcpy`):
+
+	awk '/^Trace for /{if(++n>1)exit} n==1 && / main\(\)$/{m=1} m && /^(↳|↵|Violated|  file |  [0-9]+: [^=]+=[^{])/ && !/__CPROVER|tmp_statement|malloc_value|goto_symex|\.\$pad/{sub(/ \([01 ]+\)$/,"");print}' <workdir>/trace.out | tail -120
+
+and walk upward from the final `Violated property:`.
 
 **Leak reported for a static or model object.** Models must use
 static objects or free what they allocate; the leak check sees
@@ -434,6 +494,17 @@ Start from the `PHASE` line, not from the HINT text alone.
 
 **OOM, `vars=0`, symex a few seconds.** An object of symbolic size
 read through a struct pointer. Constant size, data at the end.
+
+**TIMEOUT with tiny `symex` (<5 s) and modest `vars` (<300k).**
+`cbmc.sh`'s `HINT` prints *"neither loops nor allocation sizes explain
+it: split the target at an internal interface"*, which misleads when
+the formula contains a 64-bit symbolic division, modulo, or
+divider-multiplier assertion (`SEC_TO_NSEC(seconds) / limit` over
+32-bit `nondet_uint()`, or asserting `(a / b) * b <= a`). Narrowing
+the operands of the 64-bit division to `0..255` (`nondet_uchar()`,
+documented in `"Not covered"`) and checking range + concrete boundary
+points instead of a bit-blasted `UDIV * UMUL` identity dropped
+`pf_statelim_add` from a >300 s timeout (~196k vars) to 6 s.
 
 **Symex minutes, loops listed are library loops.** Real mbuf code or
 byte-copy loops below the parser. Use `common/mbufcontract.h`; under
@@ -868,6 +939,21 @@ survived the lost-write targets: the pages refault from disk with the
 same data, so no data property can see it. Report it as such (the
 first explanation in `soundness.md` 6 applies to behaviour, not only
 to tests), and do not replace it with one that dies.
+
+**Off-by-one against reserved sentinel or recovery slots.** Kernel
+arrays often allocate `N` entries and reserve slot `N - 1` (or `0`) at
+attach/init time: `ahci.c` allocates `sc_ncmds` CCBs in `ap_ccbs[]`
+and reserves `ap_ccbs[sc_ncmds - 1]` as `ap_ccb_err`, leaving only
+`0 .. sc_ncmds - 2` for NCQ data tags (`< sc_ncmds` clobbers
+`ap_ccb_err` and fails `ahci/s1_1_121_ncq_tag`). Always `grep`
+allocation and reservation sites before writing `< N` vs. `< N - 1`.
+
+**Copied caller or helper drift in `harness.c`.** Some harnesses copy
+a slice of a caller (`caller_ncq_recovery` in `ahci/s1_1_121_ncq_tag`)
+or verbatim helpers (`check_copies.sh`). When a fix changes the
+caller/callee contract (e.g. checking a return value instead of an
+out-parameter), check whether the harness copy drifted from the real
+caller.
 
 ## 8. What the checker does not look at
 

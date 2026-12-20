@@ -39,9 +39,13 @@ Steps:
 4. Close the induction (`soundness.md` 5): assert that each next state
    is again in the input range. readdir: `pos <= readcnt + bsize`
    after a skip, `pos <= readcnt` after an entry.
-5. Mutate the new side's expressions (a `>` for `>=`, one test
+5. Run with arithmetic checks enabled (standalone step models outside
+   `regress/sys/cbmc/` are the one exception to the `cbmc.sh`-only
+   rule; always bound wall time with `timeout`):
+   `timeout 60 cbmc --signed-overflow-check --unsigned-overflow-check --conversion-check --undefined-shift-check step.c`
+6. Mutate the new side's expressions (a `>` for `>=`, one test
    dropped, the loop test changed). Each must fail.
-6. A test the cleanup removed as redundant: assert the implication
+7. A test the cleanup removed as redundant: assert the implication
    (`!tail || reclen < EXT2FS_DIRSIZ(namlen) || reclen > blkleft`).
    This proves the claim the commit message makes.
 

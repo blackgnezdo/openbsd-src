@@ -13,9 +13,12 @@ The real code path is too large and its waits depend on other
 threads, so the policy is checked apart from it.
 
 - **Copy the policy function** into a standalone C file run with
-  `cbmc file.c --function check_*` (pitfalls 6, "Code that is not in
-  the tree"). Keep the copy verbatim, and check it against the source
-  after every change to either (`check_copies.sh` pattern).
+  `timeout 60 cbmc --signed-overflow-check --unsigned-overflow-check
+  --conversion-check file.c --function check_*` (pitfalls 6, "Code that
+  is not in the tree"; standalone mathematical models in scratch are the
+  one exception to `regress/sys/cbmc/`'s `cbmc.sh`-only rule). Keep the
+  copy verbatim, and check it against the source after every change to
+  either (`check_copies.sh` pattern).
 - **The environment chooses every global the policy reads, on every
   read.** Each read of a counter (free pages, swap in use, the
   pagedaemon's progress) returns a fresh nondeterministic value. That
