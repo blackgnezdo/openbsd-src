@@ -30,7 +30,7 @@ Contents
 | `CBMC_TRACE=1` printed trace misses `=0`, `=NULL`, return values, `*outp = ...` | `cbmc.sh` 60-line summary strips `=0`/`=NULL`/`return_value_*`/`=&` -> open `<workdir>/trace.out` (first `Trace for` block) | §2 `CBMC_TRACE summary` |
 | Garbage / `invalid_object` reading `ip->i_e2fs` or `ip->i_e2din` | CBMC 6.8 bug on non-first member of a union of pointers -> `#define union struct` before headers | §2 `ip->i_e2fs` |
 | `VIOLATED` in `counters_inc` despite `counters_inc` in `nobody` | File in `sources` gets `counters_inc$link1` copy -> move file to `included` | §2 `counters_inc` |
-| `OOM` with `vars=0` after short `symex` | Symbolic-size object read via struct pointer -> constant-size buffer with data at the end | §3 `OOM, vars=0` |
+| `OOM` with `vars=0` after short `symex` | Symbolic-size object read via struct pointer -> constant-size buffer with data at the end; or `TAILQ_REMOVE`'s `_Q_INVALID` links under DIAGNOSTIC -> empty `_Q_INVALIDATE` | §3 `OOM, vars=0` |
 | `TIMEOUT` with tiny `symex` (<5 s) & modest `vars` (<300k) | 64-bit symbolic `UDIV`/`UMOD`/`UMUL` (`SEC_TO_NSEC(s) / limit` or `(a/b)*b <= a`) -> narrow operand bits (`0..255`) | §3 `64-bit division` |
 | Huge `vars` (>500k), tiny `symex` | Untyped byte-array `malloc`/`pool_get`, or byte writes into mbuf union -> `CBMC_NEW` typed objects | §3 |
 | `goto-instrument` exits silently or `"Inner loop ... unwind it first"` | Typedef (`u_char`) in `loops` clause, or looping callee (`do {} while(0)` counts) inside contracted loop | §4 |
@@ -494,6 +494,18 @@ Start from the `PHASE` line, not from the HINT text alone.
 
 **OOM, `vars=0`, symex a few seconds.** An object of symbolic size
 read through a struct pointer. Constant size, data at the end.
+Second cause: removed TAILQ/LIST elements. Under `_KERNEL` +
+`DIAGNOSTIC`, `sys/queue.h` sets a removed element's links to
+`_Q_INVALID` (`(void *)-1`); once that value is in a value set, later
+list writes through merged pointers become `byte_update` of
+`__CPROVER_memory` (integer addresses). `sysv/msg_wake`: one
+`IPC_RMID` was 15M variables, ~10 GB (OOM under `cbmc.sh`'s 6 GB
+limit, also at 11 GB); 3 s after `#include <sys/queue.h>`, `#undef
+_Q_INVALIDATE`, `#define _Q_INVALIDATE(a)` before the kernel file.
+Use of a freed element is still reported; use of a removed,
+still-allocated one is not (list it in "Not covered"). To confirm:
+run the `cbmc` line of `check.raw` with `--program-only` and count
+`byte_update` per source line.
 
 **TIMEOUT with tiny `symex` (<5 s) and modest `vars` (<300k).**
 `cbmc.sh`'s `HINT` prints *"neither loops nor allocation sizes explain
