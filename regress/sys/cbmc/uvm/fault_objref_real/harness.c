@@ -47,7 +47,8 @@
  *    offset 0;
  *  - uvm_pagewait: drops the object lock, sleeps, returns once the
  *    page daemon released the page; uvm_wait, tsleep_nsec: sleep;
- *    uvm_swap_get: sleep, may fail; uao_set_swslot: no-op;
+ *    uvm_swap_get: sleep, may fail; uao_set_swslot: sets the slot
+ *    (its KASSERT on the lock); uvm_pagewire: its KASSERT on the lock;
  *  - pmap_enter: may fail;
  *  - uvm_obj_destroy: frees the lock;
  *  - atomic operations are plain C (R's steps between interleaving
@@ -69,7 +70,8 @@
  *
  * Not covered:
  *  - uvm_fault_check, the upper (anon) fault, amaps, promotion
- *    (copy-on-write entries), wired faults, other pagers (uvn, udv:
+ *    (copy-on-write entries), wired faults unless WIRE_FAULT is 1
+ *    (uvm/fault_objref_wired), other pagers (uvn, udv:
  *    see uvm/fault_objref for the pgo_fault branch);
  *  - one object of one page, one entry, U, P and at most one other
  *    holder that does not go away; ENV_BURST, MAXRESTART and P_ROUNDS
@@ -126,6 +128,9 @@ static struct proc p0;
 #endif
 #ifndef MAXRESTART
 #define MAXRESTART	2
+#endif
+#ifndef WIRE_FAULT
+#define WIRE_FAULT	0	/* 1: the fault may be a VM_FAULT_WIRE fault */
 #endif
 #ifndef P_ROUNDS
 #define P_ROUNDS	1	/* times the page daemon busies the page */
@@ -319,7 +324,6 @@ int
 model_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
     struct vm_anon ***ranons, vm_fault_t fault_type)
 {
-	(void)fault_type;
 	if (iters++ > MAXRESTART)
 		return (EFAULT);
 	ufi->map = ufi->orig_map;
@@ -343,6 +347,13 @@ model_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	flt->centeridx = 0;
 	flt->startva = ufi->orig_rvaddr;
 	*ranons = NULL;
+	if (fault_type == VM_FAULT_WIRE) {
+		/* uvm_fault.c 719-727 */
+		flt->wired = TRUE;
+		flt->access_type = flt->enter_prot;
+		flt->upper_lock_type = RW_WRITE;
+		flt->lower_lock_type = RW_WRITE;
+	}
 	if ((flt->access_type & PROT_WRITE) != 0)
 		flt->lower_lock_type = RW_WRITE;
 	return (0);
@@ -441,13 +452,28 @@ model_swap_get(struct vm_page *pg, int slot, int flags)
 	return (nondet_bool() ? VM_PAGER_OK : VM_PAGER_ERROR);
 }
 
+/* the KASSERT of uao_set_swslot; returns the old slot */
 int
 model_set_swslot(struct uvm_object *uobj, int pageidx, int slot)
 {
-	(void)uobj;
-	(void)pageidx;
-	(void)slot;
-	return (0);
+	int old;
+
+	(void)uobj->uo_refs;
+	__CPROVER_assert(uobj == O && pageidx == 0, "the page of O");
+	__CPROVER_assert(r_obj == RW_WRITE || uobj->uo_refs == 0,
+	    "set_swslot with the object write-locked");
+	old = A->u_swslots[0];
+	A->u_swslots[0] = slot;
+	return (old);
+}
+
+/* the KASSERT of uvm_pagewire (the page queues are not modelled) */
+void
+model_pagewire(struct vm_page *pg)
+{
+	__CPROVER_assert(pg == &PG && resident && r_obj == RW_WRITE,
+	    "pagewire of O's page with the object write-locked");
+	pg->wire_count++;
 }
 
 int
@@ -526,7 +552,8 @@ main(void)
 	E.advice = MADV_NORMAL;
 	E.object.uvm_obj = O;
 
-	(void)uvm_fault(&map, 0, VM_FAULT_INVALID, access_type);
+	(void)uvm_fault(&map, 0, WIRE_FAULT && nondet_bool() ?
+	    VM_FAULT_WIRE : VM_FAULT_INVALID, access_type);
 
 	__CPROVER_assert(!r_map && !r_obj && !r_busy(),
 	    "uvm_fault returns with nothing locked");

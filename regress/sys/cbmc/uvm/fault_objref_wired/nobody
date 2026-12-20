@@ -1,0 +1,4 @@
+counters_inc
+uvmfault_update_stats
+uao_dropswap_range
+pmap_page_protect

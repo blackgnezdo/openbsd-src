@@ -2009,3 +2009,12 @@ sched/ (common/procsched.h)
 		MAXRESTART 3, P_ROUNDS 2.  Each: tree VIOLATED (expect), the
 		patch VERIFIED, mutant_early and mutant_ioleak killed (run by
 		hand with CBMC_OVERRIDE_DIR as in ../fault_objref_real/run.sh).
+	uvm/fault_objref_wired
+		uvm/fault_objref_real with WIRE_FAULT 1: the fault may be a
+		VM_FAULT_WIRE fault, so uvm_fault_lower wires the page and
+		drops its swap slot with the real uao_dropswap (models of
+		uao_set_swslot and uvm_pagewire with their KASSERTs on the
+		object lock).  Tree VIOLATED (expect), the patch VERIFIED with
+		the wiring lines reached; mutant_lateswap (patched, with
+		uao_dropswap moved after uvmfault_unlockall) is killed:
+		"set_swslot with the object write-locked".

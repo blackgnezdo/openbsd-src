@@ -15,3 +15,4 @@ uvm_swap_get:model_swap_get
 uao_set_swslot:model_set_swslot
 pmap_enter:model_pmap_enter
 uvm_obj_destroy:model_obj_destroy
+uvm_pagewire:model_pagewire
