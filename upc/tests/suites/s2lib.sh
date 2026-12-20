@@ -24,14 +24,15 @@ timed() {
 
 # ---------------------------------------------------------------- softraid
 # sd1 gets three RAID partitions a, d, e of 12M each, starting at sectors
-# 2048, 26624 and 51200: NOT at sector 0.  A partition that starts at 0 (what
+# 64, 32130 and 64260 (cylinder boundaries: disklabel -E rounds a partition
+# end up to a cylinder, S2b refused d at 26624): NOT at sector 0.  A partition that starts at 0 (what
 # disklabel -E offers by default on a fresh disk) contains the disklabel
 # itself, and zeroing it wiped the label (S2: "could not open /dev/sd1a").
 # raid_zero clears the first MB of each partition only (old metadata would
 # make bioctl -c refuse) and checks that the label survived.
 disknames() { sysctl -n hw.disknames | tr ',' '\n' | sed 's/:.*//' | sort; }
 raid_label() {
-	printf 'a a\n2048\n%s\nRAID\na d\n26624\n%s\nRAID\na e\n51200\n%s\nRAID\nw\nq\n' $1 $1 $1 | disklabel -E sd1 >/dev/null 2>&1
+	printf 'a a\n64\n%s\nRAID\na d\n32130\n%s\nRAID\na e\n64260\n%s\nRAID\nw\nq\n' $1 $1 $1 | disklabel -E sd1 >/dev/null 2>&1
 	raid_label_ok
 }
 # raid_label_ok: partitions a d e exist, are RAID and start past sector 0
