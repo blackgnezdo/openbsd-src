@@ -561,6 +561,9 @@ model_pagefree(struct vm_page *pg)
 		    "anon pagefree with the amap write-locked");
 		pga_alloc = 0;
 		PGA.pg_flags = 0;
+		if (PGA.uanon != NULL)		/* uvm_page.c 949 */
+			PGA.uanon->an_page = NULL;
+		PGA.uanon = NULL;
 		return;
 	}
 #endif
