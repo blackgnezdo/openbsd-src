@@ -1,4 +1,4 @@
-/* $OpenBSD: ssh-mldsa-eddsa.c,v 1.8 2026/12/05 00:42:45 djm Exp $ */
+/* $OpenBSD: ssh-mldsa-eddsa.c,v 1.10 2026/12/19 15:58:34 markus Exp $ */
 /*
  * Copyright (c) 2026 Damien Miller <djm@mindrot.org>
  *
@@ -64,7 +64,7 @@ crypto_sign_mldsa44_ed25519_keygen_seeded(uint8_t pk[MLDSA44_ED25519_PK_SZ],
     const uint8_t mldsa_seed[MLDSA44_SEEDBYTES],
     const uint8_t ed25519_seed[crypto_sign_ed25519_SEEDBYTES])
 {
-	uint8_t ed25519_pk[MLDSA44_SEEDBYTES];
+	uint8_t ed25519_pk[crypto_sign_ed25519_PUBLICKEYBYTES];
 	uint8_t ed25519_sk[crypto_sign_ed25519_SECRETKEYBYTES];
 	uint8_t mldsa_sk[MLDSA44_SECRETKEYBYTES];
 	int ret = -1;
@@ -77,7 +77,7 @@ crypto_sign_mldsa44_ed25519_keygen_seeded(uint8_t pk[MLDSA44_ED25519_PK_SZ],
 
 	/* Serialize PK: mldsaPK || ed25519PK */
 	memcpy(pk + MLDSA44_PUBLICKEYBYTES, ed25519_pk,
-	    crypto_sign_ed25519_SEEDBYTES);
+	    crypto_sign_ed25519_PUBLICKEYBYTES);
 
 	/* Serialize SK: mldsaSeed || ed25519Seed */
 	memcpy(sk, mldsa_seed, MLDSA44_SEEDBYTES);
@@ -288,6 +288,7 @@ ssh_mldsa44_ed25519_deserialize_public(const char *ktype, struct sshbuf *b,
 		freezero(pk, len);
 		return SSH_ERR_INVALID_FORMAT;
 	}
+	freezero(key->mldsa_ed25519_pk, MLDSA44_ED25519_PK_SZ);
 	key->mldsa_ed25519_pk = pk;
 	return 0;
 }

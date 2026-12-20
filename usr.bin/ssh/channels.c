@@ -1,4 +1,4 @@
-/* $OpenBSD: channels.c,v 1.496 2026/12/12 09:27:38 djm Exp $ */
+/* $OpenBSD: channels.c,v 1.500 2026/12/18 10:57:31 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1995 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -50,6 +50,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -236,6 +237,9 @@ struct ssh_channels {
 	/* ratelimiting of forwarding refusals to avoid unlimited logspam */
 	struct log_ratelimit_ctx log_ratelimit;
 	int log_ratelimit_init_done;
+
+	/* Ratelimiting of invalid channel request log messages */
+	struct log_ratelimit_ctx chan_log_ratelimit;
 };
 
 /* helper */
@@ -265,9 +269,37 @@ channel_init_channels(struct ssh *ssh)
 	sc->IPv4or6 = AF_UNSPEC;
 	sc->bulk_classifier_tty = xstrdup(CHANNEL_BULK_TTY);
 	sc->bulk_classifier_notty = xstrdup(CHANNEL_BULK_NOTTY);
+	log_ratelimit_init(&sc->chan_log_ratelimit, 8, 60, 30, 2*60);
 	channel_handler_init(sc);
 
 	ssh->chanctxt = sc;
+}
+
+/*
+ * Rate-limited channel-layer logging for invalid or refused peer requests
+ * that leave the connection open. Drops level to DEBUG1 once the
+ * threshold is exceeded.
+ */
+void
+ssh_channel_noisylog(struct ssh *ssh, const char *file, const char *func, int line,
+    int showfunc, LogLevel level, const char *suffix, const char *fmt, ...)
+{
+	struct ssh_channels *sc = ssh != NULL ? ssh->chanctxt : NULL;
+	va_list args;
+	u_int ndropped = 0;
+
+	if (sc != NULL && level < SYSLOG_LEVEL_DEBUG1) {
+		if (log_ratelimit(&sc->chan_log_ratelimit, time(NULL),
+		    NULL, &ndropped))
+			level = SYSLOG_LEVEL_DEBUG1;
+		if (ndropped != 0) {
+			logit("invalid channel request logging rate-limited: "
+			    "additional %u messages not logged", ndropped);
+		}
+	}
+	va_start(args, fmt);
+	sshlogv(file, func, line, showfunc, level, suffix, fmt, args);
+	va_end(args);
 }
 
 Channel *
@@ -276,12 +308,13 @@ channel_by_id(struct ssh *ssh, int id)
 	Channel *c;
 
 	if (id < 0 || (u_int)id >= ssh->chanctxt->channels_alloc) {
-		logit_f("%d: bad id", id);
+		channel_noisylog_f(ssh, SYSLOG_LEVEL_INFO, "%d: bad id", id);
 		return NULL;
 	}
 	c = ssh->chanctxt->channels[id];
 	if (c == NULL) {
-		logit_f("%d: bad id: channel free", id);
+		channel_noisylog_f(ssh, SYSLOG_LEVEL_INFO,
+		    "%d: bad id: channel free", id);
 		return NULL;
 	}
 	return c;
@@ -326,7 +359,8 @@ channel_lookup(struct ssh *ssh, int id)
 	case SSH_CHANNEL_MUX_PROXY:
 		return c;
 	}
-	logit("Non-public channel %d, type %d.", id, c->type);
+	channel_noisylog(ssh, SYSLOG_LEVEL_INFO,
+	    "Non-public channel %d, type %d.", id, c->type);
 	return NULL;
 }
 
@@ -3916,7 +3950,8 @@ channel_input_extended_data(int type, uint32_t seq, struct ssh *ssh)
 	if (channel_proxy_upstream(c, type, seq, ssh))
 		return 0;
 	if (c->type != SSH_CHANNEL_OPEN) {
-		logit("channel %d: ext data for non open", c->self);
+		channel_noisylog(ssh, SYSLOG_LEVEL_INFO,
+		    "channel %d: ext data for non open", c->self);
 		return 0;
 	}
 	if (c->flags & CHAN_EOF_RCVD) {
@@ -3935,7 +3970,8 @@ channel_input_extended_data(int type, uint32_t seq, struct ssh *ssh)
 	if (c->efd == -1 ||
 	    c->extended_usage != CHAN_EXTENDED_WRITE ||
 	    tcode != SSH2_EXTENDED_DATA_STDERR) {
-		logit("channel %d: bad ext data", c->self);
+		channel_noisylog(ssh, SYSLOG_LEVEL_INFO,
+		    "channel %d: bad ext data", c->self);
 		return 0;
 	}
 	if ((r = sshpkt_get_string_direct(ssh, &data, &data_len)) != 0 ||
@@ -4102,7 +4138,8 @@ channel_input_window_adjust(int type, uint32_t seq, struct ssh *ssh)
 	int r;
 
 	if ((c = channel_lookup(ssh, id)) == NULL) {
-		logit("Received window adjust for non-open channel %d.", id);
+		channel_noisylog(ssh, SYSLOG_LEVEL_INFO,
+		    "Received window adjust for non-open channel %d.", id);
 		return 0;
 	}
 
@@ -4601,9 +4638,15 @@ channel_setup_local_fwd_listener(struct ssh *ssh,
 	}
 }
 
-/* Matches a remote forwarding permission against a requested forwarding */
+/*
+ * Matches a remote forwarding permission against a requested forwarding.
+ * If "wildcard" is set then the requested listen address is going to be
+ * overridden by the wildcard address (GatewayPorts=yes) and the permission
+ * is matched against that instead.
+ */
 static int
-remote_open_match(struct permission *allowed_open, struct Forward *fwd)
+remote_open_match(struct permission *allowed_open, struct Forward *fwd,
+    int wildcard)
 {
 	int ret;
 	char *lhost;
@@ -4620,7 +4663,7 @@ remote_open_match(struct permission *allowed_open, struct Forward *fwd)
 		return 0;
 
 	/* Match hostnames case-insensitively */
-	lhost = xstrdup(fwd->listen_host);
+	lhost = xstrdup(wildcard ? "*" : fwd->listen_host);
 	lowercase(lhost);
 	ret = match_pattern(lhost, allowed_open->listen_host);
 	free(lhost);
@@ -4630,20 +4673,32 @@ remote_open_match(struct permission *allowed_open, struct Forward *fwd)
 
 /* Checks whether a requested remote forwarding is permitted */
 static int
-check_rfwd_permission(struct ssh *ssh, struct Forward *fwd)
+check_rfwd_permission(struct ssh *ssh, struct Forward *fwd,
+    struct ForwardOptions *fwd_opts)
 {
 	struct ssh_channels *sc = ssh->chanctxt;
 	struct permission_set *pset = &sc->remote_perms;
 	u_int i, permit, permit_adm = 1;
 	struct permission *perm;
+	int wildcard = 0;
 
-	/* XXX apply GatewayPorts override before checking? */
+	/*
+	 * GatewayPorts=yes replaces a specific listen address with the
+	 * wildcard address (cf. channel_fwd_bind_addr()), so check the
+	 * address that will actually be bound rather than the one requested.
+	 */
+	if (fwd_opts->gateway_ports == 1 && fwd->listen_host != NULL &&
+	    *fwd->listen_host != '\0' &&
+	    strcmp(fwd->listen_host, "*") != 0 &&
+	    strcmp(fwd->listen_host, "0.0.0.0") != 0 &&
+	    strcmp(fwd->listen_host, "::") != 0)
+		wildcard = 1;
 
 	permit = pset->all_permitted;
 	if (!permit) {
 		for (i = 0; i < pset->num_permitted_user; i++) {
 			perm = &pset->permitted_user[i];
-			if (remote_open_match(perm, fwd)) {
+			if (remote_open_match(perm, fwd, wildcard)) {
 				permit = 1;
 				break;
 			}
@@ -4654,7 +4709,7 @@ check_rfwd_permission(struct ssh *ssh, struct Forward *fwd)
 		permit_adm = 0;
 		for (i = 0; i < pset->num_permitted_admin; i++) {
 			perm = &pset->permitted_admin[i];
-			if (remote_open_match(perm, fwd)) {
+			if (remote_open_match(perm, fwd, wildcard)) {
 				permit_adm = 1;
 				break;
 			}
@@ -4697,7 +4752,7 @@ channel_setup_remote_fwd_listener(struct ssh *ssh, struct Forward *fwd,
 {
 	LogLevel level;
 
-	if (!check_rfwd_permission(ssh, fwd)) {
+	if (!check_rfwd_permission(ssh, fwd, fwd_opts)) {
 		ssh_packet_send_debug(ssh, "port forwarding refused");
 		level = channel_fwd_refusal_ratelimited(ssh) ?
 		    SYSLOG_LEVEL_DEBUG1 : SYSLOG_LEVEL_INFO;
@@ -5582,6 +5637,36 @@ connect_local_xsocket(u_int dnr)
 	return -1;
 }
 
+static int
+parse_x11_display_number(const char *s, u_int maxval, u_int *displayp)
+{
+	const char *dot, *errstr = NULL;
+	char dispbuf[32];
+	size_t dlen;
+	u_int d;
+
+	if (s == NULL || !isdigit((u_char)*s))
+		return -1;
+	if ((dot = strchr(s, '.')) != NULL) {
+		dlen = (size_t)(dot - s);
+		if (dlen == 0 || dlen >= sizeof(dispbuf))
+			return -1;
+		memcpy(dispbuf, s, dlen);
+		dispbuf[dlen] = '\0';
+		if (!isdigit((u_char)dot[1]))
+			return -1;
+		(void)strtonum(dot + 1, 0, UINT_MAX, &errstr);
+		if (errstr != NULL)
+			return -1;
+		s = dispbuf;
+	}
+	d = (u_int)strtonum(s, 0, maxval, &errstr);
+	if (errstr != NULL)
+		return -1;
+	*displayp = d;
+	return 0;
+}
+
 int
 x11_connect_display(struct ssh *ssh)
 {
@@ -5610,8 +5695,8 @@ x11_connect_display(struct ssh *ssh)
 	if (strncmp(display, "unix:", 5) == 0 ||
 	    display[0] == ':') {
 		/* Connect to the unix domain socket. */
-		if (sscanf(strrchr(display, ':') + 1, "%u",
-		    &display_number) != 1) {
+		if (parse_x11_display_number(strrchr(display, ':') + 1,
+		    UINT_MAX, &display_number) != 0) {
 			error("Could not parse display number from DISPLAY: "
 			    "%.100s", display);
 			return -1;
@@ -5628,7 +5713,10 @@ x11_connect_display(struct ssh *ssh)
 	 * Connect to an inet socket.  The DISPLAY value is supposedly
 	 * hostname:d[.s], where hostname may also be numeric IP address.
 	 */
-	strlcpy(buf, display, sizeof(buf));
+	if (strlcpy(buf, display, sizeof(buf)) >= sizeof(buf)) {
+		error("DISPLAY too long: %.100s", display);
+		return -1;
+	}
 	cp = strchr(buf, ':');
 	if (!cp) {
 		error("Could not find ':' in DISPLAY: %.100s", display);
@@ -5639,8 +5727,8 @@ x11_connect_display(struct ssh *ssh)
 	 * buf now contains the host name.  But first we parse the
 	 * display number.
 	 */
-	if (sscanf(cp + 1, "%u", &display_number) != 1 ||
-	    display_number > UINT16_MAX - X11_BASE_PORT) {
+	if (parse_x11_display_number(cp + 1, UINT16_MAX - X11_BASE_PORT,
+	    &display_number) != 0) {
 		error("Could not parse display number from DISPLAY: %.100s",
 		    display);
 		return -1;
@@ -5738,7 +5826,7 @@ x11_request_forwarding_with_spoofing(struct ssh *ssh, int client_session_id,
 	}
 
 	/* Convert the fake data into hex. */
-	new_data = tohex(sc->x11_fake_data, data_len);
+	new_data = tohex(sc->x11_fake_data, sc->x11_fake_data_len);
 
 	/* Send the request packet. */
 	channel_request_start(ssh, client_session_id, "x11-req", want_reply);

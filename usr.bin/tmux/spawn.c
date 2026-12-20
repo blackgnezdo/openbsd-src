@@ -1,4 +1,4 @@
-/* $OpenBSD: spawn.c,v 1.61 2026/12/10 07:58:20 nicm Exp $ */
+/* $OpenBSD: spawn.c,v 1.63 2026/12/15 14:44:09 nicm Exp $ */
 
 /*
  * Copyright (c) 2019 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -364,8 +364,6 @@ spawn_pane(struct spawn_context *sc, char **cause)
 		}
 		if (sc->flags & SPAWN_FLOATING)
 			new_wp->layout_cell->flags |= LAYOUT_CELL_FLOATING;
-		if (sc->flags & SPAWN_FLOATOVERZOOM)
-			new_wp->flags |= PANE_FLOATOVERZOOM;
 
 		/*
 		 * If window currently zoomed, window_set_active_pane calls
@@ -586,7 +584,7 @@ complete:
 	if (sc->flags & SPAWN_MODAL) {
 		w->modal_last = w->active;
 		w->modal = new_wp;
-		window_redraw_active_switch(w, new_wp);
+		window_redraw_active_switch(w, new_wp, 1);
 		if (sc->flags & SPAWN_NONOTIFY)
 			window_set_active_pane(w, new_wp, 0);
 		else
@@ -757,7 +755,7 @@ spawn_editor(struct client *c, const char *buf, size_t len,
 	sc.environ = env;
 	sc.idx = -1;
 	sc.cwd = _PATH_TMP;
-	sc.flags = SPAWN_FLOATING|SPAWN_MODAL|SPAWN_FLOATOVERZOOM;
+	sc.flags = SPAWN_FLOATING|SPAWN_MODAL|SPAWN_ALWAYSONTOP;
 
 	wp = spawn_pane(&sc, &cause);
 	free(cmd);

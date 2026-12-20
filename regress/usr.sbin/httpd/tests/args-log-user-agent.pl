@@ -3,14 +3,14 @@ use warnings;
 
 our %args = (
     client => {
-	header => {
-		"User-Agent" => "regress\t\n\nGET / HTTP/1.0\r\n"
-	}
+        header => {
+            "User-Agent" => "regress\tGET / HTTP/1.0"
+        }
     },
     httpd => {
-	loggrep => {
-	    qr/\"regress\\t\\n\\nGET \/ HTTP\/1\.0\"/ => 1,
-	},
+        loggrep => {
+            qr/\"regress\\tGET \/ HTTP\/1\.0\"/ => 1,
+        },
     },
 );
 

@@ -1,4 +1,4 @@
-#	$OpenBSD: scp.sh,v 1.21 2026/12/12 10:44:48 djm Exp $
+#	$OpenBSD: scp.sh,v 1.24 2026/12/18 10:33:35 djm Exp $
 #	Placed in the Public Domain.
 
 tid="scp"
@@ -177,6 +177,7 @@ for mode in scp sftp ; do
 		scpclean
 		$SCP -r $scpopts somehost:${DATA} ${DIR2} >/dev/null 2>/dev/null
 		[ -d ${DIR}/dotpathdir ] && fail "allows dir creation outside of subdir"
+		[ -e ${DIR2}/extrafile ] && fail "allows unauth object creation in recursive mode"
 
 		scpclean
 		$SCP -pr $scpopts somehost:${DATA} ${DIR2} >/dev/null 2>/dev/null
@@ -187,6 +188,23 @@ for mode in scp sftp ; do
 		[ -e ${DIR2}/extrafile ] && fail "allows unauth object creation"
 		rm -f ${DIR2}/extrafile
 	done
+	if test $mode = scp ; then
+		verbose "$tag: disallow overlong error record injection"
+		SCPTESTMODE=badserver_longerr
+		export SCPTESTMODE
+		scpclean
+		$SCP -r $scpopts somehost:${DATA} ${DIR2} >/dev/null 2>/dev/null
+		[ -e ${DIR2}/extrafile ] && fail "allows injection via overlong error record"
+		rm -f ${DIR2}/extrafile
+	fi
+	unset SCPTESTMODE
+
+	verbose "$tag: disallow bad server dotfile for wildcard"
+	SCPTESTMODE=badserver_8
+	export DIR SCPTESTMODE
+	scpclean
+	$SCP $scpopts somehost:${DIR}/\* ${DIR2} >/dev/null 2>/dev/null
+	[ -e ${DIR2}/.dotfile ] && fail "allows dotfile not matched by wildcard"
 
 	verbose "$tag: detect non-directory target"
 	scpclean

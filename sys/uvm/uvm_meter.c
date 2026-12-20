@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_meter.c,v 1.58 2026/12/11 00:24:55 mvs Exp $	*/
+/*	$OpenBSD: uvm_meter.c,v 1.62 2026/12/16 18:18:45 mvs Exp $	*/
 /*	$NetBSD: uvm_meter.c,v 1.21 2001/07/14 06:36:03 matt Exp $	*/
 
 /*
@@ -54,6 +54,7 @@
 
 /*
  * Locks used to protect global data and struct members:
+ *	I	immutable after creation
  *	M	malloc_conf_lock
  */
 
@@ -68,7 +69,7 @@
  */
 #define	MAXSLP	20
 
-int maxslp = MAXSLP;	/* patchable ... */
+int maxslp = MAXSLP;	/* [I] patchable ... */
 
 extern struct loadavg averunnable;
 
@@ -109,16 +110,6 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		return (sysctl_rdstruct(oldp, oldlenp, newp, &uexp,
 		    sizeof(uexp)));
 
-	case VM_NKMEMPAGES:
-		return (sysctl_rdint(oldp, oldlenp, newp, nkmempages));
-
-	case VM_PSSTRINGS: {
-		struct process *pr = p->p_p;
-		vaddr_t buf = pr->ps_strings;
-
-		return (sysctl_rdstruct(oldp, oldlenp, newp,
-		    &buf, sizeof(buf)));
-	}
 	case VM_ANONMIN:
 		t = uvmexp.anonminpct;
 		rv = sysctl_int(oldp, oldlenp, newp, newlen, &t);
@@ -158,12 +149,6 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		uvmexp.vnodemin = t * 256 / 100;
 		return rv;
 
-	case VM_MAXSLP:
-		return (sysctl_rdint(oldp, oldlenp, newp, maxslp));
-
-	case VM_USPACE:
-		return (sysctl_rdint(oldp, oldlenp, newp, USPACE));
-
 	default:
 		return (EOPNOTSUPP);
 	}
@@ -179,11 +164,8 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	switch (name[0]) {
 	case VM_SWAPENCRYPT:
 #ifdef UVM_SWAP_ENCRYPT
-		KERNEL_LOCK();
-		error = swap_encrypt_ctl(name + 1, namelen - 1, oldp, oldlenp,
-		    newp, newlen, p);
-		KERNEL_UNLOCK();
-		return (error);
+		return (swap_encrypt_ctl(name + 1, namelen - 1, oldp, oldlenp,
+		    newp, newlen));
 #else
 		return (EOPNOTSUPP);
 #endif
@@ -195,6 +177,22 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	}
 
 	switch (name[0]) {
+	case VM_NKMEMPAGES:
+		return (sysctl_rdint(oldp, oldlenp, newp, nkmempages));
+
+	case VM_PSSTRINGS: {
+		struct process *pr = p->p_p;
+		vaddr_t buf = pr->ps_strings;
+
+		return (sysctl_rdstruct(oldp, oldlenp, newp,
+		    &buf, sizeof(buf)));
+	}
+	case VM_MAXSLP:
+		return (sysctl_rdint(oldp, oldlenp, newp, maxslp));
+
+	case VM_USPACE:
+		return (sysctl_rdint(oldp, oldlenp, newp, USPACE));
+
 	case VM_MALLOC_CONF: {
 		char buf[sizeof(malloc_conf)];
 

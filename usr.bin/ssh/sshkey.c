@@ -1,4 +1,4 @@
-/* $OpenBSD: sshkey.c,v 1.172 2026/12/06 01:24:14 djm Exp $ */
+/* $OpenBSD: sshkey.c,v 1.174 2026/12/18 07:08:08 djm Exp $ */
 /*
  * Copyright (c) 2000, 2001 Markus Friedl.  All rights reserved.
  * Copyright (c) 2008 Alexander von Gernler.  All rights reserved.
@@ -504,7 +504,7 @@ sshkey_pkey_digest_sign(EVP_PKEY *pkey, int hash_alg, u_char **sigp,
 	EVP_MD_CTX *ctx = NULL;
 	u_char *sig = NULL;
 	int ret;
-	size_t slen;
+	size_t slen, len;
 	const EVP_MD *evpmd;
 
 	*sigp = NULL;
@@ -522,14 +522,20 @@ sshkey_pkey_digest_sign(EVP_PKEY *pkey, int hash_alg, u_char **sigp,
 		ret = SSH_ERR_ALLOC_FAIL;
 		goto out;
 	}
+	len = slen;
 	if (EVP_DigestSignInit(ctx, NULL, evpmd, NULL, pkey) != 1 ||
-	    EVP_DigestSign(ctx, sig, &slen, data, datalen) != 1) {
+	    EVP_DigestSign(ctx, sig, &len, data, datalen) != 1) {
+		ret = SSH_ERR_LIBCRYPTO_ERROR;
+		goto out;
+	}
+	/* Don't trust libcrypto to keep the length inside what we allocated */
+	if (len > slen) {
 		ret = SSH_ERR_LIBCRYPTO_ERROR;
 		goto out;
 	}
 
 	*sigp = sig;
-	*lenp = slen;
+	*lenp = len;
 	/* Now owned by the caller */
 	sig = NULL;
 	ret = 0;
@@ -1917,13 +1923,15 @@ cert_parse(struct sshbuf *b, struct sshkey *key, struct sshbuf *certbuf,
 	while (sshbuf_len(principals) > 0) {
 		char *principal = NULL;
 		char **oprincipals = NULL;
+		size_t principal_len;
 
 		if (key->cert->nprincipals >= SSHKEY_CERT_MAX_PRINCIPALS) {
 			ret = SSH_ERR_INVALID_FORMAT;
 			goto out;
 		}
 		if ((ret = sshbuf_get_cstring(principals, &principal,
-		    NULL)) != 0) {
+		    &principal_len)) != 0 ||
+		    principal_len > SSHKEY_CERT_MAX_PRINCIPAL_LENGTH) {
 			ret = SSH_ERR_INVALID_FORMAT;
 			goto out;
 		}

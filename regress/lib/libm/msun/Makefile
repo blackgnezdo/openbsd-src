@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.18 2026/11/25 21:15:18 miod Exp $
+#	$OpenBSD: Makefile,v 1.21 2026/12/18 16:32:11 kurt Exp $
 
 # Copyright (c) 2021 Moritz Buhl <mbuhl@openbsd.org>
 #
@@ -65,14 +65,14 @@ FAILING+=	run-next_test-{1,4}
 FAILING+=	run-rem_test-1
 FAILING+=	run-trig_test-2
 . elif ${MACHINE} == amd64
-FAILING+=	run-cexp_test-{1,7}
+FAILING+=	run-cexp_test-7
 FAILING+=	run-ctrig_test-{1,4}
 FAILING+=	run-exponential_test-1
 FAILING+=	run-invtrig_test-7
 FAILING+=	run-logarithm_test-1
 FAILING+=	run-next_test-{2,4}
 . elif ${MACHINE} == arm64
-FAILING+=	run-cexp_test-{1,7}
+FAILING+=	run-cexp_test-7
 FAILING+=	run-ctrig_test-{1,4,5}
 FAILING+=	run-exponential_test-1
 FAILING+=	run-fma_test-{1,2,4,5,6,7}
@@ -101,7 +101,7 @@ FAILING+=	run-lrint_test-1
 FAILING+=	run-next_test-4
 FAILING+=	run-trig_test-3
 . elif ${MACHINE} == i386
-FAILING+=	run-cexp_test-{1,7}
+FAILING+=	run-cexp_test-7
 FAILING+=	run-ctrig_test-{1,4,5}
 FAILING+=	run-fma_test-{1,6}
 FAILING+=	run-invtrig_test-4
@@ -146,12 +146,14 @@ FAILING+=	run-next_test-{1,3,4}
 FAILING+=	run-rem_test-1
 FAILING+=	run-trig_test-{1,2}
 . elif ${MACHINE} == sparc64
-FAILING+=	run-ctrig_test-{4,5}
+FAILING+=	run-cexp_test-7
+FAILING+=	run-ctrig_test-{1,4,5}
 FAILING+=	run-exponential_test-1
 FAILING+=	run-fma_test-{1,2,4,5,6}
 FAILING+=	run-invtrig_test-{4,7}
 FAILING+=	run-logarithm_test-{1,5}
 FAILING+=	run-lrint_test-1
+FAILING+=	run-nearbyint_test-1
 FAILING+=	run-next_test-{1,2,4}
 FAILING+=	run-rem_test-{1,2}
 FAILING+=	run-trig_test-{1,2}
@@ -160,6 +162,7 @@ FAILING+=	run-cexp_test-7
 FAILING+=	run-ctrig_test-{1,4,5}
 FAILING+=	run-exponential_test-1
 FAILING+=	run-fma_test-{1,2,3,4,5,6}
+FAILING+=	run-fmaxmin_test-{6,7,11}
 FAILING+=	run-invtrig_test-{4,7}
 FAILING+=	run-logarithm_test-{1,5}
 FAILING+=	run-lrint_test-1

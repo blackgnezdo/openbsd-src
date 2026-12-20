@@ -1,4 +1,4 @@
-/* $OpenBSD: ssh-pkcs11.c,v 1.80 2026/11/29 09:21:40 djm Exp $ */
+/* $OpenBSD: ssh-pkcs11.c,v 1.84 2026/12/18 09:55:23 djm Exp $ */
 /*
  * Copyright (c) 2010 Markus Friedl.  All rights reserved.
  * Copyright (c) 2014 Pedro Martelletto. All rights reserved.
@@ -45,6 +45,8 @@
 #include "xmalloc.h"
 #include "crypto_api.h"
 
+#define SSH_P11_MAX_KEYID_LEN	(64 * 1024)
+
 struct pkcs11_slotinfo {
 	CK_TOKEN_INFO		token;
 	CK_SESSION_HANDLE	session;
@@ -71,7 +73,7 @@ struct pkcs11_key {
 	struct pkcs11_provider	*provider;
 	CK_ULONG		slotidx;
 	char			*keyid;
-	int			keyid_len;
+	size_t			keyid_len;
 	TAILQ_ENTRY(pkcs11_key)	next;
 };
 
@@ -315,6 +317,29 @@ pkcs11_check_obj_bool_attrib(struct pkcs11_key *k11, CK_OBJECT_HANDLE obj,
 	return (0);
 }
 
+/*
+ * Terminate a signing operation started by C_SignInit() that will not be
+ * completed. PKCS#11 v2 has no way to cancel an operation; a C_Sign() call
+ * that doesn't return CKR_BUFFER_TOO_SMALL always ends it. Without this,
+ * every later C_SignInit() on the session fails with CKR_OPERATION_ACTIVE.
+ */
+static void
+pkcs11_sign_abort(struct pkcs11_key *k11)
+{
+	struct pkcs11_slotinfo	*si;
+	CK_FUNCTION_LIST	*f;
+	CK_BYTE			 data = 0, sig[SSHBUF_MAX_BIGNUM];
+	CK_ULONG		 slen = sizeof(sig);
+	CK_RV			 rv;
+
+	f = k11->provider->function_list;
+	si = &k11->provider->slotinfo[k11->slotidx];
+
+	rv = f->C_Sign(si->session, &data, sizeof(data), sig, &slen);
+	debug3_f("C_Sign returned %lu", rv);
+	explicit_bzero(sig, sizeof(sig));
+}
+
 static int
 pkcs11_get_key(struct pkcs11_key *k11, CK_MECHANISM_TYPE mech_type)
 {
@@ -367,6 +392,18 @@ pkcs11_get_key(struct pkcs11_key *k11, CK_MECHANISM_TYPE mech_type)
 		return (-1);
 	}
 
+	pkcs11_check_obj_bool_attrib(k11, obj, CKA_ALWAYS_AUTHENTICATE,
+	    &always_auth); /* ignore errors here */
+	/*
+	 * The context-specific login must happen after C_SignInit(), so
+	 * check now whether we will be able to prompt for the PIN at all
+	 * rather than start a signing operation we can't complete.
+	 */
+	if (always_auth && !did_login && !pkcs11_interactive) {
+		error("need pin entry for always-auth key");
+		return (-1);
+	}
+
 	memset(&mech, 0, sizeof(mech));
 	mech.mechanism = mech_type;
 	mech.pParameter = NULL_PTR;
@@ -377,17 +414,45 @@ pkcs11_get_key(struct pkcs11_key *k11, CK_MECHANISM_TYPE mech_type)
 		return (-1);
 	}
 
-	pkcs11_check_obj_bool_attrib(k11, obj, CKA_ALWAYS_AUTHENTICATE,
-	    &always_auth); /* ignore errors here */
 	if (always_auth && !did_login) {
 		debug_f("always-auth key");
 		if (pkcs11_login(k11, CKU_CONTEXT_SPECIFIC) < 0) {
 			error("login failed for always-auth key");
+			pkcs11_sign_abort(k11);
 			return (-1);
 		}
 	}
 
 	return (0);
+}
+
+/*
+ * Complete the signing operation that was started by pkcs11_get_key().
+ * C_Sign() terminates the operation in every case except when it returns
+ * CKR_BUFFER_TOO_SMALL. An operation that is left active causes every
+ * subsequent C_SignInit() on the session to fail with CKR_OPERATION_ACTIVE,
+ * so finish it using a buffer that is large enough for any signature and
+ * discard the result. The caller's buffer was sized for the public key, so
+ * a signature that doesn't fit it could not have been valid anyway.
+ */
+static CK_RV
+pkcs11_do_sign(struct pkcs11_key *k11, CK_BYTE *data, CK_ULONG datalen,
+    CK_BYTE *sig, CK_ULONG *siglenp)
+{
+	struct pkcs11_slotinfo	*si;
+	CK_FUNCTION_LIST	*f;
+	CK_RV			 rv;
+
+	f = k11->provider->function_list;
+	si = &k11->provider->slotinfo[k11->slotidx];
+
+	rv = f->C_Sign(si->session, data, datalen, sig, siglenp);
+	if (rv != CKR_BUFFER_TOO_SMALL)
+		return rv;
+	error_f("signature too large for key (need %lu bytes)",
+	    (u_long)*siglenp);
+	pkcs11_sign_abort(k11);
+	return rv;
 }
 
 /* record the key information later use lookup by keyblob */
@@ -421,6 +486,12 @@ pkcs11_record_key(struct pkcs11_provider *provider, CK_ULONG slotidx,
 			sshbuf_free(keyblob);
 			return -1;
 		}
+	}
+
+	if (keyid_attrib->ulValueLen == CK_UNAVAILABLE_INFORMATION ||
+	    keyid_attrib->ulValueLen > SSH_P11_MAX_KEYID_LEN) {
+		error("invalid keyid length %lu", keyid_attrib->ulValueLen);
+		return -1;
 	}
 
 	k11 = xcalloc(1, sizeof(*k11));
@@ -538,8 +609,6 @@ pkcs11_sign_rsa(struct sshkey *key,
     const char *sk_pin, u_int compat)
 {
 	struct pkcs11_key	*k11;
-	struct pkcs11_slotinfo	*si;
-	CK_FUNCTION_LIST	*f;
 	CK_ULONG		slen = 0;
 	CK_RV			rv;
 	int			hashalg, r, diff, siglen, ret = -1;
@@ -560,16 +629,15 @@ pkcs11_sign_rsa(struct sshkey *key,
 	debug3_f("sign with alg \"%s\" using provider %s slotidx %lu",
 	    alg == NULL ? "" : alg, k11->provider->name, (u_long)k11->slotidx);
 
+	/* check before pkcs11_get_key() as it must be followed by C_Sign() */
+	if ((siglen = EVP_PKEY_size(key->pkey)) <= 0)
+		return SSH_ERR_INVALID_ARGUMENT;
+
 	if (pkcs11_get_key(k11, CKM_RSA_PKCS) == -1) {
 		error("pkcs11_get_key failed");
 		return SSH_ERR_AGENT_FAILURE;
 	}
 
-	f = k11->provider->function_list;
-	si = &k11->provider->slotinfo[k11->slotidx];
-
-	if ((siglen = EVP_PKEY_size(key->pkey)) <= 0)
-		return SSH_ERR_INVALID_ARGUMENT;
 	sig = xmalloc(siglen);
 	slen = (CK_ULONG)siglen;
 
@@ -591,8 +659,7 @@ pkcs11_sign_rsa(struct sshkey *key,
 	    oid_dgst + oid_len, dgst_len)) == -1)
 		fatal_fr(r, "hash failed");
 
-	/* XXX handle CKR_BUFFER_TOO_SMALL */
-	if ((rv = f->C_Sign(si->session, (CK_BYTE *)oid_dgst,
+	if ((rv = pkcs11_do_sign(k11, (CK_BYTE *)oid_dgst,
 	    oid_dgst_len, sig, &slen)) != CKR_OK) {
 		error("C_Sign failed: %lu", rv);
 		goto done;
@@ -627,8 +694,6 @@ pkcs11_sign_ecdsa(struct sshkey *key,
     const char *sk_pin, u_int compat)
 {
 	struct pkcs11_key	*k11;
-	struct pkcs11_slotinfo	*si;
-	CK_FUNCTION_LIST	*f;
 	CK_ULONG		slen = 0, bnlen;
 	CK_RV			rv;
 	BIGNUM			*sig_r = NULL, *sig_s = NULL;
@@ -646,6 +711,10 @@ pkcs11_sign_ecdsa(struct sshkey *key,
 		return SSH_ERR_KEY_NOT_FOUND;
 	}
 
+	/* check before pkcs11_get_key() as it must be followed by C_Sign() */
+	if ((siglen = EVP_PKEY_size(key->pkey)) <= 0)
+		return SSH_ERR_INVALID_ARGUMENT;
+
 	if (pkcs11_get_key(k11, CKM_ECDSA) == -1) {
 		error("pkcs11_get_key failed");
 		return SSH_ERR_AGENT_FAILURE;
@@ -653,9 +722,6 @@ pkcs11_sign_ecdsa(struct sshkey *key,
 
 	debug3_f("sign using provider %s slotidx %lu",
 	    k11->provider->name, (u_long)k11->slotidx);
-
-	f = k11->provider->function_list;
-	si = &k11->provider->slotinfo[k11->slotidx];
 
 	/* Prepare digest to be signed */
 	if ((hashalg = sshkey_ec_nid_to_hash_alg(key->ecdsa_nid)) == -1)
@@ -667,18 +733,15 @@ pkcs11_sign_ecdsa(struct sshkey *key,
 	    dgst, dgst_len)) == -1)
 		fatal_fr(r, "hash failed");
 
-	if ((siglen = EVP_PKEY_size(key->pkey)) <= 0)
-		return SSH_ERR_INVALID_ARGUMENT;
 	sig = xmalloc(siglen);
 	slen = (CK_ULONG)siglen;
 
-	/* XXX handle CKR_BUFFER_TOO_SMALL */
-	rv = f->C_Sign(si->session, (CK_BYTE *)dgst, dgst_len, sig, &slen);
+	rv = pkcs11_do_sign(k11, (CK_BYTE *)dgst, dgst_len, sig, &slen);
 	if (rv != CKR_OK) {
 		error("C_Sign failed: %lu", rv);
 		goto done;
 	}
-	if (slen < 64 || slen > 132 || slen % 2) {
+	if (slen < 64 || slen > 132 || slen % 2 || slen > (CK_ULONG)siglen) {
 		error_f("bad signature length: %lu", (u_long)slen);
 		goto done;
 	}
@@ -712,8 +775,6 @@ pkcs11_sign_ed25519(struct sshkey *key,
     const char *sk_pin, u_int compat)
 {
 	struct pkcs11_key	*k11;
-	struct pkcs11_slotinfo	*si;
-	CK_FUNCTION_LIST	*f;
 	CK_ULONG		slen = 0;
 	CK_RV			rv;
 	u_char			*sig = NULL;
@@ -738,16 +799,13 @@ pkcs11_sign_ed25519(struct sshkey *key,
 	debug3_f("sign using provider %s slotidx %lu",
 	    k11->provider->name, (u_long)k11->slotidx);
 
-	f = k11->provider->function_list;
-	si = &k11->provider->slotinfo[k11->slotidx];
-
 	/* copy data as C_Sign() takes a non-const pointer; datalen may be 0 */
 	xdata = xmalloc(MAXIMUM(datalen, 1));
 	memcpy(xdata, data, datalen);
 	sig = xmalloc(crypto_sign_ed25519_BYTES);
 	slen = crypto_sign_ed25519_BYTES;
 
-	rv = f->C_Sign(si->session, xdata, datalen, sig, &slen);
+	rv = pkcs11_do_sign(k11, xdata, datalen, sig, &slen);
 	if (rv != CKR_OK) {
 		error("C_Sign failed: %lu", rv);
 		goto done;

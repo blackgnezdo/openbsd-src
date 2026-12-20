@@ -1,4 +1,4 @@
-/* $OpenBSD: kex.c,v 1.200 2026/12/12 12:02:12 djm Exp $ */
+/* $OpenBSD: kex.c,v 1.203 2026/12/19 08:55:42 markus Exp $ */
 /*
  * Copyright (c) 2000, 2001 Markus Friedl.  All rights reserved.
  *
@@ -237,7 +237,7 @@ kex_protocol_error(int type, uint32_t seq, struct ssh *ssh)
 		return sshpkt_protocol_error(ssh, "strict KEX violation: "
 		    "unexpected packet type %u (seqnr %u)", type, seq);
 	}
-	error_f("type %u seq %u", type, seq);
+	sshpkt_noisylog_f(ssh, SYSLOG_LEVEL_ERROR, "type %u seq %u", type, seq);
 	if ((r = sshpkt_record_unimplemented(ssh, type, seq)) != 0 ||
 	    (r = sshpkt_start(ssh, SSH2_MSG_UNIMPLEMENTED)) != 0 ||
 	    (r = sshpkt_put_u32(ssh, seq)) != 0 ||
@@ -517,8 +517,8 @@ kex_input_ext_info(int type, uint32_t seq, struct ssh *ssh)
 	struct kex *kex = ssh->kex;
 	const int max_ext_info = kex->server ? 1 : 2;
 	uint32_t i, ninfo;
-	char *name;
-	u_char *val;
+	char *name = NULL;
+	u_char *val = NULL;
 	size_t vlen;
 	int r;
 
@@ -536,26 +536,29 @@ kex_input_ext_info(int type, uint32_t seq, struct ssh *ssh)
 		return dispatch_protocol_error(type, seq, ssh);
 	}
 	for (i = 0; i < ninfo; i++) {
-		if ((r = sshpkt_get_cstring(ssh, &name, NULL)) != 0)
-			return r;
-		if ((r = sshpkt_get_string(ssh, &val, &vlen)) != 0) {
-			free(name);
-			return r;
-		}
+		if ((r = sshpkt_get_cstring(ssh, &name, NULL)) != 0 ||
+		    (r = sshpkt_get_string(ssh, &val, &vlen)) != 0)
+			goto out;
 		debug3_f("extension %s", name);
 		if (kex->server) {
 			if ((r = kex_ext_info_server_parse(ssh, name,
 			    val, vlen)) != 0)
-				return r;
+				goto out;
 		} else {
 			if ((r = kex_ext_info_client_parse(ssh, name,
 			    val, vlen)) != 0)
-				return r;
+				goto out;
 		}
 		free(name);
 		free(val);
+		name = NULL;
+		val = NULL;
 	}
-	return sshpkt_get_end(ssh);
+	r = sshpkt_get_end(ssh);
+ out:
+	free(name);
+	free(val);
+	return r;
 }
 
 static int
@@ -1112,7 +1115,7 @@ derive_key(struct ssh *ssh, int id, u_int need, u_char *hash, u_int hashlen,
 	u_char *digest;
 	int r;
 
-	if ((mdsz = ssh_digest_bytes(kex->hash_alg)) == 0)
+	if ((mdsz = ssh_digest_bytes(kex->hash_alg)) == 0 || need == 0)
 		return SSH_ERR_INVALID_ARGUMENT;
 	if ((digest = calloc(1, ROUNDUP(need, mdsz))) == NULL) {
 		r = SSH_ERR_ALLOC_FAIL;
@@ -1185,6 +1188,12 @@ kex_derive_keys(struct ssh *ssh, u_char *hash, u_int hashlen,
 	} else if (sshbuf_len(kex->session_id) == 0) {
 		error_f("no session ID in rekex");
 		return SSH_ERR_INTERNAL_ERROR;
+	}
+	for (mode = 0; mode < MODE_MAX; mode++) {
+		if (kex->newkeys[mode] == NULL) {
+			error_f("no newkeys for mode %u", mode);
+			return SSH_ERR_INTERNAL_ERROR;
+		}
 	}
 	for (i = 0; i < NKEYS; i++) {
 		if ((r = derive_key(ssh, 'A'+i, kex->we_need, hash, hashlen,
