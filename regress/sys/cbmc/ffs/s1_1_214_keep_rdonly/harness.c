@@ -4,16 +4,19 @@
  *  0  update (MNT_UPDATE | MNT_RDONLY, "mount -u") of an already
  *     read-only filesystem: it succeeds and nothing is written to the
  *     device (no buffer is obtained for a write);
- *  1  read-write to read-only update: if the sync and flush succeed and
- *     a write of the clean-marker superblock fails, the update returns an
- *     error and the filesystem is read-only (fs_ronly, fs_fmod 0, no
- *     contigdirs) with MNT_KEEPRDONLY set so that the caller keeps
- *     MNT_RDONLY when it restores the saved flags;
+ *  1  read-write to read-only update: if the sync and flush succeed, then
+ *     a failed clean-marker superblock write makes the update return an
+ *     error with the filesystem read-only (fs_ronly, fs_fmod 0, no
+ *     contigdirs) and MNT_KEEPRDONLY set (honored by the paired consumer
+ *     target vfs/s1_1_214_keep_rdonly_syscalls); if the superblock write
+ *     succeeds, the update returns 0 with fs_ronly 1, fs_fmod 0, no
+ *     contigdirs, and MNT_KEEPRDONLY clear;
  *  2  unmount of a writable filesystem: if the flush succeeds and the
  *     superblock write fails with an error other than EROFS, ffs_unmount
  *     returns the error and the filesystem stays mounted read-only
  *     (fs_ronly, fs_fmod 0, contigdirs released and NULL, MNT_RDONLY in
- *     the mount).
+ *     the mount); if the superblock write succeeds or returns EROFS,
+ *     ffs_unmount returns 0 and clears mp->mnt_data.
  * Model: UFS1/UFS2, 8 KB blocks, 1 KB frags, one cg, one 1 KB summary
  * block; fs_clean, fs_flags, fs_fmod arbitrary; mnt_flag adds arbitrary
  * MNT_ASYNC, MNT_FORCE; VFS_SYNC and ffs_flushfiles may fail; getblk /
@@ -22,9 +25,10 @@
  * mount, fs, ufsmount, summary array and contigdirs are heap objects, so
  * ffs_unmount may free them.
  * Not covered: device-name path, MNT_RELOAD, MNT_WANTRDWR (s1_1_12),
- * dounmount's own handling of the returned flags (vfs_syscalls.c), the
- * mount syncer vnode, vinvalbuf/VOP_CLOSE of the device (no body), real
- * buffer cache.
+ * sys_mount flag restoration (proved in paired consumer target
+ * vfs/s1_1_214_keep_rdonly_syscalls), dounmount's own handling of the
+ * returned flags, the mount syncer vnode, vinvalbuf/VOP_CLOSE of the device
+ * (no body), real buffer cache.
  */
 /* Same headers as ffs_vfsops.c, so that struct types match at link time. */
 #include <sys/param.h>
@@ -76,7 +80,7 @@ static int g_ngetblk;
 static int g_wheld;
 static int g_sb_on_disk, g_sb_clean, g_sb_ronly;	/* committed image */
 static struct proc g_proc;
-static int g_wfail, g_flushed, g_syncfail, g_ffail;
+static int g_wfail, g_werr, g_flushed, g_syncfail, g_ffail;
 
 struct buf *
 model_getblk(struct vnode *vp, daddr_t blkno, int size, int slpflag,
@@ -121,6 +125,7 @@ model_bwrite(struct buf *bp)
 	} else if (nondet_bool()) {
 		g_wfail = 1;
 		error = nondet_bool() ? EIO : EROFS;
+		g_werr = error;
 	} else {
 		model_commit(bp);
 	}
@@ -265,6 +270,13 @@ main(void)
 			    fs->fs_contigdirs == NULL &&
 			    (mp->mnt_flag & MNT_KEEPRDONLY),
 			    "failed clean marker write keeps the mount read-only");
+		} else if (!g_syncfail && !g_ffail) {
+			__CPROVER_assert(error == 0,
+			    "successful clean marker write succeeds the update");
+			__CPROVER_assert(fs->fs_ronly == 1 && fs->fs_fmod == 0 &&
+			    fs->fs_contigdirs == NULL &&
+			    (mp->mnt_flag & MNT_KEEPRDONLY) == 0,
+			    "successful clean marker write leaves mount read-only without MNT_KEEPRDONLY");
 		}
 	} else {
 		setup(0);
@@ -272,11 +284,16 @@ main(void)
 		g_mnt.mnt_data = g_umpp;
 		error = ffs_unmount(&g_mnt, nondet_bool() ? MNT_FORCE : 0,
 		    &g_proc);
-		if (error != 0 && !g_ffail) {
+		if (!g_ffail && g_wfail && g_werr != EROFS) {
+			__CPROVER_assert(error != 0,
+			    "failed unmount marker write returns error");
 			__CPROVER_assert(fs->fs_ronly == 1 && fs->fs_fmod == 0 &&
 			    fs->fs_contigdirs == NULL &&
 			    (mp->mnt_flag & MNT_RDONLY),
 			    "failed unmount marker write leaves a read-only mount");
+		} else if (!g_ffail) {
+			__CPROVER_assert(error == 0 && mp->mnt_data == NULL,
+			    "successful or EROFS unmount completes and clears mnt_data");
 		}
 	}
 	__CPROVER_assert(!g_wheld, "no buffer left held");

@@ -1,19 +1,29 @@
 /*
  * Harness: ffs_mount() of ffs_vfsops.c for a read-write to read-only update
  * (MNT_UPDATE | MNT_RDONLY, no device name), patch 1.207.
- * Properties: if the flush of dirty data (VFS_SYNC, MNT_WAIT) fails, the
- * update fails with that error and nothing else happened: the filesystem
- * is still writable (fs_ronly == 0, fs_clean unchanged, contigdirs kept),
- * ffs_flushfiles was not run (open files are not closed), no superblock
- * is written clean.
+ * Properties: bidirectional check for a writable -> read-only update.
+ * If VFS_SYNC(MNT_WAIT) fails, the update fails with that error and
+ * nothing else happened: the filesystem stays writable (fs_ronly == 0,
+ * fs_clean == 0, fs_fmod unchanged, contigdirs kept), ffs_flushfiles
+ * was not run (open files are not closed), and no superblock is written.
+ * If ffs_flushfiles fails, the update fails with EBUSY and the filesystem
+ * stays writable with no superblock written.
+ * If ffs_sbupdate fails on a write, the update returns the write error
+ * and keeps the mount read-only (MNT_KEEPRDONLY set, fs_contigdirs freed).
+ * If sync, flushfiles, and sbupdate all succeed, error == 0, fs_ronly == 1,
+ * fs_fmod == 0, fs_contigdirs == NULL (freed without leak), fs_clean
+ * equals (fs_flags & FS_UNCLEAN) == 0, and (unless MNT_ASYNC delayed the
+ * write) the updated superblock was written to disk.
  * Model: a writable UFS1/UFS2 filesystem (not clean, 8 KB blocks, 1 KB
  * frags, one cg), mnt_flag = MNT_UPDATE | MNT_RDONLY plus arbitrary
  * MNT_ASYNC, MNT_FORCE; VFS_SYNC is a model that fails with EIO or
- * succeeds; ffs_flushfiles is a model that records it ran and may fail;
- * getblk/bwrite/bawrite/bdwrite as in s1_1_12_ro_to_rw_marker.
+ * succeeds; ffs_flushfiles is a model that records it ran and fails with
+ * EBUSY or succeeds; getblk/bwrite/bawrite/bdwrite as in
+ * s1_1_12_ro_to_rw_marker.
  * Not covered: what the sync itself writes, MNT_RELOAD, the device name
- * path, the later write of the clean superblock (s1_1_209, s1_1_214),
- * data in the buffer cache.
+ * path, data in the buffer cache, non-zero MNT_ASYNC commit ordering
+ * (delayed writes are not committed in model_bwrite), multi-cg contigdirs
+ * (fs_ncg == 1).
  */
 /* Same headers as ffs_vfsops.c, so that struct types match at link time. */
 #include <sys/param.h>
@@ -62,7 +72,7 @@ static char g_cs[1024];
 static int g_wheld;
 static int g_sb_on_disk, g_sb_clean, g_sb_ronly;	/* committed image */
 static struct proc g_proc;
-static int g_wfail, g_flushed, g_syncfail;
+static int g_wfail, g_flushed, g_flushfail, g_syncfail;
 
 struct buf *
 model_getblk(struct vnode *vp, daddr_t blkno, int size, int slpflag,
@@ -152,7 +162,11 @@ int
 model_flushfiles(struct mount *mp, int flags, struct proc *p)
 {
 	g_flushed = 1;
-	return (nondet_bool() ? EBUSY : 0);
+	if (nondet_bool()) {
+		g_flushfail = 1;
+		return (EBUSY);
+	}
+	return (0);
 }
 
 static int
@@ -213,12 +227,15 @@ setup(int ronly)
 int
 main(void)
 {
-	int error;
+	int error, init_flags, init_fmod, init_mnt_flag;
 
 	setup(0);
 	g_fs.fs_clean = 0;	/* a writable filesystem is marked dirty */
 	g_mnt.mnt_flag = MNT_UPDATE | MNT_RDONLY |
 	    (nondet_bool() ? MNT_ASYNC : 0) | (nondet_bool() ? MNT_FORCE : 0);
+	init_flags = g_fs.fs_flags;
+	init_fmod = g_fs.fs_fmod;
+	init_mnt_flag = g_mnt.mnt_flag;
 
 	error = ffs_mount(&g_mnt, "/mnt", NULL, NULL, &g_proc);
 
@@ -226,10 +243,41 @@ main(void)
 		__CPROVER_assert(error == EIO,
 		    "a failed sync fails the read-only update");
 		__CPROVER_assert(!g_flushed && g_fs.fs_ronly == 0 &&
-		    g_fs.fs_clean == 0 && g_fs.fs_contigdirs != NULL &&
-		    !g_sb_on_disk,
+		    g_fs.fs_clean == 0 && g_fs.fs_fmod == init_fmod &&
+		    g_fs.fs_contigdirs != NULL && !g_sb_on_disk,
 		    "a failed sync leaves the filesystem writable and unflushed");
+	} else if (g_flushfail) {
+		__CPROVER_assert(error == EBUSY,
+		    "a failed flushfiles fails the read-only update");
+		__CPROVER_assert(g_flushed && g_fs.fs_ronly == 0 &&
+		    g_fs.fs_clean == 0 && g_fs.fs_fmod == init_fmod &&
+		    g_fs.fs_contigdirs != NULL && !g_sb_on_disk,
+		    "a failed flushfiles leaves the filesystem writable");
+	} else if (g_wfail) {
+		__CPROVER_assert(error == EIO || error == EROFS,
+		    "a failed sbupdate returns the write error");
+		__CPROVER_assert(g_flushed && g_fs.fs_ronly == 1 &&
+		    g_fs.fs_contigdirs == NULL &&
+		    (g_mnt.mnt_flag & MNT_KEEPRDONLY) != 0,
+		    "a failed sbupdate keeps the mount read-only");
+	} else {
+		int expect_clean = (init_flags & FS_UNCLEAN) == 0;
+
+		__CPROVER_assert(error == 0,
+		    "a clean sync and update succeeds");
+		__CPROVER_assert(g_flushed && g_fs.fs_ronly == 1 &&
+		    g_fs.fs_fmod == 0 && g_fs.fs_contigdirs == NULL &&
+		    g_fs.fs_clean == expect_clean,
+		    "a clean sync updates the filesystem to read-only");
+		if ((init_mnt_flag & MNT_ASYNC) == 0) {
+			__CPROVER_assert(g_sb_on_disk && g_sb_ronly == 1 &&
+			    g_sb_clean == expect_clean,
+			    "a clean sync writes the updated superblock to disk");
+		}
 	}
 	__CPROVER_assert(!g_wheld, "no buffer left held");
+	/* Free harness-created contigdirs only if ffs_mount kept it. */
+	if (g_fs.fs_contigdirs != NULL)
+		free(g_fs.fs_contigdirs, M_UFSMNT, g_fs.fs_ncg);
 	return (0);
 }

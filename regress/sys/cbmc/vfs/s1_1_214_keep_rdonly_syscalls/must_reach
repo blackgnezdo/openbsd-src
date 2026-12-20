@@ -1,0 +1,7 @@
+vfs_syscalls.c:mntflag = mp->mnt_flag;
+vfs_syscalls.c:error = VFS_MOUNT(mp, fspath, args, &nd, p);
+vfs_syscalls.c:mp->mnt_stat.f_ctime = gettime();
+vfs_syscalls.c:vfs_unbusy(vp->v_mount);
+vfs_syscalls.c:mp->mnt_flag &= ~MNT_OP_FLAGS;
+vfs_syscalls.c:if (mp->mnt_syncer == NULL)
+vfs_syscalls.c:vgone(mp->mnt_syncer);
