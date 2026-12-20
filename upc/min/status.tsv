@@ -58,7 +58,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.118	ahci	ahci-pci-unwind	-	no	yes	yes	ahci/s1_1_118_pci_unwind patched=VERIFIED prepatch=VIOLATED	no	5b8dfa84644	cbmc-ok	-	sys/dev/pci/ahci_pci.c	-
 1.119	ahci	ahci-command-maps	-	no	unclear	yes	ahci/s1_1_119_command_maps patched=VERIFIED prepatch=VIOLATED	no	b25f050796c	cbmc-ok	-	sys/dev/ic/ahci.c	-
 1.120	ahci	ahci-ncq-map	-	yes	unclear	yes	ahci/s1_1_120_ncq_map patched=VERIFIED prepatch=VIOLATED	no	674afdaf8d9	cbmc-ok	-	sys/dev/ic/ahci.c	-
-1.121	ahci	ahci-ncq-tag	-	yes	yes	concern	ahci/s1_1_121_ncq_tag VERIFIED with fixup (finding target); see upc/min/cbmc/1.121.md	no	c1d6aebb9cc+fixup 6e1fbcaa677	sent	2026-12-19 21:31Z (adjusted version)	sys/dev/ic/ahci.c	-
+1.121	ahci	ahci-ncq-tag	-	yes	yes	concern	ahci/s1_1_121_ncq_tag VERIFIED with the sent version; stock, off-by-one and no-error mutants VIOLATED (see cbmc/1.121.md)	no	c1d6aebb9cc+sent version 399ac1cefc4	sent	2026-12-19 21:31Z (adjusted version)	sys/dev/ic/ahci.c	-
 1.122	mfii	mfii-reply-depth	-	yes	yes	yes	dev/s1_1_122_mfii_replyq patched=VERIFIED prepatch=VIOLATED	no	2d7a0e54b08	cbmc-ok	-	sys/dev/pci/mfii.c	-
 1.123	mfii	mfii-missing-bus	-	yes	yes	yes	dev/s1_1_123_missing_bus patched=VERIFIED prepatch=VIOLATED	no	2f75d81fd42	cbmc-ok	-	sys/dev/pci/mfii.c	-
 1.124	mpii	mpii-dma-sync	-	no	yes	yes	dev/s1_1_124_dma_sync patched=VERIFIED prepatch=VIOLATED	no	32d28e43777	cbmc-ok	-	sys/dev/pci/mpii.c	-

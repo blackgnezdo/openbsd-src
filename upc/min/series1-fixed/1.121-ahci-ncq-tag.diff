@@ -1,35 +1,65 @@
-1.121-ahci-ncq-tag.diff
+From e6e99cdb2e1a2beccca2bf2459aacc5fca498e9b Mon Sep 17 00:00:00 2001
+From: Greg Steuck <greg@nest.cx>
+Date: Sat, 19 Dec 2026 09:49:46 -0800
+Subject: [PATCH] ahci: validate the command tag in the NCQ error log
 
-ahci: validate the command tag in the NCQ error log
+Reject a tag outside the data-command array before copying the error
+registers into that command. Use the explicit error return value from
+ahci_port_read_ncq_error.
+---
+ sys/dev/ic/ahci.c | 23 +++++++++++++----------
+ 1 file changed, 13 insertions(+), 10 deletions(-)
 
-The device log contains a five-bit tag, while the controller can have
-fewer command slots. Reject a tag outside the data-command array before
-copying the error registers into that command, and before handing it
-to the caller, which indexes ap_ccbs with any tag that is not negative.
-
---- sys/dev/ic/ahci.c
-+++ sys/dev/ic/ahci.c
-@@ -2633,9 +2633,13 @@ err:
+diff --git a/sys/dev/ic/ahci.c b/sys/dev/ic/ahci.c
+index 0c336636ccd..657c7f34e05 100644
+--- a/sys/dev/ic/ahci.c
++++ b/sys/dev/ic/ahci.c
+@@ -2195,9 +2195,8 @@ ahci_port_intr(struct ahci_port *ap, u_int32_t ci_mask)
+ 			 * We can only have queued commands active for one port
+ 			 * at a time, so we know which device errored.
+ 			 */
+-			ahci_port_read_ncq_error(ap, &err_slot,
+-			    ap->ap_pmp_ncq_port);
+-			if (err_slot < 0)
++			if (ahci_port_read_ncq_error(
++			    ap, &err_slot, ap->ap_pmp_ncq_port))
+ 				goto failall;
+ 
+ 			DPRINTF(AHCI_D_VERBOSE, "%s: NCQ errored slot %d\n",
+@@ -2617,7 +2616,6 @@ err:
+ 	/* Extract failed register set and tags from the scratch space. */
+ 	if (rc == 0) {
+ 		struct ata_log_page_10h		*log;
+-		int				err_slot;
+ 
+ 		log = (struct ata_log_page_10h *)ap->ap_err_scratch;
+ 		if (ISSET(log->err_regs.type, ATA_LOG_10H_TYPE_NOTQUEUED)) {
+@@ -2627,14 +2625,19 @@ err:
  			rc = ESRCH;
  		} else {
  			/* Copy back the log record as a D2H register FIS. */
 -			*err_slotp = err_slot = log->err_regs.type &
-+			err_slot = log->err_regs.type &
++			int err_slot = log->err_regs.type &
  			    ATA_LOG_10H_TYPE_TAG_MASK;
--
-+			if (err_slot >= ap->ap_sc->sc_ncmds - 1) {
++			if (err_slot < ap->ap_sc->sc_ncmds - 1) {
++				*err_slotp = err_slot;
++				ccb = &ap->ap_ccbs[err_slot];
++				memcpy(&ccb->ccb_xa.rfis, &log->err_regs,
++				    sizeof(struct ata_fis_d2h));
++				ccb->ccb_xa.rfis.type = ATA_FIS_TYPE_D2H;
++				ccb->ccb_xa.rfis.flags = 0;
++			} else {
 +				rc = EINVAL;
-+				goto restore;
 +			}
-+			*err_slotp = err_slot;
- 			ccb = &ap->ap_ccbs[err_slot];
- 			memcpy(&ccb->ccb_xa.rfis, &log->err_regs,
- 			    sizeof(struct ata_fis_d2h));
-@@ -2644,6 +2648,7 @@ err:
+ 
+-			ccb = &ap->ap_ccbs[err_slot];
+-			memcpy(&ccb->ccb_xa.rfis, &log->err_regs,
+-			    sizeof(struct ata_fis_d2h));
+-			ccb->ccb_xa.rfis.type = ATA_FIS_TYPE_D2H;
+-			ccb->ccb_xa.rfis.flags = 0;
  		}
  	}
  
-+restore:
- 	/* Restore saved CMD register state */
- 	ahci_pwrite(ap, AHCI_PREG_CMD, cmd);
- 	ap->ap_state = oldstate;
+-- 
+2.56.1
+
