@@ -21,10 +21,6 @@
  * patched: the valid prefix (512) is not beyond the offset (1024): the read
  *          stops and returns 0
  */
-#include "s1_common.h"
-#include <sys/mount.h>
-#include <ufs/ufs/dinode.h>
-#include <ufs/ffs/fs.h>
 #include "s4_ffs.h"
 
 #define BLK	8192

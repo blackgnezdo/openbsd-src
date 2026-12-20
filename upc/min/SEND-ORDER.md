@@ -6,27 +6,25 @@ Each applies alone to upstream 409832006bc unless a dependency is named. Readabi
 
 ## Chris priority (hackers@ 2026-12-19 "core fixes from upc series0/series1")
 
-Ready and on Chris's list, send first: 1.12 1.06 1.207 1.208 1.176 1.183 1.173 1.139 1.188 1.87 1.210 1.211 (1.87 needs 1.06).
+Ready and on Chris's list, send first: 1.12 1.06 1.207 1.208 1.176 1.183 1.173 1.139 1.188 1.87 1.210 1.211 1.95 1.164 (1.87 needs 1.06; 1.95 and 1.164 ready after VM S4).
 
 Ready, not on his list: 1.31 1.83 1.84 1.86 1.203 1.148 1.149 1.150 1.186 1.94 1.125 1.143 1.24 1.142.
 
 On his list, not ready yet:
 - 1.07 ffs-update-the-vm-size-with-the-inode-size: VM: S3: no difference (S0 also faults beyond EOF after ENOSPC ftruncate)
-- 1.14 vfs-handle-vfs-root-errors-on-a-new-mount: VM: none; review concern open
+- 1.14 vfs-handle-vfs-root-errors-on-a-new-mount: VM S1-only OK (S4); review concern open
 - 1.28 vfs-release-the-kernel-lock-only-when-held-in-vfs-syncwait: VM: none
 - 1.30 uvm-recheck-wiring-and-access-on-every-fault-lookup: VM: S3: dropped (wire leak not attributable apart from 1.88)
 - 1.80 uvm-bound-outstanding-swap-file-transfers: review concern open
 - 1.88 uvm-retain-wires-across-private-and-vnode-faults: review concern open
 - 1.92 vfs-retain-the-mount-across-quota-operations: VM: S3: dropped
 - 1.93 exec-exclude-writers-during-image-preparation: review concern open
-- 1.95 ffs-account-for-the-offset-after-short-buffer-io: VM: none
 - 1.96 ffs-lock-the-vnode-before-flushing-deferred-timestamps: VM: S3: dropped
 - 1.98 vfs-honor-nowait-while-a-vnode-is-being-reclaimed: VM: S3: dropped
 - 1.99 vfs-count-a-lock-attempt-through-its-rollback: VM: S3: dropped
 - 1.100 uvm-reject-an-unmapped-start-in-map-cleaning: VM: S1b: no difference; no unmapped address without a map entry below it was found, first == NULL not reached from userland
 - 1.137 uvm-dequeue-pages-before-clearing-their-object: VM: S3: both kernels hang in low memory at 256M (pagedaemon on uobjlk/inode); suite needs rethinking
 - 1.138 uvm-populate-page-tables-before-reporting-full-swap: VM: none
-- 1.164 ffs-reject-a-short-inode-block-read: VM: none
 - 1.170 ufs-release-the-parent-when-a-rename-source-disappears: VM: S3: race not hit
 - 1.171 ufs-recheck-the-link-source-after-locking-it: VM: S3: race not hit
 - 1.172 uvm-drop-the-object-lock-while-waiting-for-memory: VM: S3: not hit
