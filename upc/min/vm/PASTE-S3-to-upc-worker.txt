@@ -1,0 +1,15 @@
+S3: third batch of series1 runtime checks (1.24 1.143 1.144, 1.07 1.87 1.211 1.210, 1.170 1.171, 1.137 1.172). Same kernels S0 (409832006bc) and S1 (fc457eab940) as S1/S2, no rebuild. Do the guest steps in upc/ on claude/upc-kasan-tests.
+
+1. Copy from origin/claude/project-thread-5ho3vv (upc/min/vm/tests/) to the same names under upc/tests/ (new files only; s1lib.sh and s2lib.sh are unchanged):
+   suites/: s3lib.sh s3safe.sh s3p1.24.sh s3p1.143.sh s3p1.144.sh s3p1.210.sh s3p1.170.sh s3p1.171.sh s3p1.137.sh s3p1.172.sh
+   progs/:  s3_pf.h s3_24.c s3_143.c s3_144.c s3_07.c s3_87.c s3_210.c s3_211.c s3_170.c s3_171.c s3_137.c s3_172.c
+   batch-S3.sh   (chmod +x)
+   If a "cc s3_*" line shows up as FAIL in a log, send me the cc error text and the log name (the programs were only syntax checked here, headers missing).
+2. Run tests/batch-S3.sh (steps safe-S0 safe-S1 p1.24-S0 p1.24-S1 p1.143-S0 p1.143-S1 p1.144-S0 p1.144-S1 p1.210-S0 p1.210-S1 p1.170-S0 p1.170-S1 p1.171-S0 p1.171-S1 p1.137-S0 p1.137-S1 p1.172-S0 p1.172-S1; about 50 min). The batch passes --mem 256M --disk 256 to p1.137 and --mem 128M to p1.172 itself. A step can be given alone, e.g. tests/batch-S3.sh p1.24-S0 p1.24-S1. Every step is independent: run them in this order and stop whenever.
+3. Commit logs/summary-S3.txt and the S3-* logs to claude/upc-kasan-tests and push.
+Expected (S0 / S1):
+ - s3safe: 1.07 1.211 1.87 BUG / OK.
+ - p1.24, p1.143, p1.144: BUG / OK. They put a vnd on a file on a loopback NFS mount and block port 2049 with pf for 5 s (12 s for 1.144) from inside the test program; the pf rule is removed again (pfctl -d). S0 may panic after printing its BUG line (use after free), then the S1CHK line is still the result. SKIP lines say what did not sleep or fail: send me them with the INFO lines (nfs mount, control read) and the log name. If mount_nfs over UDP fails, rerun with S3NFS="-T" in the environment of the suite (edit nothing else).
+ - p1.210: BUG / OK (dmesg "bad block" count; S0 might panic: that is the BUG outcome, no S1CHK line).
+ - Races: p1.170 (S0 BUG only if the directory lock leak was hit: stuck processes, else OK), p1.171 and p1.137 (panic on S0 is the BUG outcome, no S1CHK line, else OK = window not hit), p1.172 (BUG when no page was read for 60 s, else OK). S1 must be OK for all of them.
+Anything else (OK on S0 for a deterministic id, BUG or SKIP on S1, an S1 panic, an upcrun HANG on S1): send me the S1CHK line and the log name. Not in the batch, with reasons in RUNBOOK-S1.md section S3: 1.30, 1.96, 1.206, 1.82, 1.98, 1.99, 1.92, 1.179.

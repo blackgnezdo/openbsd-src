@@ -358,3 +358,174 @@ nothing to do with the series1 patch, and the check never reaches the code
 1.126 changes. It is not in S2b; 1.126 stays unverified at run time (the
 review's own recipe needs a chunk that fails writes, which on this setup is
 only possible through vnd).
+
+# S3: third batch (wave V3, patches closest to being sent)
+
+## Why and what
+
+CBMC proved these patches but no VM run existed. Same kernels as S1/S2 (no
+rebuild): S0 = stock `409832006bc`, S1 = `fc457eab940`. Same `S1CHK` line
+format; expected BUG on S0 and OK on S1. Harness lessons from S2/S2b/S2c are
+applied: no `: >` (touch/dd instead), cylinder-aligned partitions are not
+needed here (no softraid), `sd1` is only used for the write-error host FS and
+for 1.137, everything else lives on vnd files in `/var/tmp/s1` of the guest
+root filesystem.
+
+New files only (s1lib.sh, s2lib.sh and all S1/S2 files are unchanged):
+
+- `tests/suites/s3lib.sh`: `plain_fs/plain_down`, `werr_setup2` (write-error
+  setup with newfs options, used for UFS2), `nfsvnd_up/nfsvnd_down` (vnd over
+  a file on a loopback NFS mount), `pfoff`, `physmem_mb`.
+- `tests/suites/s3safe.sh`: 1.07, 1.211, 1.87 (no panic expected).
+- `tests/suites/s3p1.24.sh`, `s3p1.143.sh`, `s3p1.144.sh`: vnd checks with a
+  stalled NFS backing file. `s3p1.210.sh`: crafted UFS2 pointer.
+  `s3p1.170.sh`, `s3p1.171.sh`: rename and link races (bounded, 60 s and 90 s).
+  `s3p1.137.sh`, `s3p1.172.sh`: memory pressure (`--mem 256M --disk 256`
+  and `--mem 128M`).
+- `tests/progs/s3_pf.h` (shared), `s3_24.c s3_143.c s3_144.c s3_07.c s3_87.c
+  s3_210.c s3_211.c s3_170.c s3_171.c s3_137.c s3_172.c`.
+- `tests/batch-S3.sh`: steps `safe-S0 safe-S1 p1.24-S0 ... p1.172-S1` (18),
+  writes `logs/summary-S3.txt` (status line, faults, every `S1CHK` line).
+
+Run: `cp -R upc/min/vm/tests/. upc/tests/` then `tests/batch-S3.sh` (about 50
+minutes; a single step can be given). See `PASTE-S3-to-upc-worker.txt`.
+
+## Expected results
+
+| suite | id | S0 | S1 | observable |
+|---|---|---|---|---|
+| s3safe | 1.07 | BUG | OK | ftruncate to 8M on a full FFS fails with ENOSPC on both; a mapping of the (0 byte) file read at 4M: no signal (stock told UVM the new size first) / signal |
+| s3safe | 1.211 | BUG | OK | UFS2 on async mount, every write failing, one create that makes ffs_nodealloccg initialise the next inode block: ino NEXT in cg 0 succeeds / ENOSPC or an inode of another cg |
+| s3safe | 1.87 | BUG | OK | ftruncate(0) of a 40 block file whose inode write fails: statfs free space grows by about 320 KB / unchanged |
+| s3p1.24 | 1.24 | BUG | OK | VNDIOCCLR while a raw read sleeps in vndstrategy (NFS stalled): 0 / EBUSY, then 0 after the read ended |
+| s3p1.143 | 1.143 | BUG | OK | VNDIOCGET sleeping in VOP_GETATTR (NFS stalled) while the vnd is cleared: empty file name / the configured name |
+| s3p1.144 | 1.144 | BUG | OK | DIOCRLDINFO when reading the label fails (soft NFS timeout): 0 / error |
+| s3p1.210 | 1.210 | BUG | OK | rm of a file whose db[0] is 2^32+k: no "bad block" line in dmesg / one |
+| s3p1.170 | 1.170 | BUG if hit, else OK | OK | rename/create/unlink storm; stuck processes (leaked directory lock) / all finish |
+| s3p1.171 | 1.171 | panic if hit (no line), else OK | OK | link storm with forced unmounts |
+| s3p1.137 | 1.137 | panic if hit (no line), else OK | OK | pagedaemon vs truncate under pressure |
+| s3p1.172 | 1.172 | BUG if hit, else OK | OK | no page read for 60 s on a mapped sparse file bigger than RAM |
+
+1.170, 1.171, 1.137 and 1.172 are races: OK on S0 is "window not hit", not a
+pass of the patch (the line says so). The deterministic ones are 1.07, 1.211,
+1.87, 1.24, 1.143, 1.144 and 1.210; a SKIP or OK on S0 for one of those, or
+BUG on S1, is a finding: send the S1CHK line and the log name.
+S0 may panic or hang after printing its BUG line in the vnd and 1.210
+suites (use-after-free after the check): upcrun reports FAIL, the S1CHK line
+is the result.
+
+## How the checks work, and where they differ from the reviews
+
+- **1.07**: the review calls it unobservable (compare `v_uvm.u_size` and
+  `i_size` in ddb). It is observable: `uvn_io()` refuses an offset at or past
+  `u_size` (`VM_PAGER_BAD`), so after the failed extension a read fault 4M into
+  the 0 byte file is a signal when UVM has the right size and a zero page when
+  stock ffs_truncate() has already called `uvm_vnp_setsize(vp, length)`. The FS
+  is an 8M FFS1 on a vnd, filled with dd; ENOSPC comes from the missing
+  indirect and data blocks, root's reserve does not help (nothing is free).
+  SKIP if ftruncate succeeds or the size changed.
+- **1.87**: uses the `all` write-error mode (uappnd) of S1/S2, like 1.06.
+  The synchronous inode update fails; stock frees the blocks (`ffs_blkfree`
+  updates `fs_cstotal`) anyway, so `statfs` free space jumps up by the size of
+  the file. Patched keeps the blocks (and sets FS_UNCLEAN). The file has 40 x
+  8k blocks so that an indirect block exists. The verdict is the size of the
+  change (>= 64 KB BUG, <= 8 KB OK, in between SKIP). Stock ftruncate also
+  returns 0 here (1.06); the return value is only logged.
+- **1.211**: UFS2 FFS on the write-error host, mounted `-o async`: ordinary
+  inode updates are then delayed and cannot fail, so the only synchronous
+  write on the allocation path is the one 1.211 adds (B_NOCACHE keeps it
+  synchronous on async mounts). `ffs_nodealloccg()` initialises a new inode
+  block when `ipref + INOPB > cg_initediblk`, i.e. already 31 inodes before
+  the end of the initialised range; `s3_211 prep` reads cg 0 from the raw
+  device, creates files up to the last inode that does not trigger it and
+  prints the next inode number. Then every write fails (uappnd, probe) and one
+  more file is created: stock succeeds with exactly that inode (the lost
+  bawrite of the new block is silent), patched cannot get a group 0 inode
+  (ENOSPC on a one group FS, an inode >= ipg otherwise).
+- **1.24, 1.143, 1.144** need a transfer, GETATTR or label read that sleeps
+  inside the vnd code. A vnd over a file on a local FS never sleeps long, so
+  the backing file is on a loopback NFS mount (server FS on vnd0, client on
+  `$N1`, `vnconfig vnd1 $N1/img`) and the program (`s3_pf.h`) blocks port 2049
+  with pf (`block drop quick proto { udp tcp } to port 2049`, `pfctl -e`) for
+  5 s (12 s for 1.144); the NFS client retransmits (`-t 3`, 0.3 s initial
+  timeout, UDP) and the call completes when pf is turned off. The attribute
+  cache of the file (5 s minimum) is allowed to expire (8 s sleep) so that
+  GETATTR and reads need an RPC. A control step checks that the operation
+  really sleeps (child not finished after 0.8 s) and is SKIP otherwise.
+  - 1.24: child `pread`s 64k at 4M of `/dev/rvnd1c`; parent `VNDIOCCLR` from
+    another descriptor on the same partition (not refused by the open masks).
+    Stock 0 (vn_close/crfree under the transfer), patched EBUSY, then 0.
+  - 1.143: child `VNDIOCGET` (VOP_GETATTR needs an RPC); parent clears the
+    vnd (0 on both kernels). Stock copies `sc_file` after the sleep and
+    `vndclear()` zeroed it: empty name. Patched: the name copied before.
+  - 1.144: the review's race (CLR during the label read) is the same
+    observable as 1.24 on S1 because the strategy routine itself holds
+    `sc_active` since 1.24, so it cannot separate 1.144's own hunk. The
+    check uses the other hunk: `DIOCRLDINFO` ignored the readdisklabel error.
+    The NFS mount is soft (`-s -x 2`), so the stalled read fails with a
+    timeout; a control `pread` must fail first (else SKIP). Stock returns 0,
+    patched the error. If `readdisklabel()` returned 0 for a failed read (it
+    spoofs a label) both would print BUG: read that as a finding about the
+    review's claim, not about the kernels. The HAVELABEL recheck after
+    `disk_lock` is not tested (needs the lock order of two sleepers).
+- **1.210**: a UFS2 file's `di_db[0]` is moved by 2^32 on the unmounted
+  image (`s3_210 patch`, inode located with `ino_to_fsba`/`ino_to_fsbo`).
+  Removing the file runs `ffs_truncate()` -> `ffs_blkfree()`. Stock truncates
+  the pointer to `u_int`, selects cg `(2^32+k)/fpg`, `ffs_cgread()` fails
+  silently (block beyond the device); patched prints `bad block N, ino I`.
+  The verdict is the number of such dmesg lines before and after.
+- **1.170**: with `mount -o sync` every directory update sleeps on a disk
+  write, which widens the window between the target update and the final
+  `vfs_relookup()` of the source. Three processes per directory (rename a/b,
+  create a, unlink a/b), four directories, 60 s. The failure on stock is a
+  leaked locked directory vnode: processes stuck in vnode wait (not
+  killable); after a 30 s grace they are counted and the BUG line printed.
+  The mount is left in place when BUG.
+- **1.171**: 4 processes link()/unlink() four files while the parent
+  mounts and force-unmounts (MNT_FORCE) the FS every few milliseconds for 90
+  s: a link() that holds the source vnode (namei done) but locks it after the
+  forced reclaim dereferences the NULL inode. No line on S0 when it panics.
+- **1.137**: 4 workers dirty and truncate a 24 MB shared mapping of a file on
+  sd1a in a loop while a hog cycles through half of RAM, 120 s; the window is
+  between `uvm_pageremove()` and `uvm_pagedequeue()` in `uvm_pageclean()`.
+- **1.172**: 4 readers over one mapping of a 640 MB sparse file in a 128 MB
+  guest; the program reports BUG when no page is read for 60 s. Only a total
+  stall counts: the other pages the pagedaemon can reclaim keep the guest
+  alive in most cases.
+
+## Dropped
+
+- **1.30**: the stale `access_type`/`wired` need a fault that restarts after
+  the entry was unwired. The only visible effect is a wire count leak
+  (`uvmexp.wired`), which 1.88's own mechanism (a wire reference per fault on
+  a wired entry, S1b check) produces on S0 without any race, so an S0/S1
+  difference cannot be attributed to 1.30. CBMC's other effect (EACCES for a
+  read on an entry that became read-only) needs the same restart window.
+  1.88 stays covered by `s1safe`.
+- **1.96**: needs a sleep in `UFS_UPDATE()` (inode block read) racing the
+  reclaim of the same vnode; the observable is a use after free with no
+  deterministic difference (both orders flush the timestamps). A forced
+  unmount storm like 1.171 would exercise `ffs_sync_vnode` only with
+  `MNT_WAIT` after the reclaim, i.e. during the unmount itself.
+- **1.206**: `ffs_checkrange()` is only reached from `ffs_fhtovp()` for NFS
+  handles, and the bug needs the cg block `bread()` to fail (leaked busy
+  buffer) or the buffer to be recycled between `brelse` and the read.
+  A read error would need a second, stalled and soft NFS layer under the
+  exported FS plus a hand-made file handle; not attempted.
+- **1.82**: the freed `netcred` is read after `VFS_FHTOVP()` slept while
+  mountd re-exports; seeing it needs a stalled `ffs_vget()` (inode read from a
+  stalled NFS-backed vnd) on the same nfsd that serves the stall (pf blocks both),
+  and a reused netcred slot to differ; no deterministic observable.
+- **1.98, 1.99**: `vn_lock(LK_NOWAIT)` on a VXLOCK vnode is reached from
+  `uvn_io()` (PGO_NOWAIT) in the pagedaemon, and 1.99 needs `vclean()` to
+  run between `VOP_LOCK` and the rollback. No syscall gives LK_NOWAIT to a
+  chosen vnode and `revoke(2)` only works on devices.
+- **1.92**: quotactl(2) vs umount: the window is `vrele()` of the path vnode;
+  a loop of both gives no signal on stock (no panic from a freed `mount`
+  unless malloc junking catches it), and the review itself does not recommend
+  a VM run.
+- **1.179**: `swapdev_vp->v_numoutput` has no userland reader (nothing waits
+  on it, no sysctl); reading it needs kvm with the running kernel's symbols,
+  which the guest does not have (the 1.191 SKIP in S2b: pstat cannot
+  resolve symbols of the booted kernel).
+- Already tested, not repeated: 1.88 (s1safe), 1.142 (s1safe).
