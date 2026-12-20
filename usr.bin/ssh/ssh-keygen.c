@@ -1,4 +1,4 @@
-/* $OpenBSD: ssh-keygen.c,v 1.518 2026/12/12 10:20:42 djm Exp $ */
+/* $OpenBSD: ssh-keygen.c,v 1.524 2026/12/20 08:07:42 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1994 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -25,6 +25,7 @@
 #include <stdint.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <libgen.h>
 #include <netdb.h>
 #include <paths.h>
 #include <pwd.h>
@@ -1301,7 +1302,7 @@ static void
 do_known_hosts(struct passwd *pw, const char *name, int find_host,
     int delete_host, int hash_hosts)
 {
-	char *cp, tmp[PATH_MAX], old[PATH_MAX];
+	char *cp, *dir, *file = identity_file, tmp[PATH_MAX], old[PATH_MAX];
 	int r, fd = -1, infd, oerrno, inplace;
 	struct known_hosts_ctx ctx;
 	u_int foreach_options;
@@ -1324,11 +1325,29 @@ do_known_hosts(struct passwd *pw, const char *name, int find_host,
 	inplace = !find_host && (hash_hosts || delete_host);
 
 	/*
+	 * Rewriting in place involves the file itself, a temporary copy and
+	 * a backup, all of which must live side by side. Walk the directory
+	 * part of the path a single time by changing into it, and from then
+	 * on name everything relative to that directory, so that no later
+	 * step can be steered elsewhere by someone altering the path while
+	 * we work.
+	 */
+	if (inplace) {
+		dir = xstrdup(identity_file);
+		file = xstrdup(identity_file);
+		if ((cp = dirname(dir)) == NULL || chdir(cp) == -1 ||
+		    (file = basename(file)) == NULL)
+			fatal("Cannot enter directory of %s: %s",
+			    identity_file, strerror(errno));
+		free(dir);
+	}
+
+	/*
 	 * Open the file once and take both its mode and its contents from
 	 * that descriptor, so the permissions applied to the copy are those
 	 * of the file actually read.
 	 */
-	if ((infd = open(identity_file, O_RDONLY)) == -1)
+	if ((infd = open(file, O_RDONLY)) == -1)
 		fatal("Cannot open %s: %s", identity_file, strerror(errno));
 	if (fstat(infd, &sb) != 0)
 		fatal("Cannot stat %s: %s", identity_file, strerror(errno));
@@ -1345,9 +1364,9 @@ do_known_hosts(struct passwd *pw, const char *name, int find_host,
 	ctx.delete_host = delete_host;
 
 	if (inplace) {
-		if (strlcpy(tmp, identity_file, sizeof(tmp)) >= sizeof(tmp) ||
+		if (strlcpy(tmp, file, sizeof(tmp)) >= sizeof(tmp) ||
 		    strlcat(tmp, ".XXXXXXXXXX", sizeof(tmp)) >= sizeof(tmp) ||
-		    strlcpy(old, identity_file, sizeof(old)) >= sizeof(old) ||
+		    strlcpy(old, file, sizeof(old)) >= sizeof(old) ||
 		    strlcat(old, ".old", sizeof(old)) >= sizeof(old))
 			fatal("known_hosts path too long");
 		umask(077);
@@ -1403,11 +1422,11 @@ do_known_hosts(struct passwd *pw, const char *name, int find_host,
 		/* Backup existing file */
 		if (unlink(old) == -1 && errno != ENOENT)
 			fatal("unlink %.100s: %s", old, strerror(errno));
-		if (link(identity_file, old) == -1)
+		if (link(file, old) == -1)
 			fatal("link %.100s to %.100s: %s", identity_file, old,
 			    strerror(errno));
 		/* Move new one into place */
-		if (rename(tmp, identity_file) == -1) {
+		if (rename(tmp, file) == -1) {
 			error("rename\"%s\" to \"%s\": %s", tmp, identity_file,
 			    strerror(errno));
 			unlink(tmp);
@@ -1416,9 +1435,11 @@ do_known_hosts(struct passwd *pw, const char *name, int find_host,
 		}
 
 		printf("%s updated.\n", identity_file);
-		printf("Original contents retained as %s\n", old);
+		printf("Original contents retained as %s.old\n",
+		    identity_file);
 		if (ctx.has_unhashed) {
-			logit("WARNING: %s contains unhashed entries", old);
+			logit("WARNING: %s.old contains unhashed entries",
+			    identity_file);
 			logit("Delete this file to ensure privacy "
 			    "of hostnames");
 		}
@@ -1503,11 +1524,21 @@ do_change_passphrase(struct passwd *pw, char * const *opts, size_t nopts)
 		passphrase1 = xstrdup(identity_new_passphrase);
 		passphrase2 = NULL;
 	} else {
+		/*
+		 * An empty passphrase removes the encryption, so don't
+		 * accept a failed or cancelled prompt as an empty one.
+		 */
 		passphrase1 =
 			read_passphrase("Enter new passphrase (empty for no "
-			    "passphrase): ", RP_ALLOW_STDIN);
+			    "passphrase): ", RP_ALLOW_STDIN|RP_ALLOW_EOF);
+		if (passphrase1 == NULL)
+			fatal("Unable to read new passphrase; key not changed");
 		passphrase2 = read_passphrase("Enter same passphrase again: ",
-		    RP_ALLOW_STDIN);
+		    RP_ALLOW_STDIN|RP_ALLOW_EOF);
+		if (passphrase2 == NULL) {
+			freezero(passphrase1, strlen(passphrase1));
+			fatal("Unable to read new passphrase; key not changed");
+		}
 
 		/* Verify that they are the same. */
 		if (strcmp(passphrase1, passphrase2) != 0) {
@@ -2418,7 +2449,8 @@ update_krl_from_file(struct passwd *pw, const char *file, int wild_ca,
 			cp = cp + strspn(cp, " \t");
 			errno = 0;
 			serial = strtoull(cp, &ep, 0);
-			if (*cp == '\0' || (*ep != '\0' && *ep != '-'))
+			if (*cp < '0' || *cp > '9' ||
+			    (*ep != '\0' && *ep != '-'))
 				fatal("%s:%lu: invalid serial \"%s\"",
 				    path, lnum, cp);
 			if (errno == ERANGE && serial == ULLONG_MAX)
@@ -2429,7 +2461,7 @@ update_krl_from_file(struct passwd *pw, const char *file, int wild_ca,
 				cp = ep + 1;
 				errno = 0;
 				serial2 = strtoull(cp, &ep, 0);
-				if (*cp == '\0' || *ep != '\0')
+				if (*cp < '0' || *cp > '9' || *ep != '\0')
 					fatal("%s:%lu: invalid serial \"%s\"",
 					    path, lnum, cp);
 				if (errno == ERANGE && serial2 == ULLONG_MAX)
@@ -2452,6 +2484,8 @@ update_krl_from_file(struct passwd *pw, const char *file, int wild_ca,
 			}
 			cp += 3;
 			cp = cp + strspn(cp, " \t");
+			if (*cp == '\0')
+				fatal("%s:%lu: missing key ID", path, lnum);
 			if (ssh_krl_revoke_cert_by_key_id(krl, ca, cp) != 0)
 				fatal_f("revoke key ID failed");
 		} else if (strncasecmp(cp, "hash:", 5) == 0) {
@@ -3087,7 +3121,7 @@ done:
 		if ((r = sshkey_write(sign_key, stdout)) == 0)
 			fputc('\n', stdout);
 		else {
-			error_r(r, "Could not print public key.\n");
+			error_r(r, "Could not print public key.");
 			ret = -1;
 		}
 	}
@@ -3292,8 +3326,17 @@ read_check_passphrase(const char *prompt1, const char *prompt2,
 	char *passphrase1, *passphrase2;
 
 	for (;;) {
-		passphrase1 = read_passphrase(prompt1, RP_ALLOW_STDIN);
-		passphrase2 = read_passphrase(prompt2, RP_ALLOW_STDIN);
+		/* A failed or cancelled prompt is not an empty passphrase */
+		passphrase1 = read_passphrase(prompt1,
+		    RP_ALLOW_STDIN|RP_ALLOW_EOF);
+		if (passphrase1 == NULL)
+			fatal("Unable to read passphrase");
+		passphrase2 = read_passphrase(prompt2,
+		    RP_ALLOW_STDIN|RP_ALLOW_EOF);
+		if (passphrase2 == NULL) {
+			freezero(passphrase1, strlen(passphrase1));
+			fatal("Unable to read passphrase");
+		}
 		if (strcmp(passphrase1, passphrase2) == 0) {
 			freezero(passphrase2, strlen(passphrase2));
 			return passphrase1;
@@ -3355,9 +3398,14 @@ sk_suffix(const char *application, const uint8_t *user, size_t userlen)
 	slen = userlen - i;
 	if (asmprintf(&cp, INT_MAX, NULL, "%.*s", (int)slen, user) == -1)
 		fatal_f("asmprintf failed");
-	/* Don't emit a user-id that contains path or control characters */
+	/*
+	 * Don't emit a user-id that contains path or control characters.
+	 * NB. asmprintf() without a width doesn't escape \r, \n or \t and
+	 * "%s" stops at an embedded NUL, so check for these explicitly.
+	 */
 	if (strchr(cp, '/') != NULL || strstr(cp, "..") != NULL ||
-	    strchr(cp, '\\') != NULL) {
+	    strchr(cp, '\\') != NULL || strpbrk(cp, "\r\n\t") != NULL ||
+	    memchr(user, '\0', slen) != NULL) {
 		free(cp);
 		cp = tohex(user, slen);
 	}

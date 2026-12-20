@@ -1,4 +1,4 @@
-/* $OpenBSD: ssh-pkcs11.c,v 1.83 2026/12/17 04:04:39 djm Exp $ */
+/* $OpenBSD: ssh-pkcs11.c,v 1.86 2026/12/20 02:28:13 djm Exp $ */
 /*
  * Copyright (c) 2010 Markus Friedl.  All rights reserved.
  * Copyright (c) 2014 Pedro Martelletto. All rights reserved.
@@ -18,6 +18,7 @@
 
 #include <sys/types.h>
 #include <sys/queue.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -44,6 +45,7 @@
 #include "digest.h"
 #include "xmalloc.h"
 #include "crypto_api.h"
+#include "utf8.h"
 
 #define SSH_P11_MAX_KEYID_LEN	(64 * 1024)
 
@@ -214,11 +216,30 @@ pkcs11_find(struct pkcs11_provider *p, CK_ULONG slotidx, CK_ATTRIBUTE *attr,
 	return (ret);
 }
 
+/* remove trailing spaces */
+static char *
+rmspace(u_char *buf, size_t len)
+{
+	size_t i;
+
+	if (len == 0)
+		return buf;
+	for (i = len - 1; i > 0; i--)
+		if (buf[i] == ' ')
+			buf[i] = '\0';
+		else
+			break;
+	return buf;
+}
+/* Used to printf fixed-width, space-padded, unterminated strings using %.*s */
+#define RMSPACE(s) (int)sizeof(s), rmspace(s, sizeof(s))
+
 static int
 pkcs11_login_slot(struct pkcs11_provider *provider, struct pkcs11_slotinfo *si,
     CK_USER_TYPE type)
 {
 	char			*pin = NULL, prompt[1024];
+	int			 w = INT_MAX;
 	CK_RV			 rv;
 
 	if (provider == NULL || si == NULL || !provider->valid) {
@@ -235,8 +256,10 @@ pkcs11_login_slot(struct pkcs11_provider *provider, struct pkcs11_slotinfo *si,
 	if (si->token.flags & CKF_PROTECTED_AUTHENTICATION_PATH)
 		verbose("Deferring PIN entry to reader keypad.");
 	else {
-		snprintf(prompt, sizeof(prompt), "Enter PIN for '%s': ",
-		    si->token.label);
+		if (snmprintf(prompt, sizeof(prompt), &w,
+		    "Enter PIN for '%.*s': ", RMSPACE(si->token.label)) == -1)
+			strlcpy(prompt, "Enter PIN for token: ",
+			    sizeof(prompt));
 		if ((pin = read_passphrase(prompt, RP_ALLOW_EOF)) == NULL) {
 			debug_f("no pin specified");
 			return (-1);	/* bail out */
@@ -317,6 +340,29 @@ pkcs11_check_obj_bool_attrib(struct pkcs11_key *k11, CK_OBJECT_HANDLE obj,
 	return (0);
 }
 
+/*
+ * Terminate a signing operation started by C_SignInit() that will not be
+ * completed. PKCS#11 v2 has no way to cancel an operation; a C_Sign() call
+ * that doesn't return CKR_BUFFER_TOO_SMALL always ends it. Without this,
+ * every later C_SignInit() on the session fails with CKR_OPERATION_ACTIVE.
+ */
+static void
+pkcs11_sign_abort(struct pkcs11_key *k11)
+{
+	struct pkcs11_slotinfo	*si;
+	CK_FUNCTION_LIST	*f;
+	CK_BYTE			 data = 0, sig[SSHBUF_MAX_BIGNUM];
+	CK_ULONG		 slen = sizeof(sig);
+	CK_RV			 rv;
+
+	f = k11->provider->function_list;
+	si = &k11->provider->slotinfo[k11->slotidx];
+
+	rv = f->C_Sign(si->session, &data, sizeof(data), sig, &slen);
+	debug3_f("C_Sign returned %lu", rv);
+	explicit_bzero(sig, sizeof(sig));
+}
+
 static int
 pkcs11_get_key(struct pkcs11_key *k11, CK_MECHANISM_TYPE mech_type)
 {
@@ -369,6 +415,18 @@ pkcs11_get_key(struct pkcs11_key *k11, CK_MECHANISM_TYPE mech_type)
 		return (-1);
 	}
 
+	pkcs11_check_obj_bool_attrib(k11, obj, CKA_ALWAYS_AUTHENTICATE,
+	    &always_auth); /* ignore errors here */
+	/*
+	 * The context-specific login must happen after C_SignInit(), so
+	 * check now whether we will be able to prompt for the PIN at all
+	 * rather than start a signing operation we can't complete.
+	 */
+	if (always_auth && !did_login && !pkcs11_interactive) {
+		error("need pin entry for always-auth key");
+		return (-1);
+	}
+
 	memset(&mech, 0, sizeof(mech));
 	mech.mechanism = mech_type;
 	mech.pParameter = NULL_PTR;
@@ -379,12 +437,11 @@ pkcs11_get_key(struct pkcs11_key *k11, CK_MECHANISM_TYPE mech_type)
 		return (-1);
 	}
 
-	pkcs11_check_obj_bool_attrib(k11, obj, CKA_ALWAYS_AUTHENTICATE,
-	    &always_auth); /* ignore errors here */
 	if (always_auth && !did_login) {
 		debug_f("always-auth key");
 		if (pkcs11_login(k11, CKU_CONTEXT_SPECIFIC) < 0) {
 			error("login failed for always-auth key");
+			pkcs11_sign_abort(k11);
 			return (-1);
 		}
 	}
@@ -407,9 +464,7 @@ pkcs11_do_sign(struct pkcs11_key *k11, CK_BYTE *data, CK_ULONG datalen,
 {
 	struct pkcs11_slotinfo	*si;
 	CK_FUNCTION_LIST	*f;
-	CK_BYTE			 tmp[SSHBUF_MAX_BIGNUM];
-	CK_ULONG		 tmplen = sizeof(tmp);
-	CK_RV			 rv, rv2;
+	CK_RV			 rv;
 
 	f = k11->provider->function_list;
 	si = &k11->provider->slotinfo[k11->slotidx];
@@ -419,10 +474,7 @@ pkcs11_do_sign(struct pkcs11_key *k11, CK_BYTE *data, CK_ULONG datalen,
 		return rv;
 	error_f("signature too large for key (need %lu bytes)",
 	    (u_long)*siglenp);
-	if ((rv2 = f->C_Sign(si->session, data, datalen, tmp,
-	    &tmplen)) != CKR_OK)
-		error_f("C_Sign failed: %lu", rv2);
-	explicit_bzero(tmp, sizeof(tmp));
+	pkcs11_sign_abort(k11);
 	return rv;
 }
 
@@ -443,8 +495,16 @@ pkcs11_record_key(struct pkcs11_provider *provider, CK_ULONG slotidx,
 
 	if ((keyblob = sshbuf_new()) == NULL)
 		fatal_f("sshbuf_new failed");
-	if ((r = sshkey_putb(key, keyblob)) != 0)
-		fatal_fr(r, "sshkey_putb");
+	if ((r = sshkey_putb(key, keyblob)) != 0) {
+		/*
+		 * The token may hold keys that cannot be serialised, e.g.
+		 * RSA keys larger than SSHBUF_MAX_BIGNUM. Skip them rather
+		 * than giving up on the provider's other keys.
+		 */
+		error_fr(r, "cannot serialise %s key", sshkey_type(key));
+		sshbuf_free(keyblob);
+		return -1;
+	}
 
 	/* Check if we've already recorded this key in a different slot */
 	TAILQ_FOREACH(k11, &pkcs11_keys, next) {
@@ -600,13 +660,15 @@ pkcs11_sign_rsa(struct sshkey *key,
 	debug3_f("sign with alg \"%s\" using provider %s slotidx %lu",
 	    alg == NULL ? "" : alg, k11->provider->name, (u_long)k11->slotidx);
 
+	/* check before pkcs11_get_key() as it must be followed by C_Sign() */
+	if ((siglen = EVP_PKEY_size(key->pkey)) <= 0)
+		return SSH_ERR_INVALID_ARGUMENT;
+
 	if (pkcs11_get_key(k11, CKM_RSA_PKCS) == -1) {
 		error("pkcs11_get_key failed");
 		return SSH_ERR_AGENT_FAILURE;
 	}
 
-	if ((siglen = EVP_PKEY_size(key->pkey)) <= 0)
-		return SSH_ERR_INVALID_ARGUMENT;
 	sig = xmalloc(siglen);
 	slen = (CK_ULONG)siglen;
 
@@ -680,6 +742,10 @@ pkcs11_sign_ecdsa(struct sshkey *key,
 		return SSH_ERR_KEY_NOT_FOUND;
 	}
 
+	/* check before pkcs11_get_key() as it must be followed by C_Sign() */
+	if ((siglen = EVP_PKEY_size(key->pkey)) <= 0)
+		return SSH_ERR_INVALID_ARGUMENT;
+
 	if (pkcs11_get_key(k11, CKM_ECDSA) == -1) {
 		error("pkcs11_get_key failed");
 		return SSH_ERR_AGENT_FAILURE;
@@ -698,8 +764,6 @@ pkcs11_sign_ecdsa(struct sshkey *key,
 	    dgst, dgst_len)) == -1)
 		fatal_fr(r, "hash failed");
 
-	if ((siglen = EVP_PKEY_size(key->pkey)) <= 0)
-		return SSH_ERR_INVALID_ARGUMENT;
 	sig = xmalloc(siglen);
 	slen = (CK_ULONG)siglen;
 
@@ -792,24 +856,6 @@ pkcs11_sign_ed25519(struct sshkey *key,
 	free(sig);
 	return ret;
 }
-
-/* remove trailing spaces */
-static char *
-rmspace(u_char *buf, size_t len)
-{
-	size_t i;
-
-	if (len == 0)
-		return buf;
-	for (i = len - 1; i > 0; i--)
-		if (buf[i] == ' ')
-			buf[i] = '\0';
-		else
-			break;
-	return buf;
-}
-/* Used to printf fixed-width, space-padded, unterminated strings using %.*s */
-#define RMSPACE(s) (int)sizeof(s), rmspace(s, sizeof(s))
 
 /*
  * open a pkcs11 session and login if required.
