@@ -1,0 +1,62 @@
+02:16:17 S3 start: safe-S0 safe-S1 p1.24-S0 p1.24-S1 p1.143-S0 p1.143-S1 p1.144-S0 p1.144-S1 p1.210-S0 p1.210-S1 p1.170-S0 p1.170-S1 p1.171-S0 p1.171-S1 p1.137-S0 p1.137-S1 p1.172-S0 p1.172-S1; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP
+02:16:37 S3-safe-S0: UPCRUN STATUS: PASS kern=S0 suite=s3safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-safe-S0.log
+    UPC 17:16:34 END rc=0
+    S1CHK 1.07 OK ftruncate failed with No space left on device, the file is 0 bytes and a mapping beyond EOF faults (signal 10)
+    S1CHK 1.211 BUG inode 33 was allocated in group 0 although the write of the inode block it initialised failed (cg_initediblk advanced over it)
+    S1CHK 1.87 BUG free space grew by 335872 bytes although the inode update failed: the blocks were freed under pointers still on disk
+02:16:58 S3-safe-S1: UPCRUN STATUS: PASS kern=S1 suite=s3safe fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-safe-S1.log
+    UPC 17:16:55 END rc=0
+    S1CHK 1.07 OK ftruncate failed with No space left on device, the file is 0 bytes and a mapping beyond EOF faults (signal 10)
+    S1CHK 1.211 OK inode 768 comes from another cylinder group: group 0 refused the allocation whose inode block write failed
+    S1CHK 1.87 OK free space changed by 0 bytes only: blocks retained after the failed inode update
+02:17:31 S3-p1.24-S0: UPCRUN STATUS: PASS kern=S0 suite=s3p1.24 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.24-S0.log
+    UPC 17:17:25 END rc=0
+    S1CHK 1.24 BUG VNDIOCCLR succeeded while a read was sleeping in vndstrategy (backing vnode and credential released under it)
+02:18:05 S3-p1.24-S1: UPCRUN STATUS: PASS kern=S1 suite=s3p1.24 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.24-S1.log
+    UPC 17:17:59 END rc=0
+    S1CHK 1.24 OK VNDIOCCLR refused with EBUSY while a read slept in vndstrategy, accepted after it finished (read rc 65536)
+02:18:38 S3-p1.143-S0: UPCRUN STATUS: PASS kern=S0 suite=s3p1.143 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.143-S0.log
+    UPC 17:18:32 END rc=0
+    S1CHK 1.143 BUG VNDIOCGET returned an empty file name: the configuration was cleared during its sleeping VOP_GETATTR
+02:19:08 S3-p1.143-S1: UPCRUN STATUS: PASS kern=S1 suite=s3p1.143 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.143-S1.log
+    UPC 17:19:05 END rc=0
+    S1CHK 1.143 OK VNDIOCGET kept the configured name across the sleep
+02:19:48 S3-p1.144-S0: UPCRUN STATUS: PASS kern=S0 suite=s3p1.144 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.144-S0.log
+    UPC 17:19:42 END rc=0
+    S1CHK 1.144 SKIP the control read succeeded: the soft NFS mount did not fail it
+02:20:27 S3-p1.144-S1: UPCRUN STATUS: PASS kern=S1 suite=s3p1.144 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.144-S1.log
+    UPC 17:20:21 END rc=0
+    S1CHK 1.144 SKIP the control read succeeded: the soft NFS mount did not fail it
+02:20:43 S3-p1.210-S0: UPCRUN STATUS: PASS kern=S0 suite=s3p1.210 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.210-S0.log
+    UPC 17:20:40 END rc=0
+    S1CHK 1.210 BUG no bad block message: ffs_blkfree accepted a block pointer 2^32 blocks outside the filesystem (truncated to u_int)
+02:21:02 S3-p1.210-S1: UPCRUN STATUS: PASS kern=S1 suite=s3p1.210 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.210-S1.log
+    UPC 17:20:56 END rc=0
+    S1CHK 1.210 OK ffs_blkfree rejected the block pointer 2^32+k with a bad block message
+02:22:17 S3-p1.170-S0: UPCRUN STATUS: PASS kern=S0 suite=s3p1.170 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.170-S0.log
+    UPC 17:22:14 END rc=0
+    S1CHK 1.170 OK 12 processes finished after 60 s of racing rename, create and unlink (no directory lock leaked; race may not have been hit)
+02:23:32 S3-p1.170-S1: UPCRUN STATUS: PASS kern=S1 suite=s3p1.170 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.170-S1.log
+    UPC 17:23:29 END rc=0
+    S1CHK 1.170 OK 12 processes finished after 60 s of racing rename, create and unlink (no directory lock leaked; race may not have been hit)
+02:25:18 S3-p1.171-S0: UPCRUN STATUS: PASS kern=S0 suite=s3p1.171 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.171-S0.log
+    UPC 17:25:15 END rc=0
+    S1CHK 1.171 OK 8 mount, link storm, forced unmount cycles without a fault (0 unmounts failed; race may not have been hit)
+02:27:36 S3-p1.171-S1: UPCRUN STATUS: PASS kern=S1 suite=s3p1.171 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.171-S1.log
+    UPC 17:27:30 END rc=0
+    S1CHK 1.171 OK 4 mount, link storm, forced unmount cycles without a fault (0 unmounts failed; race may not have been hit)
+02:43:19 S3-p1.137-S0: UPCRUN STATUS: FAIL kern=S0 suite=s3p1.137 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.137-S0.log
+    UPCRUN HANG: no marker in 900s, breaking into ddb ====
+    Stopped at      db_enter+0x14:  popq    %rbp
+    Stopped at      x86_ipi_db+0x16:        leave
+02:59:02 S3-p1.137-S1: UPCRUN STATUS: FAIL kern=S1 suite=s3p1.137 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.137-S1.log
+    UPCRUN HANG: no marker in 900s, breaking into ddb ====
+    Stopped at      db_enter+0x14:  popq    %rbp
+    Stopped at      x86_ipi_db+0x16:        leave
+03:00:57 S3-p1.172-S0: UPCRUN STATUS: PASS kern=S0 suite=s3p1.172 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.172-S0.log
+    UPC 18:00:54 END rc=0
+    S1CHK 1.172 OK 3881966 page reads through a 640 MB mapping in a small guest, never stalled (race may not have been hit)
+03:02:52 S3-p1.172-S1: UPCRUN STATUS: PASS kern=S1 suite=s3p1.172 fsck=clean log=/home/claude/upc-kasan/upc/logs/S3-p1.172-S1.log
+    UPC 18:02:49 END rc=0
+    S1CHK 1.172 OK 3810561 page reads through a 640 MB mapping in a small guest, never stalled (race may not have been hit)
+03:02:52 S3 DONE safe-S0 safe-S1 p1.24-S0 p1.24-S1 p1.143-S0 p1.143-S1 p1.144-S0 p1.144-S1 p1.210-S0 p1.210-S1 p1.170-S0 p1.170-S1 p1.171-S0 p1.171-S1 p1.137-S0 p1.137-S1 p1.172-S0 p1.172-S1
