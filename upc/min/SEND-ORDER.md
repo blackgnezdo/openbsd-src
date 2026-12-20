@@ -96,9 +96,36 @@ Each applies alone to upstream 409832006bc unless a dependency is named. Readabi
    - VM: S2c pass (S0 uvm_fault in sd_buf_done after detach during rebuild; S1 OK after 141 rebuild-then-delete pairs)
    - follow-up idea: the flag is now set in two places far from where it is cleared (sr_rebuild_init, sr_ioctl_createraid set; sr_rebuild_start, sr_rebuild_thread clear). A helper sr_rebuild_schedule(sd) doing "sd_reb_abort = 0; sd_reb_active = 1; kthread_create_deferred(...)" used by both callers, with a comment "set before the deferral: shutdown waits on it", would keep the three lines together; createraid also should reset sd_reb_abort for symmetry.
 
+## Tier A additions after VM batch S3 (2026-12-20)
+
+21. **1.143** vnd-retain-the-backing-vnode-while-querying-attributes (in UPC)
+   - diff: upc/min/series1/1.143-vnd-retain-the-backing-vnode-while-querying-attributes.diff
+   - CBMC: regress/sys/cbmc/dev/s1_1_143_get_retain patched=VERIFIED prepatch=VIOLATED
+   - VM: S3 pass
+22. **1.87** ffs-retain-blocks-after-failed-truncate-pointer-updates (in UPC) — needs 1.06 (tier A #2)
+   - diff: upc/min/series1/1.87-ffs-retain-blocks-after-failed-truncate-pointer-updates.diff
+   - CBMC: regress/sys/cbmc/ffs/s1_1_87_truncate_release patched=VERIFIED prepatch=VIOLATED
+   - VM: S3 pass
+23. **1.24** vnd-count-active-transfers-before-clearing-configuration (stock only)
+   - diff: upc/min/series1/1.24-vnd-count-active-transfers-before-clearing-configuration.diff
+   - CBMC: regress/sys/cbmc/dev/s1_1_24_clr_active patched=VERIFIED prepatch=VIOLATED
+   - VM: S3 pass
+24. **1.142** vnd-decrypt-only-complete-sectors-after-a-short-read (stock only) — needs 1.24 (send together)
+   - diff: upc/min/series1/1.142-vnd-decrypt-only-complete-sectors-after-a-short-read.diff
+   - CBMC: regress/sys/cbmc/dev/s1_1_142_short_read patched=VERIFIED prepatch=VIOLATED
+   - VM: S1 pass (BUG on S0, OK on S1)
+25. **1.210** ffs-check-the-full-block-range-before-freeing (stock only)
+   - diff: upc/min/series1/1.210-ffs-check-the-full-block-range-before-freeing.diff
+   - CBMC: regress/sys/cbmc/ffs/s1_1_210_blkfree_range patched=VERIFIED prepatch=VIOLATED
+   - VM: S3 pass
+26. **1.211** ffs-complete-inode-block-initialization-before-allocation (stock only)
+   - diff: upc/min/series1/1.211-ffs-complete-inode-block-initialization-before-allocation.diff
+   - CBMC: regress/sys/cbmc/ffs/s1_1_211_nodealloc_write patched=VERIFIED prepatch=VIOLATED
+   - VM: S3 pass
+
 ## Tier A-, one step from ready
 
-- **1.142** vnd-decrypt-only-complete-sectors-after-a-short-read: CBMC+VM pass, but needs 1.24 (vnd active count), which has CBMC only. Send 1.24 + 1.142 together, or VM-check 1.24 first.
+- (1.142 moved to tier A with 1.24 after S3.)
 
 ## Tier B: CBMC + VM pass, review concern open
 
