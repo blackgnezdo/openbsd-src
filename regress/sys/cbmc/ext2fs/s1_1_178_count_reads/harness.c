@@ -26,6 +26,13 @@
  * accounting in other file systems; B_DELWRI buffers.
  */
 #include "cbmc_harness.h"
+/*
+ * CBMC 6.8 reads a non-first member of a union of pointers through a
+ * struct pointer as garbage (diffblue/cbmc#9447): struct inode keeps
+ * i_e2fs/i_e2din in such unions.  They do not alias here, so make them
+ * separate members.
+ */
+#define union struct
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/proc.h>

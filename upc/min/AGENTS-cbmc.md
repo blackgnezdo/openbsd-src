@@ -1,5 +1,15 @@
 # CBMC pass for upc-min series1 (instructions for proof agents)
 
+**Read first (since 2026-12-20): the kernel-proofs skill in
+`.claude/skills/kernel-proofs/SKILL.md`** (task mode C, "Prove a fix or review
+a patch", and sections 1, 3, 4, 6), plus `references/soundness.md` and
+`references/pitfalls.md`. Where the skill and this file differ, the skill wins
+on proof method (numbered property list first, the proof triangle with
+mutants of the fixed code, "Not covered" lists, budgets, scratch NOTES); this
+file wins on where results go (upc/min/cbmc/<id>.md, no edits to status.tsv,
+no commits). Orchestrators brief subagents with
+`.claude/skills/kernel-proofs/references/brief-template.md`.
+
 Tree: /home/user/openbsd-src (branch claude/project-thread-5ho3vv): upstream
 OpenBSD master with every series1 patch applied, one commit per patch.
 Patch diffs: upc/min/series1/<id>-*.diff. Review note with the proposed

@@ -1,0 +1,4 @@
+uvm_device.c:udv->u_flags |= UVM_DEVICE_WANTED;
+uvm_device.c:goto again;
+uvm_device.c:LIST_REMOVE(udv, u_list);
+uvm_device.c:uvm_obj_destroy(uobj);
