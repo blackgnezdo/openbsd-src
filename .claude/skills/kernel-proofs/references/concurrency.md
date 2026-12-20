@@ -1,35 +1,39 @@
 # Proving concurrency properties
 
-Learned on a UVM reference-count patch (uao_reference, udv_attach and
-udv_detach, uvn_reference, uvm_fault). The method found a use after
-free that the patch introduced and a race that was already in the
-tree. With the fixes, the same harnesses came back VERIFIED. The worked
-example is in `concurrency/`:
-- `uvmsched.h` is the scheduler.
-- `udv_detach_mt_attlocked/` and `uao_detach_mt_fix/` are two targets.
-  They expect the fixed `uvm_device.c` and `uvm_aobj.c` via
-  `CBMC_OVERRIDE_DIR` until those fixes are in the tree.
-- Mutants go in `mutant_*/` as the README says; they are not kept here.
+Choose the cheapest concurrency model that expresses the property—start
+from runnable, self-contained examples already in `regress/sys/cbmc/`:
 
-Neither target builds from what is kept. `udv_detach_mt_attlocked`
-includes `../udv_detach_mt/harness.c`, which is not here, and the
-fixed `uvm_device.c` and `uvm_aobj.c` (with `uao_list_ref`) are in
-neither the tree nor this directory. Read `uao_detach_mt_fix/harness.c`
-for the shape of a target; do not quote its result as reproducible.
-The next concurrency review commits its patched files as diffs
-(`soundness.md` 8).
+1. **Sequential protocol model with nondeterministic environment actions
+   at sleep/unlock boundaries (try FIRST — 10x cheaper):**
+   `regress/sys/cbmc/vfs/s1_1_98_vn_lock`,
+   `regress/sys/cbmc/uvm/s1_1_172_get_wait`, and
+   `regress/sys/cbmc/sysv/semop`.
+2. **Critical-section invariant preservation with ghost queues:**
+   `regress/sys/cbmc/common/procsched.h` with `regress/sys/cbmc/sched/*`
+   (`sched/wakeup_n`, `sched/reaper_step`).
+3. **Explicit multi-actor step-by-step interleaving:**
+   - Runnable in-tree target: `regress/sys/cbmc/sched/exit_lifetime`
+     (main thread, second thread, reaper).
+   - Reusable schedulers in `concurrency/`: `uvmsched.h` (safety, non-blocking
+     environment steps; template in `concurrency/uao_detach_mt_fix/harness.c`)
+     and `lwsched.h` (blocking environment steps, lock-order ranks,
+     deadlock and bounded liveness; `#define LW_DEFAULTS` before including
+     it on non-UVM targets for no-op default event/objlock hooks).
+   - Fast reachability checker when `--cover location` has >100k goals:
+     `concurrency/anchors.sh TARGET [OVERRIDE_DIR|-] [OPTS...]`.
 
-Extended later on a lost-write fix in `uvm_vnode.c` (munmap, write(2)
-and sync(2) on one file): deadlock, lock order, lost wakeup, bounded
-liveness and data loss. See "Liveness and deadlock" below; the
-scheduler is `concurrency/lwsched.h`, and `concurrency/anchors.sh`
-checks reachability when cbmc.sh's coverage is too slow. The three
-targets of that review, their mutants and the trace decoder were not
-kept: `lwsched.h` calls `lw_ev`, `lw_obj_owner` and `env_evcode` and
-reads `kl_env`, which those harnesses defined. The sizes and times
-under "Costs met" cannot be rerun. A later round kept its targets (`uvm/sync_detach_*`,
-`uvm/uncache_range_*`) on the branch `claude/uvm-lost-write-proofs`,
-not merged here; read those for a harness that defines them.
+Historical note on `concurrency/`:
+Learned on a UVM reference-count patch (`uao_reference`, `udv_attach` and
+`udv_detach`, `uvn_reference`, `uvm_fault`), finding a patch-introduced
+use-after-free and a pre-existing race, and extended on a `uvm_vnode.c`
+lost-write fix (`munmap`, `write(2)`, `sync(2)`). Neither
+`udv_detach_mt_attlocked/` nor `uao_detach_mt_fix/` builds standalone as
+kept (their patched `uvm_device.c`/`uvm_aobj.c` and base `udv_detach_mt`
+are not on this branch; see `soundness.md` 8). Read
+`uao_detach_mt_fix/harness.c` for the `uvmsched.h` shape, and use
+`sched/exit_lifetime` or `vfs/s1_1_98_vn_lock` when you want a runnable
+baseline. Commit future concurrency patch reviews with their patched
+files and mutants as diffs (`soundness.md` 8).
 
 ## Writing the properties down first
 
@@ -81,11 +85,19 @@ here in three ways:
   and use after free is the property that matters.
 - It aborts on any `LIST_REMOVE` inside a thread. An 8-line program is
   enough to show it.
-- On amd64, `atomic_*` are inline asm, which CBMC ignores: the memory
-  is not changed at all and no warning is given. This holds for every
-  target, not only threaded ones; map them to models in `replace`
-  (`_atomic_add_int_nv`, `_atomic_sub_int_nv`, `_atomic_inc_int`,
-  `_atomic_dec_int`, `_atomic_cas_uint`).
+- On amd64, `atomic_*` are inline asm (`sys/arch/amd64/include/atomic.h`),
+  which CBMC ignores: memory is not changed at all and no warning or
+  `NOBODY` entry is printed. This holds for every target, not only
+  threaded ones. For `#include`d kernel files, `#include <sys/atomic.h>`
+  first, then `#undef` and `#define` the used macros (`atomic_setbits_int`,
+  `atomic_clearbits_int`, `atomic_inc_int`, `atomic_dec_int_nv`,
+  `atomic_cas_uint`) to plain C or interleaving models before `#include`ing
+  the kernel `.c` file; or map the exact underlying header functions in
+  `replace` (`_atomic_add_int_nv`, `_atomic_sub_int_nv`, `_atomic_inc_int`,
+  `_atomic_dec_int`, `_atomic_cas_uint`, `x86_atomic_setbits_u32`,
+  `x86_atomic_clearbits_u32` — note `_nv` functions return `unsigned long`,
+  and separately compiled `sources` files create `$link1` copies that
+  `replace` misses).
 
 Use CBMC threads only for toy experiments with `--no-standard-checks`.
 
@@ -361,14 +373,22 @@ fixes: 6aa41a14d fixed only the stale clean page.
   `--slice-formula` to `opts` (not in `cbmc.sh` yet). A failed
   unwinding assertion cannot be traced at all; raise that loop's
   bound to find which loop it is, or anchor inside it.
-- **`concurrency/anchors.sh` needs `--object-bits 12`** in its OPTS
-  on the larger models, and anchors on statements: an `if` line
-  takes the comma-expression prefix but is not reported as covered.
+- **`concurrency/anchors.sh` on large models.** `anchors.sh` passes
+  `--object-bits 12`, `--unwindset vsnprintf.1:17`, and `cbmc.sh`'s
+  timeout/memory limits automatically, and stages non-overridden files
+  from `sys/` when `OVERRIDE_DIR` is omitted or `-`. Anchor executable
+  statements (an `if` condition line takes the comma-expression prefix
+  but may not report as covered; void `return;` is wrapped automatically).
   A variant that fails inside a gated window also shows the window
   is reachable.
-- **The harness defines the scheduler's helpers.** `lwsched.h` calls
-  `lw_ev`, `lw_obj_owner` and `env_evcode` and reads `kl_env`; every
-  harness that includes it must define them.
+- **The harness defines `lwsched.h`'s required callbacks.** Check the
+  top comment of `lwsched.h`: define `ENV_NTHR`, `ENV_FINISH`,
+  `ENV_BURST`, `env_enabled`, `env_done`, `env_step`, `env_wake`,
+  `lw_max_rank`, and `lw_rw_rank`. For non-UVM targets that do not need
+  custom trace codes or `vmobjlock` checks, `#define LW_DEFAULTS` before
+  `#include "lwsched.h"` to get default `lw_ev`, `env_evcode`, and
+  `lw_obj_owner` stubs (`kl_env` is declared as a tentative `static int`
+  in `lwsched.h`).
 - **A schedule the kernel lock forbids.** A pagein race that needs
   two CPUs was reproduced only because the scheduler lets the pagein
   interleave anywhere. That is more executions than the kernel has

@@ -35,12 +35,24 @@
  *  - env_finish() returns how the environment ended: all done, stuck
  *    (no thread enabled: deadlock or lost wakeup), or bound exhausted.
  *
- * The harness provides:
- *	ENV_NTHR, ENV_FINISH, ENV_BURST
- *	static int env_enabled(int t), env_done(int t); void env_step(int t)
- *	static void env_wake(const volatile void *chan)
- *	static int lw_max_rank(int tid)	highest rank of a lock tid holds
+ * The harness provides (before #include "lwsched.h"):
+ *	#define ENV_NTHR, ENV_FINISH, ENV_BURST (and optional R_WAITN)
+ *	static int env_enabled(int t), env_done(int t);
+ *	static void env_step(int t);
+ *	static void env_wake(const volatile void *chan);
+ *	static int lw_max_rank(int tid);	-- highest lock rank tid holds
+ *	static int lw_rw_rank(struct rwlock *);	-- rank of rwl
+ *	(With #define LW_CONTEND: static int lw_contended(struct rwlock *);)
+ *
+ * Optional hooks (either define them in the harness, or #define LW_DEFAULTS
+ * before including lwsched.h for no-op defaults on non-UVM targets):
+ *	static void lw_ev(int code);		-- trace event recorder
+ *	static int env_evcode(int t);		-- event code for thread t's step
+ *	static unsigned long lw_obj_owner(void);-- owner of per-step object lock (0 if none)
+ *	static int kl_env;			-- env step's kernel-lock depth
  */
+
+#include "cbmc_harness.h"
 
 #define TID_R		1
 #define TID_ENV(t)	((t) + 2)
@@ -53,14 +65,22 @@ static const volatile void *r_chan;
 static int	r_woken;
 static int	r_waits;	/* R is blocked (lock or sleep) */
 static int	stuck;		/* some wait found no thread enabled */
+static int	kl_env;		/* tentative definition; merges if harness declared it earlier */
 
 /*
  * Thread indices are constants in every unrolled iteration below, so a
  * guard that is constant-false at an interleaving point (R holds the
  * kernel lock, say) removes that thread's step from the formula.
  */
+#ifdef LW_DEFAULTS
+static void lw_ev(int code) { (void)code; }
+static int env_evcode(int t) { return t; }
+static unsigned long lw_obj_owner(void) { return 0; }
+#else
+static void lw_ev(int code);
 static int env_evcode(int t);
 static unsigned long lw_obj_owner(void);
+#endif
 
 static void
 env_do(int t)

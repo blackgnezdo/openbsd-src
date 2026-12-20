@@ -223,8 +223,8 @@ failures. A model that returns fewer outcomes costs false proofs.
 promises are said to be the properties of the net/mbuf_* targets,
 nothing ties the two mechanically (FINDINGS), and those targets
 (mbuf_pullup, mbuf_pulldown and its three splits, mbuf_adj,
-mbuf_copydata, mbuf_split) have no mutant. Twenty-five of 81 targets
-have none; these are the ones where it matters most. When a contract
+mbuf_copydata, mbuf_split) have no mutant. Twenty-five of the first 81
+targets had none; these are the ones where it matters most. When a contract
 is used by a second target, put its predicate in one place that both
 the proving target (as an assertion on the real function's result)
 and the model include, so that they cannot drift apart.

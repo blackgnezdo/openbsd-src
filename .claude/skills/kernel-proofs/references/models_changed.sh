@@ -20,7 +20,8 @@
 # is in the target's sources and its name in keep, or when the file is in
 # included and the name is in neither nobody nor replace.  For these:
 #	KEPT    name file: target ...	(body differs)
-# Exit status 1 if a CHANGED or GONE line was printed.
+# Exit status: 0 if no CHANGED/GONE lines, 1 if any CHANGED/GONE line was
+# printed, 2 on usage or git error (e.g. shallow clone missing OLD).
 #
 # Relies on KNF: a definition has the function's name at the start of a
 # line and its closing brace alone at the start of a line.  A line that
@@ -29,23 +30,37 @@
 # function moved to another file (it shows as GONE).
 #
 # Run from anywhere inside the tree.
+set -eu
 old=${1:?usage: models_changed.sh OLD [NEW]}
 new=${2:-HEAD}
 top=$(git rev-parse --show-toplevel) || exit 2
 cd "$top" || exit 2
+
+for rev in "$old" "$new"; do
+	if ! git rev-parse --verify "${rev}^{commit}" >/dev/null 2>&1; then
+		echo "models_changed.sh: commit '$rev' not present locally (shallow clone? fetch deeper history first)" >&2
+		exit 2
+	fi
+done
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+find regress/sys/cbmc -name harness.c -not -path '*/selftest/*' | sort > "$tmp/harnesses"
+
 # name<TAB>target for everything the targets model
-for h in $(find regress/sys/cbmc -name harness.c -not -path '*/selftest/*'); do
+while IFS= read -r h; do
 	t=${h#regress/sys/cbmc/}; t=${t%/harness.c}
 	d=${h%/harness.c}
-	[ -f "$d/replace" ] && sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\):.*/\1/p' \
-	    "$d/replace" | sed "s|\$|	$t|"
-	grep -v ';[[:space:]]*$' "$h" |
-	    sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)(.*/\1/p' | grep -vx main |
+	if [ -f "$d/replace" ]; then
+		sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\):.*/\1/p' "$d/replace" |
+		    sed "s|\$|	$t|"
+	fi
+	{ grep -v ';[[:space:]]*$' "$h" || true; } |
+	    sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)(.*/\1/p' |
+	    { grep -vx main || true; } |
 	    sed "s|\$|	$t|"
-done | sort -u > "$tmp/modelled"
+done < "$tmp/harnesses" | sort -u > "$tmp/modelled"
 cut -f1 "$tmp/modelled" | sort -u > "$tmp/names"
 
 # body FILE-CONTENT NAME: the definition, from its name to its brace
@@ -55,14 +70,16 @@ body() {
 }
 
 rc=0
-git diff --name-only "$old" "$new" -- sys | grep '\.c$' > "$tmp/files"
+git diff --name-only "$old" "$new" -- sys | { grep '\.c$' || true; } > "$tmp/files"
 while IFS= read -r file; do
+	[ -n "$file" ] || continue
 	git show "$old:$file" > "$tmp/a" 2>/dev/null || : > "$tmp/a"
 	git show "$new:$file" > "$tmp/b" 2>/dev/null || : > "$tmp/b"
-	grep -v ';[[:space:]]*$' "$tmp/a" |
+	{ grep -v ';[[:space:]]*$' "$tmp/a" || true; } |
 	    sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)(.*/\1/p' | sort -u |
 	    comm -12 - "$tmp/names" > "$tmp/cand"
 	while IFS= read -r fn; do
+		[ -n "$fn" ] || continue
 		body "$tmp/a" "$fn" > "$tmp/fa"
 		body "$tmp/b" "$fn" > "$tmp/fb"
 		cmp -s "$tmp/fa" "$tmp/fb" && continue
@@ -75,24 +92,30 @@ while IFS= read -r file; do
 
 	# functions of this file that targets check with their real body
 	rel=${file#sys/}
-	: > "$tmp/kept"
-	for d in $(grep -lxF "$rel" regress/sys/cbmc/*/*/sources \
-	    regress/sys/cbmc/*/*/included 2>/dev/null); do
-		t=${d#regress/sys/cbmc/}; k=${d##*/}; t=${t%/*}
-		d=${d%/*}
-		if [ "$k" = sources ]; then
-			sed 's/#.*//' "$d/keep" 2>/dev/null | tr -s ' \t' '\n\n'
-		else
-			{ sed 's/#.*//' "$d/nobody" 2>/dev/null |
-			    tr -s ' \t' '\n\n'
-			  sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\):.*/\1/p' \
-			    "$d/replace" 2>/dev/null; } | sort -u > "$tmp/drop"
-			grep -v ';[[:space:]]*$' "$tmp/a" |
-			    sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)(.*/\1/p' |
-			    sort -u | comm -23 - "$tmp/drop"
-		fi | grep . | sed "s|\$|	$t|"
-	done | sort -u > "$tmp/kept"
+	: > "$tmp/kept_raw"
+	while IFS= read -r h; do
+		d=${h%/harness.c}
+		t=${d#regress/sys/cbmc/}
+		for k in sources included; do
+			[ -f "$d/$k" ] && grep -qxF "$rel" "$d/$k" || continue
+			if [ "$k" = sources ]; then
+				sed 's/#.*//' "$d/keep" 2>/dev/null |
+				    tr -s ' \t' '\n\n'
+			else
+				{ sed 's/#.*//' "$d/nobody" 2>/dev/null |
+				    tr -s ' \t' '\n\n'
+				  sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\):.*/\1/p' \
+				    "$d/replace" 2>/dev/null; } |
+				    sort -u > "$tmp/drop"
+				{ grep -v ';[[:space:]]*$' "$tmp/a" || true; } |
+				    sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)(.*/\1/p' |
+				    sort -u | comm -23 - "$tmp/drop"
+			fi | { grep . || true; } | sed "s|\$|	$t|" >> "$tmp/kept_raw"
+		done
+	done < "$tmp/harnesses"
+	sort -u "$tmp/kept_raw" > "$tmp/kept"
 	cut -f1 "$tmp/kept" | sort -u | while IFS= read -r fn; do
+		[ -n "$fn" ] || continue
 		body "$tmp/a" "$fn" > "$tmp/fa"
 		[ -s "$tmp/fa" ] || continue
 		body "$tmp/b" "$fn" > "$tmp/fb"
