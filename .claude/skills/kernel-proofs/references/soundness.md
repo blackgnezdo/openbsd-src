@@ -331,6 +331,21 @@ survive.
   round trip with a direct property over arbitrary input, against a
   table written independently of the code (designated initializers
   from the spec, not the code's `switch`).
+- **Whole-patch `mutant_prefix` is a disjunction across hunks, not a
+  conjunction.** When a patch has $K$ hunks across $M$ files, reverting
+  all $K$ hunks at once (`mutant_prefix/`) fails as soon as *any one*
+  hunk is exercised. It says nothing about whether hunks $2 \dots K$ or
+  files $2 \dots M$ ever executed, or whether a hunk was accidentally
+  duplicated inside `harness.c`. In `vfs/s1_1_202_unveil_cover`, two of
+  four `goto out` hunks were dead code; in `ffs/s1_1_212_frag_extend`,
+  `ffs2_balloc` (`#ifdef FFS2`) never ran; in `uvm/s1_1_80_swapfile_refuse`,
+  less than 4% of a 624-line patch ran—yet all three had `patched =
+  VERIFIED` and `mutant_prefix = VIOLATED`. To prove all $K$ hunks
+  matter, build **one-hunk-at-a-time mutants** (`mutant_hunk1_*/`,
+  `mutant_hunk2_*/`, ...) from the *patched* file, keeping all other
+  hunks patched, plus an **over-correction mutant**
+  (`mutant_overcorrect_*/`). If any `.c` file or hunk is omitted for
+  cost, label the result `VERIFIED (PARTIAL: X/Y .c files, M/K hunks)`.
 - **Pin the reason a mutant fails.** `suite.sh -m` accepts any
   failure, an unwinding assertion included. Write the assertion text
   each mutant must fail in the README entry and compare it with the
@@ -485,7 +500,16 @@ the bug breaks: "with no local writes a short read is still EIO",
 "success only after matching attributes or a full revalidation".
 Those are what kill the mutants of the fix that over-correct
 (a fix that always borrows a reference passes a property that only
-checks the reference is taken).
+checks the reference is taken; a fix that unconditionally returns
+`EIO` or `minto` passes a harness whose assertions sit exclusively
+inside `if (g_syncfail)` or check only `minto <= r <= maxto`). Pair
+every rejection/clamp/accounting proof with a `mutant_overcorrect_*`
+directory, and assert exact resource conservation (`released == 1`,
+never `released <= 1`, which permits `0`). When a patch splits across
+producer and consumer `.c` files (e.g. setting `MNT_KEEPRDONLY` in
+`ffs_vfsops.c` and acting on it in `vfs_syscalls.c`), a proof of the
+producer alone leaves the cross-file contract unclosed unless paired
+with a consumer target asserting the other half.
 
 ## 11. Rerunning the suite on a large patch
 
