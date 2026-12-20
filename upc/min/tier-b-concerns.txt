@@ -1,4 +1,5 @@
-Open review questions on series1 1.14 1.80 1.88 1.93 1.174 1.180 1.201 1.214 1.230
+Open review questions on series1 1.14 1.80 1.88 1.93 1.174 1.180 1.201 1.214 1.230,
+and notes on our fixes for 1.113 1.121 1.147 1.160 1.162
 
 All nine have a CBMC proof (holds with the patch, fails without it).
 VM runs show the stock bug and the fix for 1.80 1.88 1.93 1.174 1.214;
@@ -268,3 +269,87 @@ This review was of the single 1.88 in upc-min.tgz.  Chris's list names
 Our CBMC target covers the lower layer only: no COW, no upper layer, no
 unwire side.  The VM check (mlock, fork, write, munlock, compare
 wired) shows the leak on stock and none with the patch.
+
+Fixes we added on top of series1 (1.113 1.147 1.160 1.162)
+
+These were rechecked on 2026-12-20.  Each hunk of patch plus fix has a
+mutant that fails its own assertion, and so does each over-correction
+(always drop, never free, ...).  What is left:
+
+1.147 nfs: keep active requests in the duplicate cache
+
+Our fix releases the entry on the two exits that left it RC_INPROG for
+good (the checknam drop and a procedure returning no reply):
+
+		if (mreq == NULL) {
+			if (nd != NULL) {
+				nfsrv_updatecache(nd, 0, NULL);
+
+With repvalid 0 the entry becomes RC_DONE with no saved reply.  A
+retransmission of that xid then takes the "done, nothing saved" branch
+of nfsrv_getcache() and runs the procedure again:
+
+		} else {
+			nfsstats.srvcache_idemdonehits++;
+			rp->rc_state = RC_INPROG;
+			ret = RC_DOIT;
+		}
+
+For a non-idempotent procedure that already did its work, that is a
+second execution, the problem 1.147 is about.  The error path
+(nfsrv_updatecache(nd, 0, mreq)) behaves the same way in stock, and the
+alternative is the stuck entry (the DoS), so we think this is the right
+trade, but it is worth knowing.  Still open, by reading: a non-IPv4
+address calls m_copym(..., M_WAIT) between the miss and the insert, so
+the original sleep window remains for those.
+
+1.113 umass: restore the reference count after a failed detach
+
+The only users of sc_refcnt are the config_found window in
+umass_scsi_attach() and umass_detach() itself.  Attach runs once per
+device, so the count skew the fix removes has no reachable effect in
+stock; the fix keeps the count honest and avoids a spurious wakeup.
+The umass_scsi.c hunk is the user-visible part of 1.113.  A failed
+non-forced detach still aborts the pipes and fails the transfer in
+flight; a USB disconnect uses DETACH_FORCE, so this does not matter in
+practice.
+
+1.160 nvme: report the result of a polled command
+
+Our fix orphans the ccb on a poll timeout (ccb_done becomes
+nvme_poll_orphan, put is deferred until the late completion).  Two
+things stay open:
+
+- a completion racing the timeout.  nvme_q_complete() collects CQEs
+  under q_cq_mtx but calls the callbacks after dropping it:
+
+	mtx_leave(&q->q_cq_mtx);
+
+	SIMPLEQ_FOREACH_SAFE(ccb, &done_list, ccb_entry, ccbtmp) {
+		ccb->ccb_done(sc, ccb);
+	}
+
+  A CPU that collected the CQE just before the poll gave up can still
+  call nvme_poll_done() after nvme_poll() has switched the callback or
+  returned.  The window is a few instructions.
+
+- the controller may DMA into a buffer the caller frees after the
+  timeout.  Only an abort or a reset makes that safe.
+
+A command that never completes keeps its ccb orphaned: a bounded leak.
+
+1.162 ahci: report port initialization failures during resume
+
+A port whose ahci_port_init() fails at resume is set to
+AP_S_FATAL_ERROR, and ahci_ata_cmd() then fails its commands.  Nothing
+outside the PMP probe paths sets it back to AP_S_NORMAL, so a transient
+failure disables the port until reboot; stock left it AP_S_NORMAL.
+Intended?
+
+1.121 ahci: validate the command tag in the NCQ error log
+
+Proved against the version sent on 2026-12-19 (with "- 1").  Either
+hunk alone closes the out-of-bounds index: the caller hunk because a
+rejected tag returns EINVAL, the callee hunk because the slot is left
+at -1.  The "< sc_ncmds" variant fails, since it accepts the reserved
+error ccb.
