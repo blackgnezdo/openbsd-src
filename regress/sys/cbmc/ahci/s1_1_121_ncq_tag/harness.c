@@ -20,9 +20,10 @@
  * 0..31, so tags 3 (the error ccb) and 4..31 (past the array) occur.
  *
  * Caller model: the lines of ahci_port_intr() after the recovery
- * ("ahci.c: ahci_port_read_ncq_error(ap, &err_slot, ...)", err_slot
- * preset to -1 because ap_sactive != 0, then "if (err_slot < 0) goto
- * failall;" and the ccb lookup and state test) are copied into
+ * (err_slot preset to -1 as a poison value, "if
+ * (ahci_port_read_ncq_error(ap, &err_slot, ...)) goto failall;" as in the
+ * version sent to hackers@ on 2026-12-19, and the ccb lookup and state
+ * test) are copied into
  * caller_ncq_recovery(); the rest of ahci_port_intr is not run.
  *
  * Not covered: the rest of ahci_port_intr, real register behaviour,
@@ -102,10 +103,11 @@ caller_ncq_recovery(struct ahci_port *ap, u_int32_t ci_saved)
 	struct ahci_ccb *ccb;
 	int err_slot = -1;	/* ap_sactive != 0: "Must extract error from log page" */
 
-	ahci_port_read_ncq_error(ap, &err_slot, ap->ap_pmp_ncq_port);
-	if (err_slot < 0)
+	if (ahci_port_read_ncq_error(ap, &err_slot, ap->ap_pmp_ncq_port))
 		return;		/* goto failall */
 
+	__CPROVER_assert(err_slot >= 0,
+	    "a zero return from ahci_port_read_ncq_error sets the slot");
 	__CPROVER_assert(err_slot < (int)ap->ap_sc->sc_ncmds - 1,
 	    "ahci_port_intr indexes ap_ccbs with a tag outside the data commands");
 	ccb = &ap->ap_ccbs[err_slot];
