@@ -34,3 +34,4 @@ Columns:
 - `files`: files the patch touches.
 
 Review notes: upc/min/review/<id>.md, written by Sonnet agents from AGENTS-review.md (reading only, nothing run).
+- `important`: `chris-2026-12-19: <reason>` for patches Chris named in his hackers@ mail "core fixes from upc series0/series1" (2026-12-19 21:36 -0800) as close to critical areas, `-` otherwise. Series0 rows he named were added with state `new` (series0 is not on this branch). Not in upc-min.tgz, so no row: 0.79a 0.54a 0.53a 0.56a 0.100 1.88a-g 1.231 (Chris's numbering is newer than the tarball).
