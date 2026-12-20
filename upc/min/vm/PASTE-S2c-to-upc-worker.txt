@@ -1,0 +1,7 @@
+S2c: rerun of 1.10 and 1.125 only, with RAID partitions on cylinder boundaries (S2b: disklabel -E rounded a's end to 32130 and refused d at 26624). Same kernels S0 and S1, no rebuild. Do the guest steps in upc/ on claude/upc-kasan-tests.
+
+1. Copy from origin/claude/project-thread-5ho3vv (upc/min/vm/tests/) to the same names under upc/tests/: suites/s2lib.sh (partitions a@64, d@32130, e@64260, 12M each) and batch-S2c.sh (chmod +x; same as batch-S2b.sh but writes S2c-* logs and logs/summary-S2c.txt).
+2. Run tests/batch-S2c.sh p1.10-S0 p1.10-S1 p1.125-S0 p1.125-S1 (about 12 min).
+3. Commit logs/summary-S2c.txt and the S2c-* logs to claude/upc-kasan-tests and push.
+Expected: 1.10 and 1.125 are races. A panic or hang on S0 is the BUG outcome (no S1CHK line); OK on S0 means "not hit". S1 must print OK. SKIP "could not put RAID partitions" again: send the INFO lines with the disklabel text from the log.
+Not rerun: p1.81-S0 (stock hangs swapping to NFS before any counter moves; also pendingwrites is already about -45000 right after boot on both kernels, a separate stock imbalance, so the S0 side of 1.81 is left to CBMC); 1.191 (guest pstat cannot read the booted kernel's symbols, so it is left to review).
