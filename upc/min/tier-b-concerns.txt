@@ -1,0 +1,270 @@
+Open review questions on series1 1.14 1.80 1.88 1.93 1.174 1.180 1.201 1.214 1.230
+
+All nine have a CBMC proof (holds with the patch, fails without it).
+VM runs show the stock bug and the fix for 1.80 1.88 1.93 1.174 1.214;
+1.14 was checked on the patched kernel only, the 1.230 race was not hit,
+and 1.180 and 1.201 have no userland-visible trigger.  What is left are
+questions from reading the code.  Line numbers are in
+upstream 409832006bc with series1 applied.
+
+1.230 ufs: serialize directory ancestry checks and updates
+
+Settled by reading, no change needed:
+
+- Checks made before the lock is dropped are not stale.  The new code
+  drops tvp before taking um_rename:
+
+	if (xp != NULL)
+		vput(tvp);
+	xp = NULL;
+	tvp = NULL;
+	VOP_UNLOCK(tdvp);
+	ump = VFSTOUFS(mp);
+	rw_enter_write(&ump->um_rename);
+
+  vfs_relookup() then finds the target again.  The type and emptiness
+  checks (ENOTEMPTY, ENOTDIR, EISDIR, sticky bit, "same file") run after
+  that, on the new xp (ufs_vnops.c:940-978).  Stock already drops and
+  relooks up the target around ufs_checkpath() in the same way.
+
+- The vn_lock(tdvp) failure path is balanced.  It drops the unlocked
+  reference and goes to out:, the same exit the ufs_checkpath() failure
+  uses:
+
+	if ((error = vn_lock(tdvp, LK_EXCLUSIVE)) != 0) {
+		vrele(tdvp);
+		goto out;
+	}
+
+Still open:
+
+- vfs_busy(mp, VB_READ | VB_NOWAIT | VB_DUPOK) makes a cross-directory
+  rename fail with EBUSY while an unmount is in progress.  That looks
+  acceptable, but it is a new error for rename(2).
+- um_rename is initialized only in ffs_mountfs().  ext2fs has its own
+  rename, and mfs goes through ffs_mountfs(), so no other user reaches
+  ufs_rename() today.
+
+Pre-existing, also in stock: if the final vfs_relookup() of the source
+fails, the moved directory keeps IN_RENAME:
+
+	if ((error = vfs_relookup(fdvp, &fvp, fcnp)) != 0) {
+		vrele(ap->a_fvp);
+		goto done;
+	}
+
+1.201 ufs: stop rename after a failed parent entry write
+
+The patch stops before removing the old name when the ".." rewrite
+fails:
+
+	error = ufs_dirrewrite(xp, dp, newparent, DT_DIR, 0);
+	if (error)
+		goto source_done;
+
+That is better than stock, which removed the old name and left ".."
+pointing at the old parent on disk.  But ufs_dirrewrite() changes the
+old parent's count before it writes:
+
+	oip->i_effnlink--;
+	DIP_ADD(oip, nlink, -1);
+	oip->i_flag |= IN_CHANGE;
+	if (DOINGASYNC(vdp)) {
+		bdwrite(bp);
+		error = 0;
+	} else {
+		error = VOP_BWRITE(bp);
+	}
+
+After the early exit:
+
+- the directory has both names;
+- ".." on disk still names the old parent;
+- the old parent's link count is one low and the new parent's is one
+  high.
+
+fsck repairs it.  Question: should the error path undo the two count
+changes, or is fsck the intended repair?
+
+1.214 ffs: keep failed clean transitions read-only
+
+It adds a kernel-only flag to sys/mount.h:
+
+	#define MNT_KEEPRDONLY	0x00400000
+
+ffs sets it when the superblock write fails on the way to read-only:
+
+	error = ffs_sbupdate(ump, MNT_WAIT);
+	if (error) {
+		if (ronly)
+			mp->mnt_flag |= MNT_KEEPRDONLY;
+		return (error);
+	}
+
+sys_mount() consumes it:
+
+	if (mp->mnt_flag & MNT_KEEPRDONLY)
+		mntflag |= MNT_RDONLY;
+
+It is not in MNT_VISFLAGMASK and userland cannot set it.  Question:
+would reviewers prefer another channel from the filesystem to
+sys_mount(), or is a commented MNT_OP_FLAGS bit fine?  Also, the
+ffs_unmount() error path sets MNT_RDONLY and frees fs_contigdirs but
+leaves the syncer vnode.  Does dounmount() restore that itself?
+
+1.14 vfs: handle VFS_ROOT errors on a new mount
+
+The undo looks right.  mount_abort() upgrades the mount lock with
+RW_UPGRADE | RW_NOSLEEP, so a waiting revoke gets EBUSY instead of a
+freed mount.  Two questions:
+
+- When the undo itself fails, mount(2) returns success for a mount
+  whose root could not be read:
+
+	if (undo) {
+		/* The filesystem is still mounted. */
+		printf("mount %s: root error %d, unmount error %d\n",
+		    fspath, error, undo);
+		if (VFS_ROOT(mp, &newdp))
+			newdp = NULL;
+		error = 0;
+	}
+
+  Is 0 the intended result there?
+
+- mount_abort() calls VFS_UNMOUNT(mp, MNT_FORCE, p) on a mount that
+  was never on mountlist.  ffs_unmount() copes, by reading.  msdosfs,
+  ext2fs and nfs were not checked.
+
+Side effects: checkdirs() becomes static with a new argument, and
+panic("mount: lost mount") is gone.
+
+1.174 uvm: keep failed vnode output dirty
+
+	if (result == VM_PAGER_OK) {
+		atomic_setbits_int(&ptmp->pg_flags,
+		    PG_CLEAN|PG_CLEANCHK);
+		if ((flags & PGO_FREE) == 0)
+			pmap_clear_modify(ptmp);
+	} else
+		retval = FALSE;
+
+Correct for the bug.  The trade-off: with a device that fails for good
+(ENOSPC, an NFS server that is gone), the pages stay dirty, the vnode
+stays on the writable list, and every sync retries it.  uvn_detach()
+and uvn_terminate() still ignore the uvn_flush() return value.  Is
+"retry forever" acceptable, or should a permanent error eventually
+drop the pages, as stock does at once?
+
+1.180 vfs: restart the shutdown scan after writing a buffer
+
+	bawrite(bp);
+	if (dcount-- <= 0) {
+		if (verbose)
+			printf("softdep ");
+		return 1;
+	}
+	goto again;
+
+again: rescans bufhead from the head and resets nbusy, so the count is
+not doubled.  The cost: up to dcount (10000) full rescans of bufhead,
+which makes shutdown slower on a machine with many buffers, but it
+still terminates.  Two more points:
+
+- The CBMC model lets bawrite() free the next buffer.  We have not
+  shown that stock does this during the shutdown scan, so stock
+  reachability is unproven.
+- The diff has no subject line.  Suggested subject: "vfs: restart the
+  shutdown scan after writing a buffer".
+
+1.93 exec: exclude writers during image preparation
+
+The logic reads right, and the VM run shows both the ETXTBSY for a
+script with a writer and a writable file after a failed exec.  Points
+for review:
+
+- struct vnode gains a field in the middle:
+
+	u_int	v_exec_refs;	/* Exec preparation holds these references. */
+
+  That changes the layout kvm users see (fstat, pstat, systat), so they
+  need a rebuild.
+
+- bad2: now closes epp->ep_vp instead of vp:
+
+	/* A successful interpreter lookup may have replaced ep_vp. */
+	vn_close(epp->ep_vp, FREAD, p->p_ucred, p);
+
+  This is right when exec_script.c replaced ep_vp.  The script error
+  paths around exec_script.c:217-260 should be read again to confirm
+  that ep_vp is never already closed when control reaches bad2.
+
+- vn_exec_rele() takes vmobjlock RW_READ while holding only the
+  kernel lock.  Check the lock order against uvn_detach().
+
+- VTEXT is no longer set for images mapped only with
+  vmcmd_map_readvn.  ETXTBSY now covers scripts too, and the count
+  returns EAGAIN at UINT_MAX.
+
+1.80 uvm: bound outstanding swap file transfers
+
+No bug found by reading, and the VM run shows the stock overrun (9
+transfers on a file allowed 8).  Fragile points:
+
+- sw_reg_start() tells a completion from a first start by the child's
+  vnode:
+
+	/* disassociate this buffer from the vnode (if any). */
+	if (cbp->b_vp != NULL) {
+
+  This relies on every earlier use leaving cbp->b_vp NULL (brelvp
+  does).
+
+- uvm_swap_buf_put() tells a file transfer from a pool buf by the drum
+  vnode:
+
+	int file = bp->b_vp == swapdev_vp;
+
+  This holds only because swstrategy() moves block-device bufs off
+  swapdev_vp.
+
+- One worker kthread per swap file serializes VOP_BMAP for that file.
+
+- After one VM_PAGER_AGAIN, the pagedaemon skips every swap-backed page
+  for the rest of the scan:
+
+	if (swap_busy && (p->pg_flags & PQ_SWAPBACKED)) {
+		rw_exit(slock);
+		continue;
+	}
+
+  That costs pageout throughput when the swap file is busy.
+
+1.88 uvm: retain wires across private and vnode faults
+
+This review was of the single 1.88 in upc-min.tgz.  Chris's list names
+1.88a-g, so these may already be split or answered:
+
+- The commit message lists residual wire leaks: shared-amap
+  replacement, lower shared/MP COW revoking aliases, and the
+  uvm_vslock_device retry.
+- The wire count samples the PTE with pmap_extract() before
+  pmap_enter().  Only the object or anon lock keeps a concurrent pmap
+  change out of that gap.
+- Unwire now skips entries whose object has a pgo_fault and no anon:
+
+	if (anon == NULL && uobj != NULL &&
+	    uobj->pgops->pgo_fault != NULL)
+		continue;
+
+  That changes unwire for device and drm mappings.
+- A recursive fault on a busy wired entry now fails:
+
+	if (busy == curproc)
+		return EBUSY;
+
+  This is a new failure mode for callers.
+
+Our CBMC target covers the lower layer only: no COW, no upper layer, no
+unwire side.  The VM check (mlock, fork, write, munlock, compare
+wired) shows the leak on stock and none with the patch.
