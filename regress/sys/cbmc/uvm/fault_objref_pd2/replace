@@ -1,0 +1,17 @@
+uvm_fault_check:model_fault_check
+rw_enter:model_rw_enter
+rw_exit:model_rw_exit
+rw_status:model_rw_status
+vm_map_lock_read_ln:model_map_lock_read
+vm_map_unlock_read_ln:model_map_unlock_read
+uvm_pagelookup:model_pagelookup
+uvm_pagealloc:model_pagealloc
+uvm_pagefree:model_pagefree
+_rb_root:model_rb_root
+uvm_pagewait:model_pagewait
+uvm_wait:model_uvm_wait
+tsleep_nsec:model_tsleep
+uvm_swap_get:model_swap_get
+uao_set_swslot:model_set_swslot
+pmap_enter:model_pmap_enter
+uvm_obj_destroy:model_obj_destroy

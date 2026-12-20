@@ -2003,3 +2003,9 @@ sched/ (common/procsched.h)
 		(mutant_relock).  run.sh runs them.  Not covered: the anon
 		fault, amaps and promotion, wired faults, other pagers, one
 		object of one page.
+	uvm/fault_objref_burst3, uvm/fault_objref_restart3,
+	uvm/fault_objref_pd2
+		uvm/fault_objref_real with one bound raised: ENV_BURST 3,
+		MAXRESTART 3, P_ROUNDS 2.  Each: tree VIOLATED (expect), the
+		patch VERIFIED, mutant_early and mutant_ioleak killed (run by
+		hand with CBMC_OVERRIDE_DIR as in ../fault_objref_real/run.sh).

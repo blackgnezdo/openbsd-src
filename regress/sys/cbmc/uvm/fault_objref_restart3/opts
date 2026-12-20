@@ -1,0 +1,3 @@
+--unwind 4
+--unwindset uvm_fault.0:6
+--memory-leak-check
