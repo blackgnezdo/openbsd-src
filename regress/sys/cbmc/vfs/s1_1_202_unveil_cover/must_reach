@@ -1,5 +1,8 @@
 kern_unveil.c:vref(root);
 kern_unveil.c:error = VOP_LOOKUP(vp, &parent, &cn);
+kern_unveil.c:vput(vp);
 kern_unveil.c:(void) unveil_lookup(parent, p->p_p, &ret);
+kern_unveil.c:vput(parent);
+kern_unveil.c:VOP_UNLOCK(parent);
 kern_unveil.c:vrele(root);
 kern_unveil.c:return ret;

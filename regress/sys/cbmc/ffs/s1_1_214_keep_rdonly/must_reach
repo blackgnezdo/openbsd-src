@@ -3,4 +3,4 @@ ffs_vfsops.c:error = ffs_sbupdate(ump, MNT_WAIT);
 ffs_vfsops.c:fs->fs_ronly = 1;
 ffs_vfsops.c:fs->fs_clean = (fs->fs_flags & FS_UNCLEAN) ? 0 : 1;
 ffs_vfsops.c:free(fs->fs_csp, M_UFSMNT, 0);
-ffs_vfsops.c:if (ronly && fs->fs_ronly)
+ffs_vfsops.c:fs = ump->um_fs;

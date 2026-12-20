@@ -1,4 +1,5 @@
-ffs_balloc.c:error = bwrite(bp);
-ffs_balloc.c:bawrite(bp);
-ffs_balloc.c:return (error);
+ffs_balloc.c:ip->i_ffs1_db[nb] = newb;
 ffs_balloc.c:ip->i_ffs1_db[lbn] = newb;
+ffs_balloc.c:ip->i_ffs2_db[nb] = newb;
+ffs_balloc.c:ip->i_ffs2_db[lbn] = newb;
+ffs_balloc.c:bawrite(

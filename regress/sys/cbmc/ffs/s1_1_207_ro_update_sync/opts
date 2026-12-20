@@ -1,2 +1,3 @@
 --unwind 4
 --div-by-zero-check
+--memory-leak-check
