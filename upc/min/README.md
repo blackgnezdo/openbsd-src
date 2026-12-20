@@ -28,9 +28,9 @@ Columns:
     the corrected diff is in upc/min/series1-fixed/
   - `vm-queued` / `vm-pass` / `vm-fail`
   - `ready`: can be sent on its own
-  - `sent`: mailed (date in `sent`)
+  - `sent`: mailed (date in `hackers_sent`)
   - `committed`: in upstream
-- `sent`: date sent upstream.
+- `hackers_sent`: UTC date and time of Greg's first mail about the patch to hackers@ (from his sent mail), `-` if not sent.
 - `files`: files the patch touches.
 
 Review notes: upc/min/review/<id>.md, written by Sonnet agents from AGENTS-review.md (reading only, nothing run).
