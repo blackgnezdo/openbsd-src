@@ -621,6 +621,23 @@ kasan_print_provenance(vaddr_t base, int (*pr)(const char *, ...))
 	}
 }
 
+#ifdef KASAN_TEST
+/*
+ * Test hook: has a later hand-out taken base's track slot?  The table is
+ * direct-mapped and KVA is randomized, so any object can land on the slot of
+ * one the battery is about to report on, and the report then prints no
+ * provenance.  Only a different, non-zero base proves that; an empty slot is
+ * a tracker bug the battery must still catch.
+ */
+int
+kasan_track_evicted(vaddr_t base)
+{
+	vaddr_t cur = kasan_track_slot(base)->kt_base;
+
+	return cur != 0 && cur != base;
+}
+#endif
+
 #else /* !DDB: no stacktrace_save_at; provenance recording is a no-op */
 
 void
@@ -637,6 +654,14 @@ static void
 kasan_print_provenance(vaddr_t base, int (*pr)(const char *, ...))
 {
 }
+
+#ifdef KASAN_TEST
+int
+kasan_track_evicted(vaddr_t base)
+{
+	return 0;
+}
+#endif
 
 #endif /* DDB */
 

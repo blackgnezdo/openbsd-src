@@ -666,24 +666,41 @@ kt_poolcache_uaf_link(void)
  * malloc carves a page onto the freelist head and free() appends to the tail,
  * so a freed chunk sits behind at most a page of fresh ones (64 here).
  * KT_QUAR_CHURN is well past that; the printf says so if it was not.
+ *
+ * The churn hands out KT_QUAR_CHURN objects, and the provenance table is
+ * direct-mapped over a randomized KVA: about one boot in sixty, one of them
+ * takes the freed chunk's track slot and the report loses both traces.  That
+ * is the table's documented trade-off, not a quarantine failure, so when
+ * kasan_track_evicted() proves it happened, start over with a fresh chunk.
  */
 #define KT_QUAR_CHURN	4096
+#define KT_QUAR_TRIES	4
 static void
 kt_quar_uaf_churn(void)
 {
-	volatile char *p = malloc(64, KT_MTYPE, M_WAITOK);
+	volatile char *p;
 	void **keep;
 	volatile char sink;
-	int i, reused = 0;
-
-	free((void *)p, KT_MTYPE, 64);
+	int i, try, reused = 0;
 
 	keep = mallocarray(KT_QUAR_CHURN, sizeof(*keep), KT_MTYPE,
 	    M_WAITOK | M_ZERO);
-	for (i = 0; i < KT_QUAR_CHURN; i++) {
-		keep[i] = malloc(64, KT_MTYPE, M_WAITOK);
-		if (keep[i] == (void *)p)
-			reused = 1;
+	for (try = 1; ; try++) {
+		p = malloc(64, KT_MTYPE, M_WAITOK);
+		free((void *)p, KT_MTYPE, 64);
+		for (i = 0; i < KT_QUAR_CHURN; i++) {
+			keep[i] = malloc(64, KT_MTYPE, M_WAITOK);
+			if (keep[i] == (void *)p)
+				reused = 1;
+		}
+		if (reused || try == KT_QUAR_TRIES ||
+		    !kasan_track_evicted((vaddr_t)p))
+			break;
+		printf("kasan-test: quar_uaf_churn: a churn object took the "
+		    "freed chunk's track slot; retrying (%d/%d)\n", try,
+		    KT_QUAR_TRIES);
+		for (i = 0; i < KT_QUAR_CHURN; i++)
+			free(keep[i], KT_MTYPE, 64);
 	}
 	if (reused)
 		printf("kasan-test: quar_uaf_churn: the freed chunk was handed "

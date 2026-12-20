@@ -57,6 +57,7 @@ int		 malloc_kasan_lookup(vaddr_t, vaddr_t *, size_t *);
 
 #ifdef KASAN_TEST
 void	 kasan_test_run(void);
+int	 kasan_track_evicted(vaddr_t);
 #endif
 
 struct __asan_global;
