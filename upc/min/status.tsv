@@ -3,7 +3,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.05	ffs	ffs-return-synchronous-data-write-errors	-	yes	yes	yes	ffs/s1_1_5_sync_write_error patched=VERIFIED prepatch=VIOLATED	S1b pass	88bc6a52721	cbmc-ok	-	lib/libc/sys/write.2,sys/ufs/ffs/ffs_vnops.c
 1.06	ffs	ffs-preserve-the-first-error-from-ffs-truncate	-	yes	yes	yes	ffs/s1_1_06_truncate_first_error patched=VERIFIED prepatch=VIOLATED	S2 pass	c56a04dff0f	cbmc-ok	-	lib/libc/sys/truncate.2,sys/ufs/ffs/ffs_inode.c
 1.07	ffs	ffs-update-the-vm-size-with-the-inode-size	-	yes	yes	yes	ffs/s1_1_07_truncate_vm_size patched=VERIFIED prepatch=VIOLATED	no	a3995026f91	cbmc-ok	-	lib/libc/sys/truncate.2,sys/ufs/ffs/ffs_inode.c
-1.10	scsi	scsi-deactivate-the-child-before-draining-its-link	-	no	yes	yes	dev/s1_1_10_detach_order patched=VERIFIED prepatch=VIOLATED	S2: SKIP (harness wiped sd1 label)	9d78fda5a07	cbmc-ok	-	sys/scsi/scsiconf.c
+1.10	scsi	scsi-deactivate-the-child-before-draining-its-link	-	no	yes	yes	dev/s1_1_10_detach_order patched=VERIFIED prepatch=VIOLATED	S2b: SKIP (disklabel cylinder rounding); S2c queued	9d78fda5a07	cbmc-ok	-	sys/scsi/scsiconf.c
 1.11	ffs	ffs-require-the-dirty-marker-on-a-new-writable-mount	-	yes	yes	yes	ffs/s1_1_11_mount_dirty patched=VERIFIED prepatch=VIOLATED	S1b pass	6ac4331a834	cbmc-ok	-	lib/libc/sys/mount.2,sys/ufs/ffs/ffs_vfsops.c
 1.12	ffs	ffs-mark-the-filesystem-dirty-before-enabling-writes	1.11	yes	yes	yes	ffs/s1_1_12_ro_to_rw_marker patched=VERIFIED prepatch=VIOLATED	S1b pass	17f503c4a3b	cbmc-ok	-	lib/libc/sys/mount.2,sys/ufs/ffs/ffs_vfsops.c
 1.13	fork	fork-take-directory-references-after-sleeping-allocations	-	yes	-	-	-	-	upstream 24655421c0e	committed	2026-12-18	sys/kern/kern_descrip.c,sys/kern/kern_fork.c
@@ -18,10 +18,10 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.31	uvm	uvm-charge-only-anonymous-mappings-in-mprotect	-	yes	yes	yes	uvm/s1_1_31_mprotect_dused patched=VERIFIED prepatch=VIOLATED	S1 pass (BUG on S0, OK on S1)	287cd61b396	cbmc-ok	-	sys/uvm/uvm_map.c
 1.32	uvm	uvm-bound-reclaim-percentages-before-adding-them	-	yes	yes	yes	uvm/s1_1_32_minpct_sum patched=VERIFIED prepatch=VIOLATED	no: S0 also refuses (compiler folds the overflowed sum); CBMC only	235ec12b80e	cbmc-ok	-	sys/uvm/uvm_meter.c
 1.33	nfs	nfs-bound-attribute-cache-age-before-conversion	-	yes	no	yes	nfs/s1_1_33_attrtimeo_range patched=VERIFIED prepatch=VIOLATED	no	d232b951d81	cbmc-ok	-	sys/nfs/nfs_subs.c
-1.78	libfuse	libfuse-return-success-after-a-clean-session-exit	-	yes	yes	yes	libfuse/s1_1_78_session_loop patched=VERIFIED prepatch=VIOLATED	S2: SKIP (fuse.h path)	7c8bbeea09e	cbmc-ok	-	lib/libfuse/fuse_session.c
+1.78	libfuse	libfuse-return-success-after-a-clean-session-exit	-	yes	yes	yes	libfuse/s1_1_78_session_loop patched=VERIFIED prepatch=VIOLATED	S2b: OK (guest libfuse already has the fix; userland)	7c8bbeea09e	cbmc-ok	-	lib/libfuse/fuse_session.c
 1.79	uvm	uvm-check-for-vnd-only-on-block-devices	-	no	-	-	-	-	upstream ef11feef632	committed	2026-12-18	sys/uvm/uvm_swap.c
-1.80	uvm	uvm-bound-outstanding-swap-file-transfers	-	yes	yes	concern	uvm/s1_1_80_swapfile_refuse patched=VERIFIED prepatch=VIOLATED	S2: S1 OK, S0 SKIP (harness misread swp vnd pool)	93329a2cbce	cbmc-ok	-	sys/uvm/uvm_pager.c,sys/uvm/uvm_pdaemon.c,sys/uvm/uvm_swap.c,sys/uvm/uvm_swap.h
-1.81	nfs	nfs-omit-raw-io-from-buffer-cache-counters	-	no	yes	yes	nfs/s1_1_81_raw_counters patched=VERIFIED prepatch=VIOLATED	S2: S1 OK, S0 hung 1200 s (hog in flt_noram, nfsio in netlock)	f8373271601	cbmc-ok	-	sys/nfs/nfs_bio.c
+1.80	uvm	uvm-bound-outstanding-swap-file-transfers	-	yes	yes	concern	uvm/s1_1_80_swapfile_refuse patched=VERIFIED prepatch=VIOLATED	S2b pass (S0 9 transfers on a file limited to 8; S1 per-file swfile thread)	93329a2cbce	cbmc-ok	-	sys/uvm/uvm_pager.c,sys/uvm/uvm_pdaemon.c,sys/uvm/uvm_swap.c,sys/uvm/uvm_swap.h
+1.81	nfs	nfs-omit-raw-io-from-buffer-cache-counters	-	no	yes	yes	nfs/s1_1_81_raw_counters patched=VERIFIED prepatch=VIOLATED	S2b: S1 OK; S0 hangs swapping to NFS before counters move (stock); pendingwrites about -45000 after boot on both kernels (separate stock imbalance)	f8373271601	cbmc-ok	-	sys/nfs/nfs_bio.c
 1.82	nfs	nfs-copy-the-anonymous-credential-before-vnode-lookup	-	no	yes	yes	nfs/s1_1_82_anoncred patched=VERIFIED prepatch=VIOLATED	no	28a8bfcbbed	cbmc-ok	-	sys/nfs/nfs_srvsubs.c
 1.83	nfs	nfs-release-the-leaf-on-create-errors	-	yes	yes	yes	nfs/s1_1_83_create_leaf patched=VERIFIED prepatch=VIOLATED	S1b pass	b864f5de51d	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.84	nfs	nfs-avoid-freeing-the-path-twice-after-a-failed-mknod	-	yes	yes	yes	nfs/s1_1_84_mknod_pnbuf patched=VERIFIED prepatch=VIOLATED	S1b pass (S0 panics: namei double pool_put in nfsrv_create)	ec9a67f88eb	cbmc-ok	-	sys/nfs/nfs_serv.c
@@ -62,7 +62,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.122	mfii	mfii-reply-depth	-	yes	yes	yes	dev/s1_1_122_mfii_replyq patched=VERIFIED prepatch=VIOLATED	no	2d7a0e54b08	cbmc-ok	-	sys/dev/pci/mfii.c
 1.123	mfii	mfii-missing-bus	-	yes	yes	yes	dev/s1_1_123_missing_bus patched=VERIFIED prepatch=VIOLATED	no	2f75d81fd42	cbmc-ok	-	sys/dev/pci/mfii.c
 1.124	mpii	mpii-dma-sync	-	no	yes	yes	dev/s1_1_124_dma_sync patched=VERIFIED prepatch=VIOLATED	no	32d28e43777	cbmc-ok	-	sys/dev/pci/mpii.c
-1.125	softraid	softraid-rebuild-start	-	no	yes	yes	dev/s1_1_125_rebuild_active patched=VERIFIED prepatch=VIOLATED	S2: SKIP (harness wiped sd1 label)	84b97f73b6f	cbmc-ok	-	sys/dev/softraid.c
+1.125	softraid	softraid-rebuild-start	-	no	yes	yes	dev/s1_1_125_rebuild_active patched=VERIFIED prepatch=VIOLATED	S2b: SKIP (disklabel cylinder rounding); S2c queued	84b97f73b6f	cbmc-ok	-	sys/dev/softraid.c
 1.126	softraid	softraid-write-count	-	no	yes	yes	dev/s1_1_126_write_count patched=VERIFIED prepatch=VIOLATED	S2: S0 and S1 both panic "biodone already" (vndstrategy <- sr_raid_startwu): stock softraid-on-vnd problem, 1.126 not evaluated	f579c4893ff	cbmc-ok	-	sys/dev/softraid.c
 1.129	xbf	xbf-detach-ring	-	no	yes	yes	dev/s1_1_129_detach_ring patched=VERIFIED prepatch=VIOLATED	no	3ccf81fecfb	cbmc-ok	-	sys/dev/pv/xbf.c
 1.130	nvme	nvme-control-detach	-	yes	yes	yes	dev/s1_1_130_control_detach patched=VERIFIED prepatch=VIOLATED	no	5081c05357f	cbmc-ok	-	sys/dev/ic/nvme.c,sys/dev/ic/nvmevar.h
@@ -82,7 +82,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.145	nfs	nfs-reject-incomplete-server-writes	-	no	unclear	concern	nfs/s1_1_145_write_short patched=VERIFIED prepatch=VIOLATED	no	2210814dfd9	cbmc-ok	-	sys/nfs/nfs_serv.c
 1.147	nfs	nfs-keep-active-requests-in-the-duplicate-cache	-	no	yes	concern	nfs/s1_1_147_inprog_leak VERIFIED with fixup (finding target); see upc/min/cbmc/1.147.md	S2 pass (with fixup 4ade3af6541; S0 nfsd stops answering)	dfe7e2a445f+fixup 4ade3af6541	fixed	-	sys/nfs/nfs_srvcache.c
 1.148	nfs	nfs-queue-only-present-tcp-records	-	no	yes	yes	nfs/s1_1_148_empty_record patched=VERIFIED prepatch=VIOLATED	S2 pass	04a971e58f1	cbmc-ok	-	sys/nfs/nfs_socket.c
-1.149	nfs	nfs-free-incomplete-tcp-records-on-close	-	no	yes	yes	nfs/s1_1_149_zapsock_frag patched=VERIFIED prepatch=VIOLATED	S2: S1 still grows ~1 mbuf per closed connection (S0 ~2); needs a control run	4d62b24b744	cbmc-ok	-	sys/nfs/nfs_syscalls.c
+1.149	nfs	nfs-free-incomplete-tcp-records-on-close	-	no	yes	yes	nfs/s1_1_149_zapsock_frag patched=VERIFIED prepatch=VIOLATED	S2b pass (fragment loop vs control: S0 +3049, S1 +53 mbufs for 3000 connections)	4d62b24b744	cbmc-ok	-	sys/nfs/nfs_syscalls.c
 1.150	nfs	nfs-report-the-statistics-sysctl-length	-	no	yes	yes	nfs/s1_1_150_stats_oldlen patched=VERIFIED prepatch=VIOLATED	S1 pass (BUG on S0, OK on S1)	b7c80a5e2cb	cbmc-ok	-	sys/nfs/nfs_vfsops.c
 1.151	nfs	nfs-keep-the-mount-during-file-handle-lookup	1.82	no	yes	concern	nfs/s1_1_151_fhtovp_busy patched=VERIFIED prepatch=VIOLATED	no	a6c282f9244	cbmc-ok	-	sys/nfs/nfs_srvsubs.c
 1.156	nvme	nvme-reset-dma	-	no	unclear	yes	dev/s1_1_156_reset_dma patched=VERIFIED prepatch=VIOLATED	no	be503d5495b	cbmc-ok	-	sys/dev/ic/nvme.c
@@ -106,7 +106,7 @@ id	area	slug	depends	in_upc_complete	stock_reachable	fix_correct	cbmc	vm	commit	
 1.185	ufs	ufs-calculate-quota-file-offsets-with-off-t	-	no	yes	yes	ufs/s1_1_185_quota_offset patched=VERIFIED prepatch=VIOLATED	no	bc40c553f19	cbmc-ok	-	sys/ufs/ufs/ufs_quota.c
 1.186	ufs	ufs-reject-partial-quota-records	-	no	yes	yes	ufs/s1_1_186_dqget_partial patched=VERIFIED prepatch=VIOLATED	S2 pass	20de9117f52	cbmc-ok	-	sys/ufs/ufs/ufs_quota.c
 1.188	nfs	nfs-drain-a-failed-mount-before-freeing-it	-	no	yes	yes	nfs/s1_1_188_failed_mount patched=VERIFIED prepatch=VIOLATED	S2 pass (S0 faults in _rb_remove, OK on S1)	59d497de0f2	cbmc-ok	-	sys/nfs/nfs_vfsops.c
-1.191	pstat	pstat-print-a-dash-when-no-inode-flags-are-displayed	-	yes	yes	yes	- patched=gave-up prepatch=gave-up	S2: SKIP (pstat -v format)	090ef8590eb	reviewed	-	usr.sbin/pstat/pstat.c
+1.191	pstat	pstat-print-a-dash-when-no-inode-flags-are-displayed	-	yes	yes	yes	- patched=gave-up prepatch=gave-up	S2b: not runnable (guest pstat cannot read the booted kernel); review only	090ef8590eb	reviewed	-	usr.sbin/pstat/pstat.c
 1.194	vfs	vfs-reference-the-covered-vnode-before-releasing-the-root	-	no	yes	yes	vfs/s1_1_194_getcwd_covered patched=VERIFIED prepatch=VIOLATED	no	0875ca25928	cbmc-ok	-	sys/kern/vfs_getcwd.c,sys/kern/vfs_lookup.c
 1.201	ufs	ufs-stop-rename-after-a-failed-parent-entry-write	-	no	yes	concern	ufs/s1_1_201_rename_dotdot_fail patched=VERIFIED prepatch=VIOLATED	no	0b3f6588dd2	cbmc-ok	-	sys/ufs/ufs/ufs_vnops.c
 1.202	unveil	unveil-retain-the-root-during-a-cover-lookup	-	no	unclear	yes	vfs/s1_1_202_unveil_cover patched=VERIFIED prepatch=VIOLATED	no	fbd861e8fc7	cbmc-ok	-	sys/kern/kern_unveil.c
