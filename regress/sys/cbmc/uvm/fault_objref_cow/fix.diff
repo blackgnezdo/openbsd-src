@@ -1,5 +1,5 @@
---- uvm/uvm_fault.c	2026-12-20 21:40:34.810925719 +0000
-+++ uvm/uvm_fault.c	2026-12-20 21:40:34.821339576 +0000
+--- uvm/uvm_fault.c
++++ uvm/uvm_fault.c
 @@ -1473,15 +1473,18 @@
  			atomic_clearbits_int(&pg->pg_flags,
  			    PG_BUSY|PG_FAKE|PG_WANTED);
