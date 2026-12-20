@@ -1964,3 +1964,22 @@ sched/ (common/procsched.h)
 	(sys_process.c:518, the pair sched/ptsignal proves for
 	SIGKILL); drm's __set_current_state (drm_linux.c:129, unsleep
 	then SONPROC under SCHED_LOCK).
+	uvm/fault_objref
+		uvm_fault() (real; the lower-fault branch) against a thread
+		that unmaps the entry and drops its reference to the backing
+		object.  uvm_fault_check, uvm_fault_lower(_io), pgo_get and
+		pgo_fault are models of their lock and return behaviour,
+		from reading uvm_fault.c 1.174: the map is unlocked while
+		pgo_get sleeps, and the object lock is taken again after the
+		sleep.  The tree is VIOLATED (expect): the object can be
+		freed while pgo_get sleeps (uao_get's uvm_wait or
+		uvm_pagewait) and is used after it.  patch.diff takes a
+		reference with the map locked and drops it after the fault
+		with nothing locked: VERIFIED.  Mutants of the patch: no
+		detach (count and free), no reference, detach right after
+		the reference, reference after the fault.  run.sh runs them.
+		Not covered: the real callees named above, the anon fault,
+		one object and one unmapping thread, the kernel lock.  By
+		reading: every return of uvm_fault_lower, uvm_fault_lower_io,
+		uvmfault_promote, udv_fault and drm_fault unlocks the map,
+		amap and object.

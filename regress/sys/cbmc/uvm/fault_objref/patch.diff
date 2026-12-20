@@ -1,0 +1,26 @@
+Index: uvm/uvm_fault.c
+===================================================================
+RCS file: /cvs/src/sys/uvm/uvm_fault.c,v
+diff -u -p -r1.174 uvm_fault.c
+--- uvm/uvm_fault.c	22 Nov 2026 01:40:01 -0000	1.174
++++ uvm/uvm_fault.c	20 Dec 2026 12:54:52 -0000
+@@ -636,6 +636,9 @@ uvm_fault(vm_map_t orig_map, vaddr_t vad
+ 		} else {
+ 			struct uvm_object *uobj = ufi.entry->object.uvm_obj;
+ 
++			if (uobj != NULL)
++				uobj->pgops->pgo_reference(uobj);
++			
+ 			/*
+ 			 * if the desired page is not shadowed by the amap and
+ 			 * we have a backing object, then we check to see if
+@@ -656,6 +659,9 @@ uvm_fault(vm_map_t orig_map, vaddr_t vad
+ 				/* case 2: fault on backing obj or zero fill */
+ 				error = uvm_fault_lower(&ufi, &flt, pages);
+ 			}
++
++			if (uobj != NULL)
++				uobj->pgops->pgo_detach(uobj);
+ 		}
+ 	}
+ 

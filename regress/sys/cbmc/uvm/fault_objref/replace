@@ -1,0 +1,5 @@
+uvm_fault_check:model_fault_check
+uvm_fault_upper_lookup:model_upper_lookup
+uvm_fault_lower:model_fault_lower
+rw_enter:model_rw_enter
+rw_exit:model_rw_exit
