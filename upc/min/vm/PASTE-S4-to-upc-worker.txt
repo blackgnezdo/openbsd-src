@@ -1,0 +1,15 @@
+S4: fourth batch of series1 runtime checks (1.95, 1.164, 1.14). Same kernels S0 (409832006bc) and S1 (fc457eab940) as S1/S2/S3, no rebuild. Do the guest steps in upc/ on claude/upc-kasan-tests. About 6 minutes, no stress steps.
+
+1. Copy from origin/claude/project-thread-5ho3vv (upc/min/vm/tests/) to the same names under upc/tests/ (new files only; s1lib.sh s2lib.sh s3lib.sh are unchanged):
+   suites/: s4lib.sh s4safe.sh s4p1.164.sh s4p1.14.sh
+   progs/:  s4_ffs.h s4_95.c s4_164.c s4_14.c
+   batch-S4.sh   (chmod +x)
+   If a "cc s4_*" line shows up as FAIL in a log, send me the cc error text and the log name (the programs were only read through here, headers missing).
+2. Run tests/batch-S4.sh (steps safe-S0 safe-S1 p1.164-S0 p1.164-S1 p1.14-S0 p1.14-S1). A step can be given alone, e.g. tests/batch-S4.sh p1.164-S0 p1.164-S1. Every step is independent.
+3. Commit logs/summary-S4.txt and the S4-* logs to claude/upc-kasan-tests and push.
+Expected (S0 / S1):
+ - s4safe: 1.95 BUG / OK. An FFS on a vnd over a file; the backing file is truncated in the middle of one block of a test file, so vnd returns a short read without an error; a 100 byte read in the lost part of that block returns 100 bytes (S0) or 0 (S1).
+ - p1.164: BUG / OK. Same trick on an inode block; fhstat() with a made-up file handle for an inode of the lost half: ESTALE (S0, may even panic: that is the BUG outcome, no S1CHK line) or EIO (S1).
+ - p1.14: SKIP / OK, NOT BUG / OK. Only a kernel with the 1.164 short-read check can make VFS_ROOT fail, so S0 mounts fine and prints "SKIP mount succeeded"; S1 must print OK (mount fails with EIO, the half-built mount is undone, a process with its cwd on the mount point keeps it). A panic on S1 here is a real finding: send me the log.
+Anything else (OK on S0 for 1.95/1.164, SKIP on S1, BUG on S1, a panic or an upcrun HANG on S1): send me the S1CHK line, the INFO lines before it (raw read of the cut block, fhstat/pread result) and the log name.
+Not in the batch, with reasons in RUNBOOK-S1.md section S4: 1.28, 1.138, 1.175, 1.180, 1.194, 1.201, 1.202, 1.225.

@@ -529,3 +529,128 @@ is the result.
   which the guest does not have (the 1.191 SKIP in S2b: pstat cannot
   resolve symbols of the booted kernel).
 - Already tested, not repeated: 1.88 (s1safe), 1.142 (s1safe).
+
+# S4: fourth batch (wave V4, patches on Chris's priority list)
+
+## Why and what
+
+CBMC proved these patches (ids from the list Chris sent to hackers@ on
+2026-12-19) but no VM run existed. Same kernels as S1/S2/S3 (no rebuild):
+S0 = stock `409832006bc`, S1 = `fc457eab940`. Same `S1CHK` line format.
+
+The reviews say 1.95, 1.164 (and so 1.14) cannot be reached ("no way to
+produce a short bread without error on qemu or vnd"). They can: `vndstrategy()`
+calls `vn_rdwr()` and passes its residual count on in `b_resid`; `B_ERROR` is
+set only when `vn_rdwr()` returns an error, and reading beyond the end of a
+file is not one. So if the backing file of a vnd is **truncated after the vnd
+was configured** (the vnd keeps its size), every read of a block that crosses
+the new end of the file succeeds with `b_resid != 0` and a buffer whose tail
+was never filled. Nothing may write to such an image (a write at the end would
+extend the file again), so the filesystem is mounted read-only (`mount -r`)
+after the cut. `progs/s4_ffs.h` has the shared code: read the superblock and
+the partition offset from `/dev/rvnd0a`, cut the backing file.
+
+New files only (the S1-S3 files are unchanged):
+
+- `tests/suites/s4lib.sh`: `short_img` (empty FFS on vnd0 over `$IMGD/short.img`,
+  not mounted).
+- `tests/suites/s4safe.sh`: 1.95 (no panic expected).
+- `tests/suites/s4p1.164.sh`, `s4p1.14.sh`: may panic S0 / S1 respectively.
+- `tests/progs/s4_ffs.h` (shared), `s4_95.c s4_164.c s4_14.c`.
+- `tests/batch-S4.sh`: steps `safe-S0 safe-S1 p1.164-S0 p1.164-S1 p1.14-S0
+  p1.14-S1`, writes `logs/summary-S4.txt` (status line, faults, every `S1CHK`
+  line).
+
+Run: `cp -R upc/min/vm/tests/. upc/tests/` then `tests/batch-S4.sh` (about 6
+minutes, six boots, no stress step; a single step can be given). See
+`PASTE-S4-to-upc-worker.txt`.
+
+## Expected results
+
+| suite | id | S0 | S1 | observable |
+|---|---|---|---|---|
+| s4safe | 1.95 | BUG | OK | `pread` of 100 bytes at offset 1024 of a block whose first 512 bytes are valid: 100 bytes of stale buffer / 0 |
+| s4p1.164 | 1.164 | BUG | OK | `fhstat()` with a made-up handle for an inode in the unread half of an inode block: ESTALE (panic possible) / EIO |
+| s4p1.14 | 1.14 | SKIP | OK | `mount(2)` of an FFS whose root inode block reads short: succeeds / EIO, mount undone, a process with its cwd on the mount point keeps it |
+
+1.95 and 1.164 are deterministic: OK on S0 or BUG/SKIP on S1 is a finding.
+**1.14 is not a BUG/OK pair**: on stock `ffs_root()` has no way to fail with
+the image used (the root inode is in the valid first half of the block and
+stock `ffs_vget()` does not look at `b_resid`), so S0 mounts the filesystem
+and the check prints SKIP "mount succeeded". Only S1 (which has 1.164) can make
+`VFS_ROOT()` fail, and then the check exercises 1.14's new path (`mount_abort()`,
+unpublished mount, `checkdirs()` only after success). Without a kernel that has
+1.164 but not 1.14 the stock behaviour of 1.14 (mount published before
+`VFS_ROOT`, `panic("mount: lost mount")` with a process on the covered
+directory) cannot be shown. A panic on S1 in `s4p1.14` is a real finding.
+
+## How the checks work, and where they differ from the reviews
+
+- **1.95**: an 8 MB UFS1 filesystem (8192/1024) on vnd0 is mounted, a file of
+  5 blocks is written (every 512-byte sector tagged `S495` + its number), the
+  filesystem unmounted. `s4_95 cut` reads `/dev/rvnd0a`, finds the sector tagged
+  3*16=48 (first sector of logical block 3), checks the block is whole and
+  aligned, and truncates the backing file after its first 512 bytes. After
+  `mount -r`, `ffs_read()` for a 100 byte `pread()` at 3*8192+1024 does
+  `bread(lbn 3)`: `b_resid` is 7680, the valid prefix `size` is 512.
+  Stock compares 512 only with `xfersize` (100): no clamp, `uiomove()` copies
+  100 bytes from `b_data + 1024` (never read, stale) and the read returns 100.
+  Patched: `size <= blkoffset` (512 <= 1024) breaks out, the read returns 0.
+  The read is sized to avoid the cluster-read path (`uio_resid == xfersize`,
+  `lbn - 1 != ci_lastr`, not the last block), so a plain `bread()` is used. The
+  write half of 1.95 (EIO) needs a writable image and is not exercised.
+- **1.164**: an empty UFS1 filesystem, backing file cut in the middle of inode
+  block 1 of group 0 (the first 32 inodes of that block remain, the last 32 are
+  lost; inode numbers 64..127 for 8192 byte blocks). Mounted read-only,
+  `s4_164 test` first does `fhstat()` of the mount point's own handle (must
+  work), then builds a handle by copying it and replacing `ufid_ino` with an
+  inode of the lost half (number 104) and `ufid_gen` with a constant:
+  `ffs_fhtovp()` -> `ffs_checkrange()` (UFS1: only a range check) -> `ffs_vget()`.
+  Stock builds the inode from the stale half and `ufs_fhtovp()` then rejects
+  it (mode 0 or generation mismatch): ESTALE (BUG). Patched: EIO (OK). If
+  the stale bytes made stock `ffs_vget()` crash, the S0 panic is the BUG outcome.
+- **1.14**: as above, cut in the middle of inode block 0 (the root inode, number
+  2, is in the first half). A control step cuts in block 1 and mounts read-only
+  first, to show a short read of the cylinder group summary is harmless. `s4_14`
+  forks a child that does `chdir()` into the mount point (the covered vnode then
+  has a second reference, which is the case where stock `checkdirs()` called
+  `VFS_ROOT()` and panicked), mounts read-only, and checks: `mount(2)` returns
+  EIO, `statfs()` of the directory does not name it as a mount point, the child's
+  `stat(".")` still gives the covered directory's device and inode.
+
+## Dropped
+
+- **1.28**: needs a panic (or ddb) on a CPU that does not hold the kernel lock
+  while buffers are busy in `vfs_syncwait()`, and the result is a corrupted
+  ticket lock in a system that is already dead. `sysctl ddb.trigger` and
+  `panic` from a syscall run with the kernel lock held, where the old and new
+  tests agree. No controllable path, no userland-visible signal.
+- **1.138**: the changed code is under `__HAVE_PMAP_POPULATE`, which amd64
+  does not define (arm64, riscv64 only); the guest kernels do not compile it.
+- **1.175**: the race needs a `PGO_NOWAIT` page-in while `uvn_terminate()` holds
+  `UVM_VNODE_VNISLOCKED` on the same vnode; no syscall sets `PGO_NOWAIT` for a
+  chosen object, and the unlocked `VOP_READ` is only noticed by
+  `VOP_ASSERT_LOCKED` (`VFSLCKDEBUG`, not in GENERIC.MP).
+- **1.180**: shutdown-time; the freed buffer needs a completion on another CPU
+  or a cache shrink while `bawrite()` sleeps in `vfs_syncwait()`. A normal
+  `reboot` gives the same output on S0 and S1 (the patched scan only rescans
+  more often).
+- **1.194**: race of `umount -f` with the `vput()` of the mount root in `getcwd`
+  or in the `..` crossing. The root vnode's `VOP_INACTIVE` only sleeps if the
+  inode block must be read, and the walker's reference is normally not the last
+  one; on stock the result is a `vref()` of a vnode with `v_usecount` 0
+  (DIAGNOSTIC panic) in a window of microseconds, not forceable. The NULL
+  covered vnode case is not reachable for a normal mount.
+- **1.201**: needs the write of the moved directory's `..` block to fail while
+  the write of the new parent's entry (immediately before it) succeeds. The
+  vnd error injectors of S1 are all-or-nothing (`uappnd` fails every write, a
+  full host fails writes to holes only, and both blocks are ordinary existing
+  blocks); a zeroed hole for the moved directory fails the `ufs_rename()`
+  `..` sanity check before the code of 1.201 is reached.
+- **1.202**: needs another thread of the same process to `chroot()` while this
+  one is inside `unveil_find_cover()` and the old root vnode to be recycled;
+  the visible effect is a wrong unveil result only after the vnode was reused.
+- **1.225**: no caller passes a negative `len` (callers truncate a `size_t` only
+  in `coredump_write()`, where it is bounded by `MAXPHYS`, `vnd`, `exec` and
+  `acct`); there is no syscall path to `vn_rdwr()` with a chosen length.
+  Defensive only, like the review says.
