@@ -1,0 +1,23 @@
+--- uvm/uvm_fault.c	2026-12-20 21:40:34.810925719 +0000
++++ uvm/uvm_fault.c	2026-12-20 21:40:34.821339576 +0000
+@@ -1473,15 +1473,18 @@
+ 			atomic_clearbits_int(&pg->pg_flags,
+ 			    PG_BUSY|PG_FAKE|PG_WANTED);
+ 			UVM_PAGE_OWN(pg, NULL);
+-			uvmfault_unlockall(ufi, amap, uobj);
++			anon->an_ref--;
+ 			uvm_anfree(anon);
+ 			counters_inc(uvmexp_counters, flt_noamap);
+ 
+-			if (uvm_swapisfull())
++			if (uvm_swapisfull()) {
++				uvmfault_unlockall(ufi, amap, uobj);
+ 				return (ENOMEM);
++			}
+ 
+ 			amap_populate(&ufi->entry->aref,
+ 			    ufi->orig_rvaddr - ufi->entry->start);
++			uvmfault_unlockall(ufi, amap, uobj);
+ 			return ERESTART;
+ 		}
+ 	}

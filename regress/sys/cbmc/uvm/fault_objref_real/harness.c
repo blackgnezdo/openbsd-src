@@ -150,6 +150,13 @@ static struct proc p0;
 #undef uao_reference
 #undef uao_detach
 
+#ifndef COW
+#define COW		0	/* 1: copy-on-write entry with an amap */
+#endif
+#if COW
+#include "uvm_anon.c"
+#endif
+
 #ifndef ENV_BURST
 #define ENV_BURST	2
 #endif
@@ -171,6 +178,7 @@ struct uvmexp uvmexp;
 
 static struct vm_map map;
 static struct vm_map_entry E;
+static struct vm_map_entry *EP;	/* the entry: &E, or allocated (COW) */
 static struct uvm_aobj *A;
 static struct uvm_object *O;
 static struct rwlock *L;	/* O's lock */
@@ -188,6 +196,18 @@ static int entry_present = 1;
 static int u_pc;	/* 0: U1 next, 1: U2, 2: U3, 3: done */
 static int p_pc;	/* 0: may busy, 1: holds the page busy, 2: done */
 static int p_rounds;
+
+#if COW
+static struct vm_amap *AM;	/* the entry's amap */
+static struct rwlock *AL;	/* its lock */
+static struct vm_anon *SLOT;	/* its anon at offset 0 */
+static int r_amap;		/* R's mode on AL */
+static int amap_freed;
+static struct vm_page PGA;	/* the anon page R allocates */
+static int pga_alloc;
+static int anonallocfail;
+static int f_done;		/* F added an anon */
+#endif
 
 static int
 r_busy(void)
@@ -214,7 +234,11 @@ u_enabled(void)
 	case 0:
 		return (!r_map);
 	case 1:
+#if COW
+		return (!r_amap);
+#else
 		return (1);
+#endif
 	case 2:
 		return (!r_obj && !(resident && (PG.pg_flags & PG_BUSY)));
 	default:
@@ -232,9 +256,25 @@ u_step(void)
 		u_pc = 1;
 		break;
 	case 1:
+#if COW
+		/* uvm_unmap_detach: amap_unref (last reference) */
+		if (SLOT != NULL) {
+			if (SLOT->an_page == &PGA)
+				pga_alloc = 0;
+			free(SLOT, M_TEMP, 0);
+			SLOT = NULL;
+		}
+		free(AL, M_TEMP, 0);
+		free(AM, M_TEMP, 0);
+		amap_freed = 1;
+#endif
 		__CPROVER_assert(O->uo_refs > 0, "detach: count above 0");
 		O->uo_refs--;
 		u_pc = O->uo_refs == 0 ? 2 : 3;
+#if COW
+		/* uvm_mapent_free */
+		free(EP, M_TEMP, 0);
+#endif
 		break;
 	case 2:
 		resident = 0;
@@ -273,6 +313,24 @@ p_step(void)
 	}
 }
 
+#if COW
+/* F: another thread's fault puts an anon at offset 0 (amap_add) */
+static int
+f_enabled(void)
+{
+	return (!f_done && entry_present && !r_amap && SLOT == NULL);
+}
+
+static void
+f_step(void)
+{
+	SLOT = CBMC_NEW(struct vm_anon);
+	SLOT->an_lock = AL;
+	SLOT->an_ref = 1;
+	f_done = 1;
+}
+#endif
+
 static void
 env_run(void)
 {
@@ -286,47 +344,67 @@ env_run(void)
 			if (p_enabled())
 				p_step();
 		}
+#if COW
+		else if (nondet_bool()) {
+			if (f_enabled())
+				f_step();
+		}
+#endif
 	}
 }
 
-/* O's lock, as R sees it */
+/* R's mode on a lock: O's lock, or (COW) the amap's */
+static int *
+lockmode(struct rwlock *rwl)
+{
+#if COW
+	if (rwl == AL)
+		return (&r_amap);
+#endif
+	__CPROVER_assert(rwl == L, "object lock");
+	return (&r_obj);
+}
+
+/* the locks as R sees them */
 int
 model_rw_enter(struct rwlock *rwl, int flags)
 {
 	int op = flags & RW_OPMASK;
+	int *m;
 
 	(void)rwl->rwl_owner;
-	__CPROVER_assert(rwl == L, "object lock");
+	m = lockmode(rwl);
 	if (op == RW_UPGRADE) {
-		__CPROVER_assert(r_obj == RW_READ, "upgrade of a read lock");
+		__CPROVER_assert(*m == RW_READ, "upgrade of a read lock");
 		if ((flags & RW_NOSLEEP) && nondet_bool())
 			return (EBUSY);
-		r_obj = RW_WRITE;
+		*m = RW_WRITE;
 		return (0);
 	}
 	__CPROVER_assert(op == RW_READ || op == RW_WRITE, "rw_enter op");
-	__CPROVER_assert(!r_obj, "object lock not taken twice");
+	__CPROVER_assert(!*m, "lock not taken twice");
 	env_run();
 	(void)rwl->rwl_owner;
-	r_obj = op;
+	*m = op;
 	return (0);
 }
 
 void
 model_rw_exit(struct rwlock *rwl)
 {
+	int *m;
+
 	(void)rwl->rwl_owner;
-	__CPROVER_assert(rwl == L, "object lock");
-	__CPROVER_assert(r_obj, "object lock released only when held");
-	r_obj = 0;
+	m = lockmode(rwl);
+	__CPROVER_assert(*m, "lock released only when held");
+	*m = 0;
 }
 
 int
 model_rw_status(struct rwlock *rwl)
 {
 	(void)rwl->rwl_owner;
-	__CPROVER_assert(rwl == L, "object lock");
-	return (r_obj);
+	return (*lockmode(rwl));
 }
 
 void
@@ -362,14 +440,14 @@ model_map_lookup_entry(struct vm_map *m, vaddr_t address,
 {
 	__CPROVER_assert(m == &map, "the map");
 	__CPROVER_assert(r_map, "uvm_map_lookup_entry with the map locked");
-	__CPROVER_assert(address >= E.start && address < E.end,
+	__CPROVER_assert(address >= EP->start && address < EP->end,
 	    "lookup inside the entry");
 	/*
 	 * *entry is &E on both outcomes: uvmfault_lookup reads it only on
 	 * TRUE, and a pointer that is NULL on one path makes CBMC lose
 	 * that ufi->entry is &E where the lookup succeeded.
 	 */
-	*entry = &E;
+	*entry = EP;
 	if (!entry_present || iters++ > MAXRESTART)
 		return (FALSE);
 	return (TRUE);
@@ -388,20 +466,22 @@ model_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 		vm_map_unlock_read(ufi->map);
 		return (EFAULT);
 	}
-	ufi->entry = &E;
+	ufi->entry = EP;
 	ufi->mapv = map.timestamp;
 	if (nondet_bool()) {
 		/* needs-copy: everything unlocked, restart */
 		vm_map_unlock_read(ufi->map);
 		return (ERESTART);
 	}
-	flt->enter_prot = E.protection;
+	flt->enter_prot = EP->protection;
 	flt->pa_flags = 0;
 	flt->narrow = TRUE;
 	flt->npages = 1;
 	flt->centeridx = 0;
 	flt->startva = ufi->orig_rvaddr;
+#if !COW
 	*ranons = NULL;
+#endif
 	if (fault_type == VM_FAULT_WIRE) {
 		/* uvm_fault.c 719-727 */
 		flt->wired = TRUE;
@@ -411,6 +491,13 @@ model_fault_check(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 	}
 	if ((flt->access_type & PROT_WRITE) != 0)
 		flt->lower_lock_type = RW_WRITE;
+#if COW
+	/* uvm_fault.c 828-835: the amap locked, its anon looked up */
+	if ((flt->access_type & PROT_WRITE) != 0)
+		flt->upper_lock_type = RW_WRITE;
+	amap_lock(AM, flt->upper_lock_type);
+	(*ranons)[0] = SLOT;
+#endif
 	return (0);
 }
 #endif
@@ -428,9 +515,28 @@ struct vm_page *
 model_pagealloc(struct uvm_object *obj, voff_t off, struct vm_anon *anon,
     int flags)
 {
+	(void)flags;
+#if COW
+	if (obj == NULL) {
+		/* a page for R's new anon (uvmfault_promote) */
+		__CPROVER_assert(anon != NULL && anon->an_lock == AL &&
+		    r_amap == RW_WRITE,
+		    "anon pagealloc with the amap write-locked");
+		if (anonallocfail == 0 && nondet_bool()) {
+			anonallocfail = 1;
+			return (NULL);
+		}
+		__CPROVER_assert(!pga_alloc, "one anon page");
+		pga_alloc = 1;
+		PGA.uobject = NULL;
+		PGA.uanon = anon;
+		PGA.pg_flags = PG_BUSY | PG_FAKE | PG_CLEAN;
+		anon->an_page = &PGA;
+		return (&PGA);
+	}
+#endif
 	(void)obj->uo_npages;
 	(void)anon;
-	(void)flags;
 	__CPROVER_assert(obj == O && off == 0, "the page of O");
 	__CPROVER_assert(r_obj == RW_WRITE,
 	    "pagealloc with the object write-locked");
@@ -449,6 +555,15 @@ model_pagealloc(struct uvm_object *obj, voff_t off, struct vm_anon *anon,
 void
 model_pagefree(struct vm_page *pg)
 {
+#if COW
+	if (pg == &PGA) {
+		__CPROVER_assert(pga_alloc && r_amap == RW_WRITE,
+		    "anon pagefree with the amap write-locked");
+		pga_alloc = 0;
+		PGA.pg_flags = 0;
+		return;
+	}
+#endif
 	__CPROVER_assert(pg == &PG && resident, "pagefree of O's page");
 	__CPROVER_assert(r_obj == RW_WRITE,
 	    "pagefree with the object write-locked");
@@ -541,6 +656,13 @@ model_pmap_enter(struct pmap *pmap, vaddr_t va, paddr_t pa, vm_prot_t prot,
 	(void)pa;
 	(void)prot;
 	(void)flags;
+#if COW
+	if (pga_alloc && pa == PGA.phys_addr) {
+		__CPROVER_assert(r_map && entry_present && r_amap == RW_WRITE,
+		    "pmap_enter of the anon page with the map and the amap locked");
+		return (nondet_bool() ? 0 : ENOMEM);
+	}
+#endif
 	__CPROVER_assert(r_map && entry_present && r_obj && resident,
 	    "pmap_enter with the map and the object locked");
 	return (nondet_bool() ? 0 : ENOMEM);
@@ -553,6 +675,80 @@ model_obj_destroy(struct uvm_object *uo)
 	free(uo->vmobjlock, M_TEMP, 0);
 	freed = 1;
 }
+
+#if COW
+/* the anon fault (uvm_fault_upper) is not run: it maps and unlocks */
+int
+model_fault_upper(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
+    struct vm_anon **anons)
+{
+	(void)flt;
+	(void)anons;
+	__CPROVER_assert(r_map && r_amap, "upper fault with map and amap locked");
+	uvmfault_unlockall(ufi, ufi->entry->aref.ar_amap, NULL);
+	return (0);
+}
+
+/* amap_lookup: the anon at offset 0, with the amap locked */
+struct vm_anon *
+model_amap_lookup(struct vm_aref *aref, vaddr_t offset)
+{
+	(void)aref->ar_amap->am_ref;
+	__CPROVER_assert(aref->ar_amap == AM && offset == 0, "O's amap slot");
+	__CPROVER_assert(r_amap, "amap_lookup with the amap locked");
+	return (SLOT);
+}
+
+/*
+ * amap_add (replace 0): puts the anon in the slot, with the amap
+ * write-locked; returns 1 when amap_chunk_get cannot allocate the
+ * chunk (PR_NOWAIT, an amap of more than UVM_AMAP_CHUNK slots).
+ */
+int
+model_amap_add(struct vm_aref *aref, vaddr_t offset, struct vm_anon *anon,
+    boolean_t replace)
+{
+	(void)aref->ar_amap->am_ref;
+	__CPROVER_assert(aref->ar_amap == AM && offset == 0 && !replace,
+	    "O's amap slot");
+	__CPROVER_assert(r_amap == RW_WRITE,
+	    "amap_add with the amap write-locked");
+	__CPROVER_assert(anon->an_lock == AL, "anon has the amap's lock");
+	if (nondet_bool())
+		return (1);
+	__CPROVER_assert(SLOT == NULL, "amap_add: slot free");
+	SLOT = anon;
+	return (0);
+}
+
+/*
+ * amap_populate: reads aref->ar_amap; a small amap (at most
+ * UVM_AMAP_CHUNK slots) is left alone; otherwise amap_chunk_get
+ * allocates a chunk (pool_get PR_WAITOK: may sleep) and links it into
+ * the amap's chunk list and buckets.
+ */
+void
+model_amap_populate(struct vm_aref *aref, vaddr_t offset)
+{
+	struct vm_amap *am = aref->ar_amap;
+
+	(void)offset;
+	(void)am->am_nslot;
+	if (nondet_bool())
+		return;
+	env_run();
+	__CPROVER_assert(r_amap == RW_WRITE,
+	    "amap chunk list changed with the amap write-locked");
+	am->am_ncused++;
+}
+
+void
+model_pagecopy(struct vm_page *src, struct vm_page *dst)
+{
+	__CPROVER_assert(src == &PG && resident && r_obj && dst == &PGA,
+	    "pagecopy of O's page with the object locked");
+}
+#endif
 
 /* aobj_pager's pgo_reference and pgo_detach */
 void
@@ -579,6 +775,19 @@ main(void)
 	vm_prot_t access_type = nondet_bool() ? PROT_WRITE : PROT_READ;
 
 	ci0.ci_curproc = &p0;
+#if COW
+	EP = CBMC_NEW(struct vm_map_entry);
+	uvm_anon_pool.pr_size = sizeof(struct vm_anon);
+	AL = CBMC_NEW(struct rwlock);
+	AM = CBMC_NEW(struct vm_amap);
+	AM->am_lock = AL;
+	AM->am_ref = 1;
+	AM->am_nslot = 1;
+	PGA.phys_addr = 2 * PAGE_SIZE;
+#else
+	EP = &E;
+#endif
+	PG.phys_addr = PAGE_SIZE;
 	uvm_aobj_pool.pr_size = sizeof(struct uvm_aobj);
 
 	A = CBMC_NEW(struct uvm_aobj);
@@ -600,28 +809,36 @@ main(void)
 		PG.pg_flags = PG_CLEAN;
 	}
 
-	E.start = 0;
-	E.end = PAGE_SIZE;
-	E.offset = 0;
-	E.protection = PROT_READ | PROT_WRITE;
+	EP->start = 0;
+	EP->end = PAGE_SIZE;
+	EP->offset = 0;
+	EP->protection = PROT_READ | PROT_WRITE;
 #if REAL_CHECK
 	map.flags |= VM_MAP_PAGEABLE;
 	map.min_offset = 0;
 	map.max_offset = 2 * PAGE_SIZE;
 	if (nondet_bool())
-		E.protection = PROT_READ;
+		EP->protection = PROT_READ;
 	if (WIRE_FAULT && nondet_bool())
-		E.wired_count = 1;
+		EP->wired_count = 1;
 #endif
-	E.etype = 0;
-	E.advice = MADV_NORMAL;
-	E.object.uvm_obj = O;
+	EP->etype = 0;
+	EP->advice = MADV_NORMAL;
+	EP->object.uvm_obj = O;
+#if COW
+	EP->etype = UVM_ET_COPYONWRITE;
+	EP->aref.ar_pageoff = 0;
+	EP->aref.ar_amap = AM;
+#endif
 
 	(void)uvm_fault(&map, 0, WIRE_FAULT && nondet_bool() ?
 	    VM_FAULT_WIRE : VM_FAULT_INVALID, access_type);
 
 	__CPROVER_assert(!r_map && !r_obj && !r_busy(),
 	    "uvm_fault returns with nothing locked");
+#if COW
+	__CPROVER_assert(!r_amap, "uvm_fault returns with the amap unlocked");
+#endif
 	/* U and P finish */
 	for (k = 0; k < 3; k++) {
 		if (p_pc == 1 && p_enabled())

@@ -1,0 +1,12 @@
+uvm_fault.c:result = uobj->pgops->pgo_get(uobj, uoff, &pg, &gotpages,
+uvm_aobj.c:uvm_wait("uao_getpage");
+uvm_aobj.c:uvm_pagewait(ptmp, uobj->vmobjlock, "uao_get");
+uvm_aobj.c:rv = uvm_swap_get(ptmp, swslot, PGO_SYNCIO);
+uvm_fault.c:if (rw_enter(uobj->vmobjlock, RW_UPGRADE|RW_NOSLEEP)) {
+uvm_fault.c:uvm_wait("flt_pmfail2");
+uvm_fault.c:uvmfault_unlockall(ufi, amap, uobj);
+uvm_fault.c:error = uvmfault_promote(ufi, uobjpage, &anon, &pg);
+uvm_fault.c:uvm_anfree(anon);
+uvm_fault.c:amap_populate(&ufi->entry->aref,
+uvm_fault.c:uvm_pagecopy(uobjpage, pg);
+uvm_fault.c:uvmfault_unlockall(ufi, amap, NULL);
