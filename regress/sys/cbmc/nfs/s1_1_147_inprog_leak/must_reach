@@ -2,3 +2,6 @@ nfs_srvcache.c:if (rp->rc_state == RC_DONE &&
 nfs_srvcache.c:return (RC_DROPIT);
 nfs_srvcache.c:rp->rc_state = RC_DONE;
 nfs_srvcache.c:rp->rc_proc = nd->nd_procnum;
+nfs_syscalls.c:if (nd->nd_procnum != 0 && nfssvc_checknam(nd->nd_nam) == -1) {
+nfs_syscalls.c:if (mreq == NULL) {
+nfs_syscalls.c:nfsrv_updatecache(nd, 1, mreq);

@@ -1,2 +1,3 @@
 ahci_port_init:model_port_init
 config_activate_children:model_activate_children
+printf:model_printf

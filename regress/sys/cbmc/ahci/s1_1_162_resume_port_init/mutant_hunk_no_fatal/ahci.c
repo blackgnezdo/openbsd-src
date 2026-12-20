@@ -375,16 +375,16 @@ ahci_activate(struct device *self, int act)
 
 		for (i = 0; i < AHCI_MAX_PORTS; i++) {
 			if (sc->sc_ports[i] != NULL && ahci_port_init(sc, i) != 0) {
-				sc->sc_ports[i]->ap_state = AP_S_FATAL_ERROR;
-				rv = EIO;
+				/* Fail this port's I/O; resume the others. */
+				printf("%s: unable to resume\n",
+				    PORTNAME(sc->sc_ports[i]));
 			}
 		}
 
 		/* Enable interrupts */
 		ahci_write(sc, AHCI_REG_GHC, AHCI_REG_GHC_AE | AHCI_REG_GHC_IE);
 
-		if (rv == 0)
-			rv = config_activate_children(self, act);
+		rv = config_activate_children(self, act);
 		break;
 	case DVACT_POWERDOWN:
 		rv = config_activate_children(self, act);
@@ -2202,9 +2202,8 @@ ahci_port_intr(struct ahci_port *ap, u_int32_t ci_mask)
 			 * We can only have queued commands active for one port
 			 * at a time, so we know which device errored.
 			 */
-			ahci_port_read_ncq_error(ap, &err_slot,
-			    ap->ap_pmp_ncq_port);
-			if (err_slot < 0)
+			if (ahci_port_read_ncq_error(
+			    ap, &err_slot, ap->ap_pmp_ncq_port))
 				goto failall;
 
 			DPRINTF(AHCI_D_VERBOSE, "%s: NCQ errored slot %d\n",
@@ -2626,7 +2625,6 @@ err:
 	/* Extract failed register set and tags from the scratch space. */
 	if (rc == 0) {
 		struct ata_log_page_10h		*log;
-		int				err_slot;
 
 		log = (struct ata_log_page_10h *)ap->ap_err_scratch;
 		if (ISSET(log->err_regs.type, ATA_LOG_10H_TYPE_NOTQUEUED)) {
@@ -2636,22 +2634,22 @@ err:
 			rc = ESRCH;
 		} else {
 			/* Copy back the log record as a D2H register FIS. */
-			err_slot = log->err_regs.type &
+			int err_slot = log->err_regs.type &
 			    ATA_LOG_10H_TYPE_TAG_MASK;
-			if (err_slot >= ap->ap_sc->sc_ncmds - 1) {
+			if (err_slot < ap->ap_sc->sc_ncmds - 1) {
+				*err_slotp = err_slot;
+				ccb = &ap->ap_ccbs[err_slot];
+				memcpy(&ccb->ccb_xa.rfis, &log->err_regs,
+				    sizeof(struct ata_fis_d2h));
+				ccb->ccb_xa.rfis.type = ATA_FIS_TYPE_D2H;
+				ccb->ccb_xa.rfis.flags = 0;
+			} else {
 				rc = EINVAL;
-				goto restore;
 			}
-			*err_slotp = err_slot;
-			ccb = &ap->ap_ccbs[err_slot];
-			memcpy(&ccb->ccb_xa.rfis, &log->err_regs,
-			    sizeof(struct ata_fis_d2h));
-			ccb->ccb_xa.rfis.type = ATA_FIS_TYPE_D2H;
-			ccb->ccb_xa.rfis.flags = 0;
+
 		}
 	}
 
-restore:
 	/* Restore saved CMD register state */
 	ahci_pwrite(ap, AHCI_PREG_CMD, cmd);
 	ap->ap_state = oldstate;

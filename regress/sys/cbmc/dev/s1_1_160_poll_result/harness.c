@@ -18,7 +18,8 @@
  * After nvme_poll returns, a late CQE of the same command (only after a
  * timeout) is delivered through ccb->ccb_done.
  *
- * Properties: model_done is entered with ccb_done and ccb_cookie as the
+ * Properties of the patch (series1 1.160; the fixup for the timeout path
+ * is checked by dev/s1_1_160_late_done): model_done is entered with ccb_done and ccb_cookie as the
  * caller set them; nvme_poll returns the flags ccb_cqe_flags had when
  * model_done was entered, without the phase bit; a late CQE reaches the
  * caller's callback, not nvme_poll_done with the caller's cookie taken
@@ -37,7 +38,7 @@ static struct nvme_ccb *g_ccb;
 static void *g_cookie;
 static unsigned g_k, g_calls;
 static int g_done_calls;
-static u_int16_t g_flags_in_done;
+static u_int16_t g_flags_in_done, g_cqe_stored;
 
 void model_done(struct nvme_softc *, struct nvme_ccb *);
 
@@ -71,7 +72,8 @@ int
 model_q_complete(struct nvme_softc *sc, struct nvme_queue *q)
 {
 	if (g_k != 0 && ++g_calls == g_k) {
-		g_ccb->ccb_cqe_flags = nondet_ushort();
+		g_cqe_stored = nondet_ushort();
+		g_ccb->ccb_cqe_flags = g_cqe_stored;
 		call_done(sc, g_ccb);
 		return (1);
 	}
@@ -116,10 +118,12 @@ main(void)
 	    "nvme_poll calls the completion callback once");
 	__CPROVER_assert(rv == (g_flags_in_done & ~NVME_CQE_PHASE),
 	    "nvme_poll returns the status stored by the completion");
-	if (g_k != 0)
+	if (g_k != 0) {
 		__CPROVER_assert(ccb->ccb_done == model_done,
 		    "nvme_poll leaves the caller's callback in place");
-	else
+		__CPROVER_assert(g_flags_in_done == g_cqe_stored,
+		    "the callback is entered with the status the controller stored");
+	} else
 		__CPROVER_assert(NVME_CQE_SC(rv) != NVME_CQE_SC_SUCCESS,
 		    "a timed out command is not reported as a success");
 	/* the caller releases the command (scsi_io_put) */

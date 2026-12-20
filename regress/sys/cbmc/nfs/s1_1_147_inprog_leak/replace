@@ -1,3 +1,6 @@
 kmalloc:model_kmalloc
 SipHash:model_siphash
 netaddr_match:model_netaddr_match
+in_nam2sin:model_in_nam2sin
+nfsrv_getslp:model_getslp
+m_copym:model_m_copym

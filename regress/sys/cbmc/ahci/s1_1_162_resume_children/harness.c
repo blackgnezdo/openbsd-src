@@ -10,12 +10,10 @@
  * config_activate_children/config_suspend_all (subr_autoconf.c) stop
  * resuming the later siblings.  Model as in s1_1_162_resume_port_init.
  *
- * Expected result VIOLATED on the patched tree: "if (rv == 0) rv =
- * config_activate_children()" skips the children whenever any port
- * failed.  This is a design judgement (the review suggests marking the
- * port fatal but returning 0 and resuming the children); the model shows
- * only that the children are skipped, not what the rest of the system
- * does with the nonzero return.
+ * Expected result VERIFIED with the fixup 74638893643 (it resumes the
+ * children as stock did).  The series1 version of 1.162 skipped them
+ * ("if (rv == 0) rv = config_activate_children()") and is VIOLATED here:
+ * mutant_hunk_skip_children.
  *
  * Not covered: subr_autoconf.c behaviour, sd/scsibus resume.
  */
@@ -27,14 +25,25 @@ int nondet_int(void);
 static int init_failed[AHCI_MAX_PORTS];
 static int children_calls;
 static int children_rv;
+static int init_calls[AHCI_MAX_PORTS];
+static int printf_calls;
 
 int
 model_port_init(struct ahci_softc *sc, u_int port)
 {
 	int rc = nondet_int();
 
+	__CPROVER_assert(port < 2, "ahci_port_init only on a populated port");
+	init_calls[port]++;
 	init_failed[port] = (rc != 0);
 	return (rc);
+}
+
+int
+model_printf(const char *fmt, ...)
+{
+	printf_calls++;
+	return (0);
 }
 
 int
@@ -51,12 +60,18 @@ main(void)
 	static struct ahci_softc sc;
 	struct ahci_port *ap0, *ap1;
 	int rv, anyfail;
+	u_int32_t st0, st1;
 
 
 	ap0 = CBMC_NEW(struct ahci_port);
 	ap1 = CBMC_NEW(struct ahci_port);
-	ap0->ap_state = AP_S_NORMAL;
-	ap1->ap_state = AP_S_NORMAL;
+	/* any state a port can be in when the system suspended */
+	ap0->ap_state = nondet_uint() % 5;
+	ap1->ap_state = nondet_uint() % 5;
+	ap0->ap_sc = &sc;
+	ap1->ap_sc = &sc;
+	st0 = ap0->ap_state;
+	st1 = ap1->ap_state;
 	sc.sc_ports[0] = ap0;
 	sc.sc_ports[1] = ap1;
 

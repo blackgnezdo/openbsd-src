@@ -1,0 +1,2 @@
+mallocarray:model_mallocarray
+nvme_dmamem_alloc:model_dmamem_alloc
