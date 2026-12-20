@@ -1,0 +1,3 @@
+sysv_msg.c:tsleep_nsec(&que->que_references, PZERO, "msgqrm",
+sysv_msg.c:msg_free(msg);
+sysv_msg.c:que->que_flags &= ~MSGQ_WRITERS;

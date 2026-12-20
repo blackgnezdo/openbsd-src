@@ -1,0 +1,7 @@
+tsleep_nsec:model_tsleep
+wakeup:model_wakeup
+wakeup_n:model_wakeup_n
+pool_get:model_pool_get
+pool_put:model_pool_put
+copyin:model_copyin
+copyout:model_copyout

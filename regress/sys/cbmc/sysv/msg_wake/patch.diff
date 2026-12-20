@@ -1,0 +1,124 @@
+Index: sys/kern/sysv_msg.c
+===================================================================
+RCS file: /cvs/src/sys/kern/sysv_msg.c,v
+retrieving revision 1.57
+diff -u -p -r1.57 sysv_msg.c
+--- sys/kern/sysv_msg.c	17 Dec 2026 17:38:15 -0000	1.57
++++ sys/kern/sysv_msg.c	20 Dec 2026 00:54:46 -0000
+@@ -49,7 +49,7 @@
+ struct que *que_create(key_t, struct ucred *, int);
+ struct que *que_lookup(int);
+ struct que *que_key_lookup(key_t);
+-void que_wakewriters(void);
++static inline void que_wakewriters(void);
+ void que_free(struct que *);
+ struct msg *msg_create(struct que *);
+ void msg_free(struct msg *);
+@@ -297,12 +297,12 @@ sys_msgsnd(struct proc *p, void *v, regi
+ 	/* if msg_create returns NULL, the queue is being removed */
+ 	if ((msg = msg_create(que)) == NULL) {
+ 		error = EIDRM;
+-		goto out;
++		goto wake;
+ 	}
+ 
+ 	/* msg_copyin frees msg on error */
+ 	if ((error = msg_copyin(msg, (const char *)SCARG(uap, msgp), msgsz)))
+-		goto out;
++		goto wake;
+ 
+ 	msg_enqueue(que, msg, p);
+ 
+@@ -315,9 +315,14 @@ sys_msgsnd(struct proc *p, void *v, regi
+ 		error = EIDRM;
+ 		wakeup(que);
+ 	}
+-out:
++
+ 	QRELE(que);
++	return (0);
+ 
++wake:
++	que_wakewriters();
++out:
++	QRELE(que);
+ 	return (error);
+ }
+ 
+@@ -398,11 +403,7 @@ again:
+ 		wakeup(que);
+ 	}
+ 
+-	/* ensure processes waiting on the global limit don't wedge */
+-	if (maxmsgs) {
+-		maxmsgs = 0;
+-		que_wakewriters();
+-	}
++	que_wakewriters();
+ 
+ 	*retval = msgsz;
+ out:
+@@ -507,15 +508,20 @@ que_key_lookup(key_t key)
+ 	return (que);
+ }
+ 
+-void
++static inline void
+ que_wakewriters(void)
+ {
+-	struct que *que;
++	/* ensure processes waiting on the global limit don't wedge */
++	if (maxmsgs) {
++		struct que *que;
+ 
+-	TAILQ_FOREACH(que, &msg_queues, que_next) {
+-		if (que->que_flags & MSGQ_WRITERS) {
+-			que->que_flags &= ~MSGQ_WRITERS;
+-			wakeup(que);
++		maxmsgs = 0;
++
++		TAILQ_FOREACH(que, &msg_queues, que_next) {
++			if (que->que_flags & MSGQ_WRITERS) {
++				que->que_flags &= ~MSGQ_WRITERS;
++				wakeup(que);
++			}
+ 		}
+ 	}
+ }
+@@ -524,6 +530,8 @@ void
+ que_free(struct que *que)
+ {
+ 	struct msg *msg;
++	int dowake = (TAILQ_FIRST(&que->que_msgs) != NULL);
++
+ #ifdef DIAGNOSTIC
+ 	if (que->que_references > 0)
+ 		panic("freeing message queue with active references");
+@@ -533,6 +541,8 @@ que_free(struct que *que)
+ 		TAILQ_REMOVE(&que->que_msgs, msg, msg_next);
+ 		msg_free(msg);
+ 	}
++	if (dowake)
++		que_wakewriters();
+ 	free(que, M_TEMP, sizeof *que);
+ 	num_ques--;
+ }
+@@ -546,16 +556,16 @@ msg_create(struct que *que)
+ {
+ 	struct msg *msg;
+ 
++	num_msgs++;
+ 	msg = pool_get(&sysvmsgpl, PR_WAITOK|PR_ZERO);
+ 
+ 	/* if the queue has died during allocation, return NULL */
+ 	if (que->que_flags & MSGQ_DYING) {
+ 		pool_put(&sysvmsgpl, msg);
++		num_msgs--;
+ 		wakeup(que);
+ 		return(NULL);
+ 	}
+-
+-	num_msgs++;
+ 
+ 	return (msg);
+ }

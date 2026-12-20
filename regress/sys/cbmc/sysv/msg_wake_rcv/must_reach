@@ -1,0 +1,4 @@
+sysv_msg.c:msg_dequeue(que, msg, p);
+sysv_msg.c:que->que_flags &= ~MSGQ_WRITERS;
+sysv_msg.c:error = ENOMSG;
+sysv_msg.c:if ((error = msg_copyout(msg, msgp, &msgsz, SCARG(uap, msgflg))))

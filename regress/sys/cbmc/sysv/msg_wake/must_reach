@@ -1,0 +1,6 @@
+sysv_msg.c:maxmsgs = 1;
+sysv_msg.c:que->que_flags |= MSGQ_WRITERS;
+sysv_msg.c:pool_put(&sysvmsgpl, msg);
+sysv_msg.c:msg_free(msg);
+sysv_msg.c:msg_enqueue(que, msg, p);
+sysv_msg.c:que->que_flags &= ~MSGQ_WRITERS;
