@@ -2068,3 +2068,24 @@ sched/ (common/procsched.h)
 		amap_populate (mutant_unlockpop).  run.sh (about an hour).
 		Not covered: the anon fault, amap_copy and needs-copy, more
 		than one slot, the amap's chunk structure, AMAP_SHARED.
+	uvm/fault_objref_uvn
+		The patch of uvm/fault_objref against the real vnode pager:
+		the real lower fault with uvn_get, uvn_io, uvn_reference and
+		uvn_detach (uvm_fault_check, uvn_flush, vn_lock, VOP_READ,
+		vrele are models; the uvm_vnode is never freed).  munmap's
+		uvn_detach runs as steps, the page daemon may busy the page.
+		The tree is VIOLATED (expect): munmap's detach drops the last
+		reference of a non-persisting uvn while the fault waits for
+		a busy page in uvn_get; the fault then allocates a page in
+		the dead uvn and reads the vnode with no use of its own (the
+		race the patch addresses; vnode recycling itself is not
+		modelled).  Patch VERIFIED.  WITNESS_INACTIVE 1 (run.sh): with
+		the patch the fault's own uvn_detach can drop the vnode's
+		last use, so vrele and VOP_INACTIVE run in fault context
+		(after a VM_PAGER_AGAIN from vn_lock's EBUSY, with the entry
+		unmapped meanwhile); uvn_io avoids sleeping on the vnode lock
+		and drops NET_LOCK in fault context, uvn_detach does neither.
+		The four mutants of uvm/fault_objref and four of uvm_vnode.c
+		(no vrele, no u_nio--, no rw_exit before the I/O, no VTEXT
+		clear) are killed.  Not covered: vnode recycling, VOP_INACTIVE's
+		work, the caller's locks, dirty pages, one page.

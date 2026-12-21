@@ -628,6 +628,18 @@ it): anchors in it make the tree run VACUOUS.  Keep them out of
 `must_reach` and let run.sh add them to a temporary copy of the target
 for the patch run (uvm/fault_objref_udv/run.sh).
 
+**Renaming a pager's static functions with a function-like macro**
+(`#define uvn_detach(u) real_uvn_detach(u)` before including the
+file) also renames the file's own prototypes, so its ops table then
+names an undeclared function: declare the wrapper first
+(`void uvn_detach(struct uvm_object *);`), then the macro
+(uvm/fault_objref_udv, uvm/fault_objref_uvn).
+
+**Expect VIOLATED on a tree a patch fixes**: a race the patch closes
+shows up in the tree once the properties include state a dead object
+must not hold (uvm/fault_objref_uvn: a page in a uvn with no
+reference); a brief that predicts VERIFIED for such a tree is wrong.
+
 ## 4. Loop contracts
 
 README section "When a run exhausts time or memory", item 3, has the
