@@ -83,6 +83,16 @@ here in three ways:
 - With threads it refuses `--pointer-check` ("pointer handling for
   concurrency is unsound", exit 6). `cbmc.sh` always passes that flag,
   and use after free is the property that matters.
+  `--no-pointer-check` in `opts` does not help with real kernel code:
+  the same exception comes from any write of a pointer to shared
+  memory outside an atomic section, and an address-taken local counts
+  as shared (`uvm_fault`'s `ufi.orig_map = ...`). The switch that
+  allows it (`allow-pointer-unsoundness`) is not a cbmc command-line
+  option in 6.8. In toy programs that run, the pointer checks report
+  heap pointers set before the thread starts as NULL, freed or dead
+  in the thread.
+- `goto-instrument --race-check` instruments only global variables:
+  an unlocked read of a heap object's field passes.
 - It aborts on any `LIST_REMOVE` inside a thread. An 8-line program is
   enough to show it.
 - On amd64, `atomic_*` are inline asm (`sys/arch/amd64/include/atomic.h`),
@@ -151,6 +161,39 @@ Required checks against a vacuous proof:
   the change unobserved. In `uao_list_ref`, dropping the `refs == 0`
   test still returned NULL for a dead object, so the mutant came back
   UNQUALIFIED.
+
+## Checking the reduction: a lock-discipline check
+
+Interleaving only at R's lock and sleep points (`env_run`) is
+justified when every access R makes to state another thread changes
+is protected: then the other threads' steps commute with R's steps
+between those points. `uvm/fault_objref_real` checks this
+mechanically (`lockcheck.pl`, `run.sh`):
+- **Instrument a copy of the kernel files.** A perl rewrite wraps the
+  base of each access to a protected field, `X->F` becoming
+  `LD_OBJ(X)->F`, and the run uses the copy through
+  `CBMC_OVERRIDE_DIR`. The harness defines `LD_*` before including
+  the `.c` file. Each one asserts the ghost lock state that protects
+  that field and returns its argument, so reads, writes and `&X->F`
+  all keep working.
+- **Rewrite the anchors the same way.** Pass the target's
+  `must_reach` through the same script into a temporary target copy,
+  or every anchor on an instrumented line is UNREACHED and the run is
+  VACUOUS.
+- **State what pins an object, not just its lock.** For a
+  reference-counted object the condition is the disjunction: a
+  reference R took (ghost count in the `pgo_reference`/`pgo_detach`
+  wrappers), its lock, the map with the entry present (the entry's
+  reference), or a busy page (`uao_detach` waits for those before
+  freeing).
+- **What it adds.** The plain run catches an unlocked access only
+  when a thread actually changed or freed the object at an earlier
+  interleaving point. The check fires whenever the access *could*
+  race. Example: in a mutant that re-reads `ufi.entry->object.uvm_obj`
+  after the map is unlocked, the entry is a global that is never
+  freed, so the plain run passes and the check fails.
+- **Limits.** It covers only the fields the script wraps, and
+  comments are rewritten too, which does no harm.
 
 ## Lock-free readers: a hook at every shared load
 

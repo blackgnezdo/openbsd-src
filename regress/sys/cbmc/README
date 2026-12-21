@@ -2000,9 +2000,26 @@ sched/ (common/procsched.h)
 		uvm/fault_objref are killed, and two more: no object unlock
 		on uvm_fault_lower_io's ERESTART after a failed relock
 		(mutant_ioleak), no relock after uao_get's uvm_pagewait
-		(mutant_relock).  run.sh runs them.  Not covered: the anon
-		fault, amaps and promotion, wired faults, other pagers, one
-		object of one page.
+		(mutant_relock).  run.sh runs them, and a lock-discipline
+		check: lockcheck.pl rewrites uvm_fault.c and uvm_aobj.c so
+		that each access to state the other threads change asserts
+		R holds what protects it (map entry fields and the map
+		timestamp: the map lock; the object's vmobjlock, pgops,
+		memt, uo_refs: a reference, the object lock, the map with
+		the entry, or a busy page of the object; the page's
+		pg_flags: the object lock).  With every such access
+		protected, the other threads' steps commute with R's
+		steps between its lock and sleep points, so the
+		interleaving at those points only is no restriction for
+		the modelled threads.  Instrumented tree: VIOLATED
+		(the object is read while nothing keeps it from being
+		freed); instrumented patch: VERIFIED; the patch with its
+		pgo_detach re-reading the object from the entry after the
+		map is unlocked: VIOLATED (an access the plain run does
+		not see, as the entry is not freed there).  Not covered:
+		the anon fault, amaps and promotion, wired faults, other
+		pagers, one object of one page; the lock-discipline check
+		covers only the fields named above.
 	uvm/fault_objref_burst3, uvm/fault_objref_restart3,
 	uvm/fault_objref_pd2
 		uvm/fault_objref_real with one bound raised: ENV_BURST 3,

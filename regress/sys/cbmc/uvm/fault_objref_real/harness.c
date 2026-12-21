@@ -82,7 +82,15 @@
  *  - "uvm_fault returns with nothing locked" (no map or object lock,
  *    no page busy by R);
  *  - "munmap finishes", "object freed when the last holder goes",
- *    "count equals the holders".
+ *    "count equals the holders";
+ *  - with sources rewritten by lockcheck.pl (run.sh), lock discipline:
+ *    "map entry accessed with the map locked", "map timestamp read
+ *    with the map locked", "object accessed while R keeps it from
+ *    being freed" (vmobjlock, pgops, memt, uo_refs; R holds a
+ *    reference, the object lock, the map with the entry, or the busy
+ *    page), "page flags accessed with the object locked".  These make
+ *    the other threads' steps commute with R's steps between its
+ *    interleaving points, for the state those fields are.
  *
  * Not covered:
  *  - REAL_CHECK 0: uvm_fault_check and uvmfault_lookup (real in
@@ -104,7 +112,9 @@
  *    holder that does not go away; ENV_BURST, MAXRESTART and P_ROUNDS
  *    (each can be set by a target that includes this file); other
  *    readers of the object lock only as upgrade failures;
- *  - sequential consistency, no MULTIPROCESSOR.
+ *  - sequential consistency, no MULTIPROCESSOR; R's accesses to state
+ *    the other threads change, other than the fields lockcheck.pl
+ *    wraps, are not checked to be protected.
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -135,6 +145,21 @@ static struct proc p0;
 /* see the pitfall about _Q_INVALIDATE under DIAGNOSTIC */
 #undef _Q_INVALIDATE
 #define _Q_INVALIDATE(a)
+
+/*
+ * Lock-discipline check (run.sh, lockcheck.pl): an instrumented copy of
+ * uvm_fault.c and uvm_aobj.c wraps each access to state the other
+ * threads change in one of these; each asserts R holds what protects
+ * that state, and returns its argument.
+ */
+struct vm_map_entry *ld_entry(struct vm_map_entry *);
+struct vm_map *ld_map(struct vm_map *);
+struct uvm_object *ld_obj(struct uvm_object *);
+struct vm_page *ld_pg(struct vm_page *);
+#define LD_ENTRY(e)	ld_entry(e)
+#define LD_MAP(m)	ld_map(m)
+#define LD_OBJ(o)	ld_obj(o)
+#define LD_PG(pg)	ld_pg(pg)
 
 #include "uvm_fault.c"
 
@@ -189,6 +214,7 @@ static int extra;		/* another mapping holds a reference */
 
 static int r_map;		/* R holds the map (read) */
 static int r_obj;		/* R's mode on O's lock: 0, RW_READ, RW_WRITE */
+static int r_ref;		/* references to O R took (pgo_reference) */
 static int iters;		/* uvm_fault_check calls */
 static int allocfail;
 
@@ -213,6 +239,45 @@ static int
 r_busy(void)
 {
 	return (resident && (PG.pg_flags & PG_BUSY) && p_pc != 1);
+}
+
+/* the lock-discipline assertions (see LD_ENTRY above) */
+struct vm_map_entry *
+ld_entry(struct vm_map_entry *e)
+{
+	__CPROVER_assert(r_map, "map entry accessed with the map locked");
+	return (e);
+}
+
+struct vm_map *
+ld_map(struct vm_map *m)
+{
+	__CPROVER_assert(r_map, "map timestamp read with the map locked");
+	return (m);
+}
+
+/*
+ * O cannot be freed while R holds a reference, holds its lock, holds
+ * the map with the entry (the entry's reference) or holds its page
+ * busy (uao_detach waits for busy pages before uao_free).
+ */
+struct uvm_object *
+ld_obj(struct uvm_object *o)
+{
+	if (o == O)
+		__CPROVER_assert(r_ref > 0 || r_obj ||
+		    (r_map && entry_present) || r_busy(),
+		    "object accessed while R keeps it from being freed");
+	return (o);
+}
+
+struct vm_page *
+ld_pg(struct vm_page *pg)
+{
+	if (pg == &PG)
+		__CPROVER_assert(r_obj,
+		    "page flags accessed with the object locked");
+	return (pg);
 }
 
 static void
@@ -760,6 +825,7 @@ uao_reference(struct uvm_object *uobj)
 	__CPROVER_assert(r_map && entry_present,
 	    "pgo_reference by a holder");
 	real_uao_reference(uobj);
+	r_ref++;
 }
 
 void
@@ -769,6 +835,7 @@ uao_detach(struct uvm_object *uobj)
 	__CPROVER_assert(!r_map && !r_obj && !r_busy(),
 	    "pgo_detach with nothing locked");
 	real_uao_detach(uobj);
+	r_ref--;
 }
 
 int
