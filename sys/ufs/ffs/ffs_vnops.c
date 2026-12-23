@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vnops.c,v 1.104 2026/12/15 22:12:34 chris Exp $	*/
+/*	$OpenBSD: ffs_vnops.c,v 1.105 2026/12/20 04:32:54 chris Exp $	*/
 /*	$NetBSD: ffs_vnops.c,v 1.7 1996/05/11 18:27:24 mycroft Exp $	*/
 
 /*

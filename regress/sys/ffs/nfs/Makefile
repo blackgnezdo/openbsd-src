@@ -1,4 +1,4 @@
-# $OpenBSD: Makefile,v 1.7 2025/09/02 16:26:42 helg Exp $
+# $OpenBSD: Makefile,v 1.8 2026/12/20 04:39:03 chris Exp $
 
 TESTS=		chmod chown link mkdir mkfifo open rename rmdir \
 		symlink truncate unlink

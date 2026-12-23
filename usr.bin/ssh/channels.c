@@ -1,4 +1,4 @@
-/* $OpenBSD: channels.c,v 1.500 2026/12/18 10:57:31 djm Exp $ */
+/* $OpenBSD: channels.c,v 1.503 2026/12/21 05:43:06 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1995 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -3707,7 +3707,10 @@ channel_proxy_downstream(struct ssh *ssh, Channel *downstream)
 		if (have < 4)
 			break;
 		remote_id = PEEK_U32(cp);
-		if ((c = channel_by_remote_id(ssh, remote_id)) != NULL) {
+		/* only act on proxy channels that belong to this mux client */
+		if ((c = channel_by_remote_id(ssh, remote_id)) != NULL &&
+		    c->type == SSH_CHANNEL_MUX_PROXY &&
+		    c->mux_ctx == downstream) {
 			if (c->flags & CHAN_CLOSE_RCVD)
 				channel_free(ssh, c);
 			else
@@ -4400,8 +4403,7 @@ channel_setup_fwd_listener_tcpip(struct ssh *ssh, int type,
 		c->path = xstrdup(host);
 		c->host_port = fwd->connect_port;
 		c->listening_addr = addr == NULL ? NULL : xstrdup(addr);
-		if (fwd->listen_port == 0 && allocated_listen_port != NULL &&
-		    !(ssh->compat & SSH_BUG_DYNAMIC_RPORT))
+		if (fwd->listen_port == 0 && allocated_listen_port != NULL)
 			c->listening_port = *allocated_listen_port;
 		else
 			c->listening_port = fwd->listen_port;
@@ -4648,9 +4650,6 @@ static int
 remote_open_match(struct permission *allowed_open, struct Forward *fwd,
     int wildcard)
 {
-	int ret;
-	char *lhost;
-
 	/* XXX add ACLs for streamlocal */
 	if (fwd->listen_path != NULL)
 		return 1;
@@ -4663,12 +4662,8 @@ remote_open_match(struct permission *allowed_open, struct Forward *fwd,
 		return 0;
 
 	/* Match hostnames case-insensitively */
-	lhost = xstrdup(wildcard ? "*" : fwd->listen_host);
-	lowercase(lhost);
-	ret = match_pattern(lhost, allowed_open->listen_host);
-	free(lhost);
-
-	return ret;
+	return match_remote_pattern(wildcard ? "*" : fwd->listen_host,
+	    allowed_open->listen_host);
 }
 
 /* Checks whether a requested remote forwarding is permitted */
@@ -5093,10 +5088,8 @@ channel_update_permission(struct ssh *ssh, int idx, int newport)
 	    pset->permitted_user[idx].port_to_connect);
 	if (newport <= 0)
 		fwd_perm_clear(&pset->permitted_user[idx]);
-	else {
-		pset->permitted_user[idx].listen_port =
-		    (ssh->compat & SSH_BUG_DYNAMIC_RPORT) ? 0 : newport;
-	}
+	else
+		pset->permitted_user[idx].listen_port = newport;
 }
 
 /* Try to start non-blocking connect to next host in cctx list */
