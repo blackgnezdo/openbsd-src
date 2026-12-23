@@ -3,6 +3,7 @@
 `status.tsv` has one row per series1 patch from upc-min.tgz (ORDER order),
 plus our own additions (`x.N`). Update the row in the same commit as the work.
 
+Board: BOARD.md, generated from this file by `python3 upc/min/mkboard.py`; rerun it after every status.tsv change.
 Base: upstream openbsd/src master 409832006bc (2026-12-18), fetched from github.com/openbsd/src; merged up to c6fc8f6951c (2026-12-23).
 Each applied patch is one commit on this branch, message taken from the diff header.
 
