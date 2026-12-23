@@ -1,0 +1,22 @@
+19:56:07 S5 start: x2-S0 x2-S1 x2-S5; S0 409832006bcd9fe52873cf91d6d5110552de8ee4 GENERIC.MP S1 fc457eab940564d0bdca3b45198c914deee3f586 GENERIC.MP S5 2de6f768c34 GENERIC.MP
+19:56:34 S5-x2-S0: UPCRUN STATUS: PASS kern=S0 suite=s5px2 fsck=clean log=/home/claude/upc-kasan/upc/logs/S5-x2-S0.log
+    UPC 10:56:28 END rc=0
+    INFO fs: bsize 16384 fsize 2048 ipg 256 inopb 64; cg 0: initediblk 128, niblk 256
+    INFO copied dinode 3 (size 15) into uninitialized slot 128, gen 0x5a5a1234
+    INFO fhopen(inode 128, gen 0x5a5a1234) -> 3 (ok)
+    INFO read 15 bytes: 
+    S1CHK x.2 BUG inode 128, never initialized, opened by file handle and read another file's data
+19:57:00 S5-x2-S1: UPCRUN STATUS: PASS kern=S1 suite=s5px2 fsck=clean log=/home/claude/upc-kasan/upc/logs/S5-x2-S1.log
+    UPC 10:56:54 END rc=0
+    INFO fs: bsize 16384 fsize 2048 ipg 256 inopb 64; cg 0: initediblk 128, niblk 256
+    INFO copied dinode 3 (size 15) into uninitialized slot 128, gen 0x5a5a1234
+    INFO fhopen(inode 128, gen 0x5a5a1234) -> 3 (ok)
+    INFO read 15 bytes: 
+    S1CHK x.2 BUG inode 128, never initialized, opened by file handle and read another file's data
+19:57:22 S5-x2-S5: UPCRUN STATUS: PASS kern=S5 suite=s5px2 fsck=clean log=/home/claude/upc-kasan/upc/logs/S5-x2-S5.log
+    UPC 10:57:19 END rc=0
+    INFO fs: bsize 16384 fsize 2048 ipg 256 inopb 64; cg 0: initediblk 128, niblk 256
+    INFO copied dinode 3 (size 15) into uninitialized slot 128, gen 0x5a5a1234
+    INFO fhopen(inode 128, gen 0x5a5a1234) -> -1 (Stale NFS file handle)
+    S1CHK x.2 OK inode 128 (first uninitialized) rejected: ESTALE
+19:57:22 S5 DONE x2-S0 x2-S1 x2-S5
