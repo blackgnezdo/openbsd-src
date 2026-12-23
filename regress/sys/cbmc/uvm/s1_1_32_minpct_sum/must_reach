@@ -1,4 +1,4 @@
-uvm_meter.c:uvmexp.anonminpct = t;
-uvm_meter.c:uvmexp.vtextminpct = t;
-uvm_meter.c:uvmexp.vnodeminpct = t;
-uvm_meter.c:return EINVAL;
+uvm_meter.c:atomic_store_int(&uvmexp.anonminpct, newval);
+uvm_meter.c:atomic_store_int(&uvmexp.vtextminpct, newval);
+uvm_meter.c:atomic_store_int(&uvmexp.vnodeminpct, newval);
+uvm_meter.c:error = EINVAL;
