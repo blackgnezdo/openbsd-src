@@ -3,7 +3,7 @@
 `status.tsv` has one row per series1 patch from upc-min.tgz (ORDER order),
 plus our own additions (`x.N`). Update the row in the same commit as the work.
 
-Base: upstream openbsd/src master 409832006bc (2026-12-18), fetched from github.com/openbsd/src.
+Base: upstream openbsd/src master 409832006bc (2026-12-18), fetched from github.com/openbsd/src; merged up to c6fc8f6951c (2026-12-23).
 Each applied patch is one commit on this branch, message taken from the diff header.
 
 Columns:
@@ -16,6 +16,7 @@ Columns:
 - `cbmc`: `candidate` / `no` after review; later the target and result, e.g. `ffs/foo VERIFIED`.
 - `vm`: `yes` / `no` after review (test idea in the note); later the result.
 - `commit`: commit on this branch.
+- `applies`: against the current upstream base (c6fc8f6951c): `yes` alone, `after <id>` (needs that patch first; `(context)` = only diff context overlaps), `re-cut <hash>`, `series0`, `-` (upstream).
 - `state`: one of
   - `new`: not applied yet
   - `blocked`: cannot apply or build; reason in `depends`/notes
@@ -29,7 +30,8 @@ Columns:
   - `vm-queued` / `vm-pass` / `vm-fail`
   - `ready`: can be sent on its own
   - `sent`: mailed (date in `hackers_sent`)
-  - `committed`: in upstream
+  - `committed`: in upstream (commit column names the upstream commit)
+  - `superseded`: upstream fixed the same bug differently; ours dropped
 - `hackers_sent`: UTC date and time of Greg's first mail about the patch to hackers@ (from his sent mail), `-` if not sent.
 - `files`: files the patch touches.
 

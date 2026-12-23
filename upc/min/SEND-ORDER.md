@@ -1,14 +1,18 @@
-# Send order for unsent series1 patches (2026-12-20)
+# Send order for unsent series1 patches (updated 2026-12-23)
 
-Already sent to hackers@ (Greg's mail): 1.05 1.11 1.13 1.25 1.97 1.121 (adjusted). 1.13 1.79 and x.1 are upstream.
+Upstream base is now openbsd/src c6fc8f6951c (2026-12-23).
+Committed upstream: 1.05 (f7d17cbd232) 1.11 (73c20af359f) 1.25 (d9ee76feac0) 1.97 (75551bcbb1d), all by chris 2026-12-20; earlier 1.13 1.79 x.1.
+Superseded upstream by a different fix: 1.78 (armani 0520e23ef98), 1.150 (mvs a7261d6a84e, sysctl made read-only).
+Sent, not committed: 1.121 (adjusted version, 2026-12-19). No new hackers@ patch mail from Greg since 2026-12-19.
+Re-cut: 1.32 (e3d19f74cf7); upstream 3e8607b6798 (mvs, ok gnezdo) moved the VM_ANONMIN/VTEXTMIN/VNODEMIN code but kept the unchecked sum. Its CBMC target still points at the old function and needs re-targeting.
 Ranking: tier A = CBMC (patched VERIFIED, pre-patch VIOLATED) + VM (BUG on stock S0, OK on S1) + no open review concern; inside A, patches in the UPC complete diff first.
-Each applies alone to upstream 409832006bc unless a dependency is named. Readability ideas are follow-ups, not blockers.
+Each applies alone to upstream c6fc8f6951c unless a dependency is named (status.tsv column `applies`). Readability ideas are follow-ups, not blockers.
 
 ## Chris priority (hackers@ 2026-12-19 "core fixes from upc series0/series1")
 
 Ready and on Chris's list, send first: 1.12 1.06 1.207 1.208 1.176 1.183 1.173 1.139 1.188 1.87 1.210 1.211 1.95 1.164 (1.87 needs 1.06; 1.95 and 1.164 ready after VM S4).
 
-Ready, not on his list: 1.31 1.83 1.84 1.86 1.203 1.148 1.149 1.150 1.186 1.94 1.125 1.143 1.24 1.142.
+Ready, not on his list: 1.31 1.83 1.84 1.86 1.203 1.148 1.149 1.186 1.94 1.125 1.143 1.24 1.142.
 
 On his list, not ready yet:
 - 1.07 ffs-update-the-vm-size-with-the-inode-size: VM: S3: no difference (S0 also faults beyond EOF after ENOSPC ftruncate)
@@ -55,9 +59,9 @@ On his list, not ready yet:
 
 Not in upc-min.tgz (Chris numbers a newer series): 0.79a 0.54a 0.53a 0.56a 0.100 1.88a-g 1.231.
 
-## Tier A: ready (20)
+## Tier A: ready (20 at 2026-12-20; 1.150 since superseded)
 
-1. **1.12** ffs-mark-the-filesystem-dirty-before-enabling-writes (in UPC) — needs 1.11 (sent 2026-12-19)
+1. **1.12** ffs-mark-the-filesystem-dirty-before-enabling-writes (in UPC) — applies alone now that 1.11 is upstream (73c20af359f)
    - diff: upc/min/series1/1.12-ffs-mark-the-filesystem-dirty-before-enabling-writes.diff
    - CBMC: regress/sys/cbmc/ffs/s1_1_12_ro_to_rw_marker patched=VERIFIED prepatch=VIOLATED
    - VM: S1b pass
@@ -128,7 +132,7 @@ Not in upc-min.tgz (Chris numbers a newer series): 0.79a 0.54a 0.53a 0.56a 0.100
    - CBMC: regress/sys/cbmc/nfs/s1_1_188_failed_mount patched=VERIFIED prepatch=VIOLATED
    - VM: S2 pass (S0 faults in _rb_remove, OK on S1)
    - follow-up idea: the bad: tail now repeats nfs_unmount's last lines (m_freem nam, timeout_del, timeout_set_proc(nfs_reaper), timeout_add, mnt_data = NULL); a helper such as nfs_mount_free_deferred(mp, nmp) used by both would keep them in step, and a comment on why the reaper is needed (nfs_timer may still be running) belongs there.
-17. **1.150** nfs-report-the-statistics-sysctl-length (stock only)
+17. ~~**1.150** nfs-report-the-statistics-sysctl-length~~ superseded upstream by a7261d6a84e (stock only)
    - diff: upc/min/series1/1.150-nfs-report-the-statistics-sysctl-length.diff
    - CBMC: regress/sys/cbmc/nfs/s1_1_150_stats_oldlen patched=VERIFIED prepatch=VIOLATED
    - VM: S1 pass (BUG on S0, OK on S1)
@@ -191,3 +195,10 @@ Not in upc-min.tgz (Chris numbers a newer series): 0.79a 0.54a 0.53a 0.56a 0.100
 Notes: 1.147 concern (INPROG leak) is fixed by 4ade3af6541, use upc/min/series1-fixed/; the review concern text predates the fixup.
 
 ## Tier C: CBMC only (58); VM not run or not feasible. Tier D: reachability unclear or concern, CBMC only (33). See status.tsv.
+
+## Series0 vs upstream c6fc8f6951c (not tracked as rows)
+
+- 0.35a riscv64-check-hart-ids-before-attachment: upstream (reverse-applies).
+- 0.23 x86-skip-witness-for-the-ioapic-register-lock: amd64 half is upstream a8ad3348fed (armani); i386 half not.
+- 0.34 powerpc64-riscv64-build-the-mp-interrupt-handler-without-ddb: riscv64 half upstream 11eaede4117 (kettenis, "with chris@", different shape); powerpc64 half not.
+- 0.36 riscv64-initialize-interrupt-enables-on-secondary-harts: still applies; upstream 0ac69c4f01e (kettenis, "prompted by a diff from chris@") does csr_write(sie, SIE_SSIE) at the end of cpu_start_secondary instead. Check whether 0.36 is still wanted.
