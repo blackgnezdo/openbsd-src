@@ -132,7 +132,7 @@ ffs_checkrange(struct mount *mp, uint32_t ino)
 
 	cgp = (struct cg *)bp->b_data;
 	if (!cg_chkmagic(cgp) ||
-	    cg * fs->fs_ipg + cgp->cg_initediblk < ino)
+	    cg * fs->fs_ipg + cgp->cg_initediblk <= ino)
 		error = ESTALE;
 	brelse(bp);
 
