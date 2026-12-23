@@ -4,7 +4,7 @@ Upstream base is now openbsd/src c6fc8f6951c (2026-12-23).
 Committed upstream: 1.05 (f7d17cbd232) 1.11 (73c20af359f) 1.25 (d9ee76feac0) 1.97 (75551bcbb1d), all by chris 2026-12-20; earlier 1.13 1.79 x.1.
 Superseded upstream by a different fix: 1.78 (armani 0520e23ef98), 1.150 (mvs a7261d6a84e, sysctl made read-only).
 Sent, not committed: 1.121 (adjusted version, 2026-12-19). No new hackers@ patch mail from Greg since 2026-12-19.
-Re-cut: 1.32 (e3d19f74cf7); upstream 3e8607b6798 (mvs, ok gnezdo) moved the VM_ANONMIN/VTEXTMIN/VNODEMIN code but kept the unchecked sum. Its CBMC target still points at the old function and needs re-targeting.
+Re-cut: 1.32 (e3d19f74cf7); upstream 3e8607b6798 (mvs, ok gnezdo) moved the VM_ANONMIN/VTEXTMIN/VNODEMIN code but kept the unchecked sum. Its CBMC target was re-targeted (4b5fa4d48e6): patched VERIFIED, upstream code and per-hunk/overcorrect mutants VIOLATED.
 Ranking: tier A = CBMC (patched VERIFIED, pre-patch VIOLATED) + VM (BUG on stock S0, OK on S1) + no open review concern; inside A, patches in the UPC complete diff first.
 Each applies alone to upstream c6fc8f6951c unless a dependency is named (status.tsv column `applies`). Readability ideas are follow-ups, not blockers.
 
@@ -202,3 +202,5 @@ Notes: 1.147 concern (INPROG leak) is fixed by 4ade3af6541, use upc/min/series1-
 - 0.23 x86-skip-witness-for-the-ioapic-register-lock: amd64 half is upstream a8ad3348fed (armani); i386 half not.
 - 0.34 powerpc64-riscv64-build-the-mp-interrupt-handler-without-ddb: riscv64 half upstream 11eaede4117 (kettenis, "with chris@", different shape); powerpc64 half not.
 - 0.36 riscv64-initialize-interrupt-enables-on-secondary-harts: still applies; upstream 0ac69c4f01e (kettenis, "prompted by a diff from chris@") does csr_write(sie, SIE_SSIE) at the end of cpu_start_secondary instead. Check whether 0.36 is still wanted.
+
+CBMC recheck after the merge (2026-12-23): the 15 s1 targets whose sources upstream changed (ffs_vfsops.c, ufs_vnops.c, nfs_subs.c) still report no failures.
