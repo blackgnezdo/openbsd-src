@@ -1,0 +1,4 @@
+ffs_vfsops.c:return 0;
+ffs_vfsops.c:cgp = (struct cg *)bp->b_data;
+ffs_vfsops.c:error = ESTALE;
+ffs_vfsops.c:return error;
