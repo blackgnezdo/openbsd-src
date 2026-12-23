@@ -1,0 +1,12 @@
+S5: one runtime check, x.2 (ffs_checkrange off-by-one). Kernels S0 and S1 as before plus a new S5. Do the guest steps in upc/ on claude/upc-kasan-tests. About 5 minutes plus one kernel build.
+
+1. Copy from origin/claude/project-thread-5ho3vv (upc/min/vm/tests/) to the same names under upc/tests/ (new files only; s1lib.sh to s4lib.sh and s4_ffs.h are unchanged and already there):
+   suites/: s5px2.sh
+   progs/:  s5_x2.c
+   batch-S5.sh   (chmod +x)
+   If a "cc s5_x2" line shows up as FAIL in a log, send me the cc error text and the log name (the program was only read through here).
+2. Build S5 (RUNBOOK-S1.md section S5): fetch claude/project-thread-5ho3vv from https://github.com/blackgnezdo/openbsd-src into the repo buildk.sh uses, then tests/buildk.sh S5 2de6f768c34 GENERIC.MP.
+3. Run tests/batch-S5.sh (steps x2-S0 x2-S1 x2-S5; each can be given alone).
+4. Commit logs/summary-S5.txt and the S5-* logs to claude/upc-kasan-tests and push.
+Expected (S0 / S1 / S5): BUG / BUG / OK. BUG = fhopen() of a handle for the never-initialized inode succeeds and reads the planted file's data; OK = ESTALE.
+Anything else (SKIP, OK on S0 or S1, BUG on S5, a panic): send me the S1CHK line, the INFO lines before it and the log name.

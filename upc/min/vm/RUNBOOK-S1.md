@@ -654,3 +654,40 @@ directory) cannot be shown. A panic on S1 in `s4p1.14` is a real finding.
   in `coredump_write()`, where it is bounded by `MAXPHYS`, `vnd`, `exec` and
   `acct`); there is no syscall path to `vn_rdwr()` with a chosen length.
   Defensive only, like the review says.
+
+# S5: x.2, ffs_checkrange() off-by-one (dbe3cebee8a)
+
+## Why and what
+
+ffs_checkrange() (called by ffs_fhtovp before ffs_vget) let through inode
+cg * fs_ipg + cg_initediblk, the first inode that lazy UFS2 initialization
+has not written yet.  CBMC target ffs/x_2_checkrange_initedi proves the fix.
+This batch shows the runtime half.
+
+KASAN does not see this bug: the inode is built from ordinary bytes in a
+valid buffer.  On a fresh disk the slot is zeros (mode 0), which ufs_fhtovp
+rejects with ESTALE on both kernels, so the test plants content: on a fresh
+UFS2 (vnd0 over a file, `newfs -O 2`), one regular file `secret` is written;
+with the filesystem unmounted, progs/s5_x2 copies its dinode into the
+uninitialized slot cg_initediblk of group 0 with generation 0x5a5a1234.  The
+filesystem is mounted read-only and `fhopen()` gets a handle for that slot
+(file handle built from getfh() of the mount point).  The NFS server reaches
+ffs_fhtovp the same way with a client-supplied handle; fhopen() avoids NFS.
+
+## Kernels
+
+S0 and S1 as before (no rebuild).  New: S5 from 2de6f768c34 (tip of
+claude/project-thread-5ho3vv: upstream c6fc8f6951c + series1 + x.2):
+
+    git -C $R fetch https://github.com/blackgnezdo/openbsd-src claude/project-thread-5ho3vv
+    git -C $R cat-file -e 2de6f768c34 && tests/buildk.sh S5 2de6f768c34 GENERIC.MP
+
+## Expected results
+
+- x2-S0: `S1CHK x.2 BUG ... opened by file handle and read another file's data`
+- x2-S1: the same BUG (series1 alone does not fix it; control)
+- x2-S5: `S1CHK x.2 OK inode N (first uninitialized) rejected: ESTALE`
+
+A SKIP prints why (e.g. initediblk already equal to ipg).  The INFO lines show
+the cg 0 numbers and what fhopen() and read() returned.  Between S1 and S5
+nothing else touches ffs_checkrange() or ffs_fhtovp().
