@@ -1,0 +1,37 @@
+diff --git a/sys/uvm/uvm_meter.c b/sys/uvm/uvm_meter.c
+index 427adefb245..7e0ac7dd18d 100644
+--- a/sys/uvm/uvm_meter.c
++++ b/sys/uvm/uvm_meter.c
+@@ -153,8 +153,8 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
+ 
+ 		if (error == 0 && oldval != newval) {
+ 			KERNEL_LOCK();
+-			if (newval + uvmexp.vtextminpct +
+-			    uvmexp.vnodeminpct > 95 || newval < 0)
++			if (newval < 0 || newval > 95 || newval +
++			    uvmexp.vtextminpct + uvmexp.vnodeminpct > 95)
+ 				error = EINVAL;
+ 			else {
+ 				atomic_store_int(&uvmexp.anonminpct, newval);
+@@ -170,8 +170,8 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
+ 
+ 		if (error == 0 && oldval != newval) {
+ 			KERNEL_LOCK();
+-			if (uvmexp.anonminpct + newval +
+-			    uvmexp.vnodeminpct > 95 || newval < 0)
++			if (newval < 0 || newval > 95 || uvmexp.anonminpct +
++			    newval + uvmexp.vnodeminpct > 95)
+ 				error = EINVAL;
+ 			else {
+ 				atomic_store_int(&uvmexp.vtextminpct, newval);
+@@ -187,8 +187,8 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
+ 
+ 		if (error == 0 && oldval != newval) {
+ 			KERNEL_LOCK();
+-			if (uvmexp.anonminpct + uvmexp.vtextminpct +
+-			    newval > 95 || newval < 0)
++			if (newval < 0 || newval > 95 || uvmexp.anonminpct +
++			    uvmexp.vtextminpct + newval > 95)
+ 				error = EINVAL;
+ 			else {
+ 				atomic_store_int(&uvmexp.vnodeminpct, newval);
