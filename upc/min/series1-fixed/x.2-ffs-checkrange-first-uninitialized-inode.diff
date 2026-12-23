@@ -1,0 +1,13 @@
+diff --git a/sys/ufs/ffs/ffs_vfsops.c b/sys/ufs/ffs/ffs_vfsops.c
+index ff3b9011461..548baac15f2 100644
+--- a/sys/ufs/ffs/ffs_vfsops.c
++++ b/sys/ufs/ffs/ffs_vfsops.c
+@@ -132,7 +132,7 @@ ffs_checkrange(struct mount *mp, uint32_t ino)
+ 
+ 	cgp = (struct cg *)bp->b_data;
+ 	if (!cg_chkmagic(cgp) ||
+-	    cg * fs->fs_ipg + cgp->cg_initediblk < ino)
++	    cg * fs->fs_ipg + cgp->cg_initediblk <= ino)
+ 		error = ESTALE;
+ 	brelse(bp);
+ 
