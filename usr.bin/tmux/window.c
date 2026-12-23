@@ -1,4 +1,4 @@
-/* $OpenBSD: window.c,v 1.407 2026/12/17 10:44:34 nicm Exp $ */
+/* $OpenBSD: window.c,v 1.409 2026/12/21 20:55:39 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -1888,6 +1888,10 @@ window_pane_resize(struct window_pane *wp, u_int sx, u_int sy)
 	events_fire("pane-resized", ep);
 }
 
+/*
+ * Return 0 if the mode was set, 1 if it was already active or failed to
+ * initialize, or -1 if leaving the previous mode killed the pane.
+ */
 int
 window_pane_set_mode(struct window_pane *wp, struct window_pane *swp,
     const struct window_mode *mode, struct cmdq_item *item,
@@ -1896,12 +1900,18 @@ window_pane_set_mode(struct window_pane *wp, struct window_pane *swp,
 	struct window_mode_entry	*wme;
 	struct window			*w = wp->window;
 	const char			*name = mode->name, *oname = NULL;
+	int				 kill;
 
-	if (!TAILQ_EMPTY(&wp->modes)) {
-		if (TAILQ_FIRST(&wp->modes)->mode == mode)
+	wme = TAILQ_FIRST(&wp->modes);
+	if (wme != NULL) {
+		if (wme->mode == mode)
 			return (1);
-		if (TAILQ_FIRST(&wp->modes)->mode->flags & WINDOW_MODE_NO_STACK)
+		if (wme->mode->flags & WINDOW_MODE_NO_STACK) {
+			kill = wme->kill;
 			window_pane_reset_mode(wp);
+			if (kill)
+				return (-1);
+		}
 	}
 	if (!TAILQ_EMPTY(&wp->modes))
 		oname = TAILQ_FIRST(&wp->modes)->mode->name;
@@ -2199,7 +2209,8 @@ window_pane_prompt_key(struct window_pane *wp, struct client *c, key_code key,
 }
 
 static void
-window_pane_copy_paste(struct window_pane *wp, char *buf, size_t len)
+window_pane_copy_paste(struct window_pane *wp, key_code key, char *buf,
+    size_t len)
 {
 	struct window_pane	*loop;
 
@@ -2209,7 +2220,9 @@ window_pane_copy_paste(struct window_pane *wp, char *buf, size_t len)
 		    loop->fd != -1 &&
 		    (~loop->flags & PANE_INPUTOFF) &&
 		    window_pane_is_visible(loop) &&
-		    options_get_number(loop->options, "synchronize-panes")) {
+		    options_get_number(loop->options, "synchronize-panes") &&
+		    (!KEYC_IS_PASTE(key) ||
+		    (loop->screen->mode & MODE_BRACKETPASTE))) {
 			log_debug("%s: %.*s", __func__, (int)len, buf);
 			bufferevent_write(loop->event, buf, len);
 		}
@@ -2241,14 +2254,13 @@ window_pane_paste(struct window_pane *wp, key_code key, char *buf, size_t len)
 	if (wp->fd == -1 || wp->flags & PANE_INPUTOFF)
 		return;
 
-	if (KEYC_IS_PASTE(key) && (~wp->screen->mode & MODE_BRACKETPASTE))
-		return;
-
-	log_debug("%s: %.*s", __func__, (int)len, buf);
-	bufferevent_write(wp->event, buf, len);
+	if (!KEYC_IS_PASTE(key) || (wp->screen->mode & MODE_BRACKETPASTE)) {
+		log_debug("%s: %.*s", __func__, (int)len, buf);
+		bufferevent_write(wp->event, buf, len);
+	}
 
 	if (options_get_number(wp->options, "synchronize-panes"))
-		window_pane_copy_paste(wp, buf, len);
+		window_pane_copy_paste(wp, key, buf, len);
 }
 
 int
