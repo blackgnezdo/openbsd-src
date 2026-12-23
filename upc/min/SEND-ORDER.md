@@ -3,16 +3,16 @@
 Upstream base is now openbsd/src c6fc8f6951c (2026-12-23).
 Committed upstream: 1.05 (f7d17cbd232) 1.11 (73c20af359f) 1.25 (d9ee76feac0) 1.97 (75551bcbb1d), all by chris 2026-12-20; earlier 1.13 1.79 x.1.
 Superseded upstream by a different fix: 1.78 (armani 0520e23ef98), 1.150 (mvs a7261d6a84e, sysctl made read-only).
-Sent, not committed: 1.121 (adjusted version, 2026-12-19). No new hackers@ patch mail from Greg since 2026-12-19.
+Sent, not committed: 1.121 (adjusted version, 2026-12-19); 1.06 1.12 1.207 (2026-12-23); 1.206 with the x.2 fix folded in (2026-12-23 19:11Z; the mailed ffs_checkrange matches this branch, so x.2 needs no separate mail).
 Re-cut: 1.32 (e3d19f74cf7); upstream 3e8607b6798 (mvs, ok gnezdo) moved the VM_ANONMIN/VTEXTMIN/VNODEMIN code but kept the unchecked sum. Its CBMC target was re-targeted (4b5fa4d48e6): patched VERIFIED, upstream code and per-hunk/overcorrect mutants VIOLATED.
 Ranking: tier A = CBMC (patched VERIFIED, pre-patch VIOLATED) + VM (BUG on stock S0, OK on S1) + no open review concern; inside A, patches in the UPC complete diff first.
 Each applies alone to upstream c6fc8f6951c unless a dependency is named (status.tsv column `applies`). Readability ideas are follow-ups, not blockers.
 
 ## Chris priority (hackers@ 2026-12-19 "core fixes from upc series0/series1")
 
-Ready and on Chris's list, send first: 1.12 1.06 1.207 1.208 1.176 1.183 1.173 1.139 1.188 1.87 1.210 1.211 1.95 1.164 (1.87 needs 1.06; 1.95 and 1.164 ready after VM S4).
+Ready and on Chris's list, send first: 1.208 1.176 1.183 1.173 1.139 1.188 1.87 1.210 1.211 1.95 1.164 (1.87 needs 1.06; 1.95 and 1.164 ready after VM S4).
 
-Ready, not on his list: x.2 (stock ffs_checkrange off-by-one, found next to 1.206; CBMC + VM S5) 1.31 1.83 1.84 1.86 1.203 1.148 1.149 1.186 1.94 1.125 1.143 1.24 1.142.
+Ready, not on his list: 1.31 1.83 1.84 1.86 1.203 1.148 1.149 1.186 1.94 1.125 1.143 1.24 1.142.
 
 On his list, not ready yet:
 - 1.07 ffs-update-the-vm-size-with-the-inode-size: VM: S3: no difference (S0 also faults beyond EOF after ENOSPC ftruncate)
