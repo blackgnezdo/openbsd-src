@@ -39,3 +39,4 @@ Review notes: upc/min/review/<id>.md, written by Sonnet agents from AGENTS-revie
 - `important`: `chris-2026-12-19: <reason>` for patches Chris named in his hackers@ mail "core fixes from upc series0/series1" (2026-12-19 21:36 -0800) as close to critical areas, `-` otherwise. Series0 rows he named were added with state `new` (series0 is not on this branch). Not in upc-min.tgz, so no row: 0.79a 0.54a 0.53a 0.56a 0.100 1.88a-g 1.231 (Chris's numbering is newer than the tarball).
 - `netbsd`: how NetBSD trunk (2026-12-23) handles the same bug, from reading the code: `same-bug`, `fixed-same`, `fixed-differently`, `n/a`. Details in netbsd.md.
 - `netbsd_note`: the key fact in one line.
+- `netbsd_link`: NetBSD commit that added the fix (GitHub mirror), with date, author and subject, where easy to find; `-` otherwise. Picked by git log -S/blame, not reviewed in depth.
