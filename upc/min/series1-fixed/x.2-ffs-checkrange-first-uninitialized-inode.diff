@@ -1,7 +1,20 @@
-diff --git a/sys/ufs/ffs/ffs_vfsops.c b/sys/ufs/ffs/ffs_vfsops.c
-index ff3b9011461..548baac15f2 100644
---- a/sys/ufs/ffs/ffs_vfsops.c
-+++ b/sys/ufs/ffs/ffs_vfsops.c
+ffs: reject the first uninitialized inode in ffs_checkrange()
+
+cg_initediblk is a count of the initialized inodes of a cylinder group,
+not the number of the last one: newfs sets it to 2 * INOPB (mkfs.c), and
+ffs_nodealloccg() initializes the next inode block starting at index
+cg_initediblk before adding INOPB.  So the valid inode numbers of group cg
+are below cg * fs_ipg + cg_initediblk, and ffs_checkrange() must reject
+that number itself.  With `<` a file handle for exactly that inode passed
+the check and ffs_vget() built a vnode from a never-written inode block.
+
+Seen on a VM: on a fresh UFS2 (initediblk 128), a dinode copied into slot
+128 opens by fhopen(2) and reads the other file's data on stock; with the
+fix fhopen() returns ESTALE.  CBMC target ffs/x_2_checkrange_initedi.
+
+Index: sys/ufs/ffs/ffs_vfsops.c
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
 @@ -132,7 +132,7 @@ ffs_checkrange(struct mount *mp, uint32_t ino)
  
  	cgp = (struct cg *)bp->b_data;

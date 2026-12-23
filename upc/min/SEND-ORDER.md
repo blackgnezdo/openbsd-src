@@ -12,7 +12,7 @@ Each applies alone to upstream c6fc8f6951c unless a dependency is named (status.
 
 Ready and on Chris's list, send first: 1.12 1.06 1.207 1.208 1.176 1.183 1.173 1.139 1.188 1.87 1.210 1.211 1.95 1.164 (1.87 needs 1.06; 1.95 and 1.164 ready after VM S4).
 
-Ready, not on his list: 1.31 1.83 1.84 1.86 1.203 1.148 1.149 1.186 1.94 1.125 1.143 1.24 1.142.
+Ready, not on his list: x.2 (stock ffs_checkrange off-by-one, found next to 1.206; CBMC + VM S5) 1.31 1.83 1.84 1.86 1.203 1.148 1.149 1.186 1.94 1.125 1.143 1.24 1.142.
 
 On his list, not ready yet:
 - 1.07 ffs-update-the-vm-size-with-the-inode-size: VM: S3: no difference (S0 also faults beyond EOF after ENOSPC ftruncate)
