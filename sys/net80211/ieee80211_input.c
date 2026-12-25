@@ -3191,8 +3191,10 @@ ieee80211_recv_addba_req(struct ieee80211com *ic, struct mbuf *m,
 	} else if (err) {
 		/* driver failed to setup, rollback */
 		ieee80211_addba_req_refuse(ic, ni, tid);
-	} else
-		ieee80211_addba_req_accept(ic, ni, tid);
+	} else {
+		/* Cannot fail, the request is still pending. */
+		(void)ieee80211_addba_req_accept(ic, ni, tid);
+	}
 	return;
 
  refuse:
@@ -3202,11 +3204,20 @@ ieee80211_recv_addba_req(struct ieee80211com *ic, struct mbuf *m,
 	    IEEE80211_STATUS_REFUSED << 16 | token << 8 | tid);
 }
 
-void
+/*
+ * Accept a pending ADDBA request. Drivers may call this from a task, long
+ * after the request was received. Fails if the request is gone by then, in
+ * which case the driver must undo its own Block Ack setup.
+ */
+int
 ieee80211_addba_req_accept(struct ieee80211com *ic, struct ieee80211_node *ni,
     uint8_t tid)
 {
 	struct ieee80211_rx_ba *ba = &ni->ni_rx_ba[tid];
+
+	/* The agreement may have been torn down while the driver was busy. */
+	if (ba->ba_state != IEEE80211_BA_REQUESTED || ba->ba_buf == NULL)
+		return ENOENT;
 
 	ba->ba_state = IEEE80211_BA_AGREED;
 	ic->ic_stats.is_ht_rx_ba_agreements++;
@@ -3218,6 +3229,8 @@ ieee80211_addba_req_accept(struct ieee80211com *ic, struct ieee80211_node *ni,
 	IEEE80211_SEND_ACTION(ic, ni, IEEE80211_CATEG_BA,
 	    IEEE80211_ACTION_ADDBA_RESP,
 	    IEEE80211_STATUS_SUCCESS << 16 | ba->ba_token << 8 | tid);
+
+	return 0;
 }
 
 void

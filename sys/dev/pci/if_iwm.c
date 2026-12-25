@@ -3412,8 +3412,10 @@ iwm_sta_rx_agg(struct iwm_softc *sc, struct ieee80211_node *ni, uint8_t tid,
 	}
 
 	if (start) {
-		sc->sc_rx_ba_sessions++;
-		ieee80211_addba_req_accept(ic, ni, tid);
+		if (ieee80211_addba_req_accept(ic, ni, tid) == 0)
+			sc->sc_rx_ba_sessions++;
+		else if (rxba != NULL)
+			iwm_clear_reorder_buffer(sc, rxba);
 	} else if (sc->sc_rx_ba_sessions > 0)
 		sc->sc_rx_ba_sessions--;
 

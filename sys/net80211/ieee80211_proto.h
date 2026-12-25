@@ -185,7 +185,7 @@ extern	int ieee80211_addba_request(struct ieee80211com *,
 	    struct ieee80211_node *,  u_int16_t, u_int8_t);
 extern	void ieee80211_delba_request(struct ieee80211com *,
 	    struct ieee80211_node *, u_int16_t, u_int8_t, u_int8_t);
-extern	void ieee80211_addba_req_accept(struct ieee80211com *,
+extern	int ieee80211_addba_req_accept(struct ieee80211com *,
 	    struct ieee80211_node *, uint8_t);
 extern	void ieee80211_addba_req_refuse(struct ieee80211com *,
 	    struct ieee80211_node *, uint8_t);

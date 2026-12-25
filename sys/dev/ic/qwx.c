@@ -168,6 +168,8 @@ int qwx_wmi_vdev_install_key(struct qwx_softc *,
 int qwx_dp_peer_rx_pn_replay_config(struct qwx_softc *, struct qwx_vif *,
     struct ieee80211_node *, struct ieee80211_key *, int);
 void qwx_setkey_clear(struct qwx_softc *);
+void qwx_rx_agg_stop(struct qwx_softc *, struct ieee80211_node *, uint8_t,
+    uint16_t, uint16_t, int, int);
 void qwx_dp_stop_shadow_timers(struct qwx_softc *);
 void qwx_ce_stop_shadow_timers(struct qwx_softc *);
 int qwx_wmi_vdev_set_param_cmd(struct qwx_softc *, uint32_t, uint8_t,
@@ -499,6 +501,9 @@ qwx_stop(struct ifnet *ifp)
 	}
 
 	sc->sc_flags &= ~QWX_FLAG_ROAMING;
+
+	sc->ba_rx.start_tidmask = 0;
+	sc->ba_rx.stop_tidmask = 0;
 
 	sc->scan.state = ATH11K_SCAN_IDLE;
 	sc->vdev_id_11d_scan = QWX_11D_INVALID_VDEV_ID;
@@ -27214,8 +27219,8 @@ qwx_rx_agg_start(struct qwx_softc *sc, struct ieee80211_node *ni, uint8_t tid,
 	if (qwx_peer_rx_tid_setup(sc, ni, arvif->vdev_id, pdev_id, tid,
 	    winsize, ssn, pn_type))
 		ieee80211_addba_req_refuse(ic, ni, tid);
-	else 
-		ieee80211_addba_req_accept(ic, ni, tid);
+	else if (ieee80211_addba_req_accept(ic, ni, tid))
+		qwx_rx_agg_stop(sc, ni, tid, 0, 0, 0, 0);
 }
 
 void
@@ -27500,6 +27505,8 @@ qwx_run_stop(struct qwx_softc *sc)
 		return ret;
 
 	arvif->is_up = 0;
+	sc->ba_rx.start_tidmask = 0;
+	sc->ba_rx.stop_tidmask = 0;
 
 	DNPRINTF(QWX_D_MAC, "%s: vdev %d down\n", __func__, arvif->vdev_id);
 

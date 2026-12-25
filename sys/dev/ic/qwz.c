@@ -175,6 +175,7 @@ int qwz_wmi_vdev_install_key(struct qwz_softc *,
 int qwz_dp_peer_rx_pn_replay_config(struct qwz_softc *, struct qwz_vif *,
     struct ieee80211_node *, struct ieee80211_key *, int);
 void qwz_setkey_clear(struct qwz_softc *);
+void qwz_rx_agg_stop(struct qwz_softc *, struct ieee80211_node *, uint8_t);
 void qwz_vif_purge(struct qwz_softc *);
 
 int qwz_scan(struct qwz_softc *);
@@ -441,6 +442,8 @@ qwz_stop(struct ifnet *ifp)
 
 	sc->sc_newstate(ic, IEEE80211_S_INIT, -1);
 	sc->ns_nstate = IEEE80211_S_INIT;
+	sc->ba_rx.start_tidmask = 0;
+	sc->ba_rx.stop_tidmask = 0;
 	sc->scan.state = ATH12K_SCAN_IDLE;
 	sc->vdev_id_11d_scan = QWZ_11D_INVALID_VDEV_ID;
 
@@ -24733,8 +24736,8 @@ qwz_rx_agg_start(struct qwz_softc *sc, struct ieee80211_node *ni, uint8_t tid,
 	if (qwz_peer_rx_tid_setup(sc, ni, arvif->vdev_id, pdev_id, tid,
 	    winsize, ssn, pn_type))
 		ieee80211_addba_req_refuse(ic, ni, tid);
-	else
-		ieee80211_addba_req_accept(ic, ni, tid);
+	else if (ieee80211_addba_req_accept(ic, ni, tid))
+		qwz_rx_agg_stop(sc, ni, tid);
 }
 
 void
@@ -25045,6 +25048,8 @@ qwz_run_stop(struct qwz_softc *sc)
 		return ret;
 
 	arvif->is_up = 0;
+	sc->ba_rx.start_tidmask = 0;
+	sc->ba_rx.stop_tidmask = 0;
 
 	DNPRINTF(QWZ_D_MAC, "%s: vdev %d down\n", __func__, arvif->vdev_id);
 
