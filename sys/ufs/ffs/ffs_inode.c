@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_inode.c,v 1.83 2024/02/03 18:51:58 beck Exp $	*/
+/*	$OpenBSD: ffs_inode.c,v 1.84 2026/12/25 03:05:00 chris Exp $	*/
 /*	$NetBSD: ffs_inode.c,v 1.10 1996/05/11 18:27:19 mycroft Exp $	*/
 
 /*
