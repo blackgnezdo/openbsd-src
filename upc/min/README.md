@@ -4,7 +4,7 @@
 plus our own additions (`x.N`). Update the row in the same commit as the work.
 
 Board: BOARD.md, generated from this file by `python3 upc/min/mkboard.py`; rerun it after every status.tsv change.
-Base: upstream openbsd/src master 409832006bc (2026-12-18), fetched from github.com/openbsd/src; merged up to c6fc8f6951c (2026-12-23).
+Base: upstream openbsd/src master 409832006bc (2026-12-18), fetched from github.com/openbsd/src; merged up to 95f59ea3d01 (2026-12-26).
 Each applied patch is one commit on this branch, message taken from the diff header.
 
 Columns:
@@ -17,7 +17,7 @@ Columns:
 - `cbmc`: `candidate` / `no` after review; later the target and result, e.g. `ffs/foo VERIFIED`.
 - `vm`: `yes` / `no` after review (test idea in the note); later the result.
 - `commit`: commit on this branch.
-- `applies`: against the current upstream base (c6fc8f6951c): `yes` alone, `after <id>` (needs that patch first; `(context)` = only diff context overlaps), `re-cut <hash>`, `series0`, `-` (upstream).
+- `applies`: against the current upstream base (95f59ea3d01): `yes` alone, `after <id>` (needs that patch first; `(context)` = only diff context overlaps), `re-cut <hash>`, `series0`, `-` (upstream).
 - `state`: one of
   - `new`: not applied yet
   - `blocked`: cannot apply or build; reason in `depends`/notes
