@@ -1,0 +1,21 @@
+uvm: reject invalidation of wired mappings
+
+Check the complete range before msync can invalidate any pages.
+Return EBUSY for a wired entry as documented by msync(2), instead of
+letting PGO_FREE remove its object pages and wired translations.
+
+Index: sys/uvm/uvm_map.c
+--- sys/uvm/uvm_map.c
++++ sys/uvm/uvm_map.c
+@@ -4392,6 +4392,11 @@ uvm_map_clean(struct vm_map *map, vaddr_
+ 			vm_map_unlock(map);
+ 			return EINVAL;
+ 		}
++		if ((flags & PGO_CLEANIT) && (flags & PGO_FREE) &&
++		    (entry->wired_count != 0)) {
++			vm_map_unlock(map);
++			return EBUSY;
++		}
+ 		if (UVM_ET_ISSUBMAP(entry) ||
+ 		    UVM_ET_ISHOLE(entry) ||
+ 		    (entry->end < end &&

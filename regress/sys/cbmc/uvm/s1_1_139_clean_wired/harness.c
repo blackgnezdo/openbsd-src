@@ -9,13 +9,16 @@
  * (_rb_next) are models over those two entries; the object's
  * pgo_flush is a model that records the call (it stands for PGO_FREE
  * freeing object pages and their wired translations).
+ * flags: CLEANIT|FREE (msync MS_INVALIDATE), or one of CLEANIT,
+ * CLEANIT|SYNCIO, FREE, DEACTIVATE (msync without invalidate, madvise).
  * Properties, for flags with CLEANIT|FREE:
  *  - if any entry in the range is wired, the call returns EBUSY and no
  *    pgo_flush was issued, for any entry (the whole range is checked
  *    before a page is touched);
- *  - if none is wired, the call returns 0 and flushes both entries.
- * Not covered: amap entries, submaps, holes, immutable entries, other
- * flag combinations, map locking (lock functions have no body), the real
+ *  - if none is wired, the call returns 0 and flushes both entries;
+ * for the other flags, wired or not, the call returns 0 and flushes both
+ * entries (EBUSY is only for invalidation: catches an overcorrected test).
+ * Not covered: amap entries, submaps, holes, immutable entries, map locking (lock functions have no body), the real
  * address tree.
  */
 #include <sys/param.h>
@@ -81,11 +84,20 @@ main(void)
 		e->fspace = 0;
 		g_e[i] = e;
 	}
-	flags = PGO_CLEANIT | PGO_FREE;
+	switch (nondet_uint() % 5) {
+	case 0: flags = PGO_CLEANIT | PGO_FREE; break;
+	case 1: flags = PGO_CLEANIT; break;
+	case 2: flags = PGO_CLEANIT | PGO_SYNCIO; break;
+	case 3: flags = PGO_FREE; break;
+	default: flags = PGO_DEACTIVATE; break;
+	}
 
 	error = uvm_map_clean(map, PAGE_SIZE, 3 * PAGE_SIZE, flags);
 
-	if (wired[0] != 0 || wired[1] != 0) {
+	if (flags != (PGO_CLEANIT | PGO_FREE)) {
+		__CPROVER_assert(error == 0 && g_flushes == 2,
+		    "uvm_map_clean: no EBUSY without invalidation");
+	} else if (wired[0] != 0 || wired[1] != 0) {
 		__CPROVER_assert(error == EBUSY,
 		    "uvm_map_clean: wired entry in range gives EBUSY");
 		__CPROVER_assert(g_flushes == 0,
