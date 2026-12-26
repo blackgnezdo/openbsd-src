@@ -1,4 +1,4 @@
-/*      $OpenBSD: ip6_divert.c,v 1.111 2026/12/07 20:13:43 jan Exp $ */
+/*      $OpenBSD: ip6_divert.c,v 1.112 2026/12/26 12:58:24 bluhm Exp $ */
 
 /*
  * Copyright (c) 2009 Michele Marchetto <michele@openbsd.org>
@@ -40,13 +40,7 @@
 
 #include <net/pfvar.h>
 
-/*
- * Locks used to protect data:
- *	a	atomic
- */
-
 struct	inpcbtable	divb6table;
-struct	cpumem		*div6counters;
 
 const struct pr_usrreqs divert6_usrreqs = {
 	.pru_attach	= divert6_attach,
@@ -66,7 +60,6 @@ void
 divert6_init(void)
 {
 	in_pcbinit(&divb6table, DIVERT_HASHSIZE);
-	div6counters = counters_alloc(divs_ncounters);
 }
 
 int

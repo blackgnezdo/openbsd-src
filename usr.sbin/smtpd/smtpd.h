@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtpd.h,v 1.700 2026/12/06 13:56:13 op Exp $	*/
+/*	$OpenBSD: smtpd.h,v 1.706 2026/12/25 15:42:22 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -616,7 +616,6 @@ struct smtpd {
 
 	struct dict			       *sc_ca_dict;
 	struct dict			       *sc_pki_dict;
-	struct dict			       *sc_ssl_dict;
 
 	struct dict			       *sc_tables_dict;		/* keyed lookup	*/
 
@@ -924,7 +923,6 @@ struct scheduler_backend {
 enum stat_type {
 	STAT_COUNTER,
 	STAT_TIMESTAMP,
-	STAT_TIMEVAL,
 	STAT_TIMESPEC,
 };
 
@@ -933,7 +931,6 @@ struct stat_value {
 	union stat_v {
 		size_t		counter;
 		time_t		timestamp;
-		struct timeval	tv;
 		struct timespec	ts;
 	} u;
 };
@@ -1244,7 +1241,6 @@ struct rule {
 	int8_t	flag_smtp_rcpt_to;
 
 	int8_t	flag_smtp_helo_regex;
-	int8_t	flag_smtp_starttls_regex;
 	int8_t	flag_smtp_auth_regex;
 	int8_t	flag_smtp_mail_from_regex;
 	int8_t	flag_smtp_rcpt_to_regex;
@@ -1338,7 +1334,6 @@ struct expandnode *expand_lookup(struct expand *, struct expandnode *);
 void expand_clear(struct expand *);
 void expand_free(struct expand *);
 int expand_line(struct expand *, const char *, int);
-int expand_to_text(struct expand *, char *, size_t);
 RB_PROTOTYPE(expandtree, expandnode, nodes, expand_cmp);
 
 
@@ -1445,15 +1440,12 @@ void maddrmap_free(struct maddrmap *);
 
 
 /* mproc.c */
-int mproc_fork(struct mproc *, const char*, char **);
 void mproc_init(struct mproc *, int);
 void mproc_clear(struct mproc *);
 void mproc_enable(struct mproc *);
 void mproc_disable(struct mproc *);
 void mproc_event_add(struct mproc *);
 void m_compose(struct mproc *, uint32_t, uint32_t, pid_t, int, void *, size_t);
-void m_composev(struct mproc *, uint32_t, uint32_t, pid_t, int,
-    const struct iovec *, int);
 void m_forward(struct mproc *, struct imsg *);
 void m_create(struct mproc *, uint32_t, uint32_t, pid_t, int);
 void m_add(struct mproc *, const void *, size_t);
@@ -1470,12 +1462,10 @@ void m_add_id(struct mproc *, uint64_t);
 void m_add_sockaddr(struct mproc *, const struct sockaddr *);
 void m_add_mailaddr(struct mproc *, const struct mailaddr *);
 void m_add_envelope(struct mproc *, const struct envelope *);
-void m_add_params(struct mproc *, struct dict *);
 void m_close(struct mproc *);
 void m_flush(struct mproc *);
 
 void m_msg(struct msg *, struct imsg *);
-int  m_is_eom(struct msg *);
 void m_end(struct msg *);
 void m_get_int(struct msg *, int *);
 void m_get_size(struct msg *, size_t *);
@@ -1490,8 +1480,6 @@ void m_get_id(struct msg *, uint64_t *);
 void m_get_sockaddr(struct msg *, struct sockaddr_storage *);
 void m_get_mailaddr(struct msg *, struct mailaddr *);
 void m_get_envelope(struct msg *, struct envelope *);
-void m_get_params(struct msg *, struct dict *);
-void m_clear_params(struct dict *);
 
 
 /* mta.c */
@@ -1606,6 +1594,10 @@ void smtp_session_imsg(struct mproc *, struct imsg *);
 
 
 /* smtpd.c */
+void smtpd_main(int, char **, enum smtp_proc_type);
+void load_pki_tree(void);
+void load_pki_keys(void);
+int imsg_wait(struct imsgbuf *, struct imsg *, int);
 void imsg_dispatch(struct mproc *, struct imsg *);
 int fork_proc_backend(const char *, const char *, const char *, int);
 
@@ -1622,7 +1614,6 @@ void	stat_decrement(const char *, size_t);
 void	stat_set(const char *, const struct stat_value *);
 struct stat_value *stat_counter(size_t);
 struct stat_value *stat_timestamp(time_t);
-struct stat_value *stat_timeval(struct timeval *);
 struct stat_value *stat_timespec(struct timespec *);
 
 
@@ -1660,7 +1651,6 @@ int text_to_netaddr(struct netaddr *, const char *);
 int text_to_mailaddr(struct mailaddr *, const char *);
 int text_to_relayhost(struct relayhost *, const char *);
 int text_to_userinfo(struct userinfo *, const char *);
-int text_to_credentials(struct credentials *, const char *);
 int text_to_expandnode(struct expandnode *, const char *);
 uint64_t text_to_evpid(const char *);
 uint32_t text_to_msgid(const char *);
@@ -1686,12 +1676,10 @@ void addargs(arglist *, char *, ...)
 	__attribute__((format(printf, 2, 3)));
 int bsnprintf(char *, size_t, const char *, ...)
 	__attribute__((format (printf, 3, 4)));
-int safe_fclose(FILE *);
 int hostname_match(const char *, const char *);
 int mailaddr_match(const struct mailaddr *, const struct mailaddr *);
 int valid_localpart(const char *);
 int valid_domainpart(const char *);
-int valid_domainname(const char *);
 int valid_smtp_response(const char *);
 int valid_xtext(const char *);
 int secure_file(int, char *, char *, uid_t, int);
@@ -1714,7 +1702,6 @@ char *strip(char *);
 int io_xprint(struct io *, const char *);
 int io_xprintf(struct io *, const char *, ...)
     __attribute__((__format__ (printf, 2, 3)));
-int session_socket_error(int);
 int getmailname(char *, size_t);
 int base64_encode(unsigned char const *, size_t, char *, size_t);
 int base64_decode(char const *, unsigned char *, size_t);
