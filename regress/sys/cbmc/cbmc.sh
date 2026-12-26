@@ -274,7 +274,10 @@ OPTS="$(cat "$T/opts" | tr '\n' ' ') --object-bits 12"
 TMO=300
 [ -f "$T/timeout" ] && TMO=$(sed -n 1p "$T/timeout")
 TMO=${CBMC_TIMEOUT:-$TMO}
-MEMMB=${CBMC_MEMLIMIT_MB:-6000}
+# <target>/memlimit: likewise for the memory limit (MB).
+MEMMB=6000
+[ -f "$T/memlimit" ] && MEMMB=$(sed -n 1p "$T/memlimit")
+MEMMB=${CBMC_MEMLIMIT_MB:-$MEMMB}
 
 # run_cbmc OUTFILE ARGS...: run cbmc under the time and memory limits with
 # its output in OUTFILE.  It runs in the background and is waited for, so

@@ -5,3 +5,5 @@ bawrite:model_bawrite
 brelse:model_brelse
 VOP_STRATEGY:model_strategy
 biowait:model_biowait
+getinoquota:model_getinoquota
+vinvalbuf:model_vinvalbuf

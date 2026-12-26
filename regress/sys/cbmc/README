@@ -32,6 +32,7 @@ Environment
 	CBMC_DRY=1		build the model, apply loop contracts, list
 				the loops, stop; not counted in the budget
 	<target>/timeout	default CBMC_TIMEOUT of that target
+	<target>/memlimit	default CBMC_MEMLIMIT_MB of that target
 	CBMC_WORKDIR=<dir>	keep intermediate files and cbmc output there
 	CBMC_TRACE=1		on VIOLATED, one more cbmc run writes a compact
 				counterexample to <workdir>/trace.out and prints
