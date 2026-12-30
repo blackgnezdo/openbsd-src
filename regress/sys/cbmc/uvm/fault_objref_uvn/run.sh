@@ -20,7 +20,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/fix" "$tmp/tgt" "$tmp/wit"
 cp "$top/sys/uvm/uvm_fault.c" "$tmp/fix/"
-(cd "$tmp/fix" && patch -s -p1 uvm_fault.c < "$M/patch.diff") || exit 2
+# The tree has the patch (uvm_fault.c 1.176): "patch" runs the tree's
+# file, "tree" runs it with the patch reversed (the file before 1.176).
+mkdir "$tmp/orig"
+cp "$tmp/fix/uvm_fault.c" "$tmp/orig/"
+(cd "$tmp/orig" && patch -s -R -p1 uvm_fault.c < "$M/patch.diff") || exit 2
 # the mutants of uvm_vnode.c run with the patched uvm_fault.c
 for m in novrele nonio noexit novtext; do
 	mkdir "$tmp/$m"
@@ -77,12 +81,12 @@ check()
 
 # The assertion names are those of the failing property in the output.
 # The tree: munmap's detach drops the object while the fault reads it.
-check tree "$T" "" VIOLATED 'vn_lock of a vnode in use'
+check tree "$T" "$tmp/orig" VIOLATED 'vn_lock of a vnode in use'
 check patch "$tmp/tgt" "$tmp/fix" VERIFIED
 # the witness: the fault's own pgo_detach drops the vnode's last use
 check witness "$tmp/wit" "$tmp/fix" VIOLATED "fault drops the vnode's last use"
 # the tree never calls uvn_detach from the fault
-check treewit "$tmp/wit" "" VIOLATED 'vn_lock of a vnode in use' \
+check treewit "$tmp/wit" "$tmp/orig" VIOLATED 'vn_lock of a vnode in use' \
     "fault drops the vnode's last use"
 check nodetach "$T" "$M/mutant_nodetach" VIOLATED 'count equals the holders'
 check noref "$T" "$M/mutant_noref" VIOLATED 'detach: count above 0'

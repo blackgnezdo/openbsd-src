@@ -1,23 +1,22 @@
---- uvm/uvm_fault.c
-+++ uvm/uvm_fault.c
-@@ -1473,15 +1473,18 @@
- 			atomic_clearbits_int(&pg->pg_flags,
+--- a/uvm/uvm_fault.c
++++ b/uvm/uvm_fault.c
+@@ -1480,6 +1480,9 @@
  			    PG_BUSY|PG_FAKE|PG_WANTED);
  			UVM_PAGE_OWN(pg, NULL);
--			uvmfault_unlockall(ufi, amap, uobj);
-+			anon->an_ref--;
- 			uvm_anfree(anon);
- 			counters_inc(uvmexp_counters, flt_noamap);
+ 			uvm_pagefree(pg);
++			if (!uvm_swapisfull())
++				amap_populate(&ufi->entry->aref,
++				    ufi->orig_rvaddr - ufi->entry->start);
+ 			uvmfault_unlockall(ufi, amap, uobj);
+ 			anon->an_lock = NULL;
+ 			anon->an_ref--;
+@@ -1488,9 +1491,6 @@
  
--			if (uvm_swapisfull())
-+			if (uvm_swapisfull()) {
-+				uvmfault_unlockall(ufi, amap, uobj);
+ 			if (uvm_swapisfull())
  				return (ENOMEM);
-+			}
- 
- 			amap_populate(&ufi->entry->aref,
- 			    ufi->orig_rvaddr - ufi->entry->start);
-+			uvmfault_unlockall(ufi, amap, uobj);
+-
+-			amap_populate(&ufi->entry->aref,
+-			    ufi->orig_rvaddr - ufi->entry->start);
  			return ERESTART;
  		}
  	}

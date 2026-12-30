@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_fault.c,v 1.174 2026/11/22 01:40:01 gnezdo Exp $	*/
+/*	$OpenBSD: uvm_fault.c,v 1.176 2026/12/29 13:55:29 kettenis Exp $	*/
 /*	$NetBSD: uvm_fault.c,v 1.51 2000/08/06 00:22:53 thorpej Exp $	*/
 
 /*
@@ -1479,17 +1479,17 @@ uvm_fault_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
 			atomic_clearbits_int(&pg->pg_flags,
 			    PG_BUSY|PG_FAKE|PG_WANTED);
 			UVM_PAGE_OWN(pg, NULL);
+			uvm_pagefree(pg);
+			if (!uvm_swapisfull())
+				amap_populate(&ufi->entry->aref,
+				    ufi->orig_rvaddr - ufi->entry->start);
+			uvmfault_unlockall(ufi, amap, uobj);
+			anon->an_lock = NULL;
 			uvm_anfree(anon);
 			counters_inc(uvmexp_counters, flt_noamap);
 
-			if (uvm_swapisfull()) {
-				uvmfault_unlockall(ufi, amap, uobj);
+			if (uvm_swapisfull())
 				return (ENOMEM);
-			}
-
-			amap_populate(&ufi->entry->aref,
-			    ufi->orig_rvaddr - ufi->entry->start);
-			uvmfault_unlockall(ufi, amap, uobj);
 			return ERESTART;
 		}
 	}

@@ -17,7 +17,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/fix" "$tmp/nohold" "$tmp/noinc" "$tmp/tgt"
 cp "$top/sys/uvm/uvm_fault.c" "$tmp/fix/"
-(cd "$tmp/fix" && patch -s -p1 uvm_fault.c < "$M/patch.diff") || exit 2
+# The tree has the patch (uvm_fault.c 1.176): "patch" runs the tree's
+# file, "tree" runs it with the patch reversed (the file before 1.176).
+mkdir "$tmp/orig"
+cp "$tmp/fix/uvm_fault.c" "$tmp/orig/"
+(cd "$tmp/orig" && patch -s -R -p1 uvm_fault.c < "$M/patch.diff") || exit 2
 # the mutants of uvm_device.c run with the patched uvm_fault.c
 for m in nohold noinc; do
 	cp "$tmp/fix/uvm_fault.c" "$T/mutant_$m/uvm_device.c" "$tmp/$m/"
@@ -63,7 +67,7 @@ check()
 }
 
 # The assertion names are those of the failing property in the output.
-check tree "$T" "" VERIFIED
+check tree "$T" "$tmp/orig" VERIFIED
 check patch "$tmp/tgt" "$tmp/fix" VERIFIED
 check nodetach "$T" "$M/mutant_nodetach" VIOLATED 'count equals the holders'
 check noref "$T" "$M/mutant_noref" VIOLATED 'deallocated dynamic object in uobj->vmobjlock'

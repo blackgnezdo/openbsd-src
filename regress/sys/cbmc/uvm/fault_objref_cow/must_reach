@@ -9,3 +9,4 @@ uvm_fault.c:error = uvmfault_promote(ufi, uobjpage, &anon, &pg);
 uvm_fault.c:uvm_anfree(anon);
 uvm_fault.c:uvm_pagecopy(uobjpage, pg);
 uvm_fault.c:uvmfault_unlockall(ufi, amap, NULL);
+uvm_fault.c:amap_populate(&ufi->entry->aref,

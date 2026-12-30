@@ -17,7 +17,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/fix" "$tmp/relock"
 cp "$top/sys/uvm/uvm_fault.c" "$tmp/fix/"
-(cd "$tmp/fix" && patch -s -p1 uvm_fault.c < "$M/patch.diff") || exit 2
+# The tree has the patch (uvm_fault.c 1.176): "patch" runs the tree's
+# file, "tree" runs it with the patch reversed (the file before 1.176).
+mkdir "$tmp/orig"
+cp "$tmp/fix/uvm_fault.c" "$tmp/orig/"
+(cd "$tmp/orig" && patch -s -R -p1 uvm_fault.c < "$M/patch.diff") || exit 2
 # mutant_relock holds uvm_aobj.c only; it runs with the patched uvm_fault.c
 cp "$tmp/fix/uvm_fault.c" "$T/mutant_relock/uvm_aobj.c" "$tmp/relock/"
 # the lock-discipline runs: instrumented sources, and a target copy
@@ -27,7 +31,7 @@ mkdir "$tmp/ld" "$tmp/ldtree" "$tmp/ldfix" "$tmp/ldreread"
 cp "$T"/harness.c "$T"/sources "$T"/keep "$T"/nobody "$T"/opts \
     "$T"/replace "$T"/included "$T"/config "$T"/expect "$tmp/ld/"
 perl "$L" < "$T/must_reach" > "$tmp/ld/must_reach" || exit 2
-perl "$L" < "$top/sys/uvm/uvm_fault.c" > "$tmp/ldtree/uvm_fault.c"
+perl "$L" < "$tmp/orig/uvm_fault.c" > "$tmp/ldtree/uvm_fault.c"
 perl "$L" < "$tmp/fix/uvm_fault.c" > "$tmp/ldfix/uvm_fault.c"
 # the patch, with the detach re-reading the object from the entry after
 # uvm_fault_lower unlocked the map
@@ -63,7 +67,7 @@ check()
 	fi
 }
 
-check tree "" VIOLATED 'deallocated dynamic object in uobj->vmobjlock'
+check tree "$tmp/orig" VIOLATED 'deallocated dynamic object in uobj->vmobjlock'
 check patch "$tmp/fix" VERIFIED
 check nodetach "$M/mutant_nodetach" VIOLATED 'object freed when the last holder goes'
 check noref "$M/mutant_noref" VIOLATED 'deallocated dynamic object in uobj->vmobjlock'

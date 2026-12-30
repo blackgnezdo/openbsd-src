@@ -62,19 +62,18 @@ acpi/amlprims (cbmc)
 	interface carries no bound.  A fix changes the interface.
 
 uvm/fault_objref_cow (cbmc): sys/uvm/uvm_fault.c, uvm_fault_lower,
-the amap_add failure after a promotion (1468-1485)
-	uvmfault_unlockall drops the amap lock, then uvm_anfree(anon)
-	runs with an_ref 1 (KASSERT(an_ref == 0) under DIAGNOSTIC) and
-	frees the anon and its page without the anon's lock (the amap's).
-	amap_populate then runs with nothing locked: it reads
+the amap_add failure after a promotion (1474-1494)
+	amap_populate runs after uvmfault_unlockall: it reads
 	ufi->entry after the map is unlocked, and for an amap of more
 	than UVM_AMAP_CHUNK slots amap_chunk_get links a new chunk into
 	the amap without its lock, after a PR_WAITOK pool_get that can
 	sleep while munmap frees the amap.  Reached only when amap_add's
-	PR_NOWAIT chunk allocation fails.  fix.diff (an_ref--, uvm_anfree
-	and amap_populate before the unlock) is VERIFIED with the
-	uvm_fault patch; run.sh.  Undecided: amap_populate's pool_get
-	then sleeps with the map read-locked and the amap write-locked.
+	PR_NOWAIT chunk allocation fails.  The anon half of the earlier
+	entry (uvm_anfree with an_ref 1 after the unlock) is fixed
+	upstream in 1.175.  fix.diff (amap_populate before the unlock)
+	is VERIFIED on the tree; run.sh.  Undecided: amap_populate's
+	pool_get then sleeps with the map read-locked and the amap and
+	object write-locked.
 
 msdosfs/rename (cbmc): sys/msdosfs/msdosfs_vnops.c, msdosfs_rename,
 the directory reference vfs_relookup consumes on error (995-1070)

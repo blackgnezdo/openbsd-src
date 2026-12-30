@@ -11,7 +11,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/fix"
 cp "$top/sys/uvm/uvm_fault.c" "$tmp/fix/"
-(cd "$tmp/fix" && patch -s -p1 uvm_fault.c < "$T/patch.diff") || exit 2
+# The tree has the patch (uvm_fault.c 1.176): "patch" runs the tree's
+# file, "tree" runs it with the patch reversed (the file before 1.176).
+mkdir "$tmp/orig"
+cp "$tmp/fix/uvm_fault.c" "$tmp/orig/"
+(cd "$tmp/orig" && patch -s -R -p1 uvm_fault.c < "$T/patch.diff") || exit 2
 rc=0
 
 # check <name> <override dir or ""> <expected RESULT> <assertion that must fail>
@@ -35,7 +39,7 @@ check()
 	fi
 }
 
-check tree "" VIOLATED 'deallocated dynamic object in uobj->vmobjlock'
+check tree "$tmp/orig" VIOLATED 'deallocated dynamic object in uobj->vmobjlock'
 check patch "$tmp/fix" VERIFIED
 check nodetach "$T/mutant_nodetach" VIOLATED 'object freed when the last holder goes'
 check noref "$T/mutant_noref" VIOLATED 'deallocated dynamic object in uobj->vmobjlock'

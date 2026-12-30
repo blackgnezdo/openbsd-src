@@ -1993,6 +1993,11 @@ sched/ (common/procsched.h)
 	(sys_process.c:518, the pair sched/ptsignal proves for
 	SIGKILL); drm's __set_current_state (drm_linux.c:129, unsleep
 	then SONPROC under SCHED_LOCK).
+	uvm/fault_objref*: since uvm_fault.c 1.176 the tree carries
+	uvm/fault_objref/patch.diff, so these targets' expect is VERIFIED
+	(fault_objref_cow: VIOLATED, below).  In the entries below and in
+	each run.sh, "tree" is the tree's uvm_fault.c with patch.diff
+	reversed (the file before 1.176) and "patch" the tree's file.
 	uvm/fault_objref
 		uvm_fault() (real; the lower-fault branch) against a thread
 		that unmaps the entry and drops its reference to the backing
@@ -2103,15 +2108,16 @@ sched/ (common/procsched.h)
 		allocation can, amap_populate), its lock as a second lock,
 		the anon page, uvm_pagecopy, uvm_fault_upper (unlocks).
 		munmap also drops the amap (freeing it, its lock and anon) and
-		frees the entry; another fault may add an anon.  The tree is
-		VIOLATED (expect), besides the object use after free, on the
-		amap_add failure path (FINDINGS): uvm_anfree with an_ref 1
-		after the amap is unlocked, and amap_populate's unlocked chunk
-		list change.  The patch alone keeps those; fix.diff alone
-		keeps the use after free; both: VERIFIED, with the promotion,
-		uvm_anfree and amap_populate lines reached.  Mutants of the
-		fix: no an_ref-- (mutant_noderef), the unlock before
-		amap_populate (mutant_unlockpop).  run.sh (about an hour).
+		frees the entry; another fault may add an anon.  On the
+		amap_add failure path (FINDINGS), uvm_fault.c before 1.175
+		(upstream_anfree.diff reversed) is VIOLATED: uvm_anfree with
+		an_ref 1 after the amap is unlocked.  1.175 frees the page and
+		drops an_ref first; the tree is still VIOLATED (expect):
+		amap_populate runs after the unlock and changes the chunk
+		list of an amap munmap can free.  fix.diff (amap_populate
+		before the unlock): VERIFIED, with the promotion, uvm_anfree
+		and amap_populate lines reached.  Mutant of the fix: no
+		an_ref-- (mutant_noderef).  run.sh (about half an hour).
 		Not covered: the anon fault, amap_copy and needs-copy, more
 		than one slot, the amap's chunk structure, AMAP_SHARED.
 	uvm/fault_objref_uvn
