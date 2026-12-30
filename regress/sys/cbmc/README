@@ -1890,6 +1890,28 @@ msdosfs/pcbmap
 	reading); larger sectors, clusters and FATs; the LMMAX (20)
 	bound of fc_lmdistance.  Native: CLEAN, FINDING on mutant_prefix.
 	Check about 5 s, suite.sh -m about 1 minute.
+msdosfs/rename
+	msdosfs_rename of sys/msdosfs/msdosfs_vnops.c (#included), called
+	with the vnodes as dorenameat leaves them, followed by
+	dorenameat's two ni_startdir vreles.  Vnode references and
+	locks are ghost state; a vnode whose count drops to 0 may have
+	its denode freed at once.  vfs_relookup finds the original
+	vnode, another vnode, or nothing (ENOENT for the source,
+	EJUSTRETURN for the target).  Properties: no use of freed
+	memory, no vnode left locked, references balanced, DE_RENAME
+	cleared when a directory rename ends.  The tree is VIOLATED
+	(expect): when the source file's name now names another vnode,
+	vrele(ap->a_fvp) drops its last reference and "out:" writes
+	ip->de_flag in the freed denode (line 1189).  patch.diff (clear
+	DE_RENAME only when this call set it): VERIFIED with SRC_ENOENT 0;
+	with ENOENT the patch is still VIOLATED, by the separate reference
+	underflow in FINDINGS, and not by the use after free.  Mutants of
+	the patch: the clear removed ("DE_RENAME cleared ..."), the
+	condition inverted (use after free).  run.sh runs them.  Not
+	covered: directory contents and the FAT (removede, createde,
+	pcbmap have no bodies), tdvp == tvp, a lookup result that is one
+	of the other argument vnodes, relookup I/O errors unless
+	RELOOKUP_EIO 1.  Check about 2 s.
 sched/ (common/procsched.h)
 	The p_runq protocol of struct proc: a thread is on its sleep
 	queue (slpque), its CPU's run queue (spc_qs), wakeup_n()'s

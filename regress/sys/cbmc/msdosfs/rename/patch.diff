@@ -1,0 +1,14 @@
+diff --git a/sys/msdosfs/msdosfs_vnops.c b/sys/msdosfs/msdosfs_vnops.c
+index 54605addf2e..28f33a73a94 100644
+--- a/sys/msdosfs/msdosfs_vnops.c
++++ b/sys/msdosfs/msdosfs_vnops.c
+@@ -1188,7 +1188,8 @@ bad1:
+ 		vput(tvp);
+ 	vput(tdvp);
+ out:
+-	ip->de_flag &= ~DE_RENAME;
++	if (doingdirectory)
++		ip->de_flag &= ~DE_RENAME;
+ 	vrele(fvp);
+ 	return (error);
+ 

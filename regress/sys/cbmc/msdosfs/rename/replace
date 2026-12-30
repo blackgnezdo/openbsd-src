@@ -1,0 +1,10 @@
+vref:model_vref
+vrele:model_vrele
+vput:model_vput
+vn_lock:model_vn_lock
+VOP_UNLOCK:model_VOP_UNLOCK
+vfs_relookup:model_relookup
+doscheckpath:model_doscheckpath
+bread:model_bread
+brelse:model_brelse
+bwrite:model_bwrite

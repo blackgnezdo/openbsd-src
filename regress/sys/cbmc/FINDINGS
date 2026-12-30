@@ -76,6 +76,20 @@ the amap_add failure after a promotion (1468-1485)
 	uvm_fault patch; run.sh.  Undecided: amap_populate's pool_get
 	then sleeps with the map read-locked and the amap write-locked.
 
+msdosfs/rename (cbmc): sys/msdosfs/msdosfs_vnops.c, msdosfs_rename,
+the source name gone at the relookup (926-1070)
+	msdosfs_rename vreles fdvp early (line 995), leaving only the
+	ni_startdir reference, then calls vfs_relookup(fdvp).  If the
+	source name is gone by then (unlinked while the rename slept),
+	the DELETE lookup returns ENOENT and vfs_relookup's error path
+	vputs fdvp, consuming that reference.  The "From name has
+	disappeared" path returns 0 without accounting for it, and
+	dorenameat's vrele(fromnd.ni_startdir) drops a reference that
+	is not there ("vrele: ref cnt" panic under DIAGNOSTIC).
+	ufs_rename vreles fdvp only after a successful relookup.  Not
+	fixed by patch.diff (which fixes the use after free at line
+	1189); run.sh's "patch" run shows it.
+
 Unfixed, no target
 
 sys/isofs/udf/udf_vfsops.c, udf_find_partmaps and handlers (read)

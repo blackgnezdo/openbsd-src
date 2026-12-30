@@ -1,0 +1,10 @@
+VOP_ABORTOP
+VOP_ACCESS
+dosdirempty
+removede
+uniqdosname
+createde
+pcbmap
+reinsert
+cache_purge
+knote_locked

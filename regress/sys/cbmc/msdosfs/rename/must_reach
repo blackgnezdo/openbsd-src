@@ -1,0 +1,7 @@
+msdosfs_vnops.c:ip->de_flag |= DE_RENAME;
+msdosfs_vnops.c:if ((error = doscheckpath(ip, dp)) != 0)
+msdosfs_vnops.c:if ((error = removede(dp, xp)) != 0)
+msdosfs_vnops.c:vrele(ap->a_fvp);
+msdosfs_vnops.c:error = createde(ip, dp, NULL, tcnp);
+msdosfs_vnops.c:putushort(dotdotp[1].deStartCluster, pcl);
+msdosfs_vnops.c:ip->de_flag &= ~DE_RENAME;
