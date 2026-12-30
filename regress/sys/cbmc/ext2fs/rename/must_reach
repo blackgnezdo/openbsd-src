@@ -1,0 +1,9 @@
+ext2fs_vnops.c:return (VOP_REMOVE(fdvp, fvp, fcnp));
+ext2fs_vnops.c:error = ext2fs_dirremove(dvp, ap->a_cnp);
+ext2fs_vnops.c:ip->i_flag |= IN_RENAME;
+ext2fs_vnops.c:error = ext2fs_direnter(ip, tdvp, tcnp);
+ext2fs_vnops.c:error = ext2fs_dirrewrite(dp, ip, tcnp);
+ext2fs_vnops.c:dirbuf.dotdot_ino = htole32(newparent);
+ext2fs_vnops.c:error = ext2fs_dirremove(fdvp, fcnp);
+ext2fs_vnops.c:xp->i_flag &= ~IN_RENAME;
+ext2fs_vnops.c:ip->i_flag &= ~IN_RENAME;

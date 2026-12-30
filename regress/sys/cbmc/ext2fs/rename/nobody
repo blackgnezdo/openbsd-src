@@ -1,0 +1,11 @@
+VOP_ABORTOP
+VOP_ACCESS
+ext2fs_update
+ext2fs_dirempty
+ext2fs_direnter
+ext2fs_dirrewrite
+ext2fs_dirremove
+ext2fs_truncate
+ufs_dirbad
+vn_rdwr
+cache_purge

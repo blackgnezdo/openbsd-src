@@ -1,0 +1,8 @@
+vref:model_vref
+vrele:model_vrele
+vput:model_vput
+vn_lock:model_vn_lock
+VOP_UNLOCK:model_VOP_UNLOCK
+VOP_REMOVE:model_VOP_REMOVE
+vfs_relookup:model_relookup
+ext2fs_checkpath:model_checkpath

@@ -1890,6 +1890,24 @@ msdosfs/pcbmap
 	reading); larger sectors, clusters and FATs; the LMMAX (20)
 	bound of fc_lmdistance.  Native: CLEAN, FINDING on mutant_prefix.
 	Check about 5 s, suite.sh -m about 1 minute.
+ext2fs/rename
+	ext2fs_rename of sys/ufs/ext2fs/ext2fs_vnops.c (#included), in
+	the manner of msdosfs/rename: vnode references and locks as ghost
+	state, the callers' two ni_startdir vreles after it.  fvp == tvp
+	is included (nfsrv_rename; dorenameat returns early), with the
+	real ext2fs_remove.  Properties: no use of freed memory or NULL,
+	no panic, no vnode left locked, references balanced, IN_RENAME
+	cleared when a directory rename ends.  The tree is VIOLATED
+	(expect) at each of its three vfs_relookup calls when the lookup
+	fails (FINDINGS; knobs SRC_ERR, TGT_ERR and HARDLINK separate
+	them), and VERIFIED when none fails.  fix.diff: VERIFIED with all
+	failures.  Seven mutants, each the fix without one of its pieces:
+	each VIOLATED.  run.sh runs all of them (about 1 minute or less).
+	Not covered: directory contents and on-disk link counts
+	(ext2fs_direnter, dirrewrite, dirremove have no bodies), tdvp ==
+	tvp, a lookup result that is one of the other argument vnodes, a
+	source lookup error for a directory (the "lost dir entry" panic,
+	by reading), references inside ext2fs_checkpath's walk.
 msdosfs/rename
 	msdosfs_rename of sys/msdosfs/msdosfs_vnops.c (#included), called
 	with the vnodes as dorenameat leaves them, followed by

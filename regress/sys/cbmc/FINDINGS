@@ -85,10 +85,28 @@ the directory reference vfs_relookup consumes on error (995-1070)
 	while the rename slept), the DELETE lookup returns ENOENT and the
 	"From name has disappeared" path returns 0.  Target side (a
 	directory moved to a new parent): doscheckpath vputs tdvp, and a
-	failing relookup of the target (EIO, EACCES) takes "goto out".
+	failing relookup of the target (EIO, EACCES, or ENOENT when tdvp
+	was removed while unlocked: de_refcnt 0) takes "goto out".
 	ufs_rename vreles fdvp only after a successful relookup.
 	fix.diff (a vref before each relookup, a vrele after a successful
 	one) with patch.diff is VERIFIED with both failures; run.sh.
+
+ext2fs/rename (cbmc): sys/ufs/ext2fs/ext2fs_vnops.c, ext2fs_rename,
+the directory reference vfs_relookup consumes on error (538-775)
+	As msdosfs/rename, in three places.  Source side (763): fdvp was
+	vreled early (590); if the source file's name is gone by the
+	relookup, the function returns 0 and the caller's vrele of
+	ni_startdir underflows.  Target side (638): ext2fs_checkpath
+	vputs tdvp; a failing relookup (EIO, EACCES, or ENOENT when tdvp
+	was removed while unlocked) takes "goto out": the same.
+	fvp == tvp (546): the relookup's error is ignored and VOP_REMOVE
+	gets a NULL fvp, which ext2fs_remove dereferences.  dorenameat
+	returns before VOP_RENAME when fvp == tvp; nfsrv_rename does so
+	only for the same directory and name, so this one needs an NFS
+	client renaming one link of a file over another.
+	fix.diff (ufs_rename's order: fdvp keeps its reference until the
+	relookup, a vref of tdvp before ext2fs_checkpath, the relookup's
+	error returned before VOP_REMOVE) is VERIFIED; run.sh.
 
 Unfixed, no target
 
