@@ -1,26 +1,83 @@
---- a/sys/msdosfs/msdosfs_vnops.c
-+++ b/sys/msdosfs/msdosfs_vnops.c
-@@ -1006,8 +1006,11 @@
+msdosfs_rename: fix directory vnode reference counts
+
+vfs_relookup() drops a reference to the directory when it fails.
+msdosfs_rename() calls it with only the caller's ni_startdir reference
+left, so if the source file's name is gone, or the lookup of the target
+fails, the caller's vrele() of ni_startdir underflows the count.
+
+Hold and release the references in the order ufs_rename() does, from
+these revisions of sys/ufs/ufs/ufs_vnops.c:
+
+1.58 (tedu)	keep the reference to fdvp until after the relookup of
+		the source; release it at "out"
+1.61 (pedro)	take a reference to tdvp before doscheckpath(), which
+		loses one
+1.67 (millert)	release fdvp after the relookup only if it succeeded
+1.75 (pedro)	release tdvp if doscheckpath() fails
+1.76 (pedro)	release tdvp after a successful relookup of the target
+
+Unlike ufs_rename() since 1.61, a source file that has disappeared
+still makes the rename return 0.
+
+Applies on top of the change that clears DE_RENAME at "out" only when
+doingdirectory is set.
+
+Index: sys/msdosfs/msdosfs_vnops.c
+===================================================================
+--- sys/msdosfs/msdosfs_vnops.c
++++ sys/msdosfs/msdosfs_vnops.c
+@@ -992,22 +992,28 @@ abortit:
+ 	VOP_UNLOCK(fvp);
+ 	if (VTODE(fdvp)->de_StartCluster != VTODE(tdvp)->de_StartCluster)
+ 		newparent = 1;
+-	vrele(fdvp);
+ 	if (doingdirectory && newparent) {
+ 		if (error)	/* write access check above */
+ 			goto bad1;
+ 		if (xp != NULL)
+ 			vput(tvp);
+ 		/*
++		 * Compensate for the reference doscheckpath() loses.
++		 */
++		vref(tdvp);
++		/*
+ 		 * doscheckpath() vput()'s dp,
+ 		 * so we have to do a relookup afterwards
+ 		 */
+-		if ((error = doscheckpath(ip, dp)) != 0)
++		if ((error = doscheckpath(ip, dp)) != 0) {
++			vrele(tdvp);
  			goto out;
++		}
  		if ((tcnp->cn_flags & SAVESTART) == 0)
  			panic("msdosfs_rename: lost to startdir");
-+		/* vfs_relookup() consumes a reference on error */
-+		vref(tdvp);
  		if ((error = vfs_relookup(tdvp, &tvp, tcnp)) != 0)
  			goto out;
-+		vrele(tdvp);	/* relookup() acquired a reference */
++		vrele(tdvp); /* relookup() acquired a reference */
  		dp = VTODE(tdvp);
  		xp = tvp ? VTODE(tvp) : NULL;
  	}
-@@ -1059,7 +1062,10 @@
+@@ -1059,7 +1065,8 @@ abortit:
  		panic("msdosfs_rename: lost from startdir");
  	if (!newparent)
  		VOP_UNLOCK(tdvp);
 -	(void) vfs_relookup(fdvp, &fvp, fcnp);
-+	/* vfs_relookup() consumes a reference on error */
-+	vref(fdvp);
 +	if (vfs_relookup(fdvp, &fvp, fcnp) == 0)
-+		vrele(fdvp);	/* relookup() acquired a reference */
++		vrele(fdvp);	/* else relookup did vrele() */
  	if (fvp == NULL) {
  		/*
  		 * From name has disappeared.
+@@ -1180,12 +1187,12 @@ abortit:
+ 
+ bad:
+ 	VOP_UNLOCK(fvp);
+-	vrele(fdvp);
+ bad1:
+ 	if (xp)
+ 		vput(tvp);
+ 	vput(tdvp);
+ out:
++	vrele(fdvp);
+ 	if (doingdirectory)
+ 		ip->de_flag &= ~DE_RENAME;
+ 	vrele(fvp);

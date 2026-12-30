@@ -1926,12 +1926,14 @@ msdosfs/rename
 	underflow in FINDINGS, and not by the use after free.  Mutants of
 	the patch: the clear removed ("DE_RENAME cleared ..."), the
 	condition inverted (use after free).  fix.diff, on top of the
-	patch: a vref of the directory before each vfs_relookup (its
-	error path vputs it) and a vrele after a successful one.  With
+	patch, holds the directory references in ufs_rename's order (its
+	header names the ufs_vnops.c revisions; it applies with -p0 in
+	/usr/src).  With
 	both: VERIFIED, with ENOENT, with target lookup errors
 	(RELOOKUP_EIO 1, which alone is VIOLATED with the patch only) and
-	with both.  Mutants of the fix: the source side's vref removed
-	(underflow), its vrele removed (references not balanced).  run.sh
+	with both.  Seven mutants of the fix, each undoing the part that
+	comes from one ufs_vnops.c revision (1.58 in two parts, 1.61, 1.67
+	in two, 1.75, 1.76): each VIOLATED.  run.sh
 	runs all of them.  Not covered: directory contents and the FAT
 	(removede, createde, pcbmap have no bodies), tdvp == tvp, a lookup
 	result that is one of the other argument vnodes, a source lookup

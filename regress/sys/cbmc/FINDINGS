@@ -88,8 +88,9 @@ the directory reference vfs_relookup consumes on error (995-1070)
 	failing relookup of the target (EIO, EACCES, or ENOENT when tdvp
 	was removed while unlocked: de_refcnt 0) takes "goto out".
 	ufs_rename vreles fdvp only after a successful relookup.
-	fix.diff (a vref before each relookup, a vrele after a successful
-	one) with patch.diff is VERIFIED with both failures; run.sh.
+	fix.diff (ufs_rename's order, from ufs_vnops.c 1.58, 1.61, 1.67,
+	1.75 and 1.76) with patch.diff is VERIFIED with both failures;
+	run.sh.
 
 ext2fs/rename (cbmc): sys/ufs/ext2fs/ext2fs_vnops.c, ext2fs_rename,
 the directory reference vfs_relookup consumes on error (538-775)
