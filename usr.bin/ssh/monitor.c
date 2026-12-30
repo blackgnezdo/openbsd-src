@@ -1,4 +1,4 @@
-/* $OpenBSD: monitor.c,v 1.284 2026/12/18 07:26:05 djm Exp $ */
+/* $OpenBSD: monitor.c,v 1.288 2026/12/20 08:37:58 djm Exp $ */
 /*
  * Copyright 2002 Niels Provos <provos@citi.umich.edu>
  * Copyright 2002 Markus Friedl <markus@openbsd.org>
@@ -133,6 +133,7 @@ static Authctxt *authctxt;
 static u_char *key_blob = NULL;
 static size_t key_bloblen = 0;
 static u_int key_blobtype = MM_NOKEY;
+static int key_queries = 0;
 static struct sshauthopt *key_opts = NULL;
 static char *hostbased_cuser = NULL;
 static char *hostbased_chost = NULL;
@@ -292,7 +293,13 @@ monitor_child_preauth(struct ssh *ssh, struct monitor *pmonitor)
 		if (ent->flags & (MON_AUTHDECIDE|MON_ALOG)) {
 			auth_log(ssh, authenticated, partial,
 			    auth_method, auth_submethod);
-			if (!partial && !authenticated)
+			/*
+			 * Match userauth_finish(): the initial "none" attempt
+			 * is free and must not be counted as a failure here.
+			 */
+			if (!partial && !authenticated &&
+			    (authctxt->failures > 0 ||
+			    strcmp(auth_method, "none") != 0))
 				authctxt->failures++;
 			if (authenticated || partial) {
 				auth2_update_session_info(authctxt,
@@ -689,6 +696,14 @@ mm_answer_sign(struct ssh *ssh, int sock, struct sshbuf *m)
 	if ((keyid = get_hostkey_index(pubkey, 1, ssh)) == -1)
 		fatal_f("unknown hostkey");
 	debug_f("hostkey %s index %d", sshkey_ssh_name(pubkey), keyid);
+	/* Only make signatures that HostKeyAlgorithms permits for this key */
+	if (sshkey_type_plain(sshkey_type_from_name(alg)) !=
+	    sshkey_type_plain(pubkey->type) ||
+	    sshkey_ecdsa_nid_from_name(alg) != pubkey->ecdsa_nid ||
+	    match_pattern_list(alg, options.hostkeyalgorithms, 0) != 1) {
+		fatal_f("%s signature with %s hostkey not permitted by "
+		    "HostKeyAlgorithms", alg, sshkey_ssh_name(pubkey));
+	}
 	sshkey_free(pubkey);
 
 	/*
@@ -705,6 +720,9 @@ mm_answer_sign(struct ssh *ssh, int sock, struct sshbuf *m)
 		 */
 		if (session_id2_len == 0) /* hostkeys is never first */
 			fatal_f("bad data length: %zu", datlen);
+		if (sshkey_type_is_cert(sshkey_type_from_name(alg)))
+			fatal_f("certificate algorithm %s not permitted for "
+			    "hostkey proof", alg);
 		if ((key = get_hostkey_public_by_index(keyid, ssh)) == NULL)
 			fatal_f("no hostkey for index %d", keyid);
 		if (keyid >= nhostkey_proofs_done) {
@@ -999,7 +1017,7 @@ mm_answer_authpassword(struct ssh *ssh, int sock, struct sshbuf *m)
 	if ((r = sshbuf_get_cstring(m, &passwd, &plen)) != 0)
 		fatal_fr(r, "parse");
 	if (!auth2_method_allowed(authctxt, "password", NULL) &&
-	    !(plen == 0 && call_count == 0 &&
+	    !(options.permit_empty_passwd && plen == 0 && call_count == 0 &&
 	    auth2_method_allowed(authctxt, "none", NULL)))
 		fatal_f("password authentication not allowed");
 	/* Only authenticate if the context is valid */
@@ -1015,7 +1033,8 @@ mm_answer_authpassword(struct ssh *ssh, int sock, struct sshbuf *m)
 	mm_request_send(sock, MONITOR_ANS_AUTHPASSWORD, m);
 
 	call_count++;
-	if (plen == 0 && call_count == 1)
+	if (options.permit_empty_passwd && plen == 0 && call_count == 1 &&
+	    auth2_method_allowed(authctxt, "none", NULL))
 		auth_method = "none";
 	else
 		auth_method = "password";
@@ -1122,8 +1141,15 @@ mm_answer_keyallowed(struct ssh *ssh, int sock, struct sshbuf *m)
 	u_int type = 0;
 	int r, allowed = 0;
 	struct sshauthopt *opts = NULL;
+	static int total_queries = 0;
 
 	debug3_f("entering");
+	/* Slightly more generous than unpriv limits, but simpler. */
+	if (total_queries++ >= 1024 ||
+	    key_queries >= (int64_t)options.max_authtries * 3 +
+	    options.max_pubkey_ok)
+		fatal_f("privsep child made too many key queries");
+	key_queries++;
 	if ((r = sshbuf_get_u32(m, &type)) != 0 ||
 	    (r = sshbuf_get_cstring(m, &cuser, NULL)) != 0 ||
 	    (r = sshbuf_get_cstring(m, &chost, NULL)) != 0 ||
@@ -1454,6 +1480,8 @@ mm_answer_keyverify(struct ssh *ssh, int sock, struct sshbuf *m)
 	/* The key is proven now; ok to report its options remotely */
 	if (ret == 0 && key_blobtype == MM_USERKEY)
 		auth_log_authopts(fp, key_opts, 1);
+	if (ret == 0)
+		key_queries = 0;
 	auth2_record_key(authctxt, ret == 0, key);
 
 	monitor_reset_key_state();

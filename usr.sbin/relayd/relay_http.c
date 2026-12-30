@@ -1,4 +1,4 @@
-/*	$OpenBSD: relay_http.c,v 1.112 2026/11/23 06:47:57 rsadowski Exp $	*/
+/*	$OpenBSD: relay_http.c,v 1.115 2026/12/28 19:54:19 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2016 Reyk Floeter <reyk@openbsd.org>
@@ -25,6 +25,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
+#include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -90,6 +91,12 @@ static int	 relay_http_parse_startline_res(struct ctl_relay_event *,
     char *, enum httpmethod *);
 static int	 relay_http_parse_startline_req(struct ctl_relay_event *,
     char *);
+static int	 relay_http_is_tchar(unsigned char);
+static int	 relay_http_is_token(const char *);
+static int	 relay_http_is_field_value(const char *, int);
+static char	*relay_http_trim_ows(char *);
+static int	 relay_http_is_content_length(const char *);
+static int	 relay_http_validate(struct ctl_relay_event *, const char **);
 
 static struct relayd	*env = NULL;
 
@@ -172,18 +179,101 @@ relay_httpdesc_free(struct http_descriptor *desc)
 	desc->http_cl = NULL;
 }
 
+/* RFC 9110 5.6.2: tchar */
 static int
-relay_http_header_name_valid(const char *name)
+relay_http_is_tchar(unsigned char c)
 {
-	/*
-	 * RFC 9110 specifies that only the following characters are
-	 * permitted within HTTP header field names.
-	 */
-	const char token_chars[] = "!#$%&'*+-.^_`|~0123456789"
-	    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-	const size_t len = strspn(name, token_chars);
+	return (c != '\0' &&
+	    (isalnum(c) || strchr("!#$%&'*+-.^_`|~", c) != NULL));
+}
 
-	return (name[len] == '\0');
+/* RFC 9110 5.6.2: token, as in a field name (5.1), no UTF-8 */
+static int
+relay_http_is_token(const char *s)
+{
+	const unsigned char	*p = (const unsigned char *)s;
+
+	if (*p == '\0')
+		return (0);
+	for (; *p != '\0'; p++)
+		if (!relay_http_is_tchar(*p))
+			return (0);
+	return (1);
+}
+
+/*
+ * RFC 9110 5.5: a field value has no CTL, HTAB is allowed if htab is set.
+ * Bytes from 0x80 (obs-text) are opaque data.
+ */
+static int
+relay_http_is_field_value(const char *value, int htab)
+{
+	const unsigned char	*p = (const unsigned char *)value;
+
+	for (; *p != '\0'; p++)
+		/* C0 (RFC 5234 B.1) and DEL */
+		if ((*p < 0x20 && !(*p == '\t' && htab)) || *p == 0x7f)
+			return (0);
+	return (1);
+}
+
+/* Strip leading and trailing optional whitespace (RFC 9110 5.6.3) */
+static char *
+relay_http_trim_ows(char *value)
+{
+	size_t	 len;
+
+	value += strspn(value, " \t");
+	len = strlen(value);
+	while (len > 0 && (value[len - 1] == ' ' || value[len - 1] == '\t'))
+		value[--len] = '\0';
+	return (value);
+}
+
+/* RFC 9110 8.6: 1*DIGIT */
+static int
+relay_http_is_content_length(const char *value)
+{
+	/* strtonum(3) would also take whitespace and a sign */
+	return (*value != '\0' && value[strspn(value, "0123456789")] == '\0');
+}
+
+/*
+ * Checks of the whole request header, after the empty line. The single
+ * lines were checked while parsing. Returns 0 or the status code to
+ * reject the request with.
+ */
+static int
+relay_http_validate(struct ctl_relay_event *cre, const char **msg)
+{
+	struct http_descriptor	*desc = cre->desc;
+	struct kv		 key;
+	int			 http11;
+
+	*msg = "malformed";
+
+	http11 = desc->http_version != NULL &&
+	    strcmp(desc->http_version, "HTTP/1.1") == 0;
+
+	/*
+	 * RFC 9112 sections 6.1 and 6.3 forbid sending
+	 * Content-Length with Transfer-Encoding and identify
+	 * this framing ambiguity as request smuggling input.
+	 */
+	if (desc->http_chunked && desc->http_cl != NULL)
+		return (400);
+
+	/* RFC 9112 6.1: Transfer-Encoding in HTTP/1.0 is faulty framing */
+	if (desc->http_chunked && !http11)
+		return (400);
+
+	/* A client MUST send a Host header field in all HTTP/1.1 */
+	memset(&key, 0, sizeof(key));
+	key.kv_key = "Host";
+	if (http11 && kv_find(&desc->http_headers, &key) == NULL)
+		return (400);
+
+	return (0);
 }
 
 void
@@ -197,7 +287,7 @@ relay_read_http(struct bufferevent *bev, void *arg)
 	struct evbuffer		*src = EVBUFFER_INPUT(bev);
 	char			*line = NULL, *key, *value;
 	char			*urlproto, *host, *path;
-	int			 action, unique, ret;
+	int			 action, unique, ret, code;
 	const char		*errstr;
 	size_t			 size, linelen;
 	struct kv		*hdr = NULL;
@@ -269,6 +359,16 @@ relay_read_http(struct bufferevent *bev, void *arg)
 		}
 		/* Process the HTTP start-line (request or response status) */
 		if (++cre->line == 1) {
+			/* No CTL, also no lone CR (RFC 9112 2.2, 3) */
+			if (!relay_http_is_field_value(line, 0)) {
+				if (cre->dir == RELAY_DIR_RESPONSE)
+					relay_abort_http(con, 502,
+					    "Bad Gateway", 0);
+				else
+					relay_abort_http(con, 400,
+					    "malformed", 0);
+				goto abort;
+			}
 			if (relay_http_parse_startline(cre, line,
 			    &desc->http_request_method) == -1) {
 				free(line);
@@ -288,6 +388,15 @@ relay_read_http(struct bufferevent *bev, void *arg)
 				relay_abort_http(con, 502, "Bad Gateway", 0);
 			else
 				relay_abort_http(con, 400, "malformed", 0);
+			goto abort;
+		}
+
+		if (cre->line > RELAY_MAXHEADERS + 1) {
+			if (cre->dir == RELAY_DIR_RESPONSE)
+				relay_abort_http(con, 502, "Bad Gateway", 0);
+			else
+				relay_abort_http(con, 431,
+				    "too many header fields", 0);
 			goto abort;
 		}
 
@@ -338,14 +447,19 @@ relay_read_http(struct bufferevent *bev, void *arg)
 					 * some browsers seem to include the
 					 * line length in the content-length.
 					 */
-					if (*value == '+' || *value == '-') {
+					if (!relay_http_is_content_length(
+					    value)) {
 						errstr = "invalid";
 					} else {
 						cre->toread = strtonum(value, 0,
 						    LLONG_MAX, &errstr);
 					}
 					if (errstr) {
-						relay_abort_http(con, 500,
+						code = 400;
+						if (cre->dir ==
+						    RELAY_DIR_RESPONSE)
+							code = 502;
+						relay_abort_http(con, code,
 						    errstr, 0);
 						goto abort;
 					}
@@ -413,16 +527,25 @@ relay_read_http(struct bufferevent *bev, void *arg)
 			goto abort;
 		}
 		*value++ = '\0';
-		value += strspn(value, " \t\r\n");
 
-		if (!relay_http_header_name_valid(key)) {
+		/*
+		 * The name is a token without whitespace before the
+		 * colon (RFC 9112 5.1), the value has no CTL but HTAB.
+		 */
+		if (!relay_http_is_token(key) ||
+		    !relay_http_is_field_value(value, 1)) {
 			relay_abort_http(con, 400, "malformed", 0);
 			goto abort;
 		}
+		value = relay_http_trim_ows(value);
 
-		/* The following headers must only occur once. */
+		/*
+		 * The following headers must only occur once. A repeated
+		 * Transfer-Encoding could be read as chunked twice.
+		 */
 		unique = strcasecmp("Host", key) == 0 ||
-		    strcasecmp("Content-Length", key) == 0;
+		    strcasecmp("Content-Length", key) == 0 ||
+		    strcasecmp("Transfer-Encoding", key) == 0;
 
 		if ((hdr = kv_add(&desc->http_headers, key,
 		    value, unique)) == NULL) {
@@ -437,6 +560,12 @@ relay_read_http(struct bufferevent *bev, void *arg)
 	if (cre->done) {
 		if (desc->http_method == HTTP_METHOD_NONE) {
 			relay_abort_http(con, 406, "no method", 0);
+			return;
+		}
+
+		if (cre->dir == RELAY_DIR_REQUEST &&
+		    (code = relay_http_validate(cre, &errstr)) != 0) {
+			relay_abort_http(con, code, errstr, 0);
 			return;
 		}
 
@@ -717,133 +846,143 @@ relay_read_httpchunks(struct bufferevent *bev, void *arg)
 	getmonotime(&con->se_tv_last);
 	cre->timedout = 0;
 
-	size = EVBUFFER_LENGTH(src);
-	log_debug("%s: session %d: size %lu, to read %lld", __func__,
-	    con->se_id, size, cre->toread);
-	if (!size)
-		return;
-	if (relay_spliceadjust(cre) == -1)
-		goto fail;
+	do {
+		size = EVBUFFER_LENGTH(src);
+		log_debug("%s: session %d: size %lu, to read %lld", __func__,
+		    con->se_id, size, cre->toread);
+		if (!size)
+			return;
+		if (relay_spliceadjust(cre) == -1)
+			goto fail;
 
-	if (cre->toread > 0) {
-		/* Read chunk data */
-		if ((off_t)size > cre->toread) {
-			size = cre->toread;
-			if (relay_bufferevent_write_chunk(cre->dst, src,
-			    size) == -1)
-				goto fail;
-			cre->toread = 0;
-		} else {
-			if (relay_bufferevent_write_buffer(cre->dst, src) == -1)
-				goto fail;
-			cre->toread -= size;
+		if (cre->toread > 0) {
+			/* Read chunk data */
+			if ((off_t)size > cre->toread) {
+				size = cre->toread;
+				if (relay_bufferevent_write_chunk(cre->dst,
+				    src, size) == -1)
+					goto fail;
+				cre->toread = 0;
+			} else {
+				if (relay_bufferevent_write_buffer(cre->dst,
+				    src) == -1)
+					goto fail;
+				cre->toread -= size;
+			}
+			log_debug("%s: done, size %lu, to read %lld", __func__,
+			    size, cre->toread);
 		}
-		log_debug("%s: done, size %lu, to read %lld", __func__,
-		    size, cre->toread);
-	}
-	switch (cre->toread) {
-	case TOREAD_HTTP_CHUNK_LENGTH:
-		line = evbuffer_readln(src, &linelen, EVBUFFER_EOL_CRLF);
-		if (line == NULL) {
-			if (EVBUFFER_LENGTH(src) > proto->httpheaderlen) {
+		switch (cre->toread) {
+		case TOREAD_HTTP_CHUNK_LENGTH:
+			line = evbuffer_readln(src, &linelen,
+			    EVBUFFER_EOL_CRLF);
+			if (line == NULL) {
+				if (EVBUFFER_LENGTH(src) >
+				    proto->httpheaderlen) {
+					relay_close(con, "chunk size too long",
+					    1);
+					return;
+				}
+				/* Ignore empty line, continue */
+				bufferevent_enable(bev, EV_READ);
+				return;
+			}
+			if (linelen > proto->httpheaderlen) {
+				free(line);
 				relay_close(con, "chunk size too long", 1);
 				return;
 			}
-			/* Ignore empty line, continue */
-			bufferevent_enable(bev, EV_READ);
-			return;
-		}
-		if (linelen > proto->httpheaderlen) {
-			free(line);
-			relay_close(con, "chunk size too long", 1);
-			return;
-		}
-		if (linelen == 0) {
-			free(line);
-			goto next;
-		}
+			if (linelen == 0) {
+				free(line);
+				break;
+			}
 
-		/*
-		 * Read prepended chunk size in hex without leading +0[Xx].
-		 * The returned signed value must not be negative.
-		 */
-		if (line[0] == '+' || line[0] == '-' ||
-		    (line[0] == '0' && (line[1] == 'x' || line[1] == 'X'))) {
-			/* Reject values like 0xdead and 0XBEEF or +FEED. */
-			ep = line;
-		} else {
-			errno = 0;
-			llval = strtoll(line, &ep, 16);
-		}
-		if (ep == line || *ep != '\0' || llval < 0 ||
-		    (errno == ERANGE && llval == LLONG_MAX)) {
-			free(line);
-			relay_close(con, "invalid chunk size", 1);
-			return;
-		}
+			/*
+			 * Read prepended chunk size in hex without leading +0[Xx].
+			 * The returned signed value must not be negative.
+			 */
+			if (line[0] == '+' || line[0] == '-' ||
+			    (line[0] == '0' &&
+			     (line[1] == 'x' || line[1] == 'X'))) {
+				/* Reject values like 0xdead and 0XBEEF or +FEED. */
+				ep = line;
+			} else {
+				errno = 0;
+				llval = strtoll(line, &ep, 16);
+			}
+			if (ep == line || *ep != '\0' || llval < 0 ||
+			    (errno == ERANGE && llval == LLONG_MAX)) {
+				free(line);
+				relay_close(con, "invalid chunk size", 1);
+				return;
+			}
 
-		if (relay_bufferevent_print(cre->dst, line) == -1 ||
-		    relay_bufferevent_print(cre->dst, "\r\n") == -1) {
+			if (relay_bufferevent_print(cre->dst, line) == -1 ||
+			    relay_bufferevent_print(cre->dst, "\r\n") == -1) {
+				free(line);
+				goto fail;
+			}
 			free(line);
-			goto fail;
-		}
-		free(line);
 
-		if ((cre->toread = llval) == 0) {
-			log_debug("%s: last chunk", __func__);
-			cre->toread = TOREAD_HTTP_CHUNK_TRAILER;
-		}
-		break;
-	case TOREAD_HTTP_CHUNK_TRAILER:
-		/* Last chunk is 0 bytes followed by trailer and empty line */
-		line = evbuffer_readln(src, &linelen, EVBUFFER_EOL_CRLF);
-		if (line == NULL) {
-			if (EVBUFFER_LENGTH(src) >
-			    proto->httpheaderlen - cre->headerlen) {
+			if ((cre->toread = llval) == 0) {
+				log_debug("%s: last chunk", __func__);
+				cre->toread = TOREAD_HTTP_CHUNK_TRAILER;
+			}
+			break;
+		case TOREAD_HTTP_CHUNK_TRAILER:
+			/* Last chunk is 0 bytes followed by trailer and empty line */
+			line = evbuffer_readln(src, &linelen,
+			    EVBUFFER_EOL_CRLF);
+			if (line == NULL) {
+				if (EVBUFFER_LENGTH(src) >
+				    proto->httpheaderlen - cre->headerlen) {
+					relay_close(con,
+					    "chunk trailer too long", 1);
+					return;
+				}
+				/* Ignore empty line, continue */
+				bufferevent_enable(bev, EV_READ);
+				return;
+			}
+			if (linelen > proto->httpheaderlen - cre->headerlen) {
+				free(line);
 				relay_close(con, "chunk trailer too long", 1);
 				return;
 			}
-			/* Ignore empty line, continue */
-			bufferevent_enable(bev, EV_READ);
-			return;
-		}
-		if (linelen > proto->httpheaderlen - cre->headerlen) {
+			cre->headerlen += linelen;
+			if (relay_bufferevent_print(cre->dst, line) == -1 ||
+			    relay_bufferevent_print(cre->dst, "\r\n") == -1) {
+				free(line);
+				goto fail;
+			}
+			if (linelen == 0) {
+				/* Switch to HTTP header mode */
+				cre->headerlen = 0;
+				cre->toread = TOREAD_HTTP_HEADER;
+				bev->readcb = relay_read_http;
+			}
 			free(line);
-			relay_close(con, "chunk trailer too long", 1);
-			return;
-		}
-		cre->headerlen += linelen;
-		if (relay_bufferevent_print(cre->dst, line) == -1 ||
-		    relay_bufferevent_print(cre->dst, "\r\n") == -1) {
+			break;
+		case 0:
+			/* Chunk is terminated by an empty newline */
+			line = evbuffer_readln(src, &linelen,
+			    EVBUFFER_EOL_CRLF);
 			free(line);
-			goto fail;
+			if (relay_bufferevent_print(cre->dst, "\r\n") == -1)
+				goto fail;
+			cre->toread = TOREAD_HTTP_CHUNK_LENGTH;
+			break;
 		}
-		if (linelen == 0) {
-			/* Switch to HTTP header mode */
-			cre->headerlen = 0;
-			cre->toread = TOREAD_HTTP_HEADER;
-			bev->readcb = relay_read_http;
-		}
-		free(line);
-		break;
-	case 0:
-		/* Chunk is terminated by an empty newline */
-		line = evbuffer_readln(src, &linelen, EVBUFFER_EOL_CRLF);
-		free(line);
-		if (relay_bufferevent_print(cre->dst, "\r\n") == -1)
-			goto fail;
-		cre->toread = TOREAD_HTTP_CHUNK_LENGTH;
-		break;
-	}
 
- next:
-	if (relay_session_done(con, "last http chunk read (done)"))
-		return;
-	bufferevent_enable(bev, EV_READ);
+		if (relay_session_done(con, "last http chunk read (done)"))
+			return;
+		bufferevent_enable(bev, EV_READ);
 
-	if (cre->dst->bev && EVBUFFER_LENGTH(EVBUFFER_OUTPUT(cre->dst->bev)) >
-	    (size_t)RELAY_MAX_PREFETCH * proto->tcpbufsiz)
-		bufferevent_disable(cre->bev, EV_READ);
+		if (cre->dst->bev &&
+		    EVBUFFER_LENGTH(EVBUFFER_OUTPUT(cre->dst->bev)) >
+		    (size_t)RELAY_MAX_PREFETCH * proto->tcpbufsiz)
+			bufferevent_disable(cre->bev, EV_READ);
+	} while (EVBUFFER_LENGTH(src) && bev->readcb == relay_read_httpchunks);
 
 	if (EVBUFFER_LENGTH(src))
 		bev->readcb(bev, arg);
@@ -1813,8 +1952,9 @@ relay_apply_actions(struct ctl_relay_event *cre, struct kvlist *actions,
 				value = match->kv_value;
 				break;
 			}
-			SipHash24_Update(&con->se_siphashctx,
-			    value, strlen(value));
+			if (value != NULL)
+				SipHash24_Update(&con->se_siphashctx, value,
+				    strlen(value));
 			break;
 		case KEY_OPTION_LOG:
 			/* perform this later */

@@ -1,6 +1,6 @@
-#	$OpenBSD: Httpd.pm,v 1.4 2021/10/05 17:40:08 anton Exp $
+#	$OpenBSD: Httpd.pm,v 1.6 2026/12/28 14:00:32 bluhm Exp $
 
-# Copyright (c) 2010-2015 Alexander Bluhm <bluhm@openbsd.org>
+# Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 # Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
@@ -26,9 +26,8 @@ use File::Basename;
 sub new {
 	my $class = shift;
 	my %args = @_;
-	$args{chroot} ||= ".";
 	$args{docroot} ||= "htdocs";
-	$args{logfile} ||= $args{chroot}."/httpd.log";
+	$args{logfile} ||= "httpd.log";
 	$args{up} ||= $args{dryrun} || "server_launch: ";
 	$args{down} ||= $args{dryrun} ? "httpd.conf:" : "parent terminating";
 	$args{func} = sub { Carp::confess "$class func may not be called" };
@@ -56,7 +55,7 @@ sub new {
 
 	print $fh "prefork 1\n";  # only crashes of first child are observed
 	print $fh "chroot \"".$args{docroot}."\"\n";
-	print $fh "logdir \"".$args{chroot}."\"\n";
+	print $fh "logdir \".\"\n";
 
 	my @http = @{$self->{http}};
 	print $fh  "server \"www.$test.local\" {";
@@ -68,12 +67,19 @@ sub new {
 		s/(\$[a-z]+)/$1/eeg;
 	}
 	print $fh  map { "\n\t$_" } @http;
+	if ($self->{fastcgi}) {
+		print $fh "\n\tfastcgi {";
+		print $fh "\n\t\tsocket tcp $connectaddr $connectport";
+		print $fh map { "\n\t\t$_" }
+		    @{$self->{fastcgi}{options} || []};
+		print $fh "\n\t}";
+	}
 	if ($self->{listentls}) {
 	    print $fh "\n";
-	    print $fh "\ttls certificate \"".$args{chroot}."/server.crt\"\n";
-	    print $fh "\ttls key \"".$args{chroot}."/server.key\"";
+	    print $fh "\ttls certificate \"server.crt\"\n";
+	    print $fh "\ttls key \"server.key\"";
 	    $self->{verifytls}
-		and print $fh "\n\ttls client ca \"".$args{chroot}."/ca.crt\"";
+		and print $fh "\n\ttls client ca \"ca.crt\"";
 	}
 	print $fh "\n\troot \"/\"";
 	print $fh "\n\tlog style combined";

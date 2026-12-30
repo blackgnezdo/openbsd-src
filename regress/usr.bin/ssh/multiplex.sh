@@ -1,4 +1,4 @@
-#	$OpenBSD: multiplex.sh,v 1.45 2026/12/14 10:37:09 djm Exp $
+#	$OpenBSD: multiplex.sh,v 1.48 2026/12/28 12:27:53 djm Exp $
 #	Placed in the Public Domain.
 
 CTL=$OBJ/ctl-sock
@@ -125,6 +125,16 @@ for s in 0 1 4 5 44; do
    done
 done
 
+verbose "test $tid: proxy client dropped by master"
+# A keepalive is a global request that the master refuses to relay, so the
+# master drops the proxy client before the command's output arrives. The
+# master must survive the late output.
+trace "proxy client with keepalive over multiplexed connection"
+${SSH} -F $OBJ/ssh_config -S $CTL -Oproxy -oServerAliveInterval=1 \
+    otherhost 'sleep 3; echo late output' >>$TEST_REGRESS_LOGFILE 2>&1
+${SSH} -F $OBJ/ssh_config -S $CTL otherhost 'sleep 4; exit 0' \
+    || fail "master failed after dropping proxy client"
+
 verbose "test $tid: cmd check"
 ${SSH} -F $OBJ/ssh_config -S $CTL -Ocheck otherhost >>$TEST_REGRESS_LOGFILE 2>&1 \
     || fail "check command failed" 
@@ -139,6 +149,9 @@ ${SSH} -F $OBJ/ssh_config -S $CTL -Ocancel -L $P:localhost:$PORT otherhost \
      || fail "cancel local forward failed"
 ${SSH} -F $OBJ/ssh_config -p$P otherhost true \
      && fail "local forward port still listening"
+${SSH} -F $OBJ/ssh_config -S $CTL -Ocancel -L $P:localhost:$PORT otherhost \
+     >>$TEST_REGRESS_LOGFILE 2>&1 \
+     && fail "cancel of nonexistent local forward succeeded"
 
 verbose "test $tid: cmd forward remote (TCP)"
 ${SSH} -F $OBJ/ssh_config -S $CTL -Oforward -R $P:localhost:$PORT otherhost \
@@ -295,5 +308,44 @@ wait $SLEEP_PID
 wait $SSH_PID
 [ $! != 0 ] || fail "waiting for master stop"
 kill -0 $SSH_PID >/dev/null 2>&1 && fatal "stop command failed"
+SSH_PID="" # Already gone, so don't kill in cleanup
+
+# Restart master with forwards on its command line using empty bind
+# addresses. The mux client sends "" as "*"; the master must still match.
+verbose "test $tid: cmd cancel forward from master command line"
+start_mux_master -R :$P:localhost:$PORT -L :$((P + 1)):localhost:$PORT
+sleep 1  # XXX remove once race fixed
+${SSH} -F $OBJ/ssh_config -p$P otherhost true \
+     || fail "connect to remote forwarded port failed"
+${SSH} -F $OBJ/ssh_config -p$((P + 1)) otherhost true \
+     || fail "connect to local forwarded port failed"
+${SSH} -F $OBJ/ssh_config -S $CTL -Ocancel -R :$P:localhost:$PORT otherhost \
+     || fail "cancel remote forward failed"
+${SSH} -F $OBJ/ssh_config -p$P otherhost true \
+     && fail "remote forward port still listening"
+${SSH} -F $OBJ/ssh_config -S $CTL -Ocancel -L :$((P + 1)):localhost:$PORT \
+     otherhost || fail "cancel local forward failed"
+${SSH} -F $OBJ/ssh_config -p$((P + 1)) otherhost true \
+     && fail "local forward port still listening"
+${SSH} -F $OBJ/ssh_config -S $CTL -Oexit otherhost >>$TEST_REGRESS_LOGFILE 2>&1 \
+    || fail "send exit command failed"
+wait $SSH_PID
+SSH_PID="" # Already gone, so don't kill in cleanup
+
+# A forwarding that the master could not set up when it started must not be
+# reported to mux clients as established.
+verbose "test $tid: forward failed at master start"
+# sshd is already listening on $PORT, so the master cannot bind it.
+start_mux_master -L127.0.0.1:$PORT:127.0.0.1:$PORT
+${SSH} -F $OBJ/ssh_config -S $CTL -Oforward \
+    -L127.0.0.1:$PORT:127.0.0.1:$PORT otherhost >>$TEST_REGRESS_LOGFILE 2>&1 \
+    && fail "failed local forward reported as established"
+${SSH} -F $OBJ/ssh_config -S $CTL -oExitOnForwardFailure=yes \
+    -L127.0.0.1:$PORT:127.0.0.1:$PORT otherhost true \
+    >>$TEST_REGRESS_LOGFILE 2>&1 \
+    && fail "session started despite failed local forward"
+${SSH} -F $OBJ/ssh_config -S $CTL -Oexit otherhost >>$TEST_REGRESS_LOGFILE 2>&1 \
+    || fail "send exit command failed"
+wait $SSH_PID
 SSH_PID="" # Already gone, so don't kill in cleanup
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: application.c,v 1.47 2026/11/06 10:25:12 martijn Exp $	*/
+/*	$OpenBSD: application.c,v 1.49 2026/12/22 09:59:30 martijn Exp $	*/
 
 /*
  * Copyright (c) 2021 Martijn van Duren <martijn@openbsd.org>
@@ -245,6 +245,12 @@ appl_context(const char *name, int create)
 	if (clock_gettime(CLOCK_MONOTONIC, &ctx->ac_starttime) == -1)
 		fatal("clock_gettime");
 	return ctx;
+}
+
+const char *
+appl_context_name(struct appl_context *ctx)
+{
+	return ctx->ac_name;
 }
 
 /* Name from RFC 2741 section 6.2.14 */
@@ -1253,7 +1259,7 @@ appl_request_upstream_reply(struct appl_request_upstream *ureq)
 	/* RFC 3416 section 4.2.{1,2,3} reset original varbinds */
 	if (ureq->aru_error != APPL_ERROR_NOERROR) {
 		if (ureq->aru_requesttype == SNMP_C_GETBULKREQ)
-			varbindlen =
+			varbindlen = ureq->aru_nonrepeaters +
 			    (ureq->aru_varbindlen - ureq->aru_nonrepeaters) /
 			    ureq->aru_maxrepetitions;
 		for (i = 0; i < varbindlen; i++) {

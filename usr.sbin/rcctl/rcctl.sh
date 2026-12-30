@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: rcctl.sh,v 1.122 2025/08/16 10:21:57 ajacoutot Exp $
+# $OpenBSD: rcctl.sh,v 1.125 2026/12/29 12:59:34 ajacoutot Exp $
 #
 # Copyright (c) 2014, 2015-2022 Antoine Jacoutot <ajacoutot@openbsd.org>
 # Copyright (c) 2014 Ingo Schwarze <schwarze@openbsd.org>
@@ -64,13 +64,11 @@ pkg_scripts_append()
 	local _svc=$1
 	[ -n "${_svc}" ] || return
 
+	echo ${pkg_scripts} | grep -qw -- ${_svc} && return
+
 	rcconf_edit_begin
-	if [ -z "${pkg_scripts}" ]; then
-		echo pkg_scripts="${_svc}" >>${_TMP_RCCONF}
-	elif ! echo ${pkg_scripts} | grep -qw -- ${_svc}; then
-		grep -v "^pkg_scripts *=" /etc/rc.conf.local >${_TMP_RCCONF}
-		echo pkg_scripts="${pkg_scripts} ${_svc}" >>${_TMP_RCCONF}
-	fi
+	rcconf_rm pkg_scripts
+	echo pkg_scripts="${pkg_scripts:+${pkg_scripts} }${_svc}" >>${_TMP_RCCONF}
 	rcconf_edit_end
 }
 
@@ -91,7 +89,7 @@ pkg_scripts_order()
 	_pkg_scripts=$(echo "${_svcs} ${pkg_scripts}" | tr "[:blank:]" "\n" | \
 		     awk -v ORS=' ' '!x[$0]++')
 	rcconf_edit_begin
-	grep -v "^pkg_scripts *=" /etc/rc.conf.local >${_TMP_RCCONF}
+	rcconf_rm pkg_scripts
 	echo pkg_scripts=${_pkg_scripts} >>${_TMP_RCCONF}
 	rcconf_edit_end
 }
@@ -101,12 +99,18 @@ pkg_scripts_rm()
 	local _svc=$1
 	[ -n "${_svc}" ] || return
 
-	[ -z "${pkg_scripts}" ] && return
+	echo ${pkg_scripts} | grep -qw -- ${_svc} || return 0
+
+	local _pkg_scripts _s
+	for _s in ${pkg_scripts}; do
+		[ "${_s}" = "${_svc}" ] ||
+			_pkg_scripts="${_pkg_scripts:+${_pkg_scripts} }${_s}"
+	done
 
 	rcconf_edit_begin
-	sed "/^pkg_scripts[[:>:]]/{s/[[:<:]]${_svc}[[:>:]]//g
-	    s/['\"]//g;s/ *= */=/;s/   */ /g;s/ $//;/=$/d;}" \
-	    /etc/rc.conf.local >${_TMP_RCCONF}
+	rcconf_rm pkg_scripts
+	[ -z "${_pkg_scripts}" ] ||
+		echo pkg_scripts="${_pkg_scripts}" >>${_TMP_RCCONF}
 	rcconf_edit_end
 }
 
@@ -125,7 +129,18 @@ rcconf_edit_begin()
 
 rcconf_edit_end()
 {
-	sort -u -o ${_TMP_RCCONF} ${_TMP_RCCONF} || \
+	# only the last assignment to a variable takes effect: drop the other
+	# ones since sorting may change which one comes last
+	( set -o pipefail
+	awk '{ k = $0 }
+	    /^[[:blank:]]*[^#=[:blank:]][^=]*=/ {
+		sub(/^[[:blank:]]+/, "", k)
+		sub(/[[:blank:]]*=.*/, "=", k)
+		k = tolower(k)
+	    }
+	    { l[k] = $0 }
+	    END { for (k in l) print l[k] }' ${_TMP_RCCONF} |
+		sort -u -o ${_TMP_RCCONF} ) || \
 		rcctl_err "cannot modify ${_TMP_RCCONF}"
 	if ! cmp -s ${_TMP_RCCONF} /etc/rc.conf.local; then
 		install -F -m0644 -o0 -g0 ${_TMP_RCCONF} /etc/rc.conf.local ||
@@ -137,6 +152,22 @@ rcconf_edit_end()
 	fi
 	rm -f ${_TMP_RCCONF}
 	_rc_parse_conf # reload new values
+}
+
+# remove all assignments to the given variables, matching names like
+# _rc_parse_conf() does: it ignores blanks around them and lowercases them
+rcconf_rm()
+{
+	awk -v vars="$*" '
+	    BEGIN { n = split(vars, a); for (i = 1; i <= n; i++) v[a[i]] }
+	    {
+		k = $0
+		sub(/^[[:blank:]]+/, "", k)
+		sub(/[[:blank:]]*=.*/, "", k)
+	    }
+	    !(/=/ && (k in v || tolower(k) in v))' \
+	    /etc/rc.conf.local >${_TMP_RCCONF} || \
+		rcctl_err "cannot modify ${_TMP_RCCONF}"
 }
 
 svc_is_avail()
@@ -409,12 +440,11 @@ svc_rm()
 
 	rcconf_edit_begin
 	if svc_is_special ${_svc}; then
-		grep -v "^${_svc} *=" /etc/rc.conf.local >${_TMP_RCCONF}
+		rcconf_rm ${_svc}
 		( svc_getdef ${_svc} status ) && \
 			echo "${_svc}=NO" >>${_TMP_RCCONF}
 	else
-		grep -Ev "^${_svc}_(execdir|flags|logger|rtable|timeout|user).*=" \
-			/etc/rc.conf.local >${_TMP_RCCONF}
+		rcconf_rm ${_svc}_{execdir,flags,logger,rtable,timeout,user}
 		( svc_getdef ${_svc} status ) && \
 			echo "${_svc}_flags=NO" >>${_TMP_RCCONF}
 	fi
@@ -458,7 +488,7 @@ svc_set()
 	if svc_is_special ${_svc}; then
 		[ "${_var}" = "flags" ] || return
 		rcconf_edit_begin
-		grep -v "^${_svc} *=" /etc/rc.conf.local >${_TMP_RCCONF}
+		rcconf_rm ${_svc}
 		( svc_getdef ${_svc} status ) || \
 			echo "${_svc}=YES" >>${_TMP_RCCONF}
 		rcconf_edit_end
@@ -498,7 +528,7 @@ svc_set()
 	unset ${_svc}_${_var}
 
 	rcconf_edit_begin
-	grep -v "^${_svc}_${_var} *=" /etc/rc.conf.local >${_TMP_RCCONF}
+	rcconf_rm ${_svc}_${_var}
 	if [ -n "${_args}" ] || \
 	   ( svc_is_base ${_svc} && ! svc_getdef ${_svc} status && [ "${_var}" == "flags" ] ); then
 		echo "${_svc}_${_var}=${_args}" >>${_TMP_RCCONF}

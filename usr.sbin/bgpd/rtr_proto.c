@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.60 2026/12/10 22:02:07 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.64 2026/12/22 21:32:54 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -622,8 +622,12 @@ rtr_parse_notify(struct rtr_session *rs, struct ibuf *pdu)
 		return 0;
 	}
 
-	if (rtr_check_session_id(rs, rs->session_id, &notify.hdr, pdu) == -1)
-		return -1;
+	/* verify session_id if set */
+	if (rs->session_id != -1) {
+		if (rtr_check_session_id(rs, rs->session_id, &notify.hdr,
+		    pdu) == -1)
+			return -1;
+	}
 
 	rtr_fsm(rs, RTR_EVNT_SERIAL_NOTIFY);
 	return 0;
@@ -1198,8 +1202,10 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		/* clear or set timers, keep expire timer running */
 		timer_stop(&rs->timers, Timer_Rtr_Refresh);
 		timer_stop(&rs->timers, Timer_Rtr_Active);
-		/* try to reopen session */
-		if (!rs->errored)
+		/* try to reopen session unless retry timer is running */
+		if (timer_running(&rs->timers, Timer_Rtr_Retry, NULL))
+			;
+		else if (!rs->errored)
 			timer_set(&rs->timers, Timer_Rtr_Retry,
 			    arc4random_uniform(10));
 		else
@@ -1229,11 +1235,7 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 			timer_set(&rs->timers, Timer_Rtr_Retry, rs->retry);
 			rtr_imsg_compose(IMSG_SOCKET_SETUP, rs->id, 0, NULL, 0);
 			break;
-		case RTR_STATE_ESTABLISHED:
-			if (rs->session_id == -1)
-				rtr_send_reset_query(rs);
-			else
-				rtr_send_serial_query(rs);
+		case RTR_STATE_OPEN:
 		default:
 			break;
 		}
@@ -1253,8 +1255,12 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		    arc4random_uniform(10));
 		break;
 	case RTR_EVNT_TIMER_REFRESH:
-		if (rs->state == RTR_STATE_ESTABLISHED)
-			rtr_send_serial_query(rs);
+		if (rs->state == RTR_STATE_ESTABLISHED) {
+			if (rs->session_id == -1)
+				rtr_send_reset_query(rs);
+			else
+				rtr_send_serial_query(rs);
+		}
 		break;
 	case RTR_EVNT_TIMER_EXPIRE:
 		rtr_reset_cache(rs);
@@ -1272,7 +1278,6 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 	case RTR_EVNT_CACHE_RESPONSE:
 		rs->state = RTR_STATE_EXCHANGE;
 		timer_stop(&rs->timers, Timer_Rtr_Refresh);
-		timer_stop(&rs->timers, Timer_Rtr_Retry);
 		timer_set(&rs->timers, Timer_Rtr_Active, rs->active);
 		/* prevent rtr_recalc from running while active */
 		rs->active_lock++;
@@ -1297,15 +1302,16 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 	case RTR_EVNT_CACHE_RESET:
 		rtr_reset_cache(rs);
 		rtr_recalc();
-		/* retry after a quick wait */
-		timer_set(&rs->timers, Timer_Rtr_Retry,
+		/* refresh after a quick wait */
+		timer_set(&rs->timers, Timer_Rtr_Refresh,
 		    arc4random_uniform(10));
 		break;
 	case RTR_EVNT_NO_DATA:
-		/* start retry timer */
-		timer_set(&rs->timers, Timer_Rtr_Retry, rs->retry);
-		/* stop refresh timer just to be sure */
-		timer_stop(&rs->timers, Timer_Rtr_Refresh);
+		/* clear any still cached data */
+		rtr_reset_cache(rs);
+		rtr_recalc();
+		/* start refresh timer but with retry timeout */
+		timer_set(&rs->timers, Timer_Rtr_Refresh, rs->retry);
 		rs->state = RTR_STATE_ESTABLISHED;
 		break;
 	case RTR_EVNT_SEND_ERROR:
@@ -1536,13 +1542,16 @@ rtr_open(struct rtr_session *rs, int fd)
 		rtr_fsm(rs, RTR_EVNT_CON_CLOSE);
 	}
 
-	if (rs->state == RTR_STATE_CLOSED) {
+	if (rs->state == RTR_STATE_OPEN) {
 		rs->version = rtr_max_session_version(rs);
 		rs->prev_version = rtr_max_session_version(rs);
 	}
 
 	rs->fd = fd;
-	rtr_fsm(rs, RTR_EVNT_CON_OPEN);
+	if (fd == -1)
+		rtr_fsm(rs, RTR_EVNT_CON_CLOSE);
+	else
+		rtr_fsm(rs, RTR_EVNT_CON_OPEN);
 }
 
 void

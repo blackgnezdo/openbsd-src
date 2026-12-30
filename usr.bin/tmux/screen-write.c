@@ -1,4 +1,4 @@
-/* $OpenBSD: screen-write.c,v 1.332 2026/12/16 21:27:37 nicm Exp $ */
+/* $OpenBSD: screen-write.c,v 1.334 2026/12/28 10:26:17 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -163,7 +163,7 @@ screen_write_set_client_cb(struct tty_ctx *ttyctx, struct client *c)
 
 	if (c->session->curw->window != wp->window)
 		return (0);
-	if (wp->layout_cell == NULL)
+	if (!window_pane_is_visible(wp))
 		return (0);
 
 	if (wp->flags & (PANE_REDRAW|PANE_DROP))
@@ -1819,8 +1819,12 @@ screen_write_clearendofline(struct screen_write_ctx *ctx, u_int bg)
 	}
 
 	gl = grid_get_line(s->grid, s->grid->hsize + s->cy);
-	if (s->cx > sx - 1 || (s->cx >= gl->cellsize && COLOUR_DEFAULT(bg)))
+        if (s->cx > sx - 1)
+                return;
+        if (s->cx >= gl->cellsize && COLOUR_DEFAULT(bg)) {
+                gl->flags &= ~GRID_LINE_WRAPPED;
 		return;
+	}
 
 	screen_write_clear_padding(ctx, s->cx);
 	grid_view_clear(s->grid, s->cx, s->cy, sx - s->cx, 1, bg);
@@ -3383,12 +3387,17 @@ screen_write_alternateon(struct screen_write_ctx *ctx, struct grid_cell *gc,
 			wp->flags |= PANE_SYNCSEEN;
 		else
 			wp->flags &= ~PANE_SYNCSEEN;
-		pending = !TAILQ_EMPTY(&wp->resize_queue);
-		window_pane_clear_resizes(wp, NULL);
+		pending = 0;
+		if (!TAILQ_EMPTY(&wp->resize_queue) &&
+		    window_pane_is_visible(wp)) {
+			pending = 1;
+			window_pane_clear_resizes(wp, NULL);
+		}
 		if (event_initialized(&wp->resize_timer))
 			evtimer_del(&wp->resize_timer);
 		layout_fix_panes(wp->window, NULL);
-		if (pending || !TAILQ_EMPTY(&wp->resize_queue)) {
+		if (window_pane_is_visible(wp) &&
+		    (pending || !TAILQ_EMPTY(&wp->resize_queue))) {
 			window_pane_send_resize(wp, wp->sx, wp->sy);
 			window_pane_clear_resizes(wp, NULL);
 		}

@@ -1,4 +1,4 @@
-/* $OpenBSD: ssh-agent.c,v 1.348 2026/12/18 01:57:01 djm Exp $ */
+/* $OpenBSD: ssh-agent.c,v 1.350 2026/12/22 00:36:22 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1995 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -369,12 +369,15 @@ match_key_hop(const char *tag, const struct sshkey *key,
 	if (key == NULL)
 		return -1;
 	/* XXX logspam */
-	if ((fp = sshkey_fingerprint(key, SSH_FP_HASH_DEFAULT,
-	    SSH_FP_DEFAULT)) == NULL)
-		fatal_f("fingerprint failed");
-	debug3_f("%s: entering hostname %s, requested key %s %s, %u keys avail",
-	    tag, hostname, sshkey_type(key), fp, dch->nkeys);
-	free(fp);
+	if (log_level_get() >= SYSLOG_LEVEL_DEBUG3) {
+		if ((fp = sshkey_fingerprint(key, SSH_FP_HASH_DEFAULT,
+		    SSH_FP_DEFAULT)) == NULL)
+			fatal_f("fingerprint failed");
+		debug3_f("%s: entering hostname %s, requested key %s %s, "
+		    "%u keys avail", tag, hostname, sshkey_type(key), fp,
+		    dch->nkeys);
+		free(fp);
+	}
 	for (i = 0; i < dch->nkeys; i++) {
 		if (dch->keys[i] == NULL)
 			return -1;
@@ -502,22 +505,24 @@ identity_permitted(Identity *id, SocketEntry *e, char *user,
 		if (hks->key == NULL)
 			fatal_f("internal error: no bound key");
 		/* XXX remove logspam */
-		fp1 = fp2 = NULL;
-		if (fromkey != NULL &&
-		    (fp1 = sshkey_fingerprint(fromkey, SSH_FP_HASH_DEFAULT,
-		    SSH_FP_DEFAULT)) == NULL)
-			fatal_f("fingerprint failed");
-		if ((fp2 = sshkey_fingerprint(hks->key, SSH_FP_HASH_DEFAULT,
-		    SSH_FP_DEFAULT)) == NULL)
-			fatal_f("fingerprint failed");
-		debug3_f("socketentry fd=%d, entry %zu %s, "
-		    "from hostkey %s %s to user %s hostkey %s %s",
-		    e->fd, i, hks->forwarded ? "FORWARD" : "AUTH",
-		    fromkey ? sshkey_type(fromkey) : "(ORIGIN)",
-		    fromkey ? fp1 : "", user ? user : "(ANY)",
-		    sshkey_type(hks->key), fp2);
-		free(fp1);
-		free(fp2);
+		if (log_level_get() >= SYSLOG_LEVEL_DEBUG3) {
+			fp1 = fp2 = NULL;
+			if (fromkey != NULL &&
+			    (fp1 = sshkey_fingerprint(fromkey,
+			    SSH_FP_HASH_DEFAULT, SSH_FP_DEFAULT)) == NULL)
+				fatal_f("fingerprint failed");
+			if ((fp2 = sshkey_fingerprint(hks->key,
+			    SSH_FP_HASH_DEFAULT, SSH_FP_DEFAULT)) == NULL)
+				fatal_f("fingerprint failed");
+			debug3_f("socketentry fd=%d, entry %zu %s, "
+			    "from hostkey %s %s to user %s hostkey %s %s",
+			    e->fd, i, hks->forwarded ? "FORWARD" : "AUTH",
+			    fromkey ? sshkey_type(fromkey) : "(ORIGIN)",
+			    fromkey ? fp1 : "", user ? user : "(ANY)",
+			    sshkey_type(hks->key), fp2);
+			free(fp1);
+			free(fp2);
+		}
 		/*
 		 * Record the hostnames for the initial forwarding and
 		 * the final destination.
@@ -671,14 +676,16 @@ process_request_identities(SocketEntry *e)
 	if ((msg = sshbuf_new()) == NULL || (keys = sshbuf_new()) == NULL)
 		fatal_f("sshbuf_new failed");
 	TAILQ_FOREACH(id, &idtab->idlist, next) {
-		if ((fp = sshkey_fingerprint(id->key, SSH_FP_HASH_DEFAULT,
-		    SSH_FP_DEFAULT)) == NULL)
-			fatal_f("fingerprint failed");
-		debug_f("key %u / %u: %s %s", i++, idtab->nentries,
-		    sshkey_ssh_name(id->key), fp);
-		dump_dest_constraints(__func__,
-		    id->dest_constraints, id->ndest_constraints);
-		free(fp);
+		if (log_level_get() >= SYSLOG_LEVEL_DEBUG1) {
+			if ((fp = sshkey_fingerprint(id->key,
+			    SSH_FP_HASH_DEFAULT, SSH_FP_DEFAULT)) == NULL)
+				fatal_f("fingerprint failed");
+			debug_f("key %u / %u: %s %s", i++, idtab->nentries,
+			    sshkey_ssh_name(id->key), fp);
+			dump_dest_constraints(__func__,
+			    id->dest_constraints, id->ndest_constraints);
+			free(fp);
+		}
 		/* identity not visible, don't include in response */
 		if (identity_permitted(id, e, NULL, NULL, NULL) != 0)
 			continue;
@@ -1179,14 +1186,16 @@ parse_dest_constraint_hop(struct sshbuf *b, struct dest_constraint_hop *dch)
 		if ((r = sshkey_froms(b, &k)) != 0 ||
 		    (r = sshbuf_get_u8(b, &key_is_ca)) != 0)
 			goto out;
-		if ((fp = sshkey_fingerprint(k, SSH_FP_HASH_DEFAULT,
-		    SSH_FP_DEFAULT)) == NULL)
-			fatal_f("fingerprint failed");
-		debug3_f("%s%s%s: adding %skey %s %s",
-		    dch->user == NULL ? "" : dch->user,
-		    dch->user == NULL ? "" : "@",
-		    dch->hostname, key_is_ca ? "CA " : "", sshkey_type(k), fp);
-		free(fp);
+		if (log_level_get() >= SYSLOG_LEVEL_DEBUG3) {
+			if ((fp = sshkey_fingerprint(k, SSH_FP_HASH_DEFAULT,
+			    SSH_FP_DEFAULT)) == NULL)
+				fatal_f("fingerprint failed");
+			debug3_f("%s%s%s: adding %skey %s %s",
+			    dch->user == NULL ? "" : dch->user,
+			    dch->user == NULL ? "" : "@", dch->hostname,
+			    key_is_ca ? "CA " : "", sshkey_type(k), fp);
+			free(fp);
+		}
 		dch->keys[dch->nkeys] = k;
 		dch->key_is_ca[dch->nkeys] = key_is_ca != 0;
 		dch->nkeys++;
@@ -1743,7 +1752,8 @@ process_add_smartcard_key(SocketEntry *e)
 		free(comments[i]);
 	}
 send:
-	free(pin);
+	if (pin != NULL)
+		freezero(pin, strlen(pin));
 	free(provider);
 	free(keys);
 	free(comments);
@@ -1767,7 +1777,8 @@ process_remove_smartcard_key(SocketEntry *e)
 		error_fr(r, "parse");
 		goto send;
 	}
-	free(pin);
+	if (pin != NULL)
+		freezero(pin, strlen(pin));
 
 	if (socket_is_remote(e) && !remote_add_p11) {
 		verbose("failed PKCS#11 remove of \"%.100s\": remote removal of "

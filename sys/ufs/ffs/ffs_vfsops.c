@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vfsops.c,v 1.201 2025/09/20 13:53:36 mpi Exp $	*/
+/*	$OpenBSD: ffs_vfsops.c,v 1.207 2026/12/28 14:51:15 mvs Exp $	*/
 /*	$NetBSD: ffs_vfsops.c,v 1.19 1996/02/09 22:22:26 christos Exp $	*/
 
 /*
@@ -65,6 +65,7 @@
 #include <uvm/uvm_extern.h>
 
 int ffs_sbupdate(struct ufsmount *, int);
+static int ffs_sbwrite(struct ufsmount *, int, int);
 int ffs_reload_vnode(struct vnode *, void *);
 int ffs_sync_vnode(struct vnode *, void *);
 int ffs_validate(struct fs *);
@@ -147,9 +148,7 @@ ffs_checkrange(struct mount *mp, uint32_t ino)
 
 struct pool ffs_ino_pool;
 struct pool ffs_dinode1_pool;
-#ifdef FFS2
 struct pool ffs_dinode2_pool;
-#endif
 
 int
 ffs_mountroot(void)
@@ -228,7 +227,9 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 
 		if (ronly == 0 && (mp->mnt_flag & MNT_RDONLY)) {
 			/* Flush any dirty data */
-			VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
+			error = VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
+			if (error)
+				goto error_1;
 
 			/*
 			 * Get rid of files open for writing.
@@ -262,9 +263,6 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 					goto error_1;
 				}
 			}
-
-			fs->fs_contigdirs = malloc((u_long)fs->fs_ncg,
-			     M_UFSMNT, M_WAITOK|M_ZERO);
 
 			ronly = 0;
 		}
@@ -363,22 +361,39 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 	 *
 	 * This code is common to root and non-root mounts
 	 */
-	if (args)
+	if (args) {
 		memcpy(&mp->mnt_stat.mount_info.ufs_args, args, sizeof(*args));
+		mp->mnt_stat.mount_info.ufs_args.fspec = NULL;
+		memset(&mp->mnt_stat.mount_info.ufs_args.export_info, 0,
+		    sizeof(mp->mnt_stat.mount_info.ufs_args.export_info));
+	}
 	VFS_STATFS(mp, &mp->mnt_stat, p);
 
 success:
 	if (path && (mp->mnt_flag & MNT_UPDATE)) {
 		/* Update clean flag after changing read-onlyness. */
 		fs = ump->um_fs;
-		if (ronly != fs->fs_ronly) {
-			fs->fs_ronly = ronly;
-			fs->fs_clean = ronly &&
-			    (fs->fs_flags & FS_UNCLEAN) == 0 ? 1 : 0;
-			if (ronly)
+		if (!ronly && fs->fs_ronly) {
+			u_int8_t *dirs;
+
+			dirs = malloc(fs->fs_ncg, M_UFSMNT, M_WAITOK | M_ZERO);
+			error = ffs_sbwrite(ump, MNT_WAIT, 1);
+			if (error) {
+				free(dirs, M_UFSMNT, fs->fs_ncg);
+				return (error);
+			}
+			fs->fs_contigdirs = dirs;
+			fs->fs_clean = 0;
+			fs->fs_ronly = 0;
+		} else {
+			if (ronly && !fs->fs_ronly) {
+				fs->fs_ronly = 1;
+				fs->fs_clean = (fs->fs_flags & FS_UNCLEAN) == 0;
 				free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+				fs->fs_contigdirs = NULL;
+			}
+			ffs_sbupdate(ump, MNT_WAIT);
 		}
-		ffs_sbupdate(ump, MNT_WAIT);
 #if 0
 		if (ronly) {
 			int force = 0;
@@ -450,11 +465,9 @@ ffs_reload_vnode(struct vnode *vp, void *args)
 	if (fra->fs->fs_magic == FS_UFS1_MAGIC)
 		*ip->i_din1 = *((struct ufs1_dinode *)bp->b_data +
 		    ino_to_fsbo(fra->fs, ip->i_number));
-#ifdef FFS2
 	else
 		*ip->i_din2 = *((struct ufs2_dinode *)bp->b_data +
 		    ino_to_fsbo(fra->fs, ip->i_number));
-#endif /* FFS2 */
 	ip->i_effnlink = DIP(ip, nlink);
 	brelse(bp);
 	vput(vp);
@@ -573,13 +586,8 @@ ffs_reload(struct mount *mountp, struct ucred *cred, struct proc *p)
 int
 ffs_validate(struct fs *fsp)
 {
-#ifdef FFS2
 	if (fsp->fs_magic != FS_UFS2_MAGIC && fsp->fs_magic != FS_UFS1_MAGIC)
 		return (0); /* Invalid magic */
-#else
-	if (fsp->fs_magic != FS_UFS1_MAGIC)
-		return (0); /* Invalid magic */
-#endif /* FFS2 */
 
 	if ((u_int)fsp->fs_bsize > MAXBSIZE)
 		return (0); /* Invalid block size */
@@ -714,10 +722,8 @@ ffs_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p)
 
 	if (fs->fs_magic == FS_UFS1_MAGIC)
 		ump->um_fstype = UM_UFS1;
-#ifdef FFS2
 	else
 		ump->um_fstype = UM_UFS2;
-#endif
 
 	memcpy(ump->um_fs, bp->b_data, fs->fs_sbsize);
 	if (fs->fs_sbsize < SBSIZE)
@@ -816,9 +822,12 @@ ffs_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p)
 	if (ronly == 0) {
 		fs->fs_fmod = 1;
 		fs->fs_clean = 0;
-		error = ffs_sbupdate(ump, MNT_WAIT);
-		if (error == EROFS)
+		error = ffs_sbwrite(ump, MNT_WAIT, 1);
+		if (error) {
+			free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+			free(fs->fs_csp, M_UFSMNT, 0);
 			goto out;
+		}
 	}
 	return (0);
 out:
@@ -1007,13 +1016,8 @@ ffs_statfs(struct mount *mp, struct statfs *sbp, struct proc *p)
 	ump = VFSTOUFS(mp);
 	fs = ump->um_fs;
 
-#ifdef FFS2
 	if (fs->fs_magic != FS_MAGIC && fs->fs_magic != FS_UFS2_MAGIC)
 		panic("ffs_statfs");
-#else
-	if (fs->fs_magic != FS_MAGIC)
-		panic("ffs_statfs");
-#endif /* FFS2 */
 
 	sbp->f_bsize = fs->fs_fsize;
 	sbp->f_iosize = fs->fs_bsize;
@@ -1185,9 +1189,7 @@ ffs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
 	struct fs *fs;
 	struct inode *ip;
 	struct ufs1_dinode *dp1;
-#ifdef FFS2
 	struct ufs2_dinode *dp2;
-#endif
 	struct ufsmount *ump;
 	struct buf *bp;
 	struct vnode *vp;
@@ -1261,13 +1263,11 @@ retry:
 		return (error);
 	}
 
-#ifdef FFS2
 	if (ip->i_ump->um_fstype == UM_UFS2) {
 		ip->i_din2 = pool_get(&ffs_dinode2_pool, PR_WAITOK);
 		dp2 = (struct ufs2_dinode *) bp->b_data + ino_to_fsbo(fs, ino);
 		*ip->i_din2 = *dp2;
 	} else
-#endif
 	{
 		ip->i_din1 = pool_get(&ffs_dinode1_pool, PR_WAITOK);
 		dp1 = (struct ufs1_dinode *) bp->b_data + ino_to_fsbo(fs, ino);
@@ -1358,6 +1358,12 @@ ffs_vptofh(struct vnode *vp, struct fid *fhp)
 int
 ffs_sbupdate(struct ufsmount *mp, int waitfor)
 {
+	return (ffs_sbwrite(mp, waitfor, 0));
+}
+
+static int
+ffs_sbwrite(struct ufsmount *mp, int waitfor, int markdirty)
+{
 	struct fs *dfs, *fs = mp->um_fs;
 	struct buf *bp;
 	int blks;
@@ -1377,6 +1383,8 @@ ffs_sbupdate(struct ufsmount *mp, int waitfor)
 		    size, 0, INFSLP);
 		memcpy(bp->b_data, space, size);
 		space += size;
+		if (markdirty)
+			bp->b_flags |= B_NOCACHE;
 		if (waitfor != MNT_WAIT)
 			bawrite(bp);
 		else if ((error = bwrite(bp)))
@@ -1402,6 +1410,12 @@ ffs_sbupdate(struct ufsmount *mp, int waitfor)
 	memcpy(bp->b_data, fs, fs->fs_sbsize);
 	/* Restore compatibility to old file systems.		   XXX */
 	dfs = (struct fs *)bp->b_data;				/* XXX */
+	if (markdirty) {
+		/* Commit the marker even on an asynchronous mount. */
+		bp->b_flags |= B_NOCACHE;
+		dfs->fs_ronly = 0;
+		dfs->fs_clean = 0;
+	}
 	if (fs->fs_postblformat == FS_42POSTBLFMT)		/* XXX */
 		dfs->fs_nrpos = -1;				/* XXX */
 	if (fs->fs_inodefmt < FS_44INODEFMT) {			/* XXX */
@@ -1439,10 +1453,8 @@ ffs_init(struct vfsconf *vfsp)
 	    PR_WAITOK, "ffsino", NULL);
 	pool_init(&ffs_dinode1_pool, sizeof(struct ufs1_dinode), 0, IPL_NONE,
 	    PR_WAITOK, "dino1pl", NULL);
-#ifdef FFS2
 	pool_init(&ffs_dinode2_pool, sizeof(struct ufs2_dinode), 0, IPL_NONE,
 	    PR_WAITOK, "dino2pl", NULL);
-#endif
 
 	return (ufs_init(vfsp));
 }
@@ -1463,7 +1475,13 @@ int
 ffs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
     size_t newlen, struct proc *p)
 {
-	return sysctl_bounded_arr(ffs_vars, nitems(ffs_vars), name,
+	int error;
+
+	KERNEL_LOCK();
+	error = sysctl_bounded_arr(ffs_vars, nitems(ffs_vars), name,
 	    namelen, oldp, oldlenp, newp, newlen);
+	KERNEL_UNLOCK();
+
+	return (error);
 }
 #endif /* SMALL_KERNEL */

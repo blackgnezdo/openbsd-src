@@ -1,4 +1,4 @@
-/* $OpenBSD: serverloop.c,v 1.256 2026/12/18 10:57:31 djm Exp $ */
+/* $OpenBSD: serverloop.c,v 1.258 2026/12/20 08:37:58 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1995 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -59,6 +59,7 @@
 #include "sshbuf.h"
 #include "log.h"
 #include "misc.h"
+#include "match.h"
 #include "servconf.h"
 #include "canohost.h"
 #include "sshpty.h"
@@ -669,6 +670,13 @@ server_input_channel_open(int type, uint32_t seq, struct ssh *ssh)
 	return 0;
 }
 
+/* returns non-zero if HostKeyAlgorithms permits sshd to sign using alg */
+static int
+hostkey_alg_permitted(const char *alg)
+{
+	return match_pattern_list(alg, options.hostkeyalgorithms, 0) == 1;
+}
+
 static int
 server_input_hostkeys_prove(struct ssh *ssh, struct sshbuf **respp)
 {
@@ -683,8 +691,7 @@ server_input_hostkeys_prove(struct ssh *ssh, struct sshbuf **respp)
 
 	if ((resp = sshbuf_new()) == NULL || (sigbuf = sshbuf_new()) == NULL)
 		fatal_f("sshbuf_new");
-	if (sshkey_type_plain(sshkey_type_from_name(
-	    ssh->kex->hostkey_alg)) == KEY_RSA)
+	if (sshkey_type_from_name(ssh->kex->hostkey_alg) == KEY_RSA)
 		kex_rsa_sigalg = ssh->kex->hostkey_alg;
 	while (ssh_packet_remaining(ssh) > 0) {
 		sshkey_free(key);
@@ -698,7 +705,8 @@ server_input_hostkeys_prove(struct ssh *ssh, struct sshbuf **respp)
 		 * Better check that this is actually one of our hostkeys
 		 * before attempting to sign anything with it.
 		 */
-		if ((ndx = ssh->kex->host_key_index(key, 1, ssh)) == -1) {
+		if (sshkey_is_cert(key) ||
+		    (ndx = ssh->kex->host_key_index(key, 1, ssh)) == -1) {
 			sshpkt_noisylog_f(ssh, SYSLOG_LEVEL_ERROR,
 			    "unknown host %s key", sshkey_type(key));
 			goto out;
@@ -717,16 +725,33 @@ server_input_hostkeys_prove(struct ssh *ssh, struct sshbuf **respp)
 		sig = NULL;
 		/*
 		 * For RSA keys, prefer to use the signature type negotiated
-		 * during KEX to the default (SHA1).
+		 * during KEX, then a RSA/SHA2 type that the client offered
+		 * and finally any RSA type that HostKeyAlgorithms permits.
+		 * The client accepts RSA/SHA2 proofs that it didn't offer
+		 * but discards RSA/SHA1 ones, so prefer the former.
 		 */
 		sigalg = sshkey_ssh_name(key);
-		if (sshkey_type_plain(key->type) == KEY_RSA) {
+		if (key->type == KEY_RSA) {
 			if (kex_rsa_sigalg != NULL)
 				sigalg = kex_rsa_sigalg;
-			else if (ssh->kex->flags & KEX_RSA_SHA2_512_SUPPORTED)
+			else if ((ssh->kex->flags &
+			    KEX_RSA_SHA2_512_SUPPORTED) != 0 &&
+			    hostkey_alg_permitted("rsa-sha2-512"))
 				sigalg = "rsa-sha2-512";
-			else if (ssh->kex->flags & KEX_RSA_SHA2_256_SUPPORTED)
+			else if ((ssh->kex->flags &
+			    KEX_RSA_SHA2_256_SUPPORTED) != 0 &&
+			    hostkey_alg_permitted("rsa-sha2-256"))
 				sigalg = "rsa-sha2-256";
+			else if (hostkey_alg_permitted("rsa-sha2-512"))
+				sigalg = "rsa-sha2-512";
+			else if (hostkey_alg_permitted("rsa-sha2-256"))
+				sigalg = "rsa-sha2-256";
+		}
+		/* Never sign using an algorithm we wouldn't offer in KEX */
+		if (!hostkey_alg_permitted(sigalg)) {
+			error_f("%s signature not permitted by "
+			    "HostKeyAlgorithms", sigalg);
+			goto out;
 		}
 
 		debug3_f("sign %s key (index %d) using sigalg %s",

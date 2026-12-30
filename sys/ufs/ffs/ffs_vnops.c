@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vnops.c,v 1.104 2026/12/15 22:12:34 chris Exp $	*/
+/*	$OpenBSD: ffs_vnops.c,v 1.106 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ffs_vnops.c,v 1.7 1996/05/11 18:27:24 mycroft Exp $	*/
 
 /*
@@ -277,7 +277,7 @@ ffs_write(void *v)
 	struct buf *bp;
 	daddr_t lbn;
 	off_t osize;
-	int blkoffset, error, extended, flags, ioflag, size, xfersize;
+	int blkoffset, error, extended, flags, ioflag, ioerror, size, xfersize;
 	size_t resid;
 	ssize_t overrun;
 
@@ -367,20 +367,23 @@ ffs_write(void *v)
                  */
 		if (error != 0 && !(flags & B_CLRBUF))
 			memset(bp->b_data + blkoffset, 0, xfersize);
+		if (error == 0 && xfersize != 0)
+			ip->i_flag |= IN_CHANGE | IN_UPDATE;
 
 		if (ioflag & IO_NOCACHE)
 			bp->b_flags |= B_NOCACHE;
 
-		if (ioflag & IO_SYNC)
-			(void)bwrite(bp);
-		else if (xfersize + blkoffset == fs->fs_bsize) {
+		if (ioflag & IO_SYNC) {
+			ioerror = bwrite(bp);
+			if (error == 0)
+				error = ioerror;
+		} else if (xfersize + blkoffset == fs->fs_bsize) {
 			bawrite(bp);
 		} else
 			bdwrite(bp);
 
 		if (error || xfersize == 0)
 			break;
-		ip->i_flag |= IN_CHANGE | IN_UPDATE;
 	}
 	/*
 	 * If we successfully wrote any data, and we are not the superuser
@@ -518,11 +521,9 @@ ffs_reclaim(void *v)
 		return (error);
 
 	if (ip->i_din1 != NULL) {
-#ifdef FFS2
 		if (ip->i_ump->um_fstype == UM_UFS2)
 			pool_put(&ffs_dinode2_pool, ip->i_din2);
 		else
-#endif
 			pool_put(&ffs_dinode1_pool, ip->i_din1);
 	}
 

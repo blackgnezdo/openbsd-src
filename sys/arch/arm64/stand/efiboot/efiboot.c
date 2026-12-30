@@ -1,4 +1,4 @@
-/*	$OpenBSD: efiboot.c,v 1.76 2026/12/11 18:00:35 kettenis Exp $	*/
+/*	$OpenBSD: efiboot.c,v 1.79 2026/12/27 19:02:52 mglocker Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -53,6 +53,7 @@ EFI_HANDLE		 IH, efi_bootdp;
 void			*fdt_sys = NULL;
 void			*fdt_override = NULL;
 size_t			 fdt_override_size;
+char			 fdt_status[128];
 void			*smbios = NULL;
 
 EFI_PHYSICAL_ADDRESS	 heap;
@@ -84,6 +85,7 @@ static EFI_STATUS efi_memprobe_find(UINTN, UINTN, EFI_MEMORY_TYPE,
     EFI_PHYSICAL_ADDRESS *);
 void *efi_fdt(void);
 int fdt_load_override(char *);
+void fdt_load_perror(const char *, const char *);
 extern void smbios_init(void *);
 
 EFI_STATUS
@@ -693,6 +695,12 @@ efi_makebootargs(char *bootargs, int howto)
 	if (bootmac)
 		fdt_node_add_property(node, "openbsd,bootmac", bootmac, 6);
 
+	/* Pass which device tree we loaded, or failed to load. */
+	if (fdt_status[0] != '\0' && !acpi) {
+		fdt_node_add_property(node, "openbsd,dtb-status", fdt_status,
+		    strlen(fdt_status) + 1);
+	}
+
 	/* Pass EFI system table. */
 	fdt_node_add_property(node, "openbsd,uefi-system-table",
 	    &uefi_system_table, sizeof(uefi_system_table));
@@ -1189,7 +1197,7 @@ struct smbios_dtb {
 	{ "LENOVO", "83ED",
 	  "qcom/x1e80100-lenovo-yoga-slim7x.dtb" },
 	{ "LENOVO", "83QR",
-	  "qcom/glymur-lenovo-yoga-slim7x.dts" },
+	  "qcom/glymur-lenovo-yoga-slim7x.dtb" },
 	{ "Microsoft Corporation", "Windows Dev Kit 2023",
 	  "qcom/sc8280xp-microsoft-blackrock.dtb" },
 	{ "Qualcomm", "CRD",
@@ -1224,6 +1232,9 @@ efi_fdt(void)
 			fdt_load_override(dtb);
 			/* TODO: find a better mechanism */
 			cnset(ttydev("fb0"));
+			/* Give the user a chance to read the error. */
+			if (fdt_override == NULL && !acpi)
+				BS->Stall(5 * 1000 * 1000);
 			break;
 		}
 	}
@@ -1243,10 +1254,13 @@ fdt_load_override(char *file)
 	UINTN sz;
 	int fd;
 
-	if (file == NULL && fdt_override) {
-		BS->FreePages((uint64_t)fdt_override,
-		    EFI_SIZE_TO_PAGES(fdt_override_size));
-		fdt_override = NULL;
+	if (file == NULL) {
+		if (fdt_override) {
+			BS->FreePages((uint64_t)fdt_override,
+			    EFI_SIZE_TO_PAGES(fdt_override_size));
+			fdt_override = NULL;
+		}
+		fdt_status[0] = '\0';
 		fdt_init(fdt_sys);
 		return 0;
 	}
@@ -1255,18 +1269,18 @@ fdt_load_override(char *file)
 
 	fd = open(path, O_RDONLY);
 	if (fd < 0 || fstat(fd, &sb) == -1) {
-		printf("cannot open %s\n", path);
+		fdt_load_perror("cannot open", path);
 		return 0;
 	}
 	dt_size = sb.st_size;
 retry:
 	if (efi_memprobe_find(EFI_SIZE_TO_PAGES(dt_size),
 	    PAGE_SIZE, EfiLoaderData, &addr) != EFI_SUCCESS) {
-		printf("cannot allocate memory for %s\n", path);
+		fdt_load_perror("cannot allocate memory for", path);
 		return 0;
 	}
 	if (read(fd, (void *)addr, sb.st_size) != sb.st_size) {
-		printf("cannot read from %s\n", path);
+		fdt_load_perror("cannot read from", path);
 		return 0;
 	}
 
@@ -1286,7 +1300,7 @@ retry:
 	}
 
 	if (!fdt_init((void *)addr)) {
-		printf("invalid device tree\n");
+		fdt_load_perror("invalid device tree", path);
 		BS->FreePages(addr, EFI_SIZE_TO_PAGES(dt_size));
 		return 0;
 	}
@@ -1299,7 +1313,19 @@ retry:
 
 	fdt_override = (void *)addr;
 	fdt_override_size = dt_size;
+	snprintf(fdt_status, sizeof(fdt_status), "loaded %s", path);
+
 	return 0;
+}
+
+void
+fdt_load_perror(const char *reason, const char *path)
+{
+	printf("%s %s\n", reason, path);
+
+	/* A previously loaded device tree stays in use. */
+	if (fdt_override == NULL)
+		snprintf(fdt_status, sizeof(fdt_status), "%s %s", reason, path);
 }
 
 /*

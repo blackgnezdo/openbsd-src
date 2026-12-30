@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_inode.c,v 1.83 2024/02/03 18:51:58 beck Exp $	*/
+/*	$OpenBSD: ffs_inode.c,v 1.85 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ffs_inode.c,v 1.10 1996/05/11 18:27:19 mycroft Exp $	*/
 
 /*
@@ -98,12 +98,10 @@ ffs_update(struct inode *ip, int waitfor)
 	if (ip->i_effnlink != DIP(ip, nlink))
 		panic("ffs_update: bad link cnt");
 
-#ifdef FFS2
 	if (ip->i_ump->um_fstype == UM_UFS2)
 		*((struct ufs2_dinode *)bp->b_data +
 		    ino_to_fsbo(fs, ip->i_number)) = *ip->i_din2;
 	else
-#endif
 		*((struct ufs1_dinode *)bp->b_data +
 		    ino_to_fsbo(fs, ip->i_number)) = *ip->i_din1;
 
@@ -134,7 +132,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	struct buf *bp;
 	int offset, size, level;
 	long count, nblocks, vflags, blocksreleased = 0;
-	int i, aflags, error, allerror;
+	int i, aflags, error, allerror = 0;
 	off_t osize;
 
 	if (length < 0)
@@ -190,11 +188,12 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		uvm_vnp_setsize(ovp, length);
 		(void) uvm_vnp_uncache(ovp);
 		if (aflags & B_SYNC)
-			bwrite(bp);
+			allerror = bwrite(bp);
 		else
 			bawrite(bp);
 		oip->i_flag |= IN_CHANGE | IN_UPDATE;
-		return (UFS_UPDATE(oip, 1));
+		error = UFS_UPDATE(oip, 1);
+		return (allerror ? allerror : error);
 	}
 	uvm_vnp_setsize(ovp, length);
 
@@ -225,7 +224,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 			memset(bp->b_data + offset, 0, size - offset);
 		buf_adjcnt(bp, size);
 		if (aflags & B_SYNC)
-			bwrite(bp);
+			allerror = bwrite(bp);
 		else
 			bawrite(bp);
 	}
@@ -262,7 +261,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 	}
 
 	oip->i_flag |= IN_CHANGE | IN_UPDATE;
-	if ((error = UFS_UPDATE(oip, 1)) != 0)
+	if ((error = UFS_UPDATE(oip, 1)) != 0 && allerror == 0)
 		allerror = error;
 
 	/*
@@ -283,7 +282,9 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 
 	DIP_ASSIGN(oip, size, osize);
 	vflags = ((length > 0) ? V_SAVE : 0) | V_SAVEMETA;
-	allerror = vinvalbuf(ovp, vflags, cred, curproc, 0, INFSLP);
+	error = vinvalbuf(ovp, vflags, cred, curproc, 0, INFSLP);
+	if (allerror == 0)
+		allerror = error;
 
 	/*
 	 * Indirect blocks first.
@@ -296,7 +297,7 @@ ffs_truncate(struct inode *oip, off_t length, int flags, struct ucred *cred)
 		if (bn != 0) {
 			error = ffs_indirtrunc(oip, indir_lbn[level],
 			    fsbtodb(fs, bn), lastiblock[level], level, &count);
-			if (error)
+			if (error && allerror == 0)
 				allerror = error;
 			blocksreleased += count;
 			if (lastiblock[level] < 0) {
@@ -377,7 +378,6 @@ done:
 	return (allerror);
 }
 
-#ifdef FFS2
 #define BAP(ip, i) (((ip)->i_ump->um_fstype == UM_UFS2) ? bap2[i] : bap1[i])
 #define BAP_ASSIGN(ip, i, value)					\
 	do {								\
@@ -386,10 +386,6 @@ done:
 		else							\
 			bap1[i] = (value);				\
 	} while (0)
-#else
-#define BAP(ip, i) bap1[i]
-#define BAP_ASSIGN(ip, i, value) do { bap1[i] = (value); } while (0)
-#endif /* FFS2 */
 
 /*
  * Release blocks associated with the inode ip and stored in the indirect
@@ -414,9 +410,7 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 	int nblocks, blocksreleased = 0;
 	int error = 0, allerror = 0;
 	int32_t *bap1 = NULL;
-#ifdef FFS2
 	int64_t *bap2 = NULL;
-#endif
 
 	/*
 	 * Calculate index in current block of last
@@ -457,11 +451,9 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 		return (error);
 	}
 
-#ifdef FFS2
 	if (ip->i_ump->um_fstype == UM_UFS2)
 		bap2 = (int64_t *)bp->b_data;
 	else
-#endif
 		bap1 = (int32_t *)bp->b_data;
 
 	if (lastbn != -1) {
@@ -479,11 +471,9 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 			bawrite(bp);
 		}
 
-#ifdef FFS2
 		if (ip->i_ump->um_fstype == UM_UFS2)
 			bap2 = (int64_t *)copy;
 		else
-#endif
 			bap1 = (int32_t *)copy;
 	}
 
@@ -498,7 +488,7 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 		if (level > SINGLE) {
 			error = ffs_indirtrunc(ip, nlbn, fsbtodb(fs, nb),
 					       -1, level - 1, &blkcount);
-			if (error)
+			if (error && allerror == 0)
 				allerror = error;
 			blocksreleased += blkcount;
 		}
@@ -515,7 +505,7 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 		if (nb != 0) {
 			error = ffs_indirtrunc(ip, nlbn, fsbtodb(fs, nb),
 					       last, level - 1, &blkcount);
-			if (error)
+			if (error && allerror == 0)
 				allerror = error;
 			blocksreleased += blkcount;
 		}
