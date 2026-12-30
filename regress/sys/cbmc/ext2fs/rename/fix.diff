@@ -1,6 +1,38 @@
---- a/sys/ufs/ext2fs/ext2fs_vnops.c
-+++ b/sys/ufs/ext2fs/ext2fs_vnops.c
-@@ -536,14 +536,15 @@
+ext2fs_rename: fix directory vnode reference counts
+
+vfs_relookup() drops a reference to the directory when it fails.
+ext2fs_rename() calls it with only the caller's ni_startdir reference
+left, so if the source file's name is gone, or the lookup of the target
+fails, the caller's vrele() of ni_startdir underflows the count.
+
+When source and target are the same vnode, the error is also ignored
+and VOP_REMOVE() is called with a NULL vnode, which ext2fs_remove()
+dereferences.  nfsrv_rename() can get there, by renaming one link to a
+file over another; dorenameat() returns earlier.
+
+Hold and release the references in the order ufs_rename() does, from
+these revisions of sys/ufs/ufs/ufs_vnops.c:
+
+1.31 (csapuntz)	source and target the same: do not call VOP_REMOVE()
+		if the relookup did not find the source
+1.58 (tedu)	keep the reference to fdvp until after the relookup of
+		the source; release it at "out"
+1.61 (pedro)	source and target the same: return the relookup's error;
+		take a reference to tdvp before ext2fs_checkpath(), which
+		loses one
+1.67 (millert)	release fdvp after the relookup only if it succeeded
+1.75 (pedro)	release tdvp if ext2fs_checkpath() fails
+1.76 (pedro)	release tdvp after a successful relookup of the target
+
+Unlike ufs_rename() since 1.61, if the final relookup of the source
+fails, a file still makes the rename return 0 and a directory still
+panics ("lost dir entry").
+
+Index: sys/ufs/ext2fs/ext2fs_vnops.c
+===================================================================
+--- sys/ufs/ext2fs/ext2fs_vnops.c
++++ sys/ufs/ext2fs/ext2fs_vnops.c
+@@ -536,14 +536,15 @@ abortit:
  		vput(tvp);
  
  		/* Delete source. */
@@ -18,7 +50,7 @@
  		return (VOP_REMOVE(fdvp, fvp, fcnp));
  	}
  	if ((error = vn_lock(fvp, LK_EXCLUSIVE)) != 0)
-@@ -587,7 +588,6 @@
+@@ -587,7 +588,6 @@ abortit:
  		oldparent = dp->i_number;
  		doingdirectory++;
  	}
@@ -26,7 +58,7 @@
  
  	/*
  	 * When the target exists, both the directory
-@@ -630,13 +630,20 @@
+@@ -630,13 +630,20 @@ abortit:
  			goto bad;
  		if (xp != NULL)
  			vput(tvp);
@@ -48,7 +80,7 @@
  		dp = VTOI(tdvp);
  		xp = NULL;
  		if (tvp)
-@@ -760,7 +767,8 @@
+@@ -760,7 +767,8 @@ abortit:
  	fcnp->cn_flags |= LOCKPARENT | LOCKLEAF;
  	if ((fcnp->cn_flags & SAVESTART) == 0)
  		panic("ext2fs_rename: lost from startdir");
@@ -58,7 +90,7 @@
  	if (fvp != NULL) {
  		xp = VTOI(fvp);
  		dp = VTOI(fdvp);
-@@ -838,6 +846,7 @@
+@@ -838,6 +846,7 @@ bad:
  		vput(ITOV(xp));
  	vput(ITOV(dp));
  out:

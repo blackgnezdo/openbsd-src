@@ -25,7 +25,7 @@ trap 'rm -rf "$tmp"' EXIT
 f=ext2fs_vnops.c
 mkdir "$tmp/fix"
 cp "$top/sys/ufs/ext2fs/$f" "$tmp/fix/"
-(cd "$tmp/fix" && patch -s -p4 $f < "$T/fix.diff") || exit 2
+(cd "$tmp/fix" && patch -s $f < "$T/fix.diff") || exit 2
 
 # mutant <name> <perl substitution, on the whole fixed file>
 mutant()

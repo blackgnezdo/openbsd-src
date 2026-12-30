@@ -1900,8 +1900,9 @@ ext2fs/rename
 	cleared when a directory rename ends.  The tree is VIOLATED
 	(expect) at each of its three vfs_relookup calls when the lookup
 	fails (FINDINGS; knobs SRC_ERR, TGT_ERR and HARDLINK separate
-	them), and VERIFIED when none fails.  fix.diff: VERIFIED with all
-	failures.  Seven mutants, each the fix without one of its pieces:
+	them), and VERIFIED when none fails.  fix.diff (its header names
+	the ufs_vnops.c revisions; it applies with -p0 in /usr/src):
+	VERIFIED with all failures.  Seven mutants, each the fix without one of its pieces:
 	each VIOLATED.  run.sh runs all of them (about 1 minute or less).
 	Not covered: directory contents and on-disk link counts
 	(ext2fs_direnter, dirrewrite, dirremove have no bodies), tdvp ==
