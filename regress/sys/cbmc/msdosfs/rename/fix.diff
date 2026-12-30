@@ -1,0 +1,26 @@
+--- a/sys/msdosfs/msdosfs_vnops.c
++++ b/sys/msdosfs/msdosfs_vnops.c
+@@ -1006,8 +1006,11 @@
+ 			goto out;
+ 		if ((tcnp->cn_flags & SAVESTART) == 0)
+ 			panic("msdosfs_rename: lost to startdir");
++		/* vfs_relookup() consumes a reference on error */
++		vref(tdvp);
+ 		if ((error = vfs_relookup(tdvp, &tvp, tcnp)) != 0)
+ 			goto out;
++		vrele(tdvp);	/* relookup() acquired a reference */
+ 		dp = VTODE(tdvp);
+ 		xp = tvp ? VTODE(tvp) : NULL;
+ 	}
+@@ -1059,7 +1062,10 @@
+ 		panic("msdosfs_rename: lost from startdir");
+ 	if (!newparent)
+ 		VOP_UNLOCK(tdvp);
+-	(void) vfs_relookup(fdvp, &fvp, fcnp);
++	/* vfs_relookup() consumes a reference on error */
++	vref(fdvp);
++	if (vfs_relookup(fdvp, &fvp, fcnp) == 0)
++		vrele(fdvp);	/* relookup() acquired a reference */
+ 	if (fvp == NULL) {
+ 		/*
+ 		 * From name has disappeared.

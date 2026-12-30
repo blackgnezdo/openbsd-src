@@ -1907,11 +1907,18 @@ msdosfs/rename
 	with ENOENT the patch is still VIOLATED, by the separate reference
 	underflow in FINDINGS, and not by the use after free.  Mutants of
 	the patch: the clear removed ("DE_RENAME cleared ..."), the
-	condition inverted (use after free).  run.sh runs them.  Not
-	covered: directory contents and the FAT (removede, createde,
-	pcbmap have no bodies), tdvp == tvp, a lookup result that is one
-	of the other argument vnodes, relookup I/O errors unless
-	RELOOKUP_EIO 1.  Check about 2 s.
+	condition inverted (use after free).  fix.diff, on top of the
+	patch: a vref of the directory before each vfs_relookup (its
+	error path vputs it) and a vrele after a successful one.  With
+	both: VERIFIED, with ENOENT, with target lookup errors
+	(RELOOKUP_EIO 1, which alone is VIOLATED with the patch only) and
+	with both.  Mutants of the fix: the source side's vref removed
+	(underflow), its vrele removed (references not balanced).  run.sh
+	runs all of them.  Not covered: directory contents and the FAT
+	(removede, createde, pcbmap have no bodies), tdvp == tvp, a lookup
+	result that is one of the other argument vnodes, a source lookup
+	error for a directory (the "rename: lost dir entry" panic, by
+	reading).  Check about 2 s.
 sched/ (common/procsched.h)
 	The p_runq protocol of struct proc: a thread is on its sleep
 	queue (slpque), its CPU's run queue (spc_qs), wakeup_n()'s

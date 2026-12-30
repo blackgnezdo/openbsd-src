@@ -33,7 +33,11 @@
  *    (LOCKLEAF).  While the source directory has DE_RENAME set nobody
  *    else can remove or rename it (the comment in msdosfs_rename), so
  *    the source lookup then finds the original vnode; with
- *    RELOOKUP_EIO 1 the lookup may also fail with EIO; with
+ *    RELOOKUP_EIO 1 the target's lookup may also fail with EIO (for
+ *    the source an error takes the ENOENT path: the same accounting
+ *    for a file; for a directory the "rename: lost dir entry" panic,
+ *    so the source's lookup of a directory with DE_RENAME is not made
+ *    to fail); with
  *    SRC_ENOENT 0 the source name is always found (no ENOENT);
  *  - doscheckpath: vputs the target directory once on every path (its
  *    loop vputs each directory it leaves and the last one at "out"),
@@ -164,8 +168,7 @@ model_relookup(struct vnode *dvp, struct vnode **vpp,
 
 	__CPROVER_assert(cnp->cn_flags & SAVESTART, "relookup with SAVESTART");
 	model_vn_lock(dvp, LK_EXCLUSIVE | LK_RETRY);
-	if (src && !G(fvp0)->dead && (VTODE(fvp0)->de_flag & DE_RENAME) &&
-	    !(RELOOKUP_EIO && k == 3))
+	if (src && !G(fvp0)->dead && (VTODE(fvp0)->de_flag & DE_RENAME))
 		k = 0;
 	if (k == 0 && src && !G(fvp0)->dead && fvp0->v_usecount > 0) {
 		/* the original vnode: vget */
@@ -180,11 +183,11 @@ model_relookup(struct vnode *dvp, struct vnode **vpp,
 		*vpp = NULL;
 		model_vref(dvp);
 		return (0);
-	} else if ((src && SRC_ENOENT) || (RELOOKUP_EIO && k == 3)) {
-		/* DELETE, not found (ENOENT), or an I/O error */
+	} else if ((src && SRC_ENOENT) || (!src && RELOOKUP_EIO && k == 3)) {
+		/* DELETE, not found (ENOENT), or an I/O error (target) */
 		model_vput(dvp);
 		*vpp = NULL;
-		return (src && !(RELOOKUP_EIO && k == 3) ? ENOENT : EIO);
+		return (src ? ENOENT : EIO);
 	} else {
 		__CPROVER_assume(0);
 	}
