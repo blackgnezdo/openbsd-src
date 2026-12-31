@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../lib
 
-.include "../got-version.mk"
-
 PROG=		tog
 SRCS=		tog.c blame.c commit_graph.c delta.c diff.c \
 		diffreg.c error.c fileindex.c object.c object_cache.c \
@@ -27,16 +25,8 @@ LDADD = -lpanel -lncursesw -lutil -lz -lpthread -lm
 .endif
 DPADD = ${LIBZ} ${LIBUTIL} ${LIBM}
 
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
-
 .if defined(TOG_REGRESS)
 CPPFLAGS += -DTOG_REGRESS
 .endif
-
-realinstall:
-	${INSTALL} ${INSTALL_COPY} -o ${BINOWN} -g ${BINGRP} \
-	-m ${BINMODE} ${PROG} ${DESTDIR}${BINDIR}/${PROG}
 
 .include <bsd.prog.mk>

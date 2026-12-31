@@ -1,4 +1,4 @@
-/*	$OpenBSD: ca.c,v 1.60 2026/10/29 07:27:01 rsadowski Exp $	*/
+/*	$OpenBSD: ca.c,v 1.62 2026/12/28 19:45:12 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2014 Reyk Floeter <reyk@openbsd.org>
@@ -244,7 +244,7 @@ ca_dispatch_relay(int fd, struct privsep_proc *p, struct imsg *imsg)
 			return (-1);
 		}
 
-		if (cko.cko_proc > env->sc_conf.prefork_relay)
+		if (cko.cko_proc != (int)env->sc_ps->ps_instance)
 			fatalx("%s: invalid relay proc", __func__);
 		if (ibuf_size(&ibuf) != (size_t)cko.cko_flen)
 			fatalx("%s: invalid key operation", __func__);
@@ -315,7 +315,7 @@ ca_dispatch_relay(int fd, struct privsep_proc *p, struct imsg *imsg)
 			return (-1);
 		}
 
-		if (cko.cko_proc > env->sc_conf.prefork_relay)
+		if (cko.cko_proc != (int)env->sc_ps->ps_instance)
 			fatalx("%s: invalid relay proc", __func__);
 		if (ibuf_size(&ibuf) != (size_t)cko.cko_flen)
 			fatalx("%s: invalid key operation", __func__);
@@ -578,7 +578,7 @@ ecdsae_send_enc_imsg(const unsigned char *dgst, int dgst_len,
 	struct imsgev	*iev;
 	struct imsg	 imsg;
 	int		 n, done = 0, cnt = 0;
-	const u_char	*toptr;
+	const u_char	*toptr, *p;
 	static u_int	 seq = 0;
 
 	char		*hash;
@@ -683,7 +683,14 @@ ecdsae_send_enc_imsg(const unsigned char *dgst, int dgst_len,
 				if (ibuf_size(&ibuf) != (size_t)cko.cko_tlen)
 					fatalx("data size");
 				toptr = ibuf_data(&ibuf);
-				d2i_ECDSA_SIG(&sig, &toptr, cko.cko_tlen);
+				p = toptr;
+				sig = d2i_ECDSA_SIG(NULL, &p, cko.cko_tlen);
+				if (sig == NULL || p != toptr + cko.cko_tlen) {
+					log_warnx("%s: invalid signature",
+					    __func__);
+					ECDSA_SIG_free(sig);
+					sig = NULL;
+				}
 			}
 			done = 1;
 

@@ -1,4 +1,4 @@
-/* $OpenBSD: server-client.c,v 1.560 2026/12/21 20:55:39 nicm Exp $ */
+/* $OpenBSD: server-client.c,v 1.562 2026/12/28 10:26:17 nicm Exp $ */
 
 /*
  * Copyright (c) 2009 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -2363,9 +2363,13 @@ server_client_loop(void)
 	RB_FOREACH(w, windows, &windows)
 		server_client_check_window_resize(w);
 
-	/* Notify modes that pane styles may have changed. */
+	/* Resize newly visible panes and notify modes of style changes. */
 	RB_FOREACH(w, windows, &windows) {
 		TAILQ_FOREACH(wp, &w->panes, entry) {
+			if ((wp->flags & PANE_RESIZEDEFERRED) &&
+			    window_pane_is_visible(wp)) {
+				layout_fix_panes(w, NULL);
+			}
 			if (wp->flags & PANE_STYLECHANGED) {
 				wme = TAILQ_FIRST(&wp->modes);
 				if (wme != NULL &&
@@ -2453,7 +2457,7 @@ server_client_check_pane_resize(struct window_pane *wp)
 	struct window_pane_resize	*r, *first, *last;
 	struct timeval			 tv = { .tv_usec = 250000 };
 
-	if (TAILQ_EMPTY(&wp->resize_queue))
+	if (TAILQ_EMPTY(&wp->resize_queue) || !window_pane_is_visible(wp))
 		return;
 
 	if (!event_initialized(&wp->resize_timer))
@@ -3748,8 +3752,10 @@ server_client_print(struct client *c, int parse, struct evbuffer *evb)
 			msg = &empty;
 		else {
 			msg = EVBUFFER_DATA(evb);
-			if (msg[size - 1] != '\0')
+			if (msg[size - 1] != '\0') {
 				evbuffer_add(evb, "", 1);
+				msg = EVBUFFER_DATA(evb);
+			}
 		}
 	}
 	log_debug("%s: %s", __func__, msg);

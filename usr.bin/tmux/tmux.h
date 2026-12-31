@@ -1,4 +1,4 @@
-/* $OpenBSD: tmux.h,v 1.1548 2026/12/22 12:43:25 nicm Exp $ */
+/* $OpenBSD: tmux.h,v 1.1555 2026/12/31 13:48:29 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -905,6 +905,7 @@ struct colour_palette {
 #define GRID_LINE_HYPERLINK 0x100
 #define GRID_LINE_END_OUTPUT_STATUS 0x200
 #define GRID_LINE_NEEDS_COMPACT 0x400
+#define GRID_LINE_EMPTY_END 0x800
 
 /* All OSC 133 flags. */
 #define GRID_LINE_OSC133_FLAGS	  \
@@ -1213,6 +1214,7 @@ struct screen_write_ctx {
 #define SCREEN_WRITE_CHECKED_IF_OBSCURED 0x4
 #define SCREEN_WRITE_INPUT 0x8
 #define SCREEN_WRITE_PENDING 0x10
+#define SCREEN_WRITE_CHECKED_OFFSET 0x20
 
 	screen_write_init_ctx_cb	 init_ctx_cb;
 	void				*arg;
@@ -1404,7 +1406,6 @@ struct window_pane {
 	struct options	*options;
 
 	struct layout_cell *layout_cell;
-	struct layout_cell *saved_layout_cell;
 
 	u_int		 sx;
 	u_int		 sy;
@@ -1439,6 +1440,7 @@ struct window_pane {
 #define PANE_UTMP 0x800000
 #define PANE_SYNCSEEN 0x1000000
 #define PANE_VISIBLE 0x2000000
+#define PANE_RESIZEDEFERRED 0x4000000
 
 	u_int		 visible_scenes;
 	uint64_t	 visible_scene_generation;
@@ -1565,14 +1567,12 @@ struct window {
 	struct window_pane	*active;
 	struct window_pane	*modal;
 	struct window_pane	*modal_last;
-	struct window_pane	*was_zoomed;
 	struct window_panes 	 last_panes;
 	struct window_panes      z_index;
 	struct window_panes	 panes;
 
 	int			 lastlayout;
 	struct layout_cell	*layout_root;
-	struct layout_cell	*saved_layout_root;
 	char			*old_layout;
 
 	u_int			 sx;
@@ -1610,8 +1610,7 @@ struct window {
 #define WINDOW_BELL 0x1
 #define WINDOW_ACTIVITY 0x2
 #define WINDOW_SILENCE 0x4
-#define WINDOW_ZOOMED 0x8
-#define WINDOW_WASZOOMED 0x10
+/* 0x8 and 0x10 unused */
 #define WINDOW_RESIZE 0x20
 #define WINDOW_UPDATEPOINTER 0x40
 #define WINDOW_ALERTFLAGS (WINDOW_BELL|WINDOW_ACTIVITY|WINDOW_SILENCE)
@@ -1710,13 +1709,15 @@ struct layout_cell {
 
 	int			 flags;
 #define LAYOUT_CELL_FLOATING 0x1
+#define LAYOUT_CELL_ZOOMEDTILED 0x2
 
 	struct layout_cell	*parent;
 
 	struct layout_geometry	 g;
-	struct layout_geometry	 fg; /* saved floating pane */
+	struct layout_geometry	 fg;
 	struct layout_saved	 saved;
 	u_int			 generation;
+	u_int			 zoom_order;
 
 	struct window_pane	*wp;
 	struct layout_cells	 cells;
@@ -2694,6 +2695,17 @@ struct options_name_map {
 #define CMD_SRCDST_CLIENT_USAGE "[-s src-client] [-t dst-client]"
 #define CMD_BUFFER_USAGE "[-b buffer-name]"
 
+/* A layout for splitting or joining panes in a zoomed window. */
+struct layout_edit {
+	struct layout_cell	*root;
+	struct layout_cell	*previous;
+	struct window_pane	*unzoom[2];
+	u_int			 sx;
+	u_int			 sy;
+	u_int			 old_sx;
+	u_int			 old_sy;
+};
+
 /* Spawn common context. */
 struct spawn_context {
 	struct cmdq_item	 *item;
@@ -2704,6 +2716,7 @@ struct spawn_context {
 
 	struct window_pane	 *wp0;
 	struct layout_cell	 *lc;
+	struct layout_edit	 *edit;
 
 	const char		 *name;
 	char			**argv;
@@ -3262,7 +3275,7 @@ struct args_value *args_from_vector(int, char **);
 void		 args_free_value(struct args_value *);
 void		 args_free_values(struct args_value *, u_int);
 void		 args_free(struct args *);
-char		*args_print(struct args *);
+char		*args_print(struct args *, int);
 char		*args_escape(const char *);
 int		 args_has(struct args *, u_char);
 const char	*args_get(struct args *, u_char);
@@ -3345,7 +3358,7 @@ struct cmd	*cmd_parse(struct args_value *, u_int, const char *, u_int, int,
 		     char **);
 struct cmd	*cmd_copy(struct cmd *, int, char **);
 void		 cmd_free(struct cmd *);
-char		*cmd_print(struct cmd *);
+char		*cmd_print(struct cmd *, int);
 struct cmd_list	*cmd_list_new(void);
 struct cmd_list	*cmd_list_copy(const struct cmd_list *, int, char **);
 void		 cmd_list_append(struct cmd_list *, struct cmd *);
@@ -3703,6 +3716,7 @@ const char *grid_line_flags_string(int);
 const char *grid_cell_flags_string(int);
 const char *grid_cell_attr_string(int);
 time_t	 grid_line_time(const struct grid_line *);
+int	 grid_line_empty_end(const struct grid_line *, u_int, int);
 void	 grid_compact_history(struct grid *, u_int);
 int	 grid_needs_compact(void);
 void	 grid_compact(void);
@@ -3727,7 +3741,7 @@ char	*grid_string_cells(struct grid *, u_int, u_int, u_int,
 	     struct grid_cell **, int, struct screen *);
 void	 grid_duplicate_lines(struct grid *, u_int, struct grid *, u_int,
 	     u_int);
-void	 grid_reflow(struct grid *, u_int);
+void	 grid_reflow(struct grid *, u_int, u_int);
 void	 grid_wrap_position(struct grid *, u_int, u_int, u_int *, u_int *);
 void	 grid_unwrap_position(struct grid *, u_int *, u_int *, u_int, u_int);
 u_int	 grid_line_length(struct grid *, u_int);
@@ -3934,7 +3948,7 @@ void		 winlink_stack_push(struct winlink_stack *, struct winlink *);
 void		 winlink_stack_remove(struct winlink_stack *, struct winlink *);
 struct window	*window_find_by_id_str(const char *);
 struct window	*window_find_by_id(u_int);
-void		 window_update_activity(struct window *);
+void		 window_update_activity(struct window *, struct window_pane *);
 struct window	*window_create(u_int, u_int, u_int, u_int);
 void		 window_pane_set_event(struct window_pane *);
 void		 window_pane_wait_finish(struct window_pane *);
@@ -3962,12 +3976,17 @@ struct window_pane *window_pane_zindex_adjacent(struct window_pane *, int);
 void		 window_raise_pane(struct window_pane *);
 void		 window_lower_pane(struct window_pane *);
 void		 window_fix_pane_zindex(struct window *);
+void		 window_fix_pane_focus(struct window *);
+void		 window_unzoom_placement(struct window_pane *);
+void		 window_update_panes(struct window *, struct window_pane *);
+void		 window_notify_zoom(struct window *, int);
+struct window_pane *window_get_top_pane(struct window *, struct window_pane *);
+void		 window_zoom_place(struct window_pane *);
 int		 window_zoom(struct window_pane *);
+int		 window_unzoom_pane(struct window_pane *, int);
 int		 window_unzoom(struct window *, int);
-int		 window_active_pane_is_over_zoom(struct window *);
 struct window_pane *window_zoomed_pane(struct window *);
-int		 window_push_zoom(struct window *, int, int);
-int		 window_pop_zoom(struct window *);
+void		 window_zoom_move(struct window_pane *, struct window_pane *);
 void		 window_lost_pane(struct window *, struct window_pane *);
 void		 window_remove_pane(struct window *, struct window_pane *);
 struct window_pane *window_pane_at_index(struct window *, u_int);
@@ -3989,8 +4008,8 @@ void		 window_pane_clear_resizes(struct window_pane *,
 int		 window_pane_set_mode(struct window_pane *,
 		     struct window_pane *, const struct window_mode *,
 		     struct cmdq_item *, struct cmd_find_state *, struct args *);
-void		 window_pane_reset_mode(struct window_pane *);
-void		 window_pane_reset_mode_all(struct window_pane *);
+int		 window_pane_reset_mode(struct window_pane *);
+int		 window_pane_reset_mode_all(struct window_pane *);
 int		 window_pane_key(struct window_pane *, struct client *,
 		     struct session *, struct winlink *, key_code,
 		     struct mouse_event *);
@@ -4064,7 +4083,6 @@ struct style_range *window_pane_status_get_range(struct window_pane *, u_int,
 		     u_int);
 int		 window_pane_is_floating(struct window_pane *);
 int		 window_pane_is_floating_and_unzoomed(struct window_pane *);
-int		 window_pane_is_floating_with_hidden(struct window_pane *);
 void		 window_redraw_floating_pane(struct window_pane *, int, int,
 		     int, int);
 
@@ -4088,6 +4106,10 @@ struct visible_ranges *window_visible_ranges(struct window_pane *, int, int,
 /* layout.c */
 u_int		 layout_count_cells(struct layout_cell *, int);
 struct layout_cell *layout_create_cell(struct layout_cell *);
+struct layout_cell **layout_zoomed_tiled_cells(struct window *, u_int *);
+struct layout_cell *layout_unzoomed_copy(struct window *);
+struct layout_cell *layout_find_pane_cell(struct layout_cell *,
+		     struct window_pane *);
 void		 layout_free_cell(struct layout_cell *, int);
 void		 layout_print_cell(struct layout_cell *, const char *, u_int);
 void		 layout_destroy_cell(struct window *, struct layout_cell *,
@@ -4139,6 +4161,11 @@ int		 layout_spread_cell(struct window *, struct layout_cell *);
 void		 layout_spread_out(struct window_pane *);
 struct layout_cell *layout_get_tiled_cell(struct cmdq_item *, struct args *,
 		     struct window *, struct window_pane *, int, char **);
+void		 layout_edit_begin(struct layout_edit *, struct window *,
+		     struct window *, struct window_pane *,
+		     struct window_pane *);
+void		 layout_edit_apply(struct layout_edit *, struct window *);
+void		 layout_edit_finish(struct layout_edit *, struct window *, int);
 struct layout_cell *layout_get_floating_cell(struct cmdq_item *, struct args *,
 		     enum pane_lines, struct window *, struct window_pane *,
 		     int, char **);
@@ -4152,10 +4179,14 @@ void		 layout_remove_tiled_cell(struct window *,
 		     struct layout_cell *);
 void		 layout_insert_tiled_cell(struct window *,
 		     struct layout_cell *);
+void		 layout_unzoom_tiled_pane(struct window *,
+		     struct layout_cell *);
 
 /* layout-custom.c */
 #define LAYOUT_CUSTOM_OLD_FORMAT 0x1
 char		*layout_dump(struct window *, struct layout_cell *, int);
+char		*layout_dump_window(struct window *, int);
+char		*layout_dump_visible(struct window *, int);
 struct layout_parse_ctx *layout_parse(struct window *, const char *, char **);
 void		 layout_apply(struct window *, struct layout_parse_ctx *);
 

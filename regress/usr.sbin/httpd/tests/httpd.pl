@@ -1,7 +1,7 @@
 #!/usr/bin/perl
-#	$OpenBSD: httpd.pl,v 1.2 2016/05/03 19:13:04 bluhm Exp $
+#	$OpenBSD: httpd.pl,v 1.4 2026/12/28 14:00:32 bluhm Exp $
 
-# Copyright (c) 2010-2015 Alexander Bluhm <bluhm@openbsd.org>
+# Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 # Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
@@ -22,11 +22,12 @@ use Socket;
 use Socket6;
 
 use Client;
+use FastCGI;
 use Httpd;
 require 'funcs.pl';
 
 sub usage {
-	die "usage: httpd.pl chroot [test-args.pl]\n";
+	die "usage: httpd.pl [test-args.pl]\n";
 }
 
 my $testfile;
@@ -36,25 +37,24 @@ if (@ARGV and -f $ARGV[-1]) {
 	do $testfile
 	    or die "Do test file $testfile failed: ", $@ || $!;
 }
-@ARGV == 1 or usage();
+@ARGV == 0 or usage();
 
 my $redo = $args{lengths} && @{$args{lengths}};
 $redo = 0 if $args{client}{http_vers};  # run only one persistent connection
 my($sport, $rport) = find_ports(num => 2);
-my($d, $c);
+my($d, $c, $f);
 $d = Httpd->new(
-    chroot              => $ARGV[0],
     listendomain        => AF_INET,
     listenaddr          => "127.0.0.1",
     listenport          => $rport,
     connectdomain       => AF_INET,
     connectaddr         => "127.0.0.1",
     connectport         => $sport,
+    fastcgi             => $args{fastcgi},
     %{$args{httpd}},
     testfile            => $testfile,
 );
 $c = Client->new(
-    chroot              => $ARGV[0],
     func                => \&http_client,
     connectdomain       => AF_INET,
     connectaddr         => "127.0.0.1",
@@ -63,6 +63,14 @@ $c = Client->new(
     testfile            => $testfile,
 ) unless $args{client}{noclient};
 
+$f = FastCGI->new(
+    func                => \&fcgi_server,
+    listenaddr          => "127.0.0.1",
+    listenport          => $sport,
+    %{$args{fastcgi}},
+) if $args{fastcgi};
+
+$f->run->up if $f;
 $d->run;
 $d->up;
 $c->run->up unless $args{client}{noclient};
@@ -70,5 +78,6 @@ $c->run->up unless $args{client}{noclient};
 $c->down unless $args{client}{noclient};
 $d->kill_child;
 $d->down;
+$f->kill_child->down if $f;
 
-check_logs($c, $d, %args);
+check_logs($c, $d, $f, %args);

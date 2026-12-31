@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../lib
 
-.include "../got-version.mk"
-
 PROG=		got
 SRCS=		got.c blame.c commit_graph.c delta.c diff.c \
 		diffreg.c error.c fileindex.c keyword.c object.c \
@@ -29,13 +27,5 @@ LDADD = -lutil_p -lz_p -lm_p -lc_p
 LDADD = -lutil -lz -lm
 .endif
 DPADD = ${LIBZ} ${LIBUTIL} ${LIBM}
-
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
-
-realinstall:
-	${INSTALL} ${INSTALL_COPY} -o ${BINOWN} -g ${BINGRP} \
-	-m ${BINMODE} ${PROG} ${DESTDIR}${BINDIR}/${PROG}
 
 .include <bsd.prog.mk>

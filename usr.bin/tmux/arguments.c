@@ -1,4 +1,4 @@
-/* $OpenBSD: arguments.c,v 1.69 2026/12/22 08:55:21 nicm Exp $ */
+/* $OpenBSD: arguments.c,v 1.72 2026/12/30 21:19:18 nicm Exp $ */
 
 /*
  * Copyright (c) 2010 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -47,8 +47,11 @@ struct args_entry {
 /* Parsed argument flags and values. */
 struct args {
 	struct args_tree	 tree;
-	u_int			 count;
 	struct args_value	*values;
+	u_int			 count;
+
+	int			 flags;
+#define ARGS_END_OF_FLAGS 0x1
 };
 
 /* Prepared command state. */
@@ -221,8 +224,10 @@ args_parse_flags(const struct args_parse *parse, struct args_value *values,
 	if (*string++ != '-' || *string == '\0')
 		return (1);
 	(*i)++;
-	if (string[0] == '-' && string[1] == '\0')
+	if (string[0] == '-' && string[1] == '\0') {
+		args->flags |= ARGS_END_OF_FLAGS;
 		return (1);
+	}
 
 	for (;;) {
 		flag = *string++;
@@ -384,6 +389,7 @@ args_copy(struct args *args, int argc, char **argv)
 	cmd_log_argv(argc, argv, "%s", __func__);
 
 	new_args = args_create();
+	new_args->flags = args->flags;
 	RB_FOREACH(entry, args_tree, &args->tree) {
 		if (TAILQ_EMPTY(&entry->values)) {
 			for (i = 0; i < entry->count; i++)
@@ -521,9 +527,12 @@ args_print_add(char **buf, size_t *len, const char *fmt, ...)
 
 /* Add value to string. */
 static void
-args_print_add_value(char **buf, size_t *len, struct args_value *value)
+args_print_add_value(char **buf, size_t *len, struct args_value *value,
+    int escaped)
 {
-	char	*expanded = NULL;
+	char	*expanded = NULL, *copy = NULL;
+	char	*s;
+	size_t	 size;
 
 	if (**buf != '\0')
 		args_print_add(buf, len, " ");
@@ -536,8 +545,21 @@ args_print_add_value(char **buf, size_t *len, struct args_value *value)
 		args_print_add(buf, len, "{ %s }", expanded);
 		break;
 	case ARGS_STRING:
-		expanded = args_escape(value->string);
+		/*
+		 * If the command will be parsed as arguments, a trailing
+		 * semicolon must be escaped or it will be a separator.
+		 */
+		s = value->string;
+		if (escaped) {
+			size = strlen(s);
+			if (size != 0 && s[size - 1] == ';') {
+				xasprintf(&copy, "%.*s\\;", (int)size - 1, s);
+				s = copy;
+			}
+		}
+		expanded = args_escape(s);
 		args_print_add(buf, len, "%s", expanded);
+		free(copy);
 		break;
 	}
 	free(expanded);
@@ -545,7 +567,7 @@ args_print_add_value(char **buf, size_t *len, struct args_value *value)
 
 /* Print a set of arguments. */
 char *
-args_print(struct args *args)
+args_print(struct args *args, int escaped)
 {
 	size_t			 len;
 	char			*buf;
@@ -587,16 +609,21 @@ args_print(struct args *args)
 				args_print_add(&buf, &len, " -%c", entry->flag);
 			else
 				args_print_add(&buf, &len, "-%c", entry->flag);
-			args_print_add_value(&buf, &len, value);
+			args_print_add_value(&buf, &len, value, escaped);
 		}
 		last = entry;
 	}
-	if (last && (last->flags & ARGS_ENTRY_OPTIONAL_VALUE))
-		args_print_add(&buf, &len, " --");
+	if ((args->flags & ARGS_END_OF_FLAGS) ||
+	    (last != NULL && (last->flags & ARGS_ENTRY_OPTIONAL_VALUE))) {
+		if (*buf != '\0')
+			args_print_add(&buf, &len, " --");
+		else
+			args_print_add(&buf, &len, "--");
+	}
 
 	/* And finally the argument vector. */
 	for (i = 0; i < args->count; i++)
-		args_print_add_value(&buf, &len, &args->values[i]);
+		args_print_add_value(&buf, &len, &args->values[i], escaped);
 
 	return (buf);
 }
@@ -630,6 +657,13 @@ args_escape(const char *s)
 	if (quotes == '"')
 		flags |= VIS_DQ;
 	utf8_stravis(&escaped, s, flags);
+
+	if (quotes == '\'' && strcmp(escaped, s) != 0) {
+		/* Escapes are not processed inside single quotes. */
+		free(escaped);
+		utf8_stravis(&escaped, s, flags|VIS_DQ);
+		quotes = '"';
+	}
 
 	if (quotes == '\'')
 		xasprintf(&result, "'%s'", escaped);

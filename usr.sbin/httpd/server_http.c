@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.189 2026/12/17 11:14:45 rsadowski Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.192 2026/12/29 17:35:37 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -82,6 +82,8 @@ static char			*http_trim_ows(char *);
 static int			 http_is_content_length(const char *);
 static int			 server_http_validate(struct server_request *,
     const char **);
+static int			 server_read_httpchunk(struct bufferevent *,
+    struct client *);
 
 static struct http_method	 http_methods[] = HTTP_METHODS;
 static struct http_error	 http_errors[] = HTTP_ERRORS;
@@ -755,10 +757,14 @@ server_read_httpcontent(struct bufferevent *bev, void *arg)
 		bev->readcb(bev, arg);
 }
 
-void
-server_read_httpchunks(struct bufferevent *bev, void *arg)
+/*
+ * Read the next chunk size, chunk data or trailer line of a chunked body.
+ * Returns 0 at the end of the body, on an incomplete line or on error,
+ * otherwise 1.
+ */
+static int
+server_read_httpchunk(struct bufferevent *bev, struct client *clt)
 {
-	struct client		*clt = arg;
 	struct server_request	*req = clt->clt_req;
 	struct server_config	*srv_conf = req->req_srv_conf;
 	struct http_descriptor	*desc = req->req_desc;
@@ -768,19 +774,17 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 	char			*line;
 	long long		 llval;
 
-	getmonotime(&clt->clt_tv_last);
-
 	DPRINTF("%s: session %d: size %lu, to read %lld", __func__,
 	    clt->clt_id, size, clt->clt_toread);
-	if (!size)
-		return;
 
 	if (clt->clt_toread > 0) {
 		/* Read chunk data */
 		if ((off_t)size > clt->clt_toread)
 			size = clt->clt_toread;
-		if (fcgi_add_stdin(req, buf, size) == -1)
-			goto fail;
+		if (fcgi_add_stdin(req, buf, size) == -1) {
+			server_close(clt, strerror(errno));
+			return (0);
+		}
 		clt->clt_toread -= size;
 		evbuffer_drain(src, size);
 
@@ -789,17 +793,18 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 		DPRINTF("%s: done, size %lu, to read %lld", __func__,
 		    size, clt->clt_toread);
 	}
+
 	switch (clt->clt_toread) {
 	case TOREAD_HTTP_CHUNK_LENGTH:
 		line = evbuffer_readln(src, NULL, EVBUFFER_EOL_CRLF_STRICT);
 		if (line == NULL) {
 			/* Ignore empty line, continue */
 			bufferevent_enable(bev, EV_READ);
-			return;
+			return (0);
 		}
 		if (strlen(line) == 0) {
 			free(line);
-			goto next;
+			break;
 		}
 
 		/*
@@ -809,13 +814,13 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 		if (sscanf(line, "%llx", &llval) != 1 || llval < 0) {
 			free(line);
 			server_close(clt, "invalid chunk size");
-			return;
+			return (0);
 		}
 		if ((uint64_t)llval > (uint64_t)(srv_conf->maxrequestbody -
 		    desc->http_bodylen)) {
 			free(line);
 			server_abort_http(req, 413, "request body too large");
-			return;
+			return (0);
 		}
 		desc->http_bodylen += (size_t)llval;
 
@@ -834,16 +839,19 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 		if (line == NULL) {
 			/* Ignore empty line, continue */
 			bufferevent_enable(bev, EV_READ);
-			return;
+			return (0);
 		}
 		if (strlen(line) == 0) {
 			/* Switch to HTTP header mode */
 			if (clt->clt_toread == TOREAD_HTTP_CHUNK_TRAILER) {
 				clt->clt_toread = TOREAD_HTTP_CHUNK_LENGTH;
 			} else {
+				/* Next request waits for the answer */
 				clt->clt_toread = TOREAD_HTTP_HEADER;
 				bufferevent_disable(bev, EV_READ);
 				bev->readcb = server_read_http;
+				free(line);
+				return (0);
 			}
 		}
 		free(line);
@@ -856,20 +864,31 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 		break;
 	}
 
- next:
-	if (clt->clt_done)
-		goto done;
-	if (EVBUFFER_LENGTH(src))
-		bev->readcb(bev, arg);
-	else
-		bufferevent_enable(bev, EV_READ);
-	return;
+	return (1);
+}
 
- done:
-	server_close(clt, "last http chunk read (done)");
-	return;
- fail:
-	server_close(clt, strerror(errno));
+void
+server_read_httpchunks(struct bufferevent *bev, void *arg)
+{
+	struct client		*clt = arg;
+	struct evbuffer		*src = EVBUFFER_INPUT(bev);
+
+	getmonotime(&clt->clt_tv_last);
+
+	if (EVBUFFER_LENGTH(src) == 0)
+		return;
+
+	do {
+		/* server_close may have freed clt and its bev */
+		if (!server_read_httpchunk(bev, clt))
+			return;
+		if (clt->clt_done) {
+			server_close(clt, "last http chunk read (done)");
+			return;
+		}
+	} while (EVBUFFER_LENGTH(src) > 0);
+
+	bufferevent_enable(bev, EV_READ);
 }
 
 void
@@ -1108,13 +1127,13 @@ server_abort_http(struct server_request *req, unsigned int code,
 	struct bufferevent	*bev = clt->clt_bev;
 	const char		*httperr = NULL;
 	char			*httpmsg, *body = NULL;
-	char			 tmbuf[32], hbuf[128], *hstsheader = NULL;
+	char			 tmbuf[32], hbuf[128];
 	char			 buf[IBUF_READ_SIZE];
 	char			*escapedmsg = NULL;
 	char			*basicrealm = NULL;
 	ssize_t			 bodylen;
 	struct kvtree		 http_headers;
-	int			 ret, flags;
+	int			 flags;
 
 	RB_INIT(&http_headers);
 
@@ -1206,25 +1225,8 @@ server_abort_http(struct server_request *req, unsigned int code,
 	    httperr)) == -1)
 		goto done;
 
-	if (srv_conf->flags & SRVFLAG_SERVER_HSTS &&
-	    srv_conf->flags & SRVFLAG_TLS) {
-		if (asprintf(&hstsheader, "max-age=%d%s%s",
-		    srv_conf->hsts_max_age,
-		    srv_conf->hsts_flags & HSTSFLAG_SUBDOMAINS ?
-		    "; includeSubDomains" : "",
-		    srv_conf->hsts_flags & HSTSFLAG_PRELOAD ?
-		    "; preload" : "") == -1) {
-			hstsheader = NULL;
-			goto done;
-		}
-
-		ret = kv_add(&http_headers, "Strict-Transport-Security",
-		    hstsheader) == NULL;
-		free(hstsheader);
-		hstsheader = NULL;
-		if (ret)
-			goto done;
-	}
+	if (server_hsts_header(srv_conf, &http_headers) == -1)
+		goto done;
 
 	/* If banner is suppressed, don't write a Server header */
 	if ((srv_conf->flags & SRVFLAG_NO_BANNER) == 0)
@@ -1932,6 +1934,31 @@ server_locationaccesstest(struct server_config *srv_conf, const char *path)
 }
 
 int
+server_hsts_header(struct server_config *srv_conf, struct kvtree *headers)
+{
+	const char	*subdomains = "", *preload = "";
+	struct kv	*kv;
+
+	if ((srv_conf->flags & SRVFLAG_SERVER_HSTS) == 0 ||
+	    (srv_conf->flags & SRVFLAG_TLS) == 0)
+		return (0);
+
+	if ((kv = kv_add(headers, "Strict-Transport-Security", NULL)) == NULL)
+		return (-1);
+
+	if (srv_conf->hsts_flags & HSTSFLAG_SUBDOMAINS)
+		subdomains = "; includeSubDomains";
+	if (srv_conf->hsts_flags & HSTSFLAG_PRELOAD)
+		preload = "; preload";
+
+	if (kv_set(kv, "max-age=%d%s%s", srv_conf->hsts_max_age,
+	    subdomains, preload) == -1)
+		return (-1);
+
+	return (0);
+}
+
+int
 server_custom_headers(struct server_config *srv_conf, struct kvtree *headers,
     unsigned int code)
 {
@@ -2152,7 +2179,7 @@ server_response_http(struct server_request *req, unsigned int code,
 	struct http_descriptor	*desc = req->req_desc;
 	struct http_descriptor	*resp = req->req_resp;
 	const char		*error;
-	struct kv		*ct, *cl;
+	struct kv		*ct;
 	char			 tmbuf[32];
 
 	if (desc == NULL || media == NULL ||
@@ -2189,19 +2216,8 @@ server_response_http(struct server_request *req, unsigned int code,
 	    kv_add(&resp->http_headers, "Last-Modified", tmbuf) == NULL)
 		return (-1);
 
-	/* HSTS header */
-	if (srv_conf->flags & SRVFLAG_SERVER_HSTS &&
-	    srv_conf->flags & SRVFLAG_TLS) {
-		if ((cl =
-		    kv_add(&resp->http_headers, "Strict-Transport-Security",
-		    NULL)) == NULL ||
-		    kv_set(cl, "max-age=%d%s%s", srv_conf->hsts_max_age,
-		    srv_conf->hsts_flags & HSTSFLAG_SUBDOMAINS ?
-		    "; includeSubDomains" : "",
-		    srv_conf->hsts_flags & HSTSFLAG_PRELOAD ?
-		    "; preload" : "") == -1)
-			return (-1);
-	}
+	if (server_hsts_header(srv_conf, &resp->http_headers) == -1)
+		return (-1);
 
 	if (server_custom_headers(srv_conf, &resp->http_headers, code) == -1)
 		return (-1);

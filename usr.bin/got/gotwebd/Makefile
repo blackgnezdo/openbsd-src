@@ -1,23 +1,13 @@
 .PATH:${.CURDIR}/../lib
 .PATH:${.CURDIR}/../template
 
-.include "../got-version.mk"
-
 LDADD +=	-lz -lutil
-.if ${GOT_RELEASE} == "Yes"
 BINDIR ?=	${PREFIX}/sbin
 LIBEXECDIR ?=	${PREFIX}/libexec
 CHROOT_DIR ?=	/var/www
 HTTPD_DIR =	${CHROOT_DIR}/htdocs
 WWWUSR ?=	www
 WWWGRP ?=	www
-.else
-CHROOT_DIR ?=	${PREFIX}/www
-HTTPD_DIR =	${CHROOT_DIR}/htdocs
-WWWUSR ?=	${BINOWN}
-WWWGRP ?=	${BINGRP}
-.endif
-PROG_DIR =	${HTTPD_DIR}/${PROG}
 
 PROG =		gotwebd
 SRCS =		config.c sockets.c auth.c login.c gotwebd.c parse.y \
@@ -57,9 +47,7 @@ YFLAGS =
 DPADD =		${LIBEVENT} ${LIBUTIL} ${LIBM} ${LIBCRYPTO}
 #CFLAGS +=	-DGOT_NO_OBJ_CACHE
 
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
+.include <bsd.prog.mk>
 
 .if defined(PROFILE)
 CPPFLAGS += -DPROFILE
@@ -68,18 +56,14 @@ DEBUG = -O0 -pg -g -static
 DEBUG = -O0 -g
 .endif
 
-realinstall:
-	if [ ! -d ${DESTDIR}${PUB_REPOS_DIR}/. ]; then \
-		${INSTALL} -d -o ${BINOWN} -g ${BINGRP} -m 755 ${DESTDIR}${PUB_REPOS_DIR}; \
-	fi
-	${INSTALL} -c -o ${BINOWN} -g ${BINGRP} -m 0755 ${PROG} ${DESTDIR}${BINDIR}/${PROG}
-	if [ ! -d ${DESTDIR}${HTTPD_DIR}/. ]; then \
-		${INSTALL} -d -o ${BINOWN} -g ${BINGRP} -m 755 ${DESTDIR}${HTTPD_DIR}; \
-	fi
-	if [ ! -d ${DESTDIR}${PROG_DIR}/. ]; then \
-		${INSTALL} -d -o ${BINOWN} -g ${BINGRP} -m 755 ${DESTDIR}${PROG_DIR}; \
-	fi
-	${INSTALL} -c -o ${WWWUSR} -g ${WWWGRP} -m 0644 \
-	    ${.CURDIR}/files/htdocs/${PROG}/* ${DESTDIR}${PROG_DIR}
-
-.include <bsd.prog.mk>
+WWWDIR=		${DESTDIR}/var/www/htdocs/gotwebd
+WWWFILES=	android-chrome-192x192.png android-chrome-384x384.png \
+		apple-touch-icon.png browserconfig.xml favicon-16x16.png \
+		favicon-32x32.png favicon.ico got.png got_large.png \
+		gotweb.css mstile-150x150.png safari-pinned-tab.svg \
+		site.webmanifest
+distribution:
+	for i in ${WWWFILES}; do \
+		${INSTALL} -C -o root -g wheel -m 0644 \
+			${.CURDIR}/files/htdocs/gotwebd/$$i ${WWWDIR}; \
+	done
