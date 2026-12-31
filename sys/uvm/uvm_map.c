@@ -4401,7 +4401,7 @@ uvm_map_clean(struct vm_map *map, vaddr_t start, vaddr_t end, int flags)
 			return EINVAL;
 		}
 		if ((flags & PGO_CLEANIT) && (flags & PGO_FREE) &&
-		    (entry->wired_count != 0)) {
+		    entry->wired_count != 0) {
 			vm_map_unlock(map);
 			return EBUSY;
 		}

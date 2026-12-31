@@ -1,0 +1,19 @@
+Purge cached names after reloading an inode.
+
+Reload replaces the disk inode and invalidates its buffers. Cached names
+can still describe the old directory contents. Purge them after the
+inode reload succeeds.
+
+Re-cut onto upstream ca3d9a40de5 (diff context moved).
+
+Index: sys/ufs/ffs/ffs_vfsops.c
+--- sys/ufs/ffs/ffs_vfsops.c
++++ sys/ufs/ffs/ffs_vfsops.c
+@@ -470,6 +470,7 @@ ffs_reload_vnode(struct vnode *vp, void
+ 		    ino_to_fsbo(fra->fs, ip->i_number));
+ 	ip->i_effnlink = DIP(ip, nlink);
+ 	brelse(bp);
++	cache_purge(vp);
+ 	vput(vp);
+ 	return (0);
+ }
