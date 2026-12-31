@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.113 2026/12/15 06:42:38 rsadowski Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.118 2026/12/31 12:49:11 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -86,7 +86,12 @@ int	server_fcgi_getheaders(struct server_request *);
 int	fcgi_add_param(struct server_fcgi_param *, const char *, const char *,
     struct server_request *);
 void	server_fcgi_err_log(struct server_request *);
+static void	server_fcgi_close(struct server_request *);
 static int	fcgi_is_header_name(const char *);
+static int	server_fcgi_read_header(struct server_request *);
+static int	server_fcgi_read_content(struct server_request *);
+static void	server_fcgi_read_padding(struct server_request *);
+static void	server_fcgi_end_request(struct server_request *);
 
 int
 server_fcgi(struct httpd *env, struct server_request *req)
@@ -396,7 +401,9 @@ server_fcgi(struct httpd *env, struct server_request *req)
 			errstr = req->req_fcgi_error;
 			goto fail;
 		}
-		bufferevent_enable(clt->clt_bev, EV_READ);
+		/* Read the next request after this one has been answered */
+		if (clt->clt_bev->readcb != server_read_http)
+			bufferevent_enable(clt->clt_bev, EV_READ);
 	} else {
 		bufferevent_disable(clt->clt_bev, EV_READ);
 		fcgi_add_stdin(req, NULL, 0);
@@ -505,8 +512,10 @@ server_fcgi_error(struct bufferevent *bev, short error, void *arg)
 {
 	struct server_request	*req = arg;
 
-	if ((error & EVBUFFER_EOF) && !req->req_fcgi.headersdone) {
-		server_abort_http(req, 500, "malformed or no headers");
+	/* FastCGI closed before the response was complete */
+	if ((error & EVBUFFER_EOF) && (!req->req_fcgi.headerssent ||
+	    (req->req_resp_flags & SERVER_RESP_S_STARTED))) {
+		server_abort_http(req, 500, "incomplete fcgi response");
 		return;
 	}
 
@@ -515,6 +524,16 @@ server_fcgi_error(struct bufferevent *bev, short error, void *arg)
 		(void)server_resp_end(req);
 
 	server_file_error(bev, error, arg);
+}
+
+static void
+server_fcgi_close(struct server_request *req)
+{
+	bufferevent_free(req->req_srvbev);
+	req->req_srvbev = NULL;
+	req->req_srvbev_throttled = 0;
+	close(req->req_fd);
+	req->req_fd = -1;
 }
 
 void
@@ -548,9 +567,8 @@ server_fcgi_read(struct bufferevent *bev, void *arg)
 {
 	uint8_t				 buf[FCGI_RECORD_SIZE];
 	struct server_request		*req = arg;
-	struct client			*clt = req->req_clt;
-	struct fcgi_record_header	*h;
 	size_t				 len;
+	int				 ret;
 
 	do {
 		len = bufferevent_read(bev, buf, req->req_fcgi.toread);
@@ -573,99 +591,141 @@ server_fcgi_read(struct bufferevent *bev, void *arg)
 
 		switch (req->req_fcgi.state) {
 		case FCGI_READ_HEADER:
-			req->req_fcgi.state = FCGI_READ_CONTENT;
-			h = (struct fcgi_record_header *)
-			    EVBUFFER_DATA(req->req_srvevb);
-			DPRINTF("%s: record header: version %d type %d id %d "
-			    "content len %d padding %d", __func__,
-			    h->version, h->type, ntohs(h->id),
-			    ntohs(h->content_len), h->padding_len);
-			req->req_fcgi.type = h->type;
-			req->req_fcgi.toread = ntohs(h->content_len);
-			req->req_fcgi.padding_len = h->padding_len;
-			evbuffer_drain(req->req_srvevb,
-			    EVBUFFER_LENGTH(req->req_srvevb));
-			if (req->req_fcgi.toread != 0)
-				break;
-			else if (req->req_fcgi.type == FCGI_STDOUT &&
-			    !req->req_chunk) {
-				server_abort_http(req, 500, "empty stdout");
+			if ((ret = server_fcgi_read_header(req)) == -1)
 				return;
-			}
-
-			/* fallthrough if content_len == 0 */
+			if (ret == 0)
+				break;
+			/* FALLTHROUGH if content_len == 0 */
 		case FCGI_READ_CONTENT:
-			switch (req->req_fcgi.type) {
-			case FCGI_STDERR:
-				server_fcgi_err_log(req);
-				break;
-			case FCGI_STDOUT:
-				++req->req_chunk;
-				if (!req->req_fcgi.headersdone) {
-					req->req_fcgi.headersdone =
-					    server_fcgi_getheaders(req);
-					if (!EVBUFFER_LENGTH(req->req_srvevb))
-						break;
-				}
-				/* FALLTHROUGH */
-			case FCGI_END_REQUEST:
-				if (req->req_fcgi.headersdone &&
-				    !req->req_fcgi.headerssent) {
-					if (server_fcgi_header(req,
-					    req->req_fcgi.status) == -1) {
-						server_abort_http(req, 500,
-						    "malformed fcgi headers");
-						return;
-					}
-				}
-				if (server_fcgi_writechunk(req) == -1) {
-					server_abort_http(req, 500,
-					    "encoding error");
-					return;
-				}
-				if (req->req_fcgi.type == FCGI_END_REQUEST) {
-					/* Close if the body was not read */
-					if (clt->clt_bev->readcb !=
-					    server_read_http) {
-						clt->clt_persist = 0;
-						bufferevent_disable(
-						    clt->clt_bev, EV_READ);
-					}
-					bufferevent_enable(clt->clt_bev,
-					    clt->clt_persist ?
-					    EV_READ|EV_WRITE : EV_WRITE);
-					if (clt->clt_persist)
-						clt->clt_toread =
-						    TOREAD_HTTP_HEADER;
-					else
-						clt->clt_toread =
-						    TOREAD_HTTP_NONE;
-					clt->clt_done = 0;
-					server_reset_http(clt);
-				}
-				break;
-			}
-			evbuffer_drain(req->req_srvevb,
-			    EVBUFFER_LENGTH(req->req_srvevb));
-			if (!req->req_fcgi.padding_len) {
-				req->req_fcgi.state = FCGI_READ_HEADER;
-				req->req_fcgi.toread =
-				    sizeof(struct fcgi_record_header);
-			} else {
-				req->req_fcgi.state = FCGI_READ_PADDING;
-				req->req_fcgi.toread =
-				    req->req_fcgi.padding_len;
-			}
+			if (server_fcgi_read_content(req) == -1)
+				return;
 			break;
 		case FCGI_READ_PADDING:
-			evbuffer_drain(req->req_srvevb,
-			    EVBUFFER_LENGTH(req->req_srvevb));
-			req->req_fcgi.state = FCGI_READ_HEADER;
-			req->req_fcgi.toread =
-			    sizeof(struct fcgi_record_header);
+			server_fcgi_read_padding(req);
 			break;
 		}
 	} while (len > 0);
+}
+
+/*
+ * Parse a FastCGI record header.
+ * Returns -1 if the request was aborted, 0 if record content follows
+ * and 1 if the record has no content and must be processed right away.
+ */
+static int
+server_fcgi_read_header(struct server_request *req)
+{
+	struct fcgi_record_header	*h;
+
+	req->req_fcgi.state = FCGI_READ_CONTENT;
+	h = (struct fcgi_record_header *)EVBUFFER_DATA(req->req_srvevb);
+
+	DPRINTF("%s: record header: version %d type %d id %d "
+	    "content len %d padding %d", __func__, h->version, h->type,
+	    ntohs(h->id), ntohs(h->content_len), h->padding_len);
+
+	req->req_fcgi.type = h->type;
+	req->req_fcgi.toread = ntohs(h->content_len);
+	req->req_fcgi.padding_len = h->padding_len;
+	evbuffer_drain(req->req_srvevb, EVBUFFER_LENGTH(req->req_srvevb));
+
+	if (req->req_fcgi.toread != 0)
+		return (0);
+	else if (req->req_fcgi.type == FCGI_STDOUT && !req->req_chunk) {
+		server_abort_http(req, 500, "empty stdout");
+		return (-1);
+	}
+
+	return (1);
+}
+
+/*
+ * Process the content of a FastCGI record.
+ * Returns -1 if the request was aborted or has ended, 0 otherwise.
+ */
+static int
+server_fcgi_read_content(struct server_request *req)
+{
+	switch (req->req_fcgi.type) {
+	case FCGI_STDERR:
+		server_fcgi_err_log(req);
+		break;
+	case FCGI_STDOUT:
+		++req->req_chunk;
+		if (!req->req_fcgi.headersdone) {
+			req->req_fcgi.headersdone = server_fcgi_getheaders(req);
+			if (!EVBUFFER_LENGTH(req->req_srvevb))
+				break;
+		}
+		/* FALLTHROUGH */
+	case FCGI_END_REQUEST:
+		if (req->req_fcgi.type == FCGI_END_REQUEST &&
+		    !req->req_fcgi.headersdone) {
+			/* Stop reading the body, the fcgi connection is gone */
+			bufferevent_disable(req->req_clt->clt_bev, EV_READ);
+			server_fcgi_close(req);
+			server_abort_http(req, 500, "incomplete fcgi headers");
+			return (-1);
+		}
+		if (req->req_fcgi.headersdone && !req->req_fcgi.headerssent) {
+			if (server_fcgi_header(req,
+			    req->req_fcgi.status) == -1) {
+				server_abort_http(req, 500,
+				    "malformed fcgi headers");
+				return (-1);
+			}
+		}
+		if (server_fcgi_writechunk(req) == -1) {
+			server_abort_http(req, 500, "encoding error");
+			return (-1);
+		}
+		if (req->req_fcgi.type == FCGI_END_REQUEST) {
+			server_fcgi_end_request(req);
+			return (-1);
+		}
+		break;
+	}
+	evbuffer_drain(req->req_srvevb, EVBUFFER_LENGTH(req->req_srvevb));
+	if (!req->req_fcgi.padding_len) {
+		req->req_fcgi.state = FCGI_READ_HEADER;
+		req->req_fcgi.toread = sizeof(struct fcgi_record_header);
+	} else {
+		req->req_fcgi.state = FCGI_READ_PADDING;
+		req->req_fcgi.toread = req->req_fcgi.padding_len;
+	}
+
+	return (0);
+}
+
+static void
+server_fcgi_read_padding(struct server_request *req)
+{
+	evbuffer_drain(req->req_srvevb, EVBUFFER_LENGTH(req->req_srvevb));
+	req->req_fcgi.state = FCGI_READ_HEADER;
+	req->req_fcgi.toread = sizeof(struct fcgi_record_header);
+}
+
+static void
+server_fcgi_end_request(struct server_request *req)
+{
+	struct client	*clt = req->req_clt;
+
+	/* Close if the body was not read */
+	if (clt->clt_bev->readcb != server_read_http) {
+		clt->clt_persist = 0;
+		bufferevent_disable(clt->clt_bev, EV_READ);
+	}
+	bufferevent_enable(clt->clt_bev,
+	    clt->clt_persist ? EV_READ|EV_WRITE : EV_WRITE);
+
+	if (clt->clt_persist)
+		clt->clt_toread = TOREAD_HTTP_HEADER;
+	else
+		clt->clt_toread = TOREAD_HTTP_NONE;
+	clt->clt_done = 0;
+	server_reset_http(clt);
+	/* Next request must not wait for EOF */
+	server_fcgi_close(req);
 }
 
 int
@@ -675,7 +735,7 @@ server_fcgi_header(struct server_request *req, unsigned int code)
 	struct http_descriptor	*desc = req->req_desc;
 	struct http_descriptor	*resp = req->req_resp;
 	char			 tmbuf[32];
-	struct kv		*cl, key;
+	struct kv		 key;
 	int			 flags = 0;
 
 	req->req_fcgi.headerssent = 1;
@@ -713,19 +773,8 @@ server_fcgi_header(struct server_request *req, unsigned int code)
 	} else if (kv_find(&resp->http_headers, &key) != NULL)
 		flags |= SERVER_RESP_F_NO_FRAMING;
 
-	/* HSTS header */
-	if (srv_conf->flags & SRVFLAG_SERVER_HSTS &&
-	    srv_conf->flags & SRVFLAG_TLS) {
-		if ((cl =
-		    kv_add(&resp->http_headers, "Strict-Transport-Security",
-		    NULL)) == NULL ||
-		    kv_set(cl, "max-age=%d%s%s", srv_conf->hsts_max_age,
-		    srv_conf->hsts_flags & HSTSFLAG_SUBDOMAINS ?
-		    "; includeSubDomains" : "",
-		    srv_conf->hsts_flags & HSTSFLAG_PRELOAD ?
-		    "; preload" : "") == -1)
-			return (-1);
-	}
+	if (server_hsts_header(srv_conf, &resp->http_headers) == -1)
+		return (-1);
 
 	if (server_custom_headers(srv_conf, &resp->http_headers, code) == -1)
 		return (-1);

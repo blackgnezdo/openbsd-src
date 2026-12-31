@@ -1,4 +1,4 @@
-/* $OpenBSD: vmm.c,v 1.13 2026/09/19 17:21:52 dv Exp $ */
+/* $OpenBSD: vmm.c,v 1.15 2026/12/31 14:27:30 dv Exp $ */
 /*
  * Copyright (c) 2014-2023 Mike Larkin <mlarkin@openbsd.org>
  *
@@ -345,7 +345,7 @@ vm_find_vcpu(struct vm *vm, uint32_t id)
 int
 vm_create(struct vm_create_params *vcp, struct proc *p)
 {
-	int i, ret = EINVAL;
+	int i, mapped = 0, ret = EINVAL;
 	size_t memsize;
 	struct file *fp;
 	struct filedesc *fdp;
@@ -362,6 +362,10 @@ vm_create(struct vm_create_params *vcp, struct proc *p)
 	if (vcp->vcp_ncpus == 0 ||
 	    vcp->vcp_ncpus > VMM_MAX_VCPUS_PER_VM)
 		return (EINVAL);
+#ifdef __amd64__
+	vcp->vcp_lapic_backend = VMM_LAPIC_BACKEND_NONE;
+	vcp->vcp_lapic_caps = VMM_LAPIC_ACCEL_NONE;
+#endif
 
 	/*
 	 * Increment global counts early to see if the capacity limits
@@ -411,7 +415,10 @@ vm_create(struct vm_create_params *vcp, struct proc *p)
 			goto err;
 		}
 
-		/* Map the UVM aobj into the process. It owns this reference. */
+		vm->vm_memory_slot[i] = uao;
+
+		/* Take the process's reference before publishing the mapping. */
+		uao_reference(uao);
 		ret = uvm_map(&p->p_vmspace->vm_map, &vmr->vmr_va,
 		    vmr->vmr_size, uao, 0, 0, uvmflags);
 		if (ret) {
@@ -420,6 +427,7 @@ vm_create(struct vm_create_params *vcp, struct proc *p)
 			ret = ENOMEM;
 			goto err;
 		}
+		mapped = i + 1;
 
 		/* Make this mapping immutable so userland cannot change it. */
 		ret = uvm_map_immutable(&p->p_vmspace->vm_map, vmr->vmr_va,
@@ -427,13 +435,8 @@ vm_create(struct vm_create_params *vcp, struct proc *p)
 		if (ret) {
 			printf("%s: uvm_map_immutable failed: %d\n", __func__,
 			    ret);
-			uvm_unmap(&p->p_vmspace->vm_map, vmr->vmr_va,
-			    vmr->vmr_va + vmr->vmr_size);
 			goto err;
 		}
-
-		uao_reference(uao);	/* Take a reference for vmm. */
-		vm->vm_memory_slot[i] = uao;
 	}
 
 	if (vm_impl_init(vm, p)) {
@@ -497,6 +500,14 @@ vm_create(struct vm_create_params *vcp, struct proc *p)
 	return (0);
 
 err:
+	/* Remove any mappings inserted into the calling process. */
+	for (i = 0; i < mapped; i++) {
+		vmr = &vm->vm_memranges[i];
+		if (vmr->vmr_type == VM_MEM_MMIO)
+			continue;
+		uvm_unmap(&p->p_vmspace->vm_map, vmr->vmr_va,
+		    vmr->vmr_va + vmr->vmr_size);
+	}
 	vm_teardown(&vm);
 	rw_enter_write(&vmm_softc->vm_lock);
 	vmm_softc->vm_ct--;
@@ -763,15 +774,16 @@ vm_share_mem(struct vm *vm, struct vm_sharemem_params *vsp, struct proc *p)
 
 		uao = vm->vm_memory_slot[i];
 		KASSERT(uao != NULL);
+		uao_reference(uao);	/* Add a reference for the process. */
 		ret = uvm_map(&p->p_p->ps_vmspace->vm_map, &vsp->vsp_va[i],
 		    vmr->vmr_size, uao, 0, 0, uvmflags);
 		if (ret) {
+			uao_detach(uao);
 			printf("%s: uvm_map failed: %d\n", __func__, ret);
 			unmap = (i > 0) ? 1 : 0;
 			failed_uao = i;
 			goto out;
 		}
-		uao_reference(uao);	/* Add a reference for the process. */
 
 		ret = uvm_map_immutable(&p->p_p->ps_vmspace->vm_map,
 		    vsp->vsp_va[i], vsp->vsp_va[i] + vmr->vmr_size, 1);
@@ -789,6 +801,8 @@ out:
 		/* Unmap mapped aobjs, which drops the process's reference. */
 		for (i = 0; i < failed_uao; i++) {
 			vmr = &vm->vm_memranges[i];
+			if (vmr->vmr_type == VM_MEM_MMIO)
+				continue;
 			uvm_unmap(&p->p_p->ps_vmspace->vm_map,
 			    vsp->vsp_va[i], vsp->vsp_va[i] + vmr->vmr_size);
 		}

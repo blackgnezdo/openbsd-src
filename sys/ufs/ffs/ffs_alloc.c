@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_alloc.c,v 1.115 2024/02/03 18:51:58 beck Exp $	*/
+/*	$OpenBSD: ffs_alloc.c,v 1.116 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ffs_alloc.c,v 1.11 1996/05/11 18:27:09 mycroft Exp $	*/
 
 /*
@@ -690,7 +690,6 @@ ffs1_blkpref(struct inode *ip, daddr_t lbn, int indx, int32_t *bap)
 /*
  * Same as above, for UFS2.
  */
-#ifdef FFS2
 int64_t
 ffs2_blkpref(struct inode *ip, daddr_t lbn, int indx, int64_t *bap)
 {
@@ -789,7 +788,6 @@ ffs2_blkpref(struct inode *ip, daddr_t lbn, int indx, int64_t *bap)
 	 */
 	return (bap[indx - 1] + fs->fs_frag);
 }
-#endif /* FFS2 */
 
 /*
  * Implement the cylinder overflow algorithm.
@@ -1089,11 +1087,9 @@ ffs_nodealloccg(struct inode *ip, u_int cg, daddr_t ipref, int mode)
 	struct buf *bp;
 	struct timespec now;
 	int start, len, loc, map, i;
-#ifdef FFS2
 	struct buf *ibp = NULL;
 	struct ufs2_dinode *dp2;
 	int irotor;
-#endif
 
 	/*
 	 * For efficiency, before looking at the bitmaps for free inodes,
@@ -1113,9 +1109,7 @@ ffs_nodealloccg(struct inode *ip, u_int cg, daddr_t ipref, int mode)
 		return (0);
 	}
 
-#ifdef FFS2
 	irotor = cgp->cg_irotor;
-#endif
 
 	/*
 	 * If there was a preferred location for the new inode, try to find it.
@@ -1177,7 +1171,6 @@ ffs_nodealloccg(struct inode *ip, u_int cg, daddr_t ipref, int mode)
 
 gotit:
 
-#ifdef FFS2
 	/*
 	 * For FFS2, check if all inodes in this cylinder group have been used
 	 * at least once. If they haven't, and we are allocating an inode past
@@ -1214,7 +1207,6 @@ gotit:
 		/* Update the counter of initialized inodes */
                 cgp->cg_initediblk += INOPB(fs);
         }
-#endif /* FFS2 */
 
 	/*
 	 * We are committed to the allocation from now on, so update the time

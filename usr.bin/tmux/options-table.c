@@ -1,4 +1,4 @@
-/* $OpenBSD: options-table.c,v 1.266 2026/12/16 09:36:39 nicm Exp $ */
+/* $OpenBSD: options-table.c,v 1.268 2026/12/30 10:08:48 nicm Exp $ */
 
 /*
  * Copyright (c) 2011 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -1685,7 +1685,7 @@ const struct options_table_entry options_table[] = {
 
 	{ .name = "monitor-activity",
 	  .type = OPTIONS_TABLE_FLAG,
-	  .scope = OPTIONS_TABLE_WINDOW,
+	  .scope = OPTIONS_TABLE_WINDOW|OPTIONS_TABLE_PANE,
 	  .default_num = 0,
 	  .text = "Whether an alert is triggered by activity."
 	},
@@ -1756,7 +1756,7 @@ const struct options_table_entry options_table[] = {
 					"#{?#{pane_floating_flag},t,f}"
 				"]#[norange]"
 				"#[range=control|8]["
-					"#{?#{window_zoomed_flag},u,z}"
+					"#{?#{pane_zoomed_flag},u,z}"
 				"]#[norange]"
 				"#[range=control|9][x]#[norange]"
 			",}",

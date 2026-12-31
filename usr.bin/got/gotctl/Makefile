@@ -1,0 +1,22 @@
+.PATH:${.CURDIR}/../lib ${.CURDIR}/../gotd
+
+PROG=		gotctl
+SRCS=		gotctl.c error.c imsg.c gotd_imsg.c object_qid.c path.c \
+		pollfd.c hash.c parse.y log.c secrets.c reference_parse.c
+
+MAN =		${PROG}.8
+
+CPPFLAGS = -I${.CURDIR}/../include -I${.CURDIR}/../lib -I${.CURDIR}/../gotd
+
+CLEANFILES = parse.c
+
+.if defined(PROFILE)
+LDADD = -lutil_p -levent_p
+.else
+LDADD = -lutil -levent
+.endif
+DPADD = ${LIBUTIL} ${LIBEVENT}
+
+BINDIR = ${PREFIX}/sbin
+
+.include <bsd.prog.mk>

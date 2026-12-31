@@ -1,4 +1,4 @@
-# $OpenBSD: RAMDISK,v 1.245 2026/12/10 20:21:14 mglocker Exp $
+# $OpenBSD: RAMDISK,v 1.247 2026/12/30 14:08:20 kettenis Exp $
 
 machine		arm64
 maxusers	4
@@ -16,8 +16,6 @@ option		FONT_SPLEEN16x32
 option		RAMDISK_HOOKS
 option		MINIROOTSIZE=24576
 
-option		FFS
-option		FFS2
 option		MSDOSFS
 option		INET6
 option		EXT2FS
@@ -318,6 +316,7 @@ cduart*		at fdt?
 # PCI
 ppb*		at pci?			# PCI-PCI bridges
 pci*		at ppb?
+com*		at pci?
 
 # PCI Ethernet
 aq*		at pci?			# Aquantia aQtion Ethernet

@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_inode.c,v 1.84 2026/12/25 03:05:00 chris Exp $	*/
+/*	$OpenBSD: ffs_inode.c,v 1.85 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ffs_inode.c,v 1.10 1996/05/11 18:27:19 mycroft Exp $	*/
 
 /*
@@ -101,12 +101,10 @@ ffs_update(struct inode *ip, int waitfor)
 	if (ip->i_effnlink != DIP(ip, nlink))
 		panic("ffs_update: bad link cnt");
 
-#ifdef FFS2
 	if (ip->i_ump->um_fstype == UM_UFS2)
 		*((struct ufs2_dinode *)bp->b_data +
 		    ino_to_fsbo(fs, ip->i_number)) = *ip->i_din2;
 	else
-#endif
 		*((struct ufs1_dinode *)bp->b_data +
 		    ino_to_fsbo(fs, ip->i_number)) = *ip->i_din1;
 
@@ -407,11 +405,7 @@ done:
 	return (allerror);
 }
 
-#ifdef FFS2
 #define BAP(ip, i) (((ip)->i_ump->um_fstype == UM_UFS2) ? bap2[i] : bap1[i])
-#else
-#define BAP(ip, i) bap1[i]
-#endif /* FFS2 */
 
 /*
  * Release blocks associated with the inode ip and stored in the indirect
@@ -440,9 +434,7 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 	int nblocks, blocksreleased = 0;
 	int error = 0, allerror = 0;
 	int32_t *bap1 = NULL;
-#ifdef FFS2
 	int64_t *bap2 = NULL;
-#endif
 
 	/*
 	 * Calculate index in current block of last
@@ -511,11 +503,9 @@ ffs_indirtrunc(struct inode *ip, daddr_t lbn, daddr_t dbn,
 			bawrite(bp);
 	}
 
-#ifdef FFS2
 	if (ip->i_ump->um_fstype == UM_UFS2)
 		bap2 = copy != NULL ? copy : (void *)bp->b_data;
 	else
-#endif
 		bap1 = copy != NULL ? copy : (void *)bp->b_data;
 
 	/*
