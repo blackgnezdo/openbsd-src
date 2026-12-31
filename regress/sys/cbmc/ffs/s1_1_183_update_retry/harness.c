@@ -1,5 +1,5 @@
 /*
- * Harness: ffs_update() (ffs_inode.c #included) on a UFS1 inode (see below)
+ * Harness: ffs_update() (ffs_inode.c #included) on a UFS1 or UFS2 inode
  * with IN_MODIFIED set, any waitfor, sync or MNT_ASYNC mount, and the
  * inode block read (bread) failing, coming back short (b_resid != 0
  * without an error) or fine, and a synchronous write (bwrite) failing.
@@ -11,16 +11,14 @@
  *    bytes would reach the disk;
  *  - every buffer bread returns is released or consumed exactly once.
  * Model: one block of 1024 bytes holds INOPB inodes (8 UFS1 dinodes of
- * 128 bytes; fs_inopb is 4 or 8 by magic, only UFS1 code is compiled), inode numbers 0..15 in a group
+ * 128 bytes or 4 UFS2 dinodes of 256), inode numbers 0..15 in a group
  * of 16 inodes; the buffer is a static singleton filled with a marker
  * byte, so a copy into it shows in the bytes.  bread sets *bpp also on
  * error (vfs_bio.c does) with an arbitrary b_resid; bwrite may fail with
  * EIO; bdwrite cannot fail.  ufs_itimes has no body (times not set).
- * The framework does not define FFS2 and defining it in this harness made
- * CBMC see a different link count through the dinode union (DIP of a UFS2
- * inode, a harness/union artefact, not investigated: run budget), so the
- * UFS2 copy in ffs_update is not compiled; the code of the patch (error
- * paths, B_INVAL, IN_MODIFIED) is common to both.
+ * The dinode pointer is a union of two pointers in struct inode; CBMC 6.8
+ * misreads its second member through a struct pointer (diffblue/cbmc#9447),
+ * so union is defined as struct around ffs_inode.c and its inode.h.
  * Not covered: the buffer cache, B_INVAL handling inside brelse, other
  * callers' use of the return value, fs_inodefmt < FS_44INODEFMT (the uid
  * fix-up branch) and the content of the copied inode.
@@ -36,7 +34,18 @@
 #include <sys/resourcevar.h>
 #include "cbmc_harness.h"
 
+/*
+ * CBMC 6.8 union-of-pointers bug, see the comment above.  Headers whose
+ * unions do alias (the dinodes) are included first; only inode.h is left
+ * to be affected.
+ */
+#include <sys/pool.h>
+#include <uvm/uvm_extern.h>
+#include <ufs/ufs/quota.h>
+#include <ufs/ufs/dinode.h>
+#define union struct
 #include "ffs_inode.c"
+#undef union
 
 unsigned int nondet_uint(void);
 int nondet_int(void);
@@ -121,6 +130,7 @@ main(void)
 	ip.i_ump = &ump;
 	ip.i_vnode = &vn;
 	ip.i_din1 = &din1;
+	ip.i_din2 = &din2;
 	ip.i_number = nondet_uint() % 16;
 	ip.i_flag = IN_MODIFIED;
 	ip.i_effnlink = 1;

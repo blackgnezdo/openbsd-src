@@ -17,7 +17,8 @@
  * Models: uvmfault_lookup returns the (changing) entry, upper lookup says
  * "not shadowed", uvm_fault_lower records the context and returns
  * ERESTART once, then 0.  The entry has an object but no amap and no
- * pgo_fault; no needs-copy.
+ * pgo_fault; no needs-copy.  pgo_reference/pgo_detach count references:
+ * one is held during each lower fault and none remains at return.
  * Not covered: needs-copy/amap paths, the upper/lower bodies, map busy
  * wait (busy NULL), a retry from the goto lookup (vm_map_upgrade) inside
  * uvm_fault_check, real map locking.
@@ -49,6 +50,25 @@ static struct vm_map_entry *g_entry;
 static int g_pass, g_p2, g_ft, g_access;
 static int g_wired2, g_access2, g_seen2;
 
+/* object references held by the fault path across calls that may sleep */
+static struct uvm_object *g_uobj;
+static int g_refs;
+
+static void
+model_reference(struct uvm_object *uobj)
+{
+	__CPROVER_assert(uobj == g_uobj, "pgo_reference: the entry's object");
+	g_refs++;
+}
+
+static void
+model_detach(struct uvm_object *uobj)
+{
+	__CPROVER_assert(uobj == g_uobj, "pgo_detach: the entry's object");
+	__CPROVER_assert(g_refs > 0, "pgo_detach: a reference is held");
+	g_refs--;
+}
+
 boolean_t
 model_lookup(struct uvm_faultinfo *ufi, boolean_t write_lock)
 {
@@ -74,6 +94,7 @@ model_lower(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
     struct vm_page **pages)
 {
 	g_pass++;
+	__CPROVER_assert(g_refs == 1, "lower fault: object reference held");
 	if (g_pass == 1) {
 		/* the fault ran on the wired entry */
 		__CPROVER_assert(flt->wired, "pass 1: wired entry gives a wired fault");
@@ -110,7 +131,10 @@ main(void)
 	ent->max_protection = PROT_READ | PROT_WRITE;
 	ent->wired_count = 1;
 	ent->etype = UVM_ET_OBJ;
+	ops->pgo_reference = model_reference;
+	ops->pgo_detach = model_detach;
 	uobj->pgops = ops;
+	g_uobj = uobj;
 	ent->object.uvm_obj = uobj;
 	ent->aref.ar_amap = NULL;
 	g_entry = ent;
@@ -131,5 +155,6 @@ main(void)
 	__CPROVER_assert(r == expect,
 	    "uvm_fault: restart gives the result for the current entry");
 	__CPROVER_assert(g_seen2 == (expect == 0), "uvm_fault: second pass reached iff allowed");
+	__CPROVER_assert(g_refs == 0, "uvm_fault: object references balance");
 	return (0);
 }

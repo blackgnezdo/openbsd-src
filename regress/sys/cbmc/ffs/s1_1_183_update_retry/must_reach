@@ -3,3 +3,4 @@ ffs_inode.c:error = EIO;
 ffs_inode.c:error = bwrite(bp);
 ffs_inode.c:bdwrite(bp);
 ffs_inode.c:brelse(bp);
+ffs_inode.c:*((struct ufs2_dinode *)bp->b_data +

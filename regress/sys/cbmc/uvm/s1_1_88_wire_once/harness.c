@@ -19,6 +19,8 @@
  * mapping another page.  pmap_extract is a model of that state,
  * pmap_enter succeeds, uvm_pagewire counts, the lower lookup returns the
  * resident object page.  Read fault, shared mapping, one page.
+ * pgo_reference/pgo_detach count references: one is held during the
+ * lower fault and none remains at return.
  * Not covered: COW/promotion (uvm_fault_unwire_cow), the upper (anon)
  * layer, pmap_enter failure retry, the unwire side
  * (uvm_fault_unwire_range) and its pgo_fault skip, the map busy wait and
@@ -54,6 +56,25 @@ static struct uvm_faultctx *g_flt;
 static int g_pte;			/* 0 absent, 1 maps g_pg, 2 other page */
 static int g_wires;
 
+/* object references held by the fault path across calls that may sleep */
+static struct uvm_object *g_uobj;
+static int g_refs;
+
+static void
+model_reference(struct uvm_object *uobj)
+{
+	__CPROVER_assert(uobj == g_uobj, "pgo_reference: the entry's object");
+	g_refs++;
+}
+
+static void
+model_detach(struct uvm_object *uobj)
+{
+	__CPROVER_assert(uobj == g_uobj, "pgo_detach: the entry's object");
+	__CPROVER_assert(g_refs > 0, "pgo_detach: a reference is held");
+	g_refs--;
+}
+
 boolean_t
 model_lookup(struct uvm_faultinfo *ufi, boolean_t write_lock)
 {
@@ -84,6 +105,7 @@ struct vm_page *
 model_lower_lookup(struct uvm_faultinfo *ufi, struct uvm_faultctx *flt,
     struct vm_page **pages)
 {
+	__CPROVER_assert(g_refs == 1, "lower lookup: object reference held");
 	g_flt = flt;
 	return (g_pg);
 }
@@ -135,7 +157,10 @@ main(void)
 	ent->protection = PROT_READ | PROT_WRITE;
 	ent->max_protection = PROT_READ | PROT_WRITE;
 	ent->etype = UVM_ET_OBJ;		/* shared, not COW */
+	ops->pgo_reference = model_reference;
+	ops->pgo_detach = model_detach;
 	uobj->pgops = ops;
+	g_uobj = uobj;
 	uobj->vmobjlock = lk;
 	ent->object.uvm_obj = uobj;
 	ent->aref.ar_amap = NULL;
@@ -162,5 +187,6 @@ main(void)
 	    "uvm_fault: wire references taken match what unwire will release");
 	__CPROVER_assert(g_pg->wire_count == (unsigned)expect,
 	    "uvm_fault: page wire_count delta");
+	__CPROVER_assert(g_refs == 0, "uvm_fault: object references balance");
 	return (0);
 }
