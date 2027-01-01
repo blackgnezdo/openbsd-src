@@ -1,0 +1,17 @@
+--- a/sys/kern/kern_exit.c
++++ b/sys/kern/kern_exit.c
+@@ -507,6 +507,14 @@ reaper(void *arg)
+ 				atomic_setbits_int(&pr->ps_flags, PS_ZOMBIE);
+ 			}
+ 
++			/*
++			 * Test only, never land: sleep where
++			 * knote_processexit() can, with pr a zombie.
++			 */
++			if (strcmp(pr->ps_comm, "reapstress") == 0)
++				tsleep_nsec(&pr->ps_comm, PWAIT, "reapwin",
++				    MSEC_TO_NSEC(2));
++
+ 			/* Notify listeners of our demise and clean up. */
+ 			knote_processexit(pr);
+ 
