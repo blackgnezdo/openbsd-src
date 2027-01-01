@@ -1919,6 +1919,7 @@ kern/reap_env
 	none.  run.sh has the settings, eight
 	mutants and reachability probes, in parts; all of it takes
 	about 35 minutes with J=4.
+	vm/ has a program for the findings and a VM batch (RUNBOOK-R2.md).
 	Not covered: two such actions in one run; the sleeps inside
 	another thread's exit1 or fork1 (refcnt_finalize has no body);
 	execve.
