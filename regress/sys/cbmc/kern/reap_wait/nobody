@@ -1,0 +1,15 @@
+exit1
+sys_exit
+sys___threxit
+sys_wait4
+sys_waitid
+sleep_setup
+wakeup
+uvm_uarea_free
+uvm_exit
+crfree
+lim_free
+sigactsfree
+freepid
+ruadd
+scheduler_wait_hook

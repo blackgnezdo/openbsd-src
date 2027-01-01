@@ -1890,6 +1890,18 @@ msdosfs/pcbmap
 	reading); larger sectors, clusters and FATs; the LMMAX (20)
 	bound of fc_lmdistance.  Native: CLEAN, FINDING on mutant_prefix.
 	Check about 5 s, suite.sh -m about 1 minute.
+kern/reap_wait
+	reaper, dowait6, proc_finish_wait, process_zap and
+	process_reparent (real) against each other, with other threads
+	run wherever the main one sleeps.  Properties: no use of a
+	freed process; no sleep with a zombie child to report; locks
+	balanced, not recursive, no sleep with a mutex; and that an
+	unrelated wait4(2), or one of the FUSE daemon that vrele waits
+	for, is not blocked by a thread asleep in process_zap.  The
+	tree is VIOLATED (FINDINGS).  patch.diff adds allproc_lock and
+	fixes the use after free; narrow.diff, on top, releases it in
+	process_zap before the sleeps.  run.sh: all settings and seven
+	mutants, 9 minutes with J=3.
 ext2fs/rename
 	ext2fs_rename of sys/ufs/ext2fs/ext2fs_vnops.c (#included), in
 	the manner of msdosfs/rename: vnode references and locks as ghost

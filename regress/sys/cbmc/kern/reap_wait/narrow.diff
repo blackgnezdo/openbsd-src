@@ -1,0 +1,55 @@
+--- sys/kern/kern_exit.c
++++ sys/kern/kern_exit.c
+@@ -519,12 +519,15 @@ reaper(void *arg)
+ 				atomic_setbits_int(&pr->ps_pptr->ps_flags,
+ 				    PS_WAITEVENT);
+ 				wakeup(pr->ps_pptr);
++				rw_exit_write(&allproc_lock);
+ 			} else {
+-				/* No one will wait for us, just zap it. */
++				/*
++				 * No one will wait for us, just zap it.
++				 * This releases allproc_lock.
++				 */
+ 				process_zap(pr);
+ 			}
+ 			KERNEL_UNLOCK();
+-			rw_exit_write(&allproc_lock);
+ 		}
+ 	}
+ }
+@@ -577,9 +580,11 @@ loop:
+ 			if (rusage != NULL)
+ 				memcpy(rusage, pr->ps_ru, sizeof(*rusage));
+ 			mtx_leave(&pr->ps_mtx);
++			/* proc_finish_wait() releases allproc_lock. */
+ 			if ((options & WNOWAIT) == 0)
+ 				proc_finish_wait(q, pr);
+-			rw_exit_write(&allproc_lock);
++			else
++				rw_exit_write(&allproc_lock);
+ 			return (0);
+ 		}
+ 		if ((options & WTRAPPED) && (pr->ps_flags & PS_TRACED) &&
+@@ -795,6 +800,7 @@ proc_finish_wait(struct proc *waiter, st
+ 		prsignal(tr, SIGCHLD);
+ 		atomic_setbits_int(&tr->ps_flags, PS_WAITEVENT);
+ 		wakeup(tr);
++		rw_exit_write(&allproc_lock);
+ 	} else {
+ 		mtx_leave(&pr->ps_mtx);
+ 		scheduler_wait_hook(waiter, pr->ps_mainproc);
+@@ -881,6 +887,13 @@ process_zap(struct process *pr)
+ 	process_clear_orphan(pr);
+ 
+ 	/*
++	 * Nobody can find the process any more.  Release the lock before
++	 * the calls below that can sleep: vrele() can wait for a file
++	 * server, and every wait4(2) needs the lock.
++	 */
++	rw_exit_write(&allproc_lock);
++
++	/*
+ 	 * Decrement the count of procs running with this uid.
+ 	 */
+ 	(void)chgproccnt(pr->ps_ucred->cr_ruid, -1);

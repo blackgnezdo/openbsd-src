@@ -75,6 +75,23 @@ the amap_add failure after a promotion (1474-1494)
 	pool_get then sleeps with the map read-locked and the amap and
 	object write-locked.
 
+kern/reap_wait (cbmc): sys/kern/kern_exit.c, reaper and dowait6
+	use after free.  reaper() sets PS_ZOMBIE and then calls
+	knote_processexit(pr), which can sleep (kqueue_ps_list_lock;
+	knote_acquire under klist_invalidate).  The kernel lock is
+	released there, a wait4(2) of the parent finds the zombie and
+	process_zap() frees it, and the reaper goes on to use pr.
+	patch.diff (an allproc_lock rwlock around both) removes it, but
+	holds the lock across the vrele() of ps_textvp and the
+	chgproccnt() in process_zap(), which can sleep: every wait4(2)
+	and the reaper then wait for that file system.  With a text
+	file on FUSE, fusefs_inactive waits without a timeout for the
+	daemon, and a daemon that calls wait4(2) meanwhile deadlocks.
+	narrow.diff releases the lock before these calls: VERIFIED.
+	By reading only, in the tree and with either diff: the reaper
+	itself waits in that vrele() for a PS_NOZOMBIE process, and a
+	daemon waiting for the exit of a child then waits for the
+	reaper.
 msdosfs/rename (cbmc): sys/msdosfs/msdosfs_vnops.c, msdosfs_rename,
 the directory reference vfs_relookup consumes on error (995-1070)
 	vfs_relookup's error path vputs dvp.  msdosfs_rename hands it a

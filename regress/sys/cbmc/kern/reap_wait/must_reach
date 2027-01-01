@@ -1,0 +1,6 @@
+kern_exit.c:knote_processexit(pr);
+kern_exit.c:wakeup(pr->ps_pptr);
+kern_exit.c:proc_finish_wait(q, pr);
+kern_exit.c:vrele(otvp);
+kern_exit.c:pool_put(&process_pool, pr);
+kern_exit.c:return (ECHILD);

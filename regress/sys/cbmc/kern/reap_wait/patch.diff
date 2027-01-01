@@ -1,0 +1,80 @@
+Index: sys/kern/kern_exit.c
+===================================================================
+RCS file: /cvs/src/sys/kern/kern_exit.c,v
+retrieving revision 1.255
+diff -u -p -r1.255 kern_exit.c
+--- sys/kern/kern_exit.c	19 Sep 2026 16:29:14 -0000	1.255
++++ sys/kern/kern_exit.c	26 Oct 2026 06:42:44 -0000
+@@ -460,6 +460,8 @@ proc_free(struct proc *p)
+ 	atomic_dec_int(&nthreads);
+ }
+ 
++struct rwlock allproc_lock = RWLOCK_INITIALIZER("allproclk");
++
+ /*
+  * Process reaper.  This is run by a kernel thread to free the resources
+  * of a dead process.  Once the resources are free, the process becomes
+@@ -503,6 +505,7 @@ reaper(void *arg)
+ 			/* Release the rest of the process's vmspace */
+ 			uvm_exit(pr);
+ 
++			rw_enter_write(&allproc_lock);
+ 			KERNEL_LOCK();
+ 			if ((pr->ps_flags & PS_NOZOMBIE) == 0) {
+ 				/* Process is now a true zombie. */
+@@ -523,6 +526,7 @@ reaper(void *arg)
+ 				process_zap(pr);
+ 			}
+ 			KERNEL_UNLOCK();
++			rw_exit_write(&allproc_lock);
+ 		}
+ 	}
+ }
+@@ -541,6 +545,7 @@ dowait6(struct proc *q, idtype_t idtype,
+ loop:
+ 	atomic_clearbits_int(&q->p_p->ps_flags, PS_WAITEVENT);
+ 	nfound = 0;
++	rw_enter_write(&allproc_lock);
+ 	LIST_FOREACH(pr, &q->p_p->ps_children, ps_sibling) {
+ 		mtx_enter(&pr->ps_mtx);
+ 		if ((pr->ps_flags & PS_NOZOMBIE) ||
+@@ -576,6 +581,7 @@ loop:
+ 			mtx_leave(&pr->ps_mtx);
+ 			if ((options & WNOWAIT) == 0)
+ 				proc_finish_wait(q, pr);
++			rw_exit_write(&allproc_lock);
+ 			return (0);
+ 		}
+ 		if ((options & WTRAPPED) && (pr->ps_flags & PS_TRACED) &&
+@@ -597,6 +603,7 @@ loop:
+ 			if (statusp != NULL)
+ 				*statusp = W_STOPCODE(pr->ps_xsig);
+ 			mtx_leave(&pr->ps_mtx);
++			rw_exit_write(&allproc_lock);
+ 			if (rusage != NULL)
+ 				memset(rusage, 0, sizeof(*rusage));
+ 			return (0);
+@@ -620,6 +627,7 @@ loop:
+ 			if (statusp != NULL)
+ 				*statusp = W_STOPCODE(pr->ps_xsig);
+ 			mtx_leave(&pr->ps_mtx);
++			rw_exit_write(&allproc_lock);
+ 			if (rusage != NULL)
+ 				memset(rusage, 0, sizeof(*rusage));
+ 			return (0);
+@@ -639,6 +647,7 @@ loop:
+ 			}
+ 
+ 			mtx_leave(&pr->ps_mtx);
++			rw_exit_write(&allproc_lock);
+ 			if (statusp != NULL)
+ 				*statusp = _WCONTINUED;
+ 			if (rusage != NULL)
+@@ -647,6 +656,7 @@ loop:
+ 		}
+ 		mtx_leave(&pr->ps_mtx);
+ 	}
++	rw_exit_write(&allproc_lock);
+ 	/*
+ 	 * Look in the orphans list too, to allow the parent to
+ 	 * collect its child's exit status even if child is being
