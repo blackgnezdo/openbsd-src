@@ -109,6 +109,12 @@ kern/reap_wait (cbmc): sys/kern/kern_exit.c, reaper and dowait6
 	file on FUSE, fusefs_inactive waits without a timeout for the
 	daemon, and a daemon that calls wait4(2) meanwhile deadlocks.
 	narrow.diff releases the lock before these calls: VERIFIED.
+	Seen on a VM with KASAN (vm/, logs upc/logs/R1-* on branch
+	claude/upc-kasan-tests): the use after free, in reaper via
+	knote_processexit, freed by process_zap from dowait6, within 20 s
+	without a forced window; with patch.diff alone an unrelated
+	wait4(2) blocked for 10 s, and the FUSE deadlock.  None of these
+	with narrow.diff.
 	By reading only, in the tree and with either diff: the reaper
 	itself waits in that vrele() for a PS_NOZOMBIE process, and a
 	daemon waiting for the exit of a child then waits for the

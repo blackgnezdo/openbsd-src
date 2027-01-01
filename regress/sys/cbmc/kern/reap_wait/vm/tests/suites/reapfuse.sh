@@ -11,7 +11,7 @@ mkdir -p $B
 D=/mnt/fusewait
 mkdir -p $D
 cp $T/progs/fusewait.c.txt /tmp/fusewait.c
-cc -O2 -Wall -o $B/fusewait /tmp/fusewait.c -lfuse &&
+cc -O2 -Wall -I/usr/include/fuse -o $B/fusewait /tmp/fusewait.c -lfuse &&
 cc -O2 -Wall -pthread -o $B/waitprobe $T/progs/waitprobe.c ||
 	{ fail "cc"; finish; exit 1; }
 

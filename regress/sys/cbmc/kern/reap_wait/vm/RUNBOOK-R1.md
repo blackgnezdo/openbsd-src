@@ -120,8 +120,8 @@ How to read them:
 - A KASAN report on RM, RC, RMW or RCW is the most important result. Stop and
   report it.
 
-The programs and suites passed syntax checks only, and have never run. If one
-needs a fix, make it, rerun the affected steps and list the change.
+If a program or suite needs a fix, make it, rerun the affected steps and list
+the change.
 
 Not part of this test: if a program's parent ignores SIGCHLD, the reaper itself
 can wait for the FUSE daemon. By reading, neither patch changes that.
@@ -138,3 +138,21 @@ Push the `R1-*` logs and `summary-R1.txt` as with earlier batches. Then give:
 5. Anything changed or skipped, and why.
 
 Clean up with `git -C $R worktree remove $W` only after the logs are pushed.
+
+## Results
+
+Run on 2026-12-31 (VM time), kernels on syzbot-kasan 7d268c5ff58. Logs: `upc/logs/R1-*` and
+`summary-R1.txt`, branch `claude/upc-kasan-tests`, 1a6f94c12.
+
+| step | seen |
+|---|---|
+| win-R0W | KASAN use after free, `processpl`: reaper, `knote_processexit`, `mtx_enter`; freed by `process_zap` from `dowait6` |
+| nat-R0 | the same, within 20 s, no forced window |
+| win-RMW, win-RCW | PASS, about 7600 and 8600 processes |
+| nat-RC, nat-GC | PASS, 30 min, about 276000 and 3.2 million processes |
+| fuse-R0, fuse-RC, fuse-GC | slow OK, wait OK |
+| fuse-RM | slow BUG (10.3 s), then HANG: `sh` holds `allproclk` in `vrele` from `process_zap`, asleep in `fuse`; fusewait, waitprobe and the reaper wait for `allproclk` |
+| regress-R0, regress-RC | PASS, the same on both |
+
+No witness report. The first fuse-R0 and fuse-RC runs failed on the suite itself
+(a function named `stop`, a missing include path); both are fixed here.
