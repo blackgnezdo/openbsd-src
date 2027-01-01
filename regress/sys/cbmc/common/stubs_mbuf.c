@@ -29,12 +29,19 @@ m_get(int nowait, int type)
 struct mbuf *
 m_clget(struct mbuf *m, int how, u_int pktlen)
 {
+	struct mbuf *m0 = NULL;
 	caddr_t buf;
 
-	if (m == NULL && (m = m_get(how, MT_DATA)) == NULL)
+	if (m == NULL) {
+		if ((m0 = m_get(how, MT_DATA)) == NULL)
+			return (NULL);
+		m0->m_flags |= M_PKTHDR;
+		m = m0;
+	}
+	if (how == M_DONTWAIT && nondet_bool()) {
+		m_freem(m0);		/* m is the caller's, M_EXT clear */
 		return (NULL);
-	if (how == M_DONTWAIT && nondet_bool())
-		return (m);		/* no cluster: M_EXT stays clear */
+	}
 	buf = malloc(pktlen, M_TEMP, M_WAITOK);
 	m->m_data = buf;
 	m->m_ext.ext_buf = buf;
