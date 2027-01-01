@@ -1,0 +1,1984 @@
+
+==== phase reapfuse ====
+Connected to /dev/ttyp9 (speed 115200)
+[ using 6888720 bytes of bsd ELF symbol table ]
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California.  All rights reserved.
+Copyright (c) 1995-2026 OpenBSD. All rights reserved.  https://www.OpenBSD.org
+
+OpenBSD 8.0-current (RM) #0: Thu Dec 31 19:29:04 PST 2026
+    greg@rizzy.nest.cx:/home/greg/upck/build/RM
+real mem = 2130706432 (2032MB)
+avail mem = 1658818560 (1581MB)
+random: boothowto does not indicate good seed
+mpath0 at root
+scsibus0 at mpath0: 256 targets
+mainbus0 at root
+bios0 at mainbus0
+acpi0 at bios0: ACPI 6.5
+acpi0: sleep states S5
+acpi0: tables DSDT FACP APIC
+acpi0: wakeup devices
+acpitimer0 at acpi0: 3579545 Hz, 24 bits
+acpimadt0 at acpi0 addr 0xfee00000: PC-AT compat
+ioapic0 at mainbus0: apid 5 pa 0xfec00000, version 11, 24 pins
+cpu0 at mainbus0: apid 0 (boot processor)
+cpu0: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu0: cpuid 1 edx=178bab7f<FPU,VME,DE,PSE,TSC,MSR,PAE,CX8,APIC,SEP,PGE,CMOV,PAT,PSE36,CFLUSH,MMX,FXSR,SSE,SSE2,HTT> ecx=f6f83203<SSE3,PCLMUL,SSSE3,FMA3,CX16,SSE4.1,SSE4.2,x2APIC,MOVBE,POPCNT,AES,XSAVE,AVX,F16C,RDRAND,HV>
+cpu0: cpuid 6 eax=4<ARAT>
+cpu0: cpuid 7.0 ebx=219c83a9<FSGSBASE,BMI1,AVX2,SMEP,BMI2,ERMS,RDSEED,ADX,SMAP,CLFLUSHOPT,CLWB,SHA> ecx=c<UMIP,PKU>
+cpu0: cpuid d.1 eax=5<XSAVEOPT,XGETBV1>
+cpu0: cpuid 80000001 edx=27d3fbff<NXE,MMXX,FFXSR,PAGE1GB,LONG> ecx=55c237fb<LAHF,CMPLEG,EAPICSP,AMCR8,ABM,SSE4A,MASSE,3DNOWP,OSVW,IBS,SKINIT,TCE,TOPEXT,CPCTR,DBKP,PCTRL3>
+cpu0: cpuid 80000007 edx=100<ITSC>
+cpu0: cpuid 80000008 ebx=78182257<IBRS_SM>
+cpu0: cpuid 8000001F eax=1<SME>
+cpu0: 32KB 64b/line 8-way D-cache, 32KB 64b/line 8-way I-cache, 1MB 64b/line 8-way L2 cache, 16MB 64b/line 16-way L3 cache
+cpu0: smt 0, core 0, package 0, type P
+cpu0: apic clock running at 100MHz
+cpu1 at mainbus0: apid 1 (application processor)
+cpu1: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu1: smt 0, core 1, package 0, type P
+cpu2 at mainbus0: apid 2 (application processor)
+cpu2: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu2: smt 0, core 2, package 0, type P
+cpu3 at mainbus0: apid 3 (application processor)
+cpu3: AMD Ryzen 7 PRO 8840U w/ Radeon 780M Graphics, 3300.01 MHz, 19-75-02
+cpu3: smt 0, core 3, package 0, type P
+acpiprt0 at acpi0: bus 0 (PCI0)
+acpipci0 at acpi0 PCI0
+acpicmos0 at acpi0
+com0 at acpi0 COM1 addr 0x3f8/0x8 irq 4: ns8250, no fifo
+com0: console
+acpibtn0 at acpi0: PWRB
+acpibtn1 at acpi0: SLPB
+pvbus0 at mainbus0: KVM, OpenBSD
+pvclock0 at pvbus0
+pci0 at mainbus0 bus 0
+pchb0 at pci0 dev 0 function 0 "OpenBSD VMM Host" rev 0x00
+virtio0 at pci0 dev 1 function 0 "Qumranet Virtio 1.x RNG" rev 0x01
+viornd0 at virtio0
+virtio0: msix per-VQ
+virtio1 at pci0 dev 2 function 0 "Qumranet Virtio 1.x Network" rev 0x01
+vio0 at virtio1: 1 queue, address fe:e1:bb:d1:a7:6b
+virtio1: msix per-VQ
+virtio2 at pci0 dev 3 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk0 at virtio2
+virtio2: msix per-VQ
+scsibus1 at vioblk0: 1 targets
+sd0 at scsibus1 targ 0 lun 0: <VirtIO, Block Device, >
+sd0: 10240MB, 512 bytes/sector, 20971520 sectors
+virtio3 at pci0 dev 4 function 0 "Qumranet Virtio 1.x Storage" rev 0x01
+vioblk1 at virtio3
+virtio3: msix per-VQ
+scsibus2 at vioblk1: 1 targets
+sd1 at scsibus2 targ 0 lun 0: <VirtIO, Block Device, >
+sd1: 64MB, 512 bytes/sector, 131072 sectors
+virtio4 at pci0 dev 5 function 0 "OpenBSD VMM Control" rev 0x00
+vmmci0 at virtio4
+virtio4: apic 5 int 9
+isa0 at mainbus0
+isadma0 at isa0
+enable mbufs in high memory
+vscsi0 at root
+scsibus3 at vscsi0: 256 targets
+softraid0 at root
+scsibus4 at softraid0: 256 targets
+root on sd0a (cf0073d8229c5a1c.a) swap on sd0b dump on sd0b
+Automatic boot in progress: starting file system checks.
+/dev/sd0a (cf0073d8229c5a1c.a): file system is clean; not checking
+pf enabled
+ddb.console: 0 -> 1
+kern.allowkmem: 0 -> 1
+clearing /tmp
+starting network
+starting early daemons: syslogdDec 31 21:39:01 kasan syslogd[24466]: priv_open_log "/var/log/daemon": No such file or directory
+ pflogd ntpd.
+starting RPC daemons:.
+savecore: no core dump
+checking quotas: done.
+kern.securelevel: 0 -> 1
+creating runtime link editor directory cache.
+preserving editor files.
+starting network daemons: sshd.
+running rc.firsttime
+kern.witness.watch: 3 -> 2
+UPC 21:39:16 BEGIN reapfuse loops=200
+UPC 21:39:17 kernel OpenBSD 8.0-current (RM) #0: Thu Dec 31 19:29:04 PST 2026 (RM)
+UPC 21:39:17 ncpu 4 physmem 2130706432
+UPC 21:39:18 upc inactive 
+  release /prog: start
+  release /prog: done
+  INFO slow wait: 118 ms
+  INFO slow wait: 122 ms
+  INFO slow wait: 148 ms
+  INFO slow wait: 389 ms
+  INFO BLOCKED in waitpid for 1019 ms
+  INFO BLOCKED in waitpid for 2134 ms
+  INFO BLOCKED in waitpid for 3158 ms
+  INFO BLOCKED in waitpid for 4168 ms
+  INFO BLOCKED in waitpid for 5188 ms
+  INFO BLOCKED in waitpid for 6238 ms
+  INFO BLOCKED in waitpid for 7269 ms
+  INFO BLOCKED in waitpid for 8327 ms
+  INFO BLOCKED in waitpid for 9348 ms
+  INFO slow wait: 10289 ms
+  INFO slow wait: 123 ms
+  INFO slow wait: 509 ms
+  INFO waits 542 longest_ms 10289
+UPC 21:39:55 R1CHK slow BUG unrelated wait4 blocked 10289 ms
+UPC 21:39:58 RUN prog 200 times, daemon waits for a child
+INFO BLOCKED in waitpid for 1905 ms
+INFO BLOCKED in waitpid for 2921 ms
+INFO BLOCKED in waitpid for 3932 ms
+INFO BLOCKED in waitpid for 4951 ms
+INFO BLOCKED in waitpid for 5994 ms
+INFO BLOCKED in waitpid for 7011 ms
+INFO BLOCKED in waitpid for 8021 ms
+INFO BLOCKED in waitpid for 9041 ms
+INFO BLOCKED in waitpid for 10051 ms
+INFO BLOCKED in waitpid for 11071 ms
+INFO BLOCKED in waitpid for 12081 ms
+INFO BLOCKED in waitpid for 13101 ms
+INFO BLOCKED in waitpid for 14111 ms
+INFO BLOCKED in waitpid for 15131 ms
+INFO BLOCKED in waitpid for 16161 ms
+INFO BLOCKED in waitpid for 17181 ms
+INFO BLOCKED in waitpid for 18218 ms
+INFO BLOCKED in waitpid for 19231 ms
+INFO BLOCKED in waitpid for 20251 ms
+  PID  PPID STAT   WCHAN   COMMAND
+    1     0 I      wait    /sbin/init
+67921     1 IU     kqread  /sbin/dhcpleased
+58080 67921 Ip     kqread  dhcpleased: engine (dhcpleased)
+38529 67921 IpU    kqread  dhcpleased: frontend (dhcpleased)
+97041     1 IpU    kqread  /sbin/resolvd
+65703     1 IpU    sbwait  syslogd-parent: [priv] (syslogd-parent)
+24466 65703 Spc    kqread  /usr/sbin/syslogd
+62086     1 IU     sbwait  pflogd: [priv] (pflogd)
+46479 62086 Spc    bpf     pflogd: [running] -s 160 -i pflog0 -f /var/log/pflog
+36634     1 S<pc   kqread  ntpd: ntp engine (ntpd)
+62730 36634 Ip     kqread  ntpd: dns engine (ntpd)
+83430     1 I<pU   kqread  /usr/sbin/ntpd
+33015     1 I      kqread  sshd: /usr/sbin/sshd [listener] 0 of 10-100 startups
+71883 64869 ZE+    -       (fusewait)
+42384 48526 ZE+    -       (waitprobe)
+84446     1 I+p    sigsusp sh /etc/rc autoboot
+98064 84446 I+p    sigsusp sh /etc/rc autoboot
+35957 84446 S+p    piperd  tee /dev/tty
+86252 84446 S+p    piperd  mail -Es kasan.my.domain rc.firsttime output root
+70631 98064 D+p    fuse    sh /root/upc/reapfuse.sh
+64869 70631 D+     allproc fusewait wait fusewait /mnt/fusewait -f
+48526 70631 D+     allproc waitprobe 60
+50911 48526 R+pU/2 -       ps -axo pid
+INFO BLOCKED in waitpid for 21261 ms
+INFO BLOCKED in waitpid for 22272 ms
+INFO BLOCKED in waitpid for 23291 ms
+INFO BLOCKED in waitpid for 24322 ms
+INFO BLOCKED in waitpid for 25344 ms
+INFO BLOCKED in waitpid for 26371 ms
+INFO BLOCKED in waitpid for 27384 ms
+INFO BLOCKED in waitpid for 28401 ms
+INFO BLOCKED in waitpid for 29446 ms
+INFO BLOCKED in waitpid for 30472 ms
+INFO BLOCKED in waitpid for 31482 ms
+INFO BLOCKED in waitpid for 32502 ms
+INFO BLOCKED in waitpid for 33512 ms
+INFO BLOCKED in waitpid for 34522 ms
+INFO BLOCKED in waitpid for 35542 ms
+INFO BLOCKED in waitpid for 36562 ms
+INFO BLOCKED in waitpid for 37572 ms
+INFO BLOCKED in waitpid for 38592 ms
+INFO BLOCKED in waitpid for 39612 ms
+INFO BLOCKED in waitpid for 40632 ms
+INFO BLOCKED in waitpid for 41652 ms
+INFO BLOCKED in waitpid for 42672 ms
+INFO BLOCKED in waitpid for 43682 ms
+INFO BLOCKED in waitpid for 44692 ms
+INFO BLOCKED in waitpid for 45732 ms
+INFO BLOCKED in waitpid for 46752 ms
+INFO BLOCKED in waitpid for 47772 ms
+INFO BLOCKED in waitpid for 48792 ms
+INFO BLOCKED in waitpid for 49813 ms
+INFO BLOCKED in waitpid for 50832 ms
+INFO BLOCKED in waitpid for 51847 ms
+INFO BLOCKED in waitpid for 52872 ms
+INFO BLOCKED in waitpid for 53882 ms
+INFO BLOCKED in waitpid for 54902 ms
+INFO BLOCKED in waitpid for 55929 ms
+INFO BLOCKED in waitpid for 56972 ms
+INFO BLOCKED in waitpid for 57992 ms
+INFO BLOCKED in waitpid for 59003 ms
+INFO BLOCKED in waitpid for 60012 ms
+INFO BLOCKED in waitpid for 61032 ms
+INFO BLOCKED in waitpid for 62072 ms
+INFO BLOCKED in waitpid for 63082 ms
+INFO BLOCKED in waitpid for 64092 ms
+INFO BLOCKED in waitpid for 65102 ms
+INFO BLOCKED in waitpid for 66182 ms
+INFO BLOCKED in waitpid for 67186 ms
+INFO BLOCKED in waitpid for 68212 ms
+INFO BLOCKED in waitpid for 69232 ms
+INFO BLOCKED in waitpid for 70280 ms
+INFO BLOCKED in waitpid for 71292 ms
+INFO BLOCKED in waitpid for 72333 ms
+INFO BLOCKED in waitpid for 73342 ms
+INFO BLOCKED in waitpid for 74362 ms
+INFO BLOCKED in waitpid for 75397 ms
+INFO BLOCKED in waitpid for 76422 ms
+INFO BLOCKED in waitpid for 77442 ms
+INFO BLOCKED in waitpid for 78463 ms
+INFO BLOCKED in waitpid for 79472 ms
+INFO BLOCKED in waitpid for 80492 ms
+INFO BLOCKED in waitpid for 81512 ms
+INFO BLOCKED in waitpid for 82569 ms
+INFO BLOCKED in waitpid for 83593 ms
+INFO BLOCKED in waitpid for 84603 ms
+INFO BLOCKED in waitpid for 85613 ms
+INFO BLOCKED in waitpid for 86639 ms
+INFO BLOCKED in waitpid for 87663 ms
+INFO BLOCKED in waitpid for 88673 ms
+INFO BLOCKED in waitpid for 89693 ms
+INFO BLOCKED in waitpid for 90694 ms
+INFO BLOCKED in waitpid for 91713 ms
+INFO BLOCKED in waitpid for 92742 ms
+INFO BLOCKED in waitpid for 93753 ms
+INFO BLOCKED in waitpid for 94783 ms
+INFO BLOCKED in waitpid for 95803 ms
+INFO BLOCKED in waitpid for 96823 ms
+INFO BLOCKED in waitpid for 97862 ms
+INFO BLOCKED in waitpid for 98893 ms
+INFO BLOCKED in waitpid for 99903 ms
+INFO BLOCKED in waitpid for 100917 ms
+INFO BLOCKED in waitpid for 101942 ms
+INFO BLOCKED in waitpid for 102967 ms
+INFO BLOCKED in waitpid for 103982 ms
+INFO BLOCKED in waitpid for 105006 ms
+INFO BLOCKED in waitpid for 106016 ms
+INFO BLOCKED in waitpid for 107036 ms
+INFO BLOCKED in waitpid for 108046 ms
+INFO BLOCKED in waitpid for 109066 ms
+INFO BLOCKED in waitpid for 110086 ms
+INFO BLOCKED in waitpid for 111115 ms
+INFO BLOCKED in waitpid for 112146 ms
+INFO BLOCKED in waitpid for 113187 ms
+INFO BLOCKED in waitpid for 114216 ms
+INFO BLOCKED in waitpid for 115226 ms
+INFO BLOCKED in waitpid for 116246 ms
+INFO BLOCKED in waitpid for 117254 ms
+INFO BLOCKED in waitpid for 118286 ms
+INFO BLOCKED in waitpid for 119306 ms
+INFO BLOCKED in waitpid for 120326 ms
+INFO BLOCKED in waitpid for 121336 ms
+INFO BLOCKED in waitpid for 122347 ms
+INFO BLOCKED in waitpid for 123368 ms
+INFO BLOCKED in waitpid for 124387 ms
+INFO BLOCKED in waitpid for 125406 ms
+INFO BLOCKED in waitpid for 126426 ms
+INFO BLOCKED in waitpid for 127446 ms
+INFO BLOCKED in waitpid for 128456 ms
+INFO BLOCKED in waitpid for 129476 ms
+INFO BLOCKED in waitpid for 130507 ms
+INFO BLOCKED in waitpid for 131516 ms
+INFO BLOCKED in waitpid for 132557 ms
+INFO BLOCKED in waitpid for 133576 ms
+INFO BLOCKED in waitpid for 134597 ms
+INFO BLOCKED in waitpid for 135617 ms
+INFO BLOCKED in waitpid for 136637 ms
+INFO BLOCKED in waitpid for 137657 ms
+INFO BLOCKED in waitpid for 138677 ms
+INFO BLOCKED in waitpid for 139697 ms
+INFO BLOCKED in waitpid for 140717 ms
+INFO BLOCKED in waitpid for 141727 ms
+INFO BLOCKED in waitpid for 142762 ms
+INFO BLOCKED in waitpid for 143787 ms
+INFO BLOCKED in waitpid for 144797 ms
+INFO BLOCKED in waitpid for 145817 ms
+INFO BLOCKED in waitpid for 146837 ms
+INFO BLOCKED in waitpid for 147847 ms
+INFO BLOCKED in waitpid for 148867 ms
+INFO BLOCKED in waitpid for 149887 ms
+INFO BLOCKED in waitpid for 150930 ms
+INFO BLOCKED in waitpid for 151937 ms
+INFO BLOCKED in waitpid for 152967 ms
+INFO BLOCKED in waitpid for 153987 ms
+INFO BLOCKED in waitpid for 155007 ms
+INFO BLOCKED in waitpid for 156026 ms
+INFO BLOCKED in waitpid for 157047 ms
+INFO BLOCKED in waitpid for 158067 ms
+INFO BLOCKED in waitpid for 159087 ms
+INFO BLOCKED in waitpid for 160097 ms
+INFO BLOCKED in waitpid for 161117 ms
+INFO BLOCKED in waitpid for 162190 ms
+INFO BLOCKED in waitpid for 163207 ms
+INFO BLOCKED in waitpid for 164227 ms
+INFO BLOCKED in waitpid for 165247 ms
+INFO BLOCKED in waitpid for 166267 ms
+INFO BLOCKED in waitpid for 167277 ms
+INFO BLOCKED in waitpid for 168297 ms
+INFO BLOCKED in waitpid for 169317 ms
+INFO BLOCKED in waitpid for 170337 ms
+INFO BLOCKED in waitpid for 171357 ms
+INFO BLOCKED in waitpid for 172377 ms
+INFO BLOCKED in waitpid for 173397 ms
+INFO BLOCKED in waitpid for 174417 ms
+INFO BLOCKED in waitpid for 175437 ms
+INFO BLOCKED in waitpid for 176458 ms
+INFO BLOCKED in waitpid for 177478 ms
+INFO BLOCKED in waitpid for 178497 ms
+INFO BLOCKED in waitpid for 179507 ms
+INFO BLOCKED in waitpid for 180517 ms
+INFO BLOCKED in waitpid for 181538 ms
+INFO BLOCKED in waitpid for 182557 ms
+INFO BLOCKED in waitpid for 183568 ms
+INFO BLOCKED in waitpid for 184588 ms
+INFO BLOCKED in waitpid for 185608 ms
+INFO BLOCKED in waitpid for 186628 ms
+INFO BLOCKED in waitpid for 187648 ms
+INFO BLOCKED in waitpid for 188668 ms
+INFO BLOCKED in waitpid for 189688 ms
+INFO BLOCKED in waitpid for 190698 ms
+INFO BLOCKED in waitpid for 191708 ms
+INFO BLOCKED in waitpid for 192728 ms
+INFO BLOCKED in waitpid for 193737 ms
+INFO BLOCKED in waitpid for 194778 ms
+INFO BLOCKED in waitpid for 195798 ms
+INFO BLOCKED in waitpid for 196809 ms
+INFO BLOCKED in waitpid for 197890 ms
+INFO BLOCKED in waitpid for 198898 ms
+INFO BLOCKED in waitpid for 199911 ms
+INFO BLOCKED in waitpid for 200928 ms
+INFO BLOCKED in waitpid for 201968 ms
+INFO BLOCKED in waitpid for 202978 ms
+INFO BLOCKED in waitpid for 203998 ms
+INFO BLOCKED in waitpid for 205018 ms
+INFO BLOCKED in waitpid for 206038 ms
+INFO BLOCKED in waitpid for 207058 ms
+INFO BLOCKED in waitpid for 208078 ms
+INFO BLOCKED in waitpid for 209098 ms
+INFO BLOCKED in waitpid for 210118 ms
+INFO BLOCKED in waitpid for 211128 ms
+INFO BLOCKED in waitpid for 212148 ms
+INFO BLOCKED in waitpid for 213158 ms
+INFO BLOCKED in waitpid for 214188 ms
+INFO BLOCKED in waitpid for 215198 ms
+INFO BLOCKED in waitpid for 216218 ms
+INFO BLOCKED in waitpid for 217228 ms
+INFO BLOCKED in waitpid for 218248 ms
+INFO BLOCKED in waitpid for 219268 ms
+INFO BLOCKED in waitpid for 220342 ms
+INFO BLOCKED in waitpid for 221358 ms
+INFO BLOCKED in waitpid for 222376 ms
+INFO BLOCKED in waitpid for 223402 ms
+INFO BLOCKED in waitpid for 224409 ms
+INFO BLOCKED in waitpid for 225425 ms
+INFO BLOCKED in waitpid for 226445 ms
+INFO BLOCKED in waitpid for 227465 ms
+INFO BLOCKED in waitpid for 228505 ms
+INFO BLOCKED in waitpid for 229525 ms
+INFO BLOCKED in waitpid for 230560 ms
+INFO BLOCKED in waitpid for 231565 ms
+INFO BLOCKED in waitpid for 232615 ms
+INFO BLOCKED in waitpid for 233625 ms
+INFO BLOCKED in waitpid for 234655 ms
+INFO BLOCKED in waitpid for 235675 ms
+INFO BLOCKED in waitpid for 236685 ms
+INFO BLOCKED in waitpid for 237705 ms
+INFO BLOCKED in waitpid for 238735 ms
+INFO BLOCKED in waitpid for 239755 ms
+INFO BLOCKED in waitpid for 240785 ms
+INFO BLOCKED in waitpid for 241795 ms
+INFO BLOCKED in waitpid for 242835 ms
+INFO BLOCKED in waitpid for 243855 ms
+INFO BLOCKED in waitpid for 244865 ms
+INFO BLOCKED in waitpid for 245875 ms
+INFO BLOCKED in waitpid for 246895 ms
+INFO BLOCKED in waitpid for 247905 ms
+INFO BLOCKED in waitpid for 248937 ms
+INFO BLOCKED in waitpid for 249945 ms
+INFO BLOCKED in waitpid for 250965 ms
+INFO BLOCKED in waitpid for 251985 ms
+INFO BLOCKED in waitpid for 252996 ms
+INFO BLOCKED in waitpid for 254036 ms
+INFO BLOCKED in waitpid for 255055 ms
+INFO BLOCKED in waitpid for 256075 ms
+INFO BLOCKED in waitpid for 257085 ms
+INFO BLOCKED in waitpid for 258113 ms
+INFO BLOCKED in waitpid for 259115 ms
+INFO BLOCKED in waitpid for 260136 ms
+INFO BLOCKED in waitpid for 261178 ms
+INFO BLOCKED in waitpid for 262202 ms
+INFO BLOCKED in waitpid for 263239 ms
+INFO BLOCKED in waitpid for 264246 ms
+INFO BLOCKED in waitpid for 265255 ms
+INFO BLOCKED in waitpid for 266266 ms
+INFO BLOCKED in waitpid for 267286 ms
+INFO BLOCKED in waitpid for 268296 ms
+INFO BLOCKED in waitpid for 269306 ms
+INFO BLOCKED in waitpid for 270326 ms
+INFO BLOCKED in waitpid for 271336 ms
+INFO BLOCKED in waitpid for 272366 ms
+INFO BLOCKED in waitpid for 273376 ms
+INFO BLOCKED in waitpid for 274396 ms
+INFO BLOCKED in waitpid for 275416 ms
+INFO BLOCKED in waitpid for 276426 ms
+INFO BLOCKED in waitpid for 277446 ms
+INFO BLOCKED in waitpid for 278486 ms
+INFO BLOCKED in waitpid for 279496 ms
+INFO BLOCKED in waitpid for 280506 ms
+INFO BLOCKED in waitpid for 281526 ms
+INFO BLOCKED in waitpid for 282536 ms
+INFO BLOCKED in waitpid for 283556 ms
+INFO BLOCKED in waitpid for 284591 ms
+INFO BLOCKED in waitpid for 285606 ms
+INFO BLOCKED in waitpid for 286626 ms
+INFO BLOCKED in waitpid for 287646 ms
+INFO BLOCKED in waitpid for 288666 ms
+INFO BLOCKED in waitpid for 289686 ms
+INFO BLOCKED in waitpid for 290706 ms
+INFO BLOCKED in waitpid for 291726 ms
+INFO BLOCKED in waitpid for 292746 ms
+INFO BLOCKED in waitpid for 293766 ms
+INFO BLOCKED in waitpid for 294786 ms
+INFO BLOCKED in waitpid for 295816 ms
+INFO BLOCKED in waitpid for 296836 ms
+INFO BLOCKED in waitpid for 297854 ms
+INFO BLOCKED in waitpid for 298876 ms
+INFO BLOCKED in waitpid for 299896 ms
+INFO BLOCKED in waitpid for 300940 ms
+INFO BLOCKED in waitpid for 301956 ms
+INFO BLOCKED in waitpid for 302997 ms
+INFO BLOCKED in waitpid for 304016 ms
+INFO BLOCKED in waitpid for 305036 ms
+INFO BLOCKED in waitpid for 306056 ms
+INFO BLOCKED in waitpid for 307076 ms
+INFO BLOCKED in waitpid for 308113 ms
+INFO BLOCKED in waitpid for 309126 ms
+INFO BLOCKED in waitpid for 310147 ms
+INFO BLOCKED in waitpid for 311167 ms
+INFO BLOCKED in waitpid for 312187 ms
+INFO BLOCKED in waitpid for 313207 ms
+INFO BLOCKED in waitpid for 314227 ms
+INFO BLOCKED in waitpid for 315237 ms
+INFO BLOCKED in waitpid for 316257 ms
+INFO BLOCKED in waitpid for 317281 ms
+INFO BLOCKED in waitpid for 318287 ms
+INFO BLOCKED in waitpid for 319297 ms
+INFO BLOCKED in waitpid for 320317 ms
+INFO BLOCKED in waitpid for 321347 ms
+INFO BLOCKED in waitpid for 322367 ms
+INFO BLOCKED in waitpid for 323414 ms
+INFO BLOCKED in waitpid for 324477 ms
+INFO BLOCKED in waitpid for 325497 ms
+INFO BLOCKED in waitpid for 326507 ms
+INFO BLOCKED in waitpid for 327517 ms
+INFO BLOCKED in waitpid for 328537 ms
+INFO BLOCKED in waitpid for 329557 ms
+INFO BLOCKED in waitpid for 330575 ms
+INFO BLOCKED in waitpid for 331597 ms
+INFO BLOCKED in waitpid for 332617 ms
+INFO BLOCKED in waitpid for 333637 ms
+INFO BLOCKED in waitpid for 334657 ms
+INFO BLOCKED in waitpid for 335667 ms
+INFO BLOCKED in waitpid for 336677 ms
+INFO BLOCKED in waitpid for 337697 ms
+INFO BLOCKED in waitpid for 338717 ms
+INFO BLOCKED in waitpid for 339737 ms
+INFO BLOCKED in waitpid for 340767 ms
+INFO BLOCKED in waitpid for 341787 ms
+INFO BLOCKED in waitpid for 342807 ms
+INFO BLOCKED in waitpid for 343827 ms
+INFO BLOCKED in waitpid for 344847 ms
+INFO BLOCKED in waitpid for 345867 ms
+INFO BLOCKED in waitpid for 346878 ms
+INFO BLOCKED in waitpid for 347897 ms
+INFO BLOCKED in waitpid for 348917 ms
+INFO BLOCKED in waitpid for 349937 ms
+INFO BLOCKED in waitpid for 350967 ms
+INFO BLOCKED in waitpid for 351977 ms
+INFO BLOCKED in waitpid for 353008 ms
+INFO BLOCKED in waitpid for 354027 ms
+INFO BLOCKED in waitpid for 355064 ms
+INFO BLOCKED in waitpid for 356087 ms
+INFO BLOCKED in waitpid for 357108 ms
+INFO BLOCKED in waitpid for 358118 ms
+INFO BLOCKED in waitpid for 359138 ms
+INFO BLOCKED in waitpid for 360187 ms
+INFO BLOCKED in waitpid for 361228 ms
+INFO BLOCKED in waitpid for 362238 ms
+INFO BLOCKED in waitpid for 363258 ms
+INFO BLOCKED in waitpid for 364278 ms
+INFO BLOCKED in waitpid for 365288 ms
+INFO BLOCKED in waitpid for 366298 ms
+INFO BLOCKED in waitpid for 367308 ms
+INFO BLOCKED in waitpid for 368335 ms
+INFO BLOCKED in waitpid for 369348 ms
+INFO BLOCKED in waitpid for 370368 ms
+INFO BLOCKED in waitpid for 371388 ms
+INFO BLOCKED in waitpid for 372408 ms
+INFO BLOCKED in waitpid for 373418 ms
+INFO BLOCKED in waitpid for 374438 ms
+INFO BLOCKED in waitpid for 375526 ms
+INFO BLOCKED in waitpid for 376538 ms
+INFO BLOCKED in waitpid for 377577 ms
+INFO BLOCKED in waitpid for 378594 ms
+INFO BLOCKED in waitpid for 379609 ms
+INFO BLOCKED in waitpid for 380628 ms
+INFO BLOCKED in waitpid for 381700 ms
+INFO BLOCKED in waitpid for 382708 ms
+INFO BLOCKED in waitpid for 383728 ms
+INFO BLOCKED in waitpid for 384761 ms
+INFO BLOCKED in waitpid for 385768 ms
+INFO BLOCKED in waitpid for 386808 ms
+INFO BLOCKED in waitpid for 387818 ms
+INFO BLOCKED in waitpid for 388870 ms
+INFO BLOCKED in waitpid for 389878 ms
+INFO BLOCKED in waitpid for 390898 ms
+INFO BLOCKED in waitpid for 391928 ms
+INFO BLOCKED in waitpid for 392938 ms
+INFO BLOCKED in waitpid for 393958 ms
+INFO BLOCKED in waitpid for 394968 ms
+INFO BLOCKED in waitpid for 395978 ms
+INFO BLOCKED in waitpid for 396989 ms
+INFO BLOCKED in waitpid for 398028 ms
+INFO BLOCKED in waitpid for 399038 ms
+INFO BLOCKED in waitpid for 400066 ms
+INFO BLOCKED in waitpid for 401088 ms
+INFO BLOCKED in waitpid for 402098 ms
+INFO BLOCKED in waitpid for 403165 ms
+INFO BLOCKED in waitpid for 404188 ms
+INFO BLOCKED in waitpid for 405242 ms
+INFO BLOCKED in waitpid for 406258 ms
+INFO BLOCKED in waitpid for 407279 ms
+INFO BLOCKED in waitpid for 408374 ms
+INFO BLOCKED in waitpid for 409388 ms
+INFO BLOCKED in waitpid for 410398 ms
+INFO BLOCKED in waitpid for 411419 ms
+INFO BLOCKED in waitpid for 412439 ms
+INFO BLOCKED in waitpid for 413459 ms
+INFO BLOCKED in waitpid for 414495 ms
+INFO BLOCKED in waitpid for 415519 ms
+INFO BLOCKED in waitpid for 416539 ms
+INFO BLOCKED in waitpid for 417558 ms
+INFO BLOCKED in waitpid for 418569 ms
+INFO BLOCKED in waitpid for 419589 ms
+INFO BLOCKED in waitpid for 420609 ms
+INFO BLOCKED in waitpid for 421619 ms
+INFO BLOCKED in waitpid for 422639 ms
+INFO BLOCKED in waitpid for 423649 ms
+INFO BLOCKED in waitpid for 424679 ms
+INFO BLOCKED in waitpid for 425699 ms
+INFO BLOCKED in waitpid for 426739 ms
+INFO BLOCKED in waitpid for 427759 ms
+INFO BLOCKED in waitpid for 428799 ms
+INFO BLOCKED in waitpid for 429809 ms
+INFO BLOCKED in waitpid for 430829 ms
+INFO BLOCKED in waitpid for 431849 ms
+INFO BLOCKED in waitpid for 432869 ms
+INFO BLOCKED in waitpid for 433889 ms
+INFO BLOCKED in waitpid for 434909 ms
+INFO BLOCKED in waitpid for 435929 ms
+INFO BLOCKED in waitpid for 436969 ms
+INFO BLOCKED in waitpid for 437979 ms
+INFO BLOCKED in waitpid for 439009 ms
+INFO BLOCKED in waitpid for 440029 ms
+INFO BLOCKED in waitpid for 441049 ms
+INFO BLOCKED in waitpid for 442059 ms
+INFO BLOCKED in waitpid for 443069 ms
+INFO BLOCKED in waitpid for 444089 ms
+INFO BLOCKED in waitpid for 445109 ms
+INFO BLOCKED in waitpid for 446119 ms
+INFO BLOCKED in waitpid for 447139 ms
+INFO BLOCKED in waitpid for 448159 ms
+INFO BLOCKED in waitpid for 449179 ms
+INFO BLOCKED in waitpid for 450199 ms
+INFO BLOCKED in waitpid for 451219 ms
+INFO BLOCKED in waitpid for 452229 ms
+INFO BLOCKED in waitpid for 453239 ms
+INFO BLOCKED in waitpid for 454259 ms
+INFO BLOCKED in waitpid for 455270 ms
+INFO BLOCKED in waitpid for 456289 ms
+INFO BLOCKED in waitpid for 457372 ms
+INFO BLOCKED in waitpid for 458379 ms
+INFO BLOCKED in waitpid for 459399 ms
+INFO BLOCKED in waitpid for 460410 ms
+INFO BLOCKED in waitpid for 461440 ms
+INFO BLOCKED in waitpid for 462460 ms
+INFO BLOCKED in waitpid for 463490 ms
+INFO BLOCKED in waitpid for 464510 ms
+INFO BLOCKED in waitpid for 465540 ms
+INFO BLOCKED in waitpid for 466560 ms
+INFO BLOCKED in waitpid for 467580 ms
+INFO BLOCKED in waitpid for 468600 ms
+INFO BLOCKED in waitpid for 469630 ms
+INFO BLOCKED in waitpid for 470650 ms
+INFO BLOCKED in waitpid for 471670 ms
+INFO BLOCKED in waitpid for 472690 ms
+INFO BLOCKED in waitpid for 473710 ms
+INFO BLOCKED in waitpid for 474730 ms
+INFO BLOCKED in waitpid for 475740 ms
+INFO BLOCKED in waitpid for 476760 ms
+INFO BLOCKED in waitpid for 477800 ms
+INFO BLOCKED in waitpid for 478827 ms
+INFO BLOCKED in waitpid for 479860 ms
+INFO BLOCKED in waitpid for 480880 ms
+INFO BLOCKED in waitpid for 481901 ms
+INFO BLOCKED in waitpid for 482910 ms
+INFO BLOCKED in waitpid for 483930 ms
+INFO BLOCKED in waitpid for 484937 ms
+INFO BLOCKED in waitpid for 485946 ms
+INFO BLOCKED in waitpid for 486965 ms
+INFO BLOCKED in waitpid for 487976 ms
+INFO BLOCKED in waitpid for 488995 ms
+INFO BLOCKED in waitpid for 490016 ms
+INFO BLOCKED in waitpid for 491026 ms
+INFO BLOCKED in waitpid for 492046 ms
+INFO BLOCKED in waitpid for 493066 ms
+INFO BLOCKED in waitpid for 494076 ms
+INFO BLOCKED in waitpid for 495116 ms
+INFO BLOCKED in waitpid for 496136 ms
+INFO BLOCKED in waitpid for 497156 ms
+INFO BLOCKED in waitpid for 498166 ms
+INFO BLOCKED in waitpid for 499176 ms
+INFO BLOCKED in waitpid for 500196 ms
+INFO BLOCKED in waitpid for 501206 ms
+INFO BLOCKED in waitpid for 502226 ms
+INFO BLOCKED in waitpid for 503236 ms
+INFO BLOCKED in waitpid for 504246 ms
+INFO BLOCKED in waitpid for 505286 ms
+INFO BLOCKED in waitpid for 506306 ms
+INFO BLOCKED in waitpid for 507326 ms
+INFO BLOCKED in waitpid for 508336 ms
+INFO BLOCKED in waitpid for 509356 ms
+INFO BLOCKED in waitpid for 510376 ms
+INFO BLOCKED in waitpid for 511396 ms
+INFO BLOCKED in waitpid for 512436 ms
+INFO BLOCKED in waitpid for 513446 ms
+INFO BLOCKED in waitpid for 514456 ms
+INFO BLOCKED in waitpid for 515476 ms
+INFO BLOCKED in waitpid for 516496 ms
+INFO BLOCKED in waitpid for 517516 ms
+INFO BLOCKED in waitpid for 518536 ms
+INFO BLOCKED in waitpid for 519708 ms
+INFO BLOCKED in waitpid for 520716 ms
+INFO BLOCKED in waitpid for 521726 ms
+INFO BLOCKED in waitpid for 522746 ms
+INFO BLOCKED in waitpid for 523766 ms
+INFO BLOCKED in waitpid for 524786 ms
+INFO BLOCKED in waitpid for 525806 ms
+INFO BLOCKED in waitpid for 526816 ms
+INFO BLOCKED in waitpid for 527836 ms
+INFO BLOCKED in waitpid for 528846 ms
+INFO BLOCKED in waitpid for 529857 ms
+INFO BLOCKED in waitpid for 530875 ms
+INFO BLOCKED in waitpid for 531886 ms
+INFO BLOCKED in waitpid for 532907 ms
+INFO BLOCKED in waitpid for 533916 ms
+INFO BLOCKED in waitpid for 534957 ms
+INFO BLOCKED in waitpid for 535976 ms
+INFO BLOCKED in waitpid for 536987 ms
+INFO BLOCKED in waitpid for 537996 ms
+INFO BLOCKED in waitpid for 539017 ms
+INFO BLOCKED in waitpid for 540027 ms
+INFO BLOCKED in waitpid for 541047 ms
+INFO BLOCKED in waitpid for 542067 ms
+INFO BLOCKED in waitpid for 543077 ms
+INFO BLOCKED in waitpid for 544097 ms
+INFO BLOCKED in waitpid for 545117 ms
+INFO BLOCKED in waitpid for 546137 ms
+INFO BLOCKED in waitpid for 547177 ms
+INFO BLOCKED in waitpid for 548257 ms
+INFO BLOCKED in waitpid for 549297 ms
+INFO BLOCKED in waitpid for 550307 ms
+INFO BLOCKED in waitpid for 551327 ms
+INFO BLOCKED in waitpid for 552337 ms
+INFO BLOCKED in waitpid for 553361 ms
+INFO BLOCKED in waitpid for 554388 ms
+INFO BLOCKED in waitpid for 555407 ms
+INFO BLOCKED in waitpid for 556417 ms
+INFO BLOCKED in waitpid for 557437 ms
+INFO BLOCKED in waitpid for 558447 ms
+INFO BLOCKED in waitpid for 559457 ms
+INFO BLOCKED in waitpid for 560467 ms
+INFO BLOCKED in waitpid for 561502 ms
+INFO BLOCKED in waitpid for 562537 ms
+INFO BLOCKED in waitpid for 563557 ms
+INFO BLOCKED in waitpid for 564577 ms
+INFO BLOCKED in waitpid for 565597 ms
+INFO BLOCKED in waitpid for 566627 ms
+INFO BLOCKED in waitpid for 567647 ms
+INFO BLOCKED in waitpid for 568677 ms
+INFO BLOCKED in waitpid for 569697 ms
+INFO BLOCKED in waitpid for 570717 ms
+INFO BLOCKED in waitpid for 571737 ms
+INFO BLOCKED in waitpid for 572777 ms
+INFO BLOCKED in waitpid for 573797 ms
+INFO BLOCKED in waitpid for 574817 ms
+INFO BLOCKED in waitpid for 575827 ms
+INFO BLOCKED in waitpid for 576837 ms
+INFO BLOCKED in waitpid for 577857 ms
+INFO BLOCKED in waitpid for 578867 ms
+INFO BLOCKED in waitpid for 579887 ms
+INFO BLOCKED in waitpid for 580907 ms
+INFO BLOCKED in waitpid for 581927 ms
+INFO BLOCKED in waitpid for 582937 ms
+INFO BLOCKED in waitpid for 583957 ms
+INFO BLOCKED in waitpid for 584967 ms
+INFO BLOCKED in waitpid for 585987 ms
+INFO BLOCKED in waitpid for 587007 ms
+INFO BLOCKED in waitpid for 588027 ms
+INFO BLOCKED in waitpid for 589037 ms
+INFO BLOCKED in waitpid for 590057 ms
+INFO BLOCKED in waitpid for 591077 ms
+INFO BLOCKED in waitpid for 592087 ms
+INFO BLOCKED in waitpid for 593104 ms
+INFO BLOCKED in waitpid for 594107 ms
+INFO BLOCKED in waitpid for 595126 ms
+INFO BLOCKED in waitpid for 596167 ms
+INFO BLOCKED in waitpid for 597187 ms
+INFO BLOCKED in waitpid for 598207 ms
+INFO BLOCKED in waitpid for 599255 ms
+INFO BLOCKED in waitpid for 600287 ms
+INFO BLOCKED in waitpid for 601307 ms
+INFO BLOCKED in waitpid for 602405 ms
+INFO BLOCKED in waitpid for 603417 ms
+INFO BLOCKED in waitpid for 604427 ms
+INFO BLOCKED in waitpid for 605457 ms
+INFO BLOCKED in waitpid for 606467 ms
+INFO BLOCKED in waitpid for 607487 ms
+INFO BLOCKED in waitpid for 608517 ms
+INFO BLOCKED in waitpid for 609537 ms
+INFO BLOCKED in waitpid for 610547 ms
+INFO BLOCKED in waitpid for 611557 ms
+INFO BLOCKED in waitpid for 612597 ms
+INFO BLOCKED in waitpid for 613617 ms
+INFO BLOCKED in waitpid for 614637 ms
+INFO BLOCKED in waitpid for 615657 ms
+INFO BLOCKED in waitpid for 616677 ms
+INFO BLOCKED in waitpid for 617688 ms
+INFO BLOCKED in waitpid for 618697 ms
+INFO BLOCKED in waitpid for 619728 ms
+INFO BLOCKED in waitpid for 620737 ms
+INFO BLOCKED in waitpid for 621778 ms
+INFO BLOCKED in waitpid for 622787 ms
+INFO BLOCKED in waitpid for 623808 ms
+INFO BLOCKED in waitpid for 624818 ms
+INFO BLOCKED in waitpid for 625838 ms
+INFO BLOCKED in waitpid for 626858 ms
+INFO BLOCKED in waitpid for 627878 ms
+INFO BLOCKED in waitpid for 628898 ms
+INFO BLOCKED in waitpid for 629918 ms
+INFO BLOCKED in waitpid for 630944 ms
+INFO BLOCKED in waitpid for 631968 ms
+INFO BLOCKED in waitpid for 632988 ms
+INFO BLOCKED in waitpid for 634028 ms
+INFO BLOCKED in waitpid for 635048 ms
+INFO BLOCKED in waitpid for 636058 ms
+INFO BLOCKED in waitpid for 637068 ms
+INFO BLOCKED in waitpid for 638078 ms
+INFO BLOCKED in waitpid for 639098 ms
+INFO BLOCKED in waitpid for 640108 ms
+INFO BLOCKED in waitpid for 641128 ms
+INFO BLOCKED in waitpid for 642148 ms
+INFO BLOCKED in waitpid for 643168 ms
+INFO BLOCKED in waitpid for 644188 ms
+INFO BLOCKED in waitpid for 645252 ms
+INFO BLOCKED in waitpid for 646290 ms
+INFO BLOCKED in waitpid for 647298 ms
+INFO BLOCKED in waitpid for 648318 ms
+INFO BLOCKED in waitpid for 649391 ms
+INFO BLOCKED in waitpid for 650398 ms
+INFO BLOCKED in waitpid for 651418 ms
+INFO BLOCKED in waitpid for 652438 ms
+INFO BLOCKED in waitpid for 653448 ms
+INFO BLOCKED in waitpid for 654459 ms
+INFO BLOCKED in waitpid for 655478 ms
+INFO BLOCKED in waitpid for 656486 ms
+INFO BLOCKED in waitpid for 657508 ms
+INFO BLOCKED in waitpid for 658528 ms
+INFO BLOCKED in waitpid for 659538 ms
+INFO BLOCKED in waitpid for 660568 ms
+INFO BLOCKED in waitpid for 661588 ms
+INFO BLOCKED in waitpid for 662628 ms
+INFO BLOCKED in waitpid for 663648 ms
+INFO BLOCKED in waitpid for 664668 ms
+INFO BLOCKED in waitpid for 665678 ms
+INFO BLOCKED in waitpid for 666698 ms
+INFO BLOCKED in waitpid for 667718 ms
+INFO BLOCKED in waitpid for 668738 ms
+INFO BLOCKED in waitpid for 669758 ms
+INFO BLOCKED in waitpid for 670793 ms
+INFO BLOCKED in waitpid for 671808 ms
+INFO BLOCKED in waitpid for 672818 ms
+INFO BLOCKED in waitpid for 673839 ms
+INFO BLOCKED in waitpid for 674859 ms
+INFO BLOCKED in waitpid for 675916 ms
+INFO BLOCKED in waitpid for 676939 ms
+INFO BLOCKED in waitpid for 677959 ms
+INFO BLOCKED in waitpid for 678999 ms
+INFO BLOCKED in waitpid for 680084 ms
+INFO BLOCKED in waitpid for 681099 ms
+INFO BLOCKED in waitpid for 682109 ms
+INFO BLOCKED in waitpid for 683149 ms
+INFO BLOCKED in waitpid for 684169 ms
+INFO BLOCKED in waitpid for 685189 ms
+INFO BLOCKED in waitpid for 686209 ms
+INFO BLOCKED in waitpid for 687229 ms
+INFO BLOCKED in waitpid for 688239 ms
+INFO BLOCKED in waitpid for 689259 ms
+INFO BLOCKED in waitpid for 690269 ms
+INFO BLOCKED in waitpid for 691289 ms
+INFO BLOCKED in waitpid for 692309 ms
+INFO BLOCKED in waitpid for 693349 ms
+INFO BLOCKED in waitpid for 694359 ms
+INFO BLOCKED in waitpid for 695366 ms
+INFO BLOCKED in waitpid for 696379 ms
+INFO BLOCKED in waitpid for 697399 ms
+INFO BLOCKED in waitpid for 698409 ms
+INFO BLOCKED in waitpid for 699414 ms
+INFO BLOCKED in waitpid for 700429 ms
+INFO BLOCKED in waitpid for 701439 ms
+INFO BLOCKED in waitpid for 702449 ms
+INFO BLOCKED in waitpid for 703469 ms
+INFO BLOCKED in waitpid for 704542 ms
+INFO BLOCKED in waitpid for 705569 ms
+INFO BLOCKED in waitpid for 706585 ms
+INFO BLOCKED in waitpid for 707595 ms
+INFO BLOCKED in waitpid for 708606 ms
+INFO BLOCKED in waitpid for 709615 ms
+INFO BLOCKED in waitpid for 710654 ms
+INFO BLOCKED in waitpid for 711665 ms
+INFO BLOCKED in waitpid for 712686 ms
+INFO BLOCKED in waitpid for 713695 ms
+INFO BLOCKED in waitpid for 714716 ms
+INFO BLOCKED in waitpid for 715726 ms
+INFO BLOCKED in waitpid for 716736 ms
+INFO BLOCKED in waitpid for 717746 ms
+INFO BLOCKED in waitpid for 718766 ms
+INFO BLOCKED in waitpid for 719813 ms
+INFO BLOCKED in waitpid for 720816 ms
+INFO BLOCKED in waitpid for 721846 ms
+INFO BLOCKED in waitpid for 722856 ms
+INFO BLOCKED in waitpid for 723947 ms
+INFO BLOCKED in waitpid for 724986 ms
+INFO BLOCKED in waitpid for 726006 ms
+INFO BLOCKED in waitpid for 727036 ms
+INFO BLOCKED in waitpid for 728046 ms
+INFO BLOCKED in waitpid for 729086 ms
+INFO BLOCKED in waitpid for 730106 ms
+INFO BLOCKED in waitpid for 731146 ms
+INFO BLOCKED in waitpid for 732166 ms
+INFO BLOCKED in waitpid for 733176 ms
+INFO BLOCKED in waitpid for 734186 ms
+INFO BLOCKED in waitpid for 735206 ms
+INFO BLOCKED in waitpid for 736216 ms
+INFO BLOCKED in waitpid for 737226 ms
+INFO BLOCKED in waitpid for 738246 ms
+INFO BLOCKED in waitpid for 739256 ms
+INFO BLOCKED in waitpid for 740266 ms
+INFO BLOCKED in waitpid for 741286 ms
+INFO BLOCKED in waitpid for 742306 ms
+INFO BLOCKED in waitpid for 743316 ms
+INFO BLOCKED in waitpid for 744336 ms
+INFO BLOCKED in waitpid for 745356 ms
+INFO BLOCKED in waitpid for 746385 ms
+INFO BLOCKED in waitpid for 747396 ms
+INFO BLOCKED in waitpid for 748416 ms
+INFO BLOCKED in waitpid for 749426 ms
+INFO BLOCKED in waitpid for 750446 ms
+INFO BLOCKED in waitpid for 751466 ms
+INFO BLOCKED in waitpid for 752476 ms
+INFO BLOCKED in waitpid for 753486 ms
+INFO BLOCKED in waitpid for 754516 ms
+INFO BLOCKED in waitpid for 755536 ms
+INFO BLOCKED in waitpid for 756557 ms
+INFO BLOCKED in waitpid for 757576 ms
+INFO BLOCKED in waitpid for 758587 ms
+INFO BLOCKED in waitpid for 759606 ms
+INFO BLOCKED in waitpid for 760626 ms
+INFO BLOCKED in waitpid for 761647 ms
+INFO BLOCKED in waitpid for 762667 ms
+INFO BLOCKED in waitpid for 763687 ms
+INFO BLOCKED in waitpid for 764727 ms
+INFO BLOCKED in waitpid for 765757 ms
+INFO BLOCKED in waitpid for 766767 ms
+INFO BLOCKED in waitpid for 767787 ms
+INFO BLOCKED in waitpid for 768807 ms
+INFO BLOCKED in waitpid for 769827 ms
+INFO BLOCKED in waitpid for 770837 ms
+INFO BLOCKED in waitpid for 771847 ms
+INFO BLOCKED in waitpid for 772867 ms
+INFO BLOCKED in waitpid for 773877 ms
+INFO BLOCKED in waitpid for 774887 ms
+INFO BLOCKED in waitpid for 775922 ms
+INFO BLOCKED in waitpid for 776937 ms
+INFO BLOCKED in waitpid for 777957 ms
+INFO BLOCKED in waitpid for 778967 ms
+INFO BLOCKED in waitpid for 779987 ms
+INFO BLOCKED in waitpid for 781027 ms
+INFO BLOCKED in waitpid for 782047 ms
+INFO BLOCKED in waitpid for 783067 ms
+INFO BLOCKED in waitpid for 784088 ms
+INFO BLOCKED in waitpid for 785107 ms
+INFO BLOCKED in waitpid for 786117 ms
+INFO BLOCKED in waitpid for 787147 ms
+INFO BLOCKED in waitpid for 788157 ms
+INFO BLOCKED in waitpid for 789167 ms
+INFO BLOCKED in waitpid for 790207 ms
+INFO BLOCKED in waitpid for 791217 ms
+INFO BLOCKED in waitpid for 792257 ms
+INFO BLOCKED in waitpid for 793277 ms
+INFO BLOCKED in waitpid for 794307 ms
+INFO BLOCKED in waitpid for 795327 ms
+INFO BLOCKED in waitpid for 796368 ms
+INFO BLOCKED in waitpid for 797436 ms
+INFO BLOCKED in waitpid for 798457 ms
+INFO BLOCKED in waitpid for 799467 ms
+INFO BLOCKED in waitpid for 800487 ms
+INFO BLOCKED in waitpid for 801527 ms
+INFO BLOCKED in waitpid for 802547 ms
+INFO BLOCKED in waitpid for 803567 ms
+INFO BLOCKED in waitpid for 804587 ms
+INFO BLOCKED in waitpid for 805607 ms
+INFO BLOCKED in waitpid for 806627 ms
+INFO BLOCKED in waitpid for 807649 ms
+INFO BLOCKED in waitpid for 808667 ms
+INFO BLOCKED in waitpid for 809698 ms
+INFO BLOCKED in waitpid for 810717 ms
+INFO BLOCKED in waitpid for 811738 ms
+INFO BLOCKED in waitpid for 812757 ms
+INFO BLOCKED in waitpid for 813777 ms
+INFO BLOCKED in waitpid for 814798 ms
+INFO BLOCKED in waitpid for 815813 ms
+INFO BLOCKED in waitpid for 816848 ms
+INFO BLOCKED in waitpid for 817858 ms
+INFO BLOCKED in waitpid for 818888 ms
+INFO BLOCKED in waitpid for 819908 ms
+INFO BLOCKED in waitpid for 820918 ms
+INFO BLOCKED in waitpid for 821976 ms
+INFO BLOCKED in waitpid for 822988 ms
+INFO BLOCKED in waitpid for 824018 ms
+INFO BLOCKED in waitpid for 825028 ms
+INFO BLOCKED in waitpid for 826048 ms
+INFO BLOCKED in waitpid for 827068 ms
+INFO BLOCKED in waitpid for 828078 ms
+INFO BLOCKED in waitpid for 829098 ms
+INFO BLOCKED in waitpid for 830118 ms
+INFO BLOCKED in waitpid for 831138 ms
+INFO BLOCKED in waitpid for 832158 ms
+INFO BLOCKED in waitpid for 833178 ms
+INFO BLOCKED in waitpid for 834198 ms
+INFO BLOCKED in waitpid for 835218 ms
+INFO BLOCKED in waitpid for 836238 ms
+INFO BLOCKED in waitpid for 837258 ms
+INFO BLOCKED in waitpid for 838268 ms
+INFO BLOCKED in waitpid for 839278 ms
+INFO BLOCKED in waitpid for 840298 ms
+INFO BLOCKED in waitpid for 841318 ms
+INFO BLOCKED in waitpid for 842338 ms
+INFO BLOCKED in waitpid for 843358 ms
+INFO BLOCKED in waitpid for 844388 ms
+INFO BLOCKED in waitpid for 845398 ms
+INFO BLOCKED in waitpid for 846418 ms
+INFO BLOCKED in waitpid for 847458 ms
+INFO BLOCKED in waitpid for 848468 ms
+INFO BLOCKED in waitpid for 849498 ms
+INFO BLOCKED in waitpid for 850518 ms
+INFO BLOCKED in waitpid for 851528 ms
+INFO BLOCKED in waitpid for 852538 ms
+INFO BLOCKED in waitpid for 853558 ms
+INFO BLOCKED in waitpid for 854568 ms
+INFO BLOCKED in waitpid for 855578 ms
+INFO BLOCKED in waitpid for 856598 ms
+INFO BLOCKED in waitpid for 857618 ms
+INFO BLOCKED in waitpid for 858628 ms
+INFO BLOCKED in waitpid for 859648 ms
+INFO BLOCKED in waitpid for 860668 ms
+INFO BLOCKED in waitpid for 861743 ms
+INFO BLOCKED in waitpid for 862749 ms
+INFO BLOCKED in waitpid for 863768 ms
+INFO BLOCKED in waitpid for 864789 ms
+INFO BLOCKED in waitpid for 865808 ms
+INFO BLOCKED in waitpid for 866829 ms
+INFO BLOCKED in waitpid for 867849 ms
+INFO BLOCKED in waitpid for 868859 ms
+INFO BLOCKED in waitpid for 869869 ms
+INFO BLOCKED in waitpid for 870879 ms
+INFO BLOCKED in waitpid for 871899 ms
+INFO BLOCKED in waitpid for 872919 ms
+INFO BLOCKED in waitpid for 873939 ms
+INFO BLOCKED in waitpid for 874949 ms
+INFO BLOCKED in waitpid for 875959 ms
+INFO BLOCKED in waitpid for 876969 ms
+INFO BLOCKED in waitpid for 877989 ms
+INFO BLOCKED in waitpid for 879009 ms
+INFO BLOCKED in waitpid for 880019 ms
+INFO BLOCKED in waitpid for 881039 ms
+INFO BLOCKED in waitpid for 882059 ms
+INFO BLOCKED in waitpid for 883079 ms
+INFO BLOCKED in waitpid for 884089 ms
+INFO BLOCKED in waitpid for 885099 ms
+INFO BLOCKED in waitpid for 886119 ms
+INFO BLOCKED in waitpid for 887129 ms
+INFO BLOCKED in waitpid for 888149 ms
+INFO BLOCKED in waitpid for 889159 ms
+INFO BLOCKED in waitpid for 890179 ms
+INFO BLOCKED in waitpid for 891189 ms
+INFO BLOCKED in waitpid for 892209 ms
+INFO BLOCKED in waitpid for 893249 ms
+INFO BLOCKED in waitpid for 894269 ms
+INFO BLOCKED in waitpid for 895320 ms
+INFO BLOCKED in waitpid for 896329 ms
+INFO BLOCKED in waitpid for 897364 ms
+INFO BLOCKED in waitpid for 898379 ms
+INFO BLOCKED in waitpid for 899389 ms
+INFO BLOCKED in waitpid for 900458 ms
+INFO BLOCKED in waitpid for 901499 ms
+INFO BLOCKED in waitpid for 902519 ms
+INFO BLOCKED in waitpid for 903539 ms
+INFO BLOCKED in waitpid for 904559 ms
+INFO BLOCKED in waitpid for 905569 ms
+INFO BLOCKED in waitpid for 906609 ms
+INFO BLOCKED in waitpid for 907629 ms
+INFO BLOCKED in waitpid for 908640 ms
+INFO BLOCKED in waitpid for 909659 ms
+INFO BLOCKED in waitpid for 910714 ms
+INFO BLOCKED in waitpid for 911739 ms
+INFO BLOCKED in waitpid for 912749 ms
+INFO BLOCKED in waitpid for 913763 ms
+INFO BLOCKED in waitpid for 914779 ms
+INFO BLOCKED in waitpid for 915800 ms
+INFO BLOCKED in waitpid for 916840 ms
+INFO BLOCKED in waitpid for 917880 ms
+INFO BLOCKED in waitpid for 918900 ms
+INFO BLOCKED in waitpid for 919910 ms
+INFO BLOCKED in waitpid for 920930 ms
+INFO BLOCKED in waitpid for 921950 ms
+INFO BLOCKED in waitpid for 922970 ms
+INFO BLOCKED in waitpid for 923990 ms
+INFO BLOCKED in waitpid for 925010 ms
+INFO BLOCKED in waitpid for 926020 ms
+INFO BLOCKED in waitpid for 927050 ms
+INFO BLOCKED in waitpid for 928070 ms
+INFO BLOCKED in waitpid for 929080 ms
+INFO BLOCKED in waitpid for 930090 ms
+INFO BLOCKED in waitpid for 931110 ms
+INFO BLOCKED in waitpid for 932139 ms
+INFO BLOCKED in waitpid for 933160 ms
+INFO BLOCKED in waitpid for 934201 ms
+INFO BLOCKED in waitpid for 935220 ms
+INFO BLOCKED in waitpid for 936240 ms
+INFO BLOCKED in waitpid for 937280 ms
+INFO BLOCKED in waitpid for 938290 ms
+INFO BLOCKED in waitpid for 939310 ms
+INFO BLOCKED in waitpid for 940330 ms
+INFO BLOCKED in waitpid for 941360 ms
+INFO BLOCKED in waitpid for 942380 ms
+INFO BLOCKED in waitpid for 943479 ms
+INFO BLOCKED in waitpid for 944565 ms
+INFO BLOCKED in waitpid for 945610 ms
+INFO BLOCKED in waitpid for 946630 ms
+INFO BLOCKED in waitpid for 947640 ms
+INFO BLOCKED in waitpid for 948681 ms
+INFO BLOCKED in waitpid for 949690 ms
+INFO BLOCKED in waitpid for 950700 ms
+INFO BLOCKED in waitpid for 951720 ms
+INFO BLOCKED in waitpid for 952730 ms
+INFO BLOCKED in waitpid for 953750 ms
+INFO BLOCKED in waitpid for 954770 ms
+INFO BLOCKED in waitpid for 955790 ms
+INFO BLOCKED in waitpid for 956800 ms
+INFO BLOCKED in waitpid for 957833 ms
+INFO BLOCKED in waitpid for 958850 ms
+INFO BLOCKED in waitpid for 959881 ms
+INFO BLOCKED in waitpid for 960890 ms
+INFO BLOCKED in waitpid for 961900 ms
+INFO BLOCKED in waitpid for 962911 ms
+INFO BLOCKED in waitpid for 963930 ms
+INFO BLOCKED in waitpid for 964951 ms
+INFO BLOCKED in waitpid for 965970 ms
+INFO BLOCKED in waitpid for 966979 ms
+INFO BLOCKED in waitpid for 967997 ms
+INFO BLOCKED in waitpid for 969007 ms
+INFO BLOCKED in waitpid for 970047 ms
+INFO BLOCKED in waitpid for 971057 ms
+INFO BLOCKED in waitpid for 972078 ms
+INFO BLOCKED in waitpid for 973107 ms
+INFO BLOCKED in waitpid for 974127 ms
+INFO BLOCKED in waitpid for 975167 ms
+INFO BLOCKED in waitpid for 976177 ms
+INFO BLOCKED in waitpid for 977217 ms
+INFO BLOCKED in waitpid for 978247 ms
+INFO BLOCKED in waitpid for 979267 ms
+INFO BLOCKED in waitpid for 980287 ms
+INFO BLOCKED in waitpid for 981307 ms
+INFO BLOCKED in waitpid for 982327 ms
+INFO BLOCKED in waitpid for 983347 ms
+INFO BLOCKED in waitpid for 984357 ms
+INFO BLOCKED in waitpid for 985377 ms
+INFO BLOCKED in waitpid for 986387 ms
+INFO BLOCKED in waitpid for 987407 ms
+INFO BLOCKED in waitpid for 988431 ms
+INFO BLOCKED in waitpid for 989447 ms
+INFO BLOCKED in waitpid for 990467 ms
+INFO BLOCKED in waitpid for 991487 ms
+INFO BLOCKED in waitpid for 992507 ms
+INFO BLOCKED in waitpid for 993527 ms
+INFO BLOCKED in waitpid for 994591 ms
+INFO BLOCKED in waitpid for 995617 ms
+INFO BLOCKED in waitpid for 996637 ms
+INFO BLOCKED in waitpid for 997647 ms
+INFO BLOCKED in waitpid for 998657 ms
+INFO BLOCKED in waitpid for 999676 ms
+INFO BLOCKED in waitpid for 1000696 ms
+INFO BLOCKED in waitpid for 1001726 ms
+INFO BLOCKED in waitpid for 1002746 ms
+INFO BLOCKED in waitpid for 1003776 ms
+INFO BLOCKED in waitpid for 1004796 ms
+INFO BLOCKED in waitpid for 1005816 ms
+INFO BLOCKED in waitpid for 1006826 ms
+INFO BLOCKED in waitpid for 1007836 ms
+INFO BLOCKED in waitpid for 1008856 ms
+INFO BLOCKED in waitpid for 1009876 ms
+INFO BLOCKED in waitpid for 1010886 ms
+INFO BLOCKED in waitpid for 1011896 ms
+INFO BLOCKED in waitpid for 1012916 ms
+INFO BLOCKED in waitpid for 1013946 ms
+INFO BLOCKED in waitpid for 1014966 ms
+INFO BLOCKED in waitpid for 1015986 ms
+INFO BLOCKED in waitpid for 1017013 ms
+INFO BLOCKED in waitpid for 1018026 ms
+INFO BLOCKED in waitpid for 1019046 ms
+INFO BLOCKED in waitpid for 1020056 ms
+INFO BLOCKED in waitpid for 1021081 ms
+INFO BLOCKED in waitpid for 1022101 ms
+INFO BLOCKED in waitpid for 1023116 ms
+INFO BLOCKED in waitpid for 1024204 ms
+INFO BLOCKED in waitpid for 1025232 ms
+INFO BLOCKED in waitpid for 1026237 ms
+INFO BLOCKED in waitpid for 1027256 ms
+INFO BLOCKED in waitpid for 1028299 ms
+INFO BLOCKED in waitpid for 1029309 ms
+INFO BLOCKED in waitpid for 1030326 ms
+INFO BLOCKED in waitpid for 1031336 ms
+INFO BLOCKED in waitpid for 1032347 ms
+INFO BLOCKED in waitpid for 1033373 ms
+INFO BLOCKED in waitpid for 1034377 ms
+INFO BLOCKED in waitpid for 1035397 ms
+INFO BLOCKED in waitpid for 1036417 ms
+INFO BLOCKED in waitpid for 1037427 ms
+INFO BLOCKED in waitpid for 1038447 ms
+INFO BLOCKED in waitpid for 1039467 ms
+INFO BLOCKED in waitpid for 1040518 ms
+INFO BLOCKED in waitpid for 1041537 ms
+INFO BLOCKED in waitpid for 1042577 ms
+INFO BLOCKED in waitpid for 1043597 ms
+INFO BLOCKED in waitpid for 1044605 ms
+INFO BLOCKED in waitpid for 1045627 ms
+INFO BLOCKED in waitpid for 1046647 ms
+INFO BLOCKED in waitpid for 1047667 ms
+INFO BLOCKED in waitpid for 1048677 ms
+INFO BLOCKED in waitpid for 1049687 ms
+INFO BLOCKED in waitpid for 1050707 ms
+INFO BLOCKED in waitpid for 1051745 ms
+INFO BLOCKED in waitpid for 1052767 ms
+INFO BLOCKED in waitpid for 1053787 ms
+INFO BLOCKED in waitpid for 1054797 ms
+INFO BLOCKED in waitpid for 1055807 ms
+INFO BLOCKED in waitpid for 1056827 ms
+INFO BLOCKED in waitpid for 1057860 ms
+INFO BLOCKED in waitpid for 1058891 ms
+INFO BLOCKED in waitpid for 1059907 ms
+INFO BLOCKED in waitpid for 1060927 ms
+INFO BLOCKED in waitpid for 1061937 ms
+INFO BLOCKED in waitpid for 1062975 ms
+INFO BLOCKED in waitpid for 1063997 ms
+INFO BLOCKED in waitpid for 1065017 ms
+INFO BLOCKED in waitpid for 1066037 ms
+INFO BLOCKED in waitpid for 1067047 ms
+INFO BLOCKED in waitpid for 1068057 ms
+INFO BLOCKED in waitpid for 1069067 ms
+INFO BLOCKED in waitpid for 1070097 ms
+INFO BLOCKED in waitpid for 1071117 ms
+INFO BLOCKED in waitpid for 1072137 ms
+INFO BLOCKED in waitpid for 1073167 ms
+INFO BLOCKED in waitpid for 1074187 ms
+INFO BLOCKED in waitpid for 1075207 ms
+INFO BLOCKED in waitpid for 1076227 ms
+INFO BLOCKED in waitpid for 1077237 ms
+INFO BLOCKED in waitpid for 1078250 ms
+INFO BLOCKED in waitpid for 1079257 ms
+INFO BLOCKED in waitpid for 1080277 ms
+INFO BLOCKED in waitpid for 1081297 ms
+INFO BLOCKED in waitpid for 1082328 ms
+INFO BLOCKED in waitpid for 1083348 ms
+INFO BLOCKED in waitpid for 1084365 ms
+INFO BLOCKED in waitpid for 1085388 ms
+INFO BLOCKED in waitpid for 1086449 ms
+INFO BLOCKED in waitpid for 1087458 ms
+INFO BLOCKED in waitpid for 1088488 ms
+INFO BLOCKED in waitpid for 1089526 ms
+INFO BLOCKED in waitpid for 1090538 ms
+INFO BLOCKED in waitpid for 1091548 ms
+INFO BLOCKED in waitpid for 1092558 ms
+INFO BLOCKED in waitpid for 1093578 ms
+INFO BLOCKED in waitpid for 1094588 ms
+INFO BLOCKED in waitpid for 1095596 ms
+INFO BLOCKED in waitpid for 1096680 ms
+INFO BLOCKED in waitpid for 1097854 ms
+INFO BLOCKED in waitpid for 1098868 ms
+INFO BLOCKED in waitpid for 1099908 ms
+INFO BLOCKED in waitpid for 1100928 ms
+INFO BLOCKED in waitpid for 1101948 ms
+INFO BLOCKED in waitpid for 1102968 ms
+INFO BLOCKED in waitpid for 1103978 ms
+INFO BLOCKED in waitpid for 1104998 ms
+INFO BLOCKED in waitpid for 1106030 ms
+INFO BLOCKED in waitpid for 1107038 ms
+INFO BLOCKED in waitpid for 1108054 ms
+INFO BLOCKED in waitpid for 1109068 ms
+INFO BLOCKED in waitpid for 1110088 ms
+INFO BLOCKED in waitpid for 1111112 ms
+INFO BLOCKED in waitpid for 1112130 ms
+INFO BLOCKED in waitpid for 1113158 ms
+INFO BLOCKED in waitpid for 1114178 ms
+INFO BLOCKED in waitpid for 1115190 ms
+INFO BLOCKED in waitpid for 1116198 ms
+INFO BLOCKED in waitpid for 1117265 ms
+INFO BLOCKED in waitpid for 1118308 ms
+INFO BLOCKED in waitpid for 1119328 ms
+INFO BLOCKED in waitpid for 1120368 ms
+INFO BLOCKED in waitpid for 1121436 ms
+INFO BLOCKED in waitpid for 1122505 ms
+INFO BLOCKED in waitpid for 1123528 ms
+INFO BLOCKED in waitpid for 1124548 ms
+INFO BLOCKED in waitpid for 1125568 ms
+INFO BLOCKED in waitpid for 1126607 ms
+INFO BLOCKED in waitpid for 1127619 ms
+INFO BLOCKED in waitpid for 1128681 ms
+INFO BLOCKED in waitpid for 1129688 ms
+INFO BLOCKED in waitpid for 1130719 ms
+INFO BLOCKED in waitpid for 1131739 ms
+INFO BLOCKED in waitpid for 1132775 ms
+INFO BLOCKED in waitpid for 1133803 ms
+INFO BLOCKED in waitpid for 1134809 ms
+INFO BLOCKED in waitpid for 1135837 ms
+INFO BLOCKED in waitpid for 1136881 ms
+INFO BLOCKED in waitpid for 1137919 ms
+INFO BLOCKED in waitpid for 1138963 ms
+INFO BLOCKED in waitpid for 1139969 ms
+INFO BLOCKED in waitpid for 1141007 ms
+INFO BLOCKED in waitpid for 1142029 ms
+INFO BLOCKED in waitpid for 1143059 ms
+INFO BLOCKED in waitpid for 1144086 ms
+INFO BLOCKED in waitpid for 1145109 ms
+INFO BLOCKED in waitpid for 1146119 ms
+INFO BLOCKED in waitpid for 1147129 ms
+INFO BLOCKED in waitpid for 1148193 ms
+INFO BLOCKED in waitpid for 1149199 ms
+INFO BLOCKED in waitpid for 1150209 ms
+INFO BLOCKED in waitpid for 1151229 ms
+INFO BLOCKED in waitpid for 1152239 ms
+INFO BLOCKED in waitpid for 1153259 ms
+INFO BLOCKED in waitpid for 1154279 ms
+INFO BLOCKED in waitpid for 1155299 ms
+INFO BLOCKED in waitpid for 1156319 ms
+INFO BLOCKED in waitpid for 1157342 ms
+INFO BLOCKED in waitpid for 1158349 ms
+INFO BLOCKED in waitpid for 1159379 ms
+INFO BLOCKED in waitpid for 1160399 ms
+INFO BLOCKED in waitpid for 1161409 ms
+INFO BLOCKED in waitpid for 1162439 ms
+INFO BLOCKED in waitpid for 1163459 ms
+INFO BLOCKED in waitpid for 1164479 ms
+INFO BLOCKED in waitpid for 1165499 ms
+INFO BLOCKED in waitpid for 1166529 ms
+INFO BLOCKED in waitpid for 1167539 ms
+INFO BLOCKED in waitpid for 1168559 ms
+INFO BLOCKED in waitpid for 1169579 ms
+INFO BLOCKED in waitpid for 1170589 ms
+INFO BLOCKED in waitpid for 1171629 ms
+INFO BLOCKED in waitpid for 1172639 ms
+INFO BLOCKED in waitpid for 1173649 ms
+INFO BLOCKED in waitpid for 1174669 ms
+INFO BLOCKED in waitpid for 1175689 ms
+INFO BLOCKED in waitpid for 1176699 ms
+INFO BLOCKED in waitpid for 1177741 ms
+INFO BLOCKED in waitpid for 1178749 ms
+INFO BLOCKED in waitpid for 1179760 ms
+INFO BLOCKED in waitpid for 1180779 ms
+INFO BLOCKED in waitpid for 1181800 ms
+INFO BLOCKED in waitpid for 1182819 ms
+INFO BLOCKED in waitpid for 1183866 ms
+INFO BLOCKED in waitpid for 1184905 ms
+INFO BLOCKED in waitpid for 1185930 ms
+INFO BLOCKED in waitpid for 1186970 ms
+INFO BLOCKED in waitpid for 1187990 ms
+INFO BLOCKED in waitpid for 1189010 ms
+INFO BLOCKED in waitpid for 1190019 ms
+INFO BLOCKED in waitpid for 1191040 ms
+INFO BLOCKED in waitpid for 1192060 ms
+INFO BLOCKED in waitpid for 1193080 ms
+INFO BLOCKED in waitpid for 1194102 ms
+INFO BLOCKED in waitpid for 1195120 ms
+INFO BLOCKED in waitpid for 1196160 ms
+INFO BLOCKED in waitpid for 1197180 ms
+INFO BLOCKED in waitpid for 1198233 ms
+INFO BLOCKED in waitpid for 1199235 ms
+INFO BLOCKED in waitpid for 1200260 ms
+INFO BLOCKED in waitpid for 1201280 ms
+INFO BLOCKED in waitpid for 1202300 ms
+INFO BLOCKED in waitpid for 1203312 ms
+INFO BLOCKED in waitpid for 1204320 ms
+INFO BLOCKED in waitpid for 1205340 ms
+INFO BLOCKED in waitpid for 1206350 ms
+INFO BLOCKED in waitpid for 1207360 ms
+INFO BLOCKED in waitpid for 1208383 ms
+INFO BLOCKED in waitpid for 1209400 ms
+INFO BLOCKED in waitpid for 1210420 ms
+INFO BLOCKED in waitpid for 1211440 ms
+INFO BLOCKED in waitpid for 1212450 ms
+INFO BLOCKED in waitpid for 1213460 ms
+INFO BLOCKED in waitpid for 1214470 ms
+INFO BLOCKED in waitpid for 1215490 ms
+INFO BLOCKED in waitpid for 1216500 ms
+INFO BLOCKED in waitpid for 1217520 ms
+INFO BLOCKED in waitpid for 1218540 ms
+INFO BLOCKED in waitpid for 1219550 ms
+INFO BLOCKED in waitpid for 1220560 ms
+INFO BLOCKED in waitpid for 1221590 ms
+INFO BLOCKED in waitpid for 1222610 ms
+INFO BLOCKED in waitpid for 1223629 ms
+INFO BLOCKED in waitpid for 1224640 ms
+INFO BLOCKED in waitpid for 1225650 ms
+INFO BLOCKED in waitpid for 1226670 ms
+INFO BLOCKED in waitpid for 1227680 ms
+INFO BLOCKED in waitpid for 1228718 ms
+INFO BLOCKED in waitpid for 1229740 ms
+INFO BLOCKED in waitpid for 1230750 ms
+INFO BLOCKED in waitpid for 1231763 ms
+INFO BLOCKED in waitpid for 1232823 ms
+INFO BLOCKED in waitpid for 1233884 ms
+INFO BLOCKED in waitpid for 1234900 ms
+INFO BLOCKED in waitpid for 1235921 ms
+INFO BLOCKED in waitpid for 1236931 ms
+INFO BLOCKED in waitpid for 1237988 ms
+INFO BLOCKED in waitpid for 1238997 ms
+INFO BLOCKED in waitpid for 1240015 ms
+INFO BLOCKED in waitpid for 1241041 ms
+INFO BLOCKED in waitpid for 1242061 ms
+INFO BLOCKED in waitpid for 1243081 ms
+INFO BLOCKED in waitpid for 1244144 ms
+INFO BLOCKED in waitpid for 1245171 ms
+INFO BLOCKED in waitpid for 1246191 ms
+INFO BLOCKED in waitpid for 1247201 ms
+INFO BLOCKED in waitpid for 1248221 ms
+INFO BLOCKED in waitpid for 1249231 ms
+INFO BLOCKED in waitpid for 1250254 ms
+INFO BLOCKED in waitpid for 1251281 ms
+INFO BLOCKED in waitpid for 1252311 ms
+INFO BLOCKED in waitpid for 1253321 ms
+INFO BLOCKED in waitpid for 1254341 ms
+INFO BLOCKED in waitpid for 1255361 ms
+INFO BLOCKED in waitpid for 1256380 ms
+INFO BLOCKED in waitpid for 1257396 ms
+INFO BLOCKED in waitpid for 1258406 ms
+INFO BLOCKED in waitpid for 1259416 ms
+INFO BLOCKED in waitpid for 1260436 ms
+INFO BLOCKED in waitpid for 1261446 ms
+INFO BLOCKED in waitpid for 1262466 ms
+INFO BLOCKED in waitpid for 1263486 ms
+INFO BLOCKED in waitpid for 1264496 ms
+INFO BLOCKED in waitpid for 1265506 ms
+INFO BLOCKED in waitpid for 1266526 ms
+INFO BLOCKED in waitpid for 1267536 ms
+INFO BLOCKED in waitpid for 1268556 ms
+INFO BLOCKED in waitpid for 1269566 ms
+INFO BLOCKED in waitpid for 1270586 ms
+INFO BLOCKED in waitpid for 1271601 ms
+INFO BLOCKED in waitpid for 1272616 ms
+INFO BLOCKED in waitpid for 1273626 ms
+INFO BLOCKED in waitpid for 1274636 ms
+INFO BLOCKED in waitpid for 1275656 ms
+INFO BLOCKED in waitpid for 1276690 ms
+INFO BLOCKED in waitpid for 1277706 ms
+INFO BLOCKED in waitpid for 1278716 ms
+INFO BLOCKED in waitpid for 1279726 ms
+INFO BLOCKED in waitpid for 1280736 ms
+INFO BLOCKED in waitpid for 1281756 ms
+INFO BLOCKED in waitpid for 1282766 ms
+INFO BLOCKED in waitpid for 1283806 ms
+INFO BLOCKED in waitpid for 1284826 ms
+INFO BLOCKED in waitpid for 1285846 ms
+INFO BLOCKED in waitpid for 1286866 ms
+INFO BLOCKED in waitpid for 1287886 ms
+INFO BLOCKED in waitpid for 1288896 ms
+INFO BLOCKED in waitpid for 1289906 ms
+INFO BLOCKED in waitpid for 1290945 ms
+INFO BLOCKED in waitpid for 1291956 ms
+INFO BLOCKED in waitpid for 1292966 ms
+INFO BLOCKED in waitpid for 1293976 ms
+INFO BLOCKED in waitpid for 1295016 ms
+INFO BLOCKED in waitpid for 1296036 ms
+INFO BLOCKED in waitpid for 1297076 ms
+INFO BLOCKED in waitpid for 1298086 ms
+INFO BLOCKED in waitpid for 1299127 ms
+INFO BLOCKED in waitpid for 1300147 ms
+INFO BLOCKED in waitpid for 1301157 ms
+INFO BLOCKED in waitpid for 1302176 ms
+INFO BLOCKED in waitpid for 1303217 ms
+INFO BLOCKED in waitpid for 1304227 ms
+INFO BLOCKED in waitpid for 1305247 ms
+INFO BLOCKED in waitpid for 1306267 ms
+INFO BLOCKED in waitpid for 1307277 ms
+INFO BLOCKED in waitpid for 1308297 ms
+INFO BLOCKED in waitpid for 1309350 ms
+INFO BLOCKED in waitpid for 1310374 ms
+INFO BLOCKED in waitpid for 1311387 ms
+INFO BLOCKED in waitpid for 1312397 ms
+INFO BLOCKED in waitpid for 1313417 ms
+INFO BLOCKED in waitpid for 1314427 ms
+INFO BLOCKED in waitpid for 1315488 ms
+INFO BLOCKED in waitpid for 1316507 ms
+INFO BLOCKED in waitpid for 1317546 ms
+INFO BLOCKED in waitpid for 1318557 ms
+INFO BLOCKED in waitpid for 1319626 ms
+INFO BLOCKED in waitpid for 1320667 ms
+INFO BLOCKED in waitpid for 1321696 ms
+INFO BLOCKED in waitpid for 1322765 ms
+INFO BLOCKED in waitpid for 1323787 ms
+INFO BLOCKED in waitpid for 1324807 ms
+INFO BLOCKED in waitpid for 1325827 ms
+INFO BLOCKED in waitpid for 1326847 ms
+INFO BLOCKED in waitpid for 1327857 ms
+INFO BLOCKED in waitpid for 1328888 ms
+INFO BLOCKED in waitpid for 1329917 ms
+INFO BLOCKED in waitpid for 1330937 ms
+INFO BLOCKED in waitpid for 1331977 ms
+INFO BLOCKED in waitpid for 1332997 ms
+INFO BLOCKED in waitpid for 1334037 ms
+INFO BLOCKED in waitpid for 1335047 ms
+INFO BLOCKED in waitpid for 1336057 ms
+INFO BLOCKED in waitpid for 1337077 ms
+INFO BLOCKED in waitpid for 1338090 ms
+INFO BLOCKED in waitpid for 1339107 ms
+INFO BLOCKED in waitpid for 1340117 ms
+INFO BLOCKED in waitpid for 1341137 ms
+INFO BLOCKED in waitpid for 1342177 ms
+INFO BLOCKED in waitpid for 1343197 ms
+INFO BLOCKED in waitpid for 1344207 ms
+INFO BLOCKED in waitpid for 1345217 ms
+INFO BLOCKED in waitpid for 1346227 ms
+INFO BLOCKED in waitpid for 1347247 ms
+INFO BLOCKED in waitpid for 1348267 ms
+INFO BLOCKED in waitpid for 1349287 ms
+INFO BLOCKED in waitpid for 1350307 ms
+INFO BLOCKED in waitpid for 1351327 ms
+INFO BLOCKED in waitpid for 1352337 ms
+INFO BLOCKED in waitpid for 1353357 ms
+INFO BLOCKED in waitpid for 1354391 ms
+INFO BLOCKED in waitpid for 1355397 ms
+INFO BLOCKED in waitpid for 1356438 ms
+INFO BLOCKED in waitpid for 1357458 ms
+INFO BLOCKED in waitpid for 1358478 ms
+INFO BLOCKED in waitpid for 1359488 ms
+INFO BLOCKED in waitpid for 1360508 ms
+INFO BLOCKED in waitpid for 1361528 ms
+INFO BLOCKED in waitpid for 1362548 ms
+INFO BLOCKED in waitpid for 1363558 ms
+INFO BLOCKED in waitpid for 1364588 ms
+INFO BLOCKED in waitpid for 1365608 ms
+INFO BLOCKED in waitpid for 1366618 ms
+INFO BLOCKED in waitpid for 1367629 ms
+INFO BLOCKED in waitpid for 1368638 ms
+INFO BLOCKED in waitpid for 1369658 ms
+INFO BLOCKED in waitpid for 1370678 ms
+INFO BLOCKED in waitpid for 1371688 ms
+INFO BLOCKED in waitpid for 1372731 ms
+INFO BLOCKED in waitpid for 1373748 ms
+INFO BLOCKED in waitpid for 1374788 ms
+INFO BLOCKED in waitpid for 1375808 ms
+INFO BLOCKED in waitpid for 1376828 ms
+INFO BLOCKED in waitpid for 1377848 ms
+INFO BLOCKED in waitpid for 1378868 ms
+INFO BLOCKED in waitpid for 1379878 ms
+INFO BLOCKED in waitpid for 1380888 ms
+INFO BLOCKED in waitpid for 1381908 ms
+INFO BLOCKED in waitpid for 1382928 ms
+INFO BLOCKED in waitpid for 1383939 ms
+INFO BLOCKED in waitpid for 1384948 ms
+INFO BLOCKED in waitpid for 1385958 ms
+INFO BLOCKED in waitpid for 1386998 ms
+INFO BLOCKED in waitpid for 1388018 ms
+INFO BLOCKED in waitpid for 1389038 ms
+INFO BLOCKED in waitpid for 1390058 ms
+INFO BLOCKED in waitpid for 1391078 ms
+INFO BLOCKED in waitpid for 1392098 ms
+INFO BLOCKED in waitpid for 1393118 ms
+INFO BLOCKED in waitpid for 1394138 ms
+INFO BLOCKED in waitpid for 1395158 ms
+INFO BLOCKED in waitpid for 1396178 ms
+INFO BLOCKED in waitpid for 1397218 ms
+INFO BLOCKED in waitpid for 1398238 ms
+INFO BLOCKED in waitpid for 1399249 ms
+INFO BLOCKED in waitpid for 1400268 ms
+INFO BLOCKED in waitpid for 1401289 ms
+INFO BLOCKED in waitpid for 1402308 ms
+INFO BLOCKED in waitpid for 1403329 ms
+INFO BLOCKED in waitpid for 1404349 ms
+INFO BLOCKED in waitpid for 1405369 ms
+INFO BLOCKED in waitpid for 1406389 ms
+INFO BLOCKED in waitpid for 1407399 ms
+INFO BLOCKED in waitpid for 1408419 ms
+INFO BLOCKED in waitpid for 1409439 ms
+INFO BLOCKED in waitpid for 1410449 ms
+INFO BLOCKED in waitpid for 1411479 ms
+INFO BLOCKED in waitpid for 1412489 ms
+INFO BLOCKED in waitpid for 1413509 ms
+INFO BLOCKED in waitpid for 1414539 ms
+INFO BLOCKED in waitpid for 1415559 ms
+INFO BLOCKED in waitpid for 1416579 ms
+INFO BLOCKED in waitpid for 1417610 ms
+INFO BLOCKED in waitpid for 1418619 ms
+INFO BLOCKED in waitpid for 1419659 ms
+INFO BLOCKED in waitpid for 1420679 ms
+INFO BLOCKED in waitpid for 1421699 ms
+INFO BLOCKED in waitpid for 1422709 ms
+INFO BLOCKED in waitpid for 1423729 ms
+INFO BLOCKED in waitpid for 1424739 ms
+INFO BLOCKED in waitpid for 1425759 ms
+INFO BLOCKED in waitpid for 1426779 ms
+INFO BLOCKED in waitpid for 1427799 ms
+INFO BLOCKED in waitpid for 1428809 ms
+INFO BLOCKED in waitpid for 1429819 ms
+INFO BLOCKED in waitpid for 1430839 ms
+INFO BLOCKED in waitpid for 1431859 ms
+INFO BLOCKED in waitpid for 1432881 ms
+INFO BLOCKED in waitpid for 1433889 ms
+INFO BLOCKED in waitpid for 1434909 ms
+INFO BLOCKED in waitpid for 1435919 ms
+INFO BLOCKED in waitpid for 1436929 ms
+INFO BLOCKED in waitpid for 1437949 ms
+INFO BLOCKED in waitpid for 1438969 ms
+INFO BLOCKED in waitpid for 1439989 ms
+INFO BLOCKED in waitpid for 1441009 ms
+INFO BLOCKED in waitpid for 1442029 ms
+INFO BLOCKED in waitpid for 1443049 ms
+INFO BLOCKED in waitpid for 1444116 ms
+INFO BLOCKED in waitpid for 1445139 ms
+INFO BLOCKED in waitpid for 1446149 ms
+INFO BLOCKED in waitpid for 1447169 ms
+INFO BLOCKED in waitpid for 1448189 ms
+INFO BLOCKED in waitpid for 1449200 ms
+INFO BLOCKED in waitpid for 1450219 ms
+INFO BLOCKED in waitpid for 1451227 ms
+INFO BLOCKED in waitpid for 1452239 ms
+INFO BLOCKED in waitpid for 1453259 ms
+INFO BLOCKED in waitpid for 1454279 ms
+INFO BLOCKED in waitpid for 1455300 ms
+INFO BLOCKED in waitpid for 1456319 ms
+INFO BLOCKED in waitpid for 1457340 ms
+INFO BLOCKED in waitpid for 1458410 ms
+INFO BLOCKED in waitpid for 1459420 ms
+INFO BLOCKED in waitpid for 1460430 ms
+INFO BLOCKED in waitpid for 1461450 ms
+INFO BLOCKED in waitpid for 1462470 ms
+INFO BLOCKED in waitpid for 1463480 ms
+INFO BLOCKED in waitpid for 1464490 ms
+INFO BLOCKED in waitpid for 1465510 ms
+INFO BLOCKED in waitpid for 1466530 ms
+INFO BLOCKED in waitpid for 1467540 ms
+INFO BLOCKED in waitpid for 1468560 ms
+INFO BLOCKED in waitpid for 1469580 ms
+INFO BLOCKED in waitpid for 1470600 ms
+INFO BLOCKED in waitpid for 1471666 ms
+INFO BLOCKED in waitpid for 1472690 ms
+INFO BLOCKED in waitpid for 1473710 ms
+INFO BLOCKED in waitpid for 1474730 ms
+INFO BLOCKED in waitpid for 1475770 ms
+INFO BLOCKED in waitpid for 1476790 ms
+INFO BLOCKED in waitpid for 1477810 ms
+INFO BLOCKED in waitpid for 1478830 ms
+INFO BLOCKED in waitpid for 1479840 ms
+INFO BLOCKED in waitpid for 1480857 ms
+INFO BLOCKED in waitpid for 1481875 ms
+INFO BLOCKED in waitpid for 1482895 ms
+INFO BLOCKED in waitpid for 1483915 ms
+INFO BLOCKED in waitpid for 1484925 ms
+INFO BLOCKED in waitpid for 1485945 ms
+INFO BLOCKED in waitpid for 1486955 ms
+INFO BLOCKED in waitpid for 1487965 ms
+INFO BLOCKED in waitpid for 1488985 ms
+INFO BLOCKED in waitpid for 1490005 ms
+INFO BLOCKED in waitpid for 1491025 ms
+INFO BLOCKED in waitpid for 1492035 ms
+INFO BLOCKED in waitpid for 1493055 ms
+INFO BLOCKED in waitpid for 1494075 ms
+INFO BLOCKED in waitpid for 1495085 ms
+INFO BLOCKED in waitpid for 1496095 ms
+INFO BLOCKED in waitpid for 1497115 ms
+INFO BLOCKED in waitpid for 1498125 ms
+INFO BLOCKED in waitpid for 1499145 ms
+INFO BLOCKED in waitpid for 1500166 ms
+INFO BLOCKED in waitpid for 1501185 ms
+INFO BLOCKED in waitpid for 1502205 ms
+INFO BLOCKED in waitpid for 1503225 ms
+INFO BLOCKED in waitpid for 1504235 ms
+INFO BLOCKED in waitpid for 1505255 ms
+INFO BLOCKED in waitpid for 1506265 ms
+INFO BLOCKED in waitpid for 1507285 ms
+INFO BLOCKED in waitpid for 1508305 ms
+INFO BLOCKED in waitpid for 1509346 ms
+INFO BLOCKED in waitpid for 1510371 ms
+INFO BLOCKED in waitpid for 1511404 ms
+INFO BLOCKED in waitpid for 1512416 ms
+INFO BLOCKED in waitpid for 1513456 ms
+INFO BLOCKED in waitpid for 1514466 ms
+INFO BLOCKED in waitpid for 1515486 ms
+INFO BLOCKED in waitpid for 1516498 ms
+INFO BLOCKED in waitpid for 1517506 ms
+INFO BLOCKED in waitpid for 1518516 ms
+INFO BLOCKED in waitpid for 1519526 ms
+INFO BLOCKED in waitpid for 1520550 ms
+INFO BLOCKED in waitpid for 1521556 ms
+INFO BLOCKED in waitpid for 1522576 ms
+INFO BLOCKED in waitpid for 1523606 ms
+INFO BLOCKED in waitpid for 1524657 ms
+INFO BLOCKED in waitpid for 1525676 ms
+INFO BLOCKED in waitpid for 1526696 ms
+INFO BLOCKED in waitpid for 1527736 ms
+INFO BLOCKED in waitpid for 1528873 ms
+INFO BLOCKED in waitpid for 1529886 ms
+INFO BLOCKED in waitpid for 1530896 ms
+INFO BLOCKED in waitpid for 1531916 ms
+INFO BLOCKED in waitpid for 1532926 ms
+INFO BLOCKED in waitpid for 1533989 ms
+INFO BLOCKED in waitpid for 1535006 ms
+INFO BLOCKED in waitpid for 1536026 ms
+INFO BLOCKED in waitpid for 1537036 ms
+INFO BLOCKED in waitpid for 1538046 ms
+INFO BLOCKED in waitpid for 1539056 ms
+INFO BLOCKED in waitpid for 1540066 ms
+INFO BLOCKED in waitpid for 1541086 ms
+INFO BLOCKED in waitpid for 1542096 ms
+INFO BLOCKED in waitpid for 1543116 ms
+INFO BLOCKED in waitpid for 1544136 ms
+INFO BLOCKED in waitpid for 1545156 ms
+INFO BLOCKED in waitpid for 1546176 ms
+INFO BLOCKED in waitpid for 1547196 ms
+INFO BLOCKED in waitpid for 1548216 ms
+INFO BLOCKED in waitpid for 1549236 ms
+INFO BLOCKED in waitpid for 1550256 ms
+INFO BLOCKED in waitpid for 1551277 ms
+INFO BLOCKED in waitpid for 1552286 ms
+INFO BLOCKED in waitpid for 1553306 ms
+INFO BLOCKED in waitpid for 1554344 ms
+INFO BLOCKED in waitpid for 1555356 ms
+INFO BLOCKED in waitpid for 1556376 ms
+INFO BLOCKED in waitpid for 1557386 ms
+INFO BLOCKED in waitpid for 1558406 ms
+INFO BLOCKED in waitpid for 1559426 ms
+INFO BLOCKED in waitpid for 1560446 ms
+INFO BLOCKED in waitpid for 1561466 ms
+INFO BLOCKED in waitpid for 1562487 ms
+INFO BLOCKED in waitpid for 1563506 ms
+INFO BLOCKED in waitpid for 1564516 ms
+INFO BLOCKED in waitpid for 1565527 ms
+INFO BLOCKED in waitpid for 1566537 ms
+INFO BLOCKED in waitpid for 1567557 ms
+INFO BLOCKED in waitpid for 1568577 ms
+INFO BLOCKED in waitpid for 1569597 ms
+INFO BLOCKED in waitpid for 1570607 ms
+INFO BLOCKED in waitpid for 1571625 ms
+INFO BLOCKED in waitpid for 1572637 ms
+INFO BLOCKED in waitpid for 1573647 ms
+INFO BLOCKED in waitpid for 1574667 ms
+INFO BLOCKED in waitpid for 1575687 ms
+INFO BLOCKED in waitpid for 1576707 ms
+INFO BLOCKED in waitpid for 1577727 ms
+INFO BLOCKED in waitpid for 1578737 ms
+INFO BLOCKED in waitpid for 1579747 ms
+INFO BLOCKED in waitpid for 1580767 ms
+INFO BLOCKED in waitpid for 1581777 ms
+INFO BLOCKED in waitpid for 1582797 ms
+INFO BLOCKED in waitpid for 1583827 ms
+INFO BLOCKED in waitpid for 1584847 ms
+INFO BLOCKED in waitpid for 1585887 ms
+INFO BLOCKED in waitpid for 1586897 ms
+INFO BLOCKED in waitpid for 1587927 ms
+INFO BLOCKED in waitpid for 1588947 ms
+INFO BLOCKED in waitpid for 1589967 ms
+INFO BLOCKED in waitpid for 1590987 ms
+INFO BLOCKED in waitpid for 1592009 ms
+INFO BLOCKED in waitpid for 1593017 ms
+INFO BLOCKED in waitpid for 1594037 ms
+INFO BLOCKED in waitpid for 1595057 ms
+INFO BLOCKED in waitpid for 1596067 ms
+INFO BLOCKED in waitpid for 1597087 ms
+INFO BLOCKED in waitpid for 1598107 ms
+INFO BLOCKED in waitpid for 1599127 ms
+INFO BLOCKED in waitpid for 1600137 ms
+INFO BLOCKED in waitpid for 1601157 ms
+INFO BLOCKED in waitpid for 1602198 ms
+INFO BLOCKED in waitpid for 1603217 ms
+INFO BLOCKED in waitpid for 1604238 ms
+INFO BLOCKED in waitpid for 1605257 ms
+INFO BLOCKED in waitpid for 1606278 ms
+INFO BLOCKED in waitpid for 1607297 ms
+INFO BLOCKED in waitpid for 1608354 ms
+INFO BLOCKED in waitpid for 1609367 ms
+INFO BLOCKED in waitpid for 1610388 ms
+INFO BLOCKED in waitpid for 1611407 ms
+INFO BLOCKED in waitpid for 1612418 ms
+INFO BLOCKED in waitpid for 1613437 ms
+INFO BLOCKED in waitpid for 1614458 ms
+INFO BLOCKED in waitpid for 1615468 ms
+INFO BLOCKED in waitpid for 1616478 ms
+INFO BLOCKED in waitpid for 1617488 ms
+INFO BLOCKED in waitpid for 1618508 ms
+INFO BLOCKED in waitpid for 1619548 ms
+INFO BLOCKED in waitpid for 1620558 ms
+INFO BLOCKED in waitpid for 1621578 ms
+INFO BLOCKED in waitpid for 1622640 ms
+INFO BLOCKED in waitpid for 1623648 ms
+INFO BLOCKED in waitpid for 1624688 ms
+INFO BLOCKED in waitpid for 1625708 ms
+INFO BLOCKED in waitpid for 1626718 ms
+INFO BLOCKED in waitpid for 1627738 ms
+INFO BLOCKED in waitpid for 1628758 ms
+INFO BLOCKED in waitpid for 1629778 ms
+INFO BLOCKED in waitpid for 1630788 ms
+INFO BLOCKED in waitpid for 1631808 ms
+INFO BLOCKED in waitpid for 1632828 ms
+INFO BLOCKED in waitpid for 1633848 ms
+INFO BLOCKED in waitpid for 1634868 ms
+INFO BLOCKED in waitpid for 1635888 ms
+INFO BLOCKED in waitpid for 1636898 ms
+INFO BLOCKED in waitpid for 1637938 ms
+INFO BLOCKED in waitpid for 1638958 ms
+INFO BLOCKED in waitpid for 1639978 ms
+INFO BLOCKED in waitpid for 1640998 ms
+INFO BLOCKED in waitpid for 1642038 ms
+INFO BLOCKED in waitpid for 1643058 ms
+INFO BLOCKED in waitpid for 1644078 ms
+INFO BLOCKED in waitpid for 1645098 ms
+INFO BLOCKED in waitpid for 1646118 ms
+INFO BLOCKED in waitpid for 1647138 ms
+INFO BLOCKED in waitpid for 1648178 ms
+INFO BLOCKED in waitpid for 1649198 ms
+INFO BLOCKED in waitpid for 1650218 ms
+INFO BLOCKED in waitpid for 1651238 ms
+INFO BLOCKED in waitpid for 1652256 ms
+INFO BLOCKED in waitpid for 1653278 ms
+INFO BLOCKED in waitpid for 1654298 ms
+INFO BLOCKED in waitpid for 1655318 ms
+INFO BLOCKED in waitpid for 1656338 ms
+INFO BLOCKED in waitpid for 1657350 ms
+INFO BLOCKED in waitpid for 1658454 ms
+INFO BLOCKED in waitpid for 1659468 ms
+INFO BLOCKED in waitpid for 1660509 ms
+INFO BLOCKED in waitpid for 1661518 ms
+INFO BLOCKED in waitpid for 1662538 ms
+INFO BLOCKED in waitpid for 1663579 ms
+INFO BLOCKED in waitpid for 1664588 ms
+INFO BLOCKED in waitpid for 1665599 ms
+INFO BLOCKED in waitpid for 1666619 ms
+INFO BLOCKED in waitpid for 1667677 ms
+INFO BLOCKED in waitpid for 1668687 ms
+INFO BLOCKED in waitpid for 1669723 ms
+INFO BLOCKED in waitpid for 1670725 ms
+INFO BLOCKED in waitpid for 1671745 ms
+INFO BLOCKED in waitpid for 1672765 ms
+INFO BLOCKED in waitpid for 1673785 ms
+INFO BLOCKED in waitpid for 1674795 ms
+INFO BLOCKED in waitpid for 1675815 ms
+INFO BLOCKED in waitpid for 1676835 ms
+INFO BLOCKED in waitpid for 1677845 ms
+INFO BLOCKED in waitpid for 1678885 ms
+INFO BLOCKED in waitpid for 1679905 ms
+INFO BLOCKED in waitpid for 1680925 ms
+INFO BLOCKED in waitpid for 1681935 ms
+INFO BLOCKED in waitpid for 1682955 ms
+INFO BLOCKED in waitpid for 1683995 ms
+INFO BLOCKED in waitpid for 1685005 ms
+INFO BLOCKED in waitpid for 1686015 ms
+INFO BLOCKED in waitpid for 1687035 ms
+INFO BLOCKED in waitpid for 1688055 ms
+INFO BLOCKED in waitpid for 1689076 ms
+INFO BLOCKED in waitpid for 1690095 ms
+INFO BLOCKED in waitpid for 1691115 ms
+INFO BLOCKED in waitpid for 1692136 ms
+INFO BLOCKED in waitpid for 1693156 ms
+INFO BLOCKED in waitpid for 1694175 ms
+INFO BLOCKED in waitpid for 1695195 ms
+INFO BLOCKED in waitpid for 1696215 ms
+INFO BLOCKED in waitpid for 1697225 ms
+INFO BLOCKED in waitpid for 1698245 ms
+INFO BLOCKED in waitpid for 1699255 ms
+INFO BLOCKED in waitpid for 1700275 ms
+INFO BLOCKED in waitpid for 1701295 ms
+INFO BLOCKED in waitpid for 1702305 ms
+INFO BLOCKED in waitpid for 1703326 ms
+INFO BLOCKED in waitpid for 1704345 ms
+INFO BLOCKED in waitpid for 1705355 ms
+INFO BLOCKED in waitpid for 1706396 ms
+INFO BLOCKED in waitpid for 1707407 ms
+INFO BLOCKED in waitpid for 1708436 ms
+INFO BLOCKED in waitpid for 1709456 ms
+INFO BLOCKED in waitpid for 1710477 ms
+INFO BLOCKED in waitpid for 1711496 ms
+INFO BLOCKED in waitpid for 1712536 ms
+INFO BLOCKED in waitpid for 1713582 ms
+INFO BLOCKED in waitpid for 1714616 ms
+INFO BLOCKED in waitpid for 1715626 ms
+INFO BLOCKED in waitpid for 1716646 ms
+INFO BLOCKED in waitpid for 1717666 ms
+INFO BLOCKED in waitpid for 1718686 ms
+INFO BLOCKED in waitpid for 1719706 ms
+INFO BLOCKED in waitpid for 1720726 ms
+INFO BLOCKED in waitpid for 1721746 ms
+INFO BLOCKED in waitpid for 1722766 ms
+INFO BLOCKED in waitpid for 1723787 ms
+INFO BLOCKED in waitpid for 1724863 ms
+INFO BLOCKED in waitpid for 1725866 ms
+INFO BLOCKED in waitpid for 1726906 ms
+INFO BLOCKED in waitpid for 1727926 ms
+INFO BLOCKED in waitpid for 1728946 ms
+INFO BLOCKED in w
+==== UPCRUN HANG: no marker in 1800s, breaking into ddb ====
+aitpid for 1729966 ms
+Stopped at      db_enter+0x17:  popq    %rbp
+ddb{0}> 
+ddb{0}> show panic
+the kernel did not panic
+ddb{0}> ps
+   PID     TID   PPID   UID  S      PRLAGS     PFLAGS WAIT      COMMAND
+ 48526   41744  70631     0  3         0x3          0 allproclk waitprobe
+ 48526  385626  70631     0  3         0x3  0x4000080 nanoslp   waitprobe
+ 64869  243013  70631     0  3         0x3          0 allproclk fusewait
+ 70631   84180  98064     0  3    0x100003          0 fuse      sh
+ 86252  243889  84446     0  3    0x100003       0x80 piperd    mail
+ 35957  424370  84446     0  3    0x100003       0x80 piperd    tee
+ 98064  490401  84446     0  3    0x100001       0x88 sigsusp   sh
+ 33015  222963      1     0  3           0       0x88 kqread    sshd
+ 83430  513163      1     0  3    0x100000       0x80 kqread    ntpd
+ 62730  143701  36634    83  3    0x100012       0x80 kqread    ntpd
+ 36634  359992      1    83  3   0x1100012       0x80 kqread    ntpd
+ 46479  503598  62086    74  3   0x1100012       0x80 bpf       pflogd
+ 62086  319478      1     0  3           0       0x80 sbwait    pflogd
+ 24466  369041  65703    73  3   0x1100010       0x80 kqread    syslogd
+ 65703  307369      1     0  3    0x100002       0x80 sbwait    syslogd-parent
+ 97041  166053      1     0  3    0x100000       0x80 kqread    resolvd
+ 38529  253851  67921    77  3    0x100012       0x80 kqread    dhcpleased
+ 58080  309521  67921    77  3    0x100012       0x80 kqread    dhcpleased
+ 67921   29008      1     0  3           0       0x80 kqread    dhcpleased
+ 84446  437886      1     0  3    0x100003       0x88 sigsusp   sh
+  5180  210135      0     0  3     0x14000      0x200 bored     smr
+ 78587  452881      0     0  3     0x14000      0x200 pgzero    zerothread
+ 91488   13967      0     0  3     0x14000      0x200 aiodoned  aiodoned
+ 58192  184374      0     0  3     0x14000      0x200 syncer    update
+ 18486  420842      0     0  3     0x14000      0x200 cleaner   cleaner
+ 24122   46081      0     0  3     0x14000      0x200 allproclk reaper
+ 99818    9326      0     0  3     0x14000      0x200 pgdaemon  pagedaemon
+ 15758  378744      0     0  3     0x14000 0x40000200 acpi0     acpi0
+ 64798  179603      0     0  7     0x14000 0x40000200           idle3
+ 78986  208754      0     0  7     0x14000 0x40000200           idle2
+ 63164  422995      0     0  7     0x14000 0x40000200           idle1
+ 31635  324249      0     0  3     0x14000      0x200 bored     softnet3
+ 19761  159898      0     0  3     0x14000      0x200 bored     softnet2
+ 56150  114092      0     0  3     0x14000      0x200 bored     softnet1
+ 92934  269125      0     0  3     0x14000      0x200 bored     softnet0
+ 37216   58579      0     0  3     0x14000      0x200 bored     systqmp
+ 78441  116455      0     0  3     0x14000      0x200 bored     systq
+ 76387  460279      0     0  3     0x14000      0x200 tmoslp    softclockmp
+ 62283  147483      0     0  3     0x14000 0x40000200 tmoslp    softclock
+*54613  182846      0     0  7     0x14000 0x40000200           idle0
+     1  159476      0     0  3         0x2       0x80 wait      init
+     0       0     -1     0  3     0x10000      0x200 scheduler swapper
+ddb{0}> show all locks
+Process 70631 (sh) thread 0xffff8000748da548 (84180)
+exclusive rrwlock fuseinode r = 0 (0xffff80000c3c5c50)
+#0  witness_lock+0x534
+#1  rw_do_enter_write+0x4e4
+#2  rrw_enter+0xf5
+#3  VOP_LOCK+0x186
+#4  vn_lock+0xba
+#5  vrele+0x113
+#6  process_zap+0x2a2
+#7  dowait6+0x129b
+#8  sys_wait4+0x2a1
+#9  syscall+0x118e
+#10 Xsyscall+0x128
+exclusive rwlock allproclk r = 0 (0xffffffff8548f278)
+#0  witness_lock+0x534
+#1  rw_do_enter_write+0x4e4
+#2  dowait6+0x168
+#3  sys_wait4+0x2a1
+#4  syscall+0x118e
+#5  Xsyscall+0x128
+Process 54613 (idle0) thread 0xffff8000534919f0 (182846)
+exclusive kernel_lock &kernel_lock r = 0 (0xffffffff85715280)
+#0  witness_lock+0x534
+#1  intr_handler+0x113
+#2  Xintr_ioapic_edge16_untramp+0x18f
+#3  cpu_idle_cycle_hlt+0x6
+#4  proc_trampoline+0x10
+ddb{0}> show uvmexp
+Current UVM status:
+  pagesize=4096 (0x1000), pagemask=0xfff, pageshift=12
+  475325 VM pages: 3833 active, 11901 inactive, 1 wired, 354999 free (44384 zero)
+  freemin=15844, free-target=21125, inactive-target=0, wired-max=158441
+  faults=145700, traps=149558, intrs=29530, ctxswitch=75471 fpuswitch=0
+  softint=73869, syscalls=271003, kmapent=1982
+  fault counts:
+    noram=0, noanon=0, noamap=0, pgwait=0, pgrele=0
+    relocks=13417(111), upgrades=15176(50) anget(retries)=72211(0), amapcopy=24340
+    neighbor anon/obj pg=27357/94057, gets(lock/unlock)=44025/13530
+    cases: anon=58251, anoncow=13960, obj=39542, prcopy=4320, przero=29622
+  daemon and swap counts:
+    woke=0, revs=0, scans=0, obscans=0, anscans=0
+    busy=0, freed=0, reactivate=0, deactivate=0
+    pageouts=0, pending=0, nswget=0
+    nswapdev=1, swpskip=0
+    swpages=262140, swpginuse=0, swpgonly=0 paging=0
+  kernel pointers:
+    objs(kern)=0xffffffff8570c620
+ddb{0}> show bcstats
+Current Buffer Cache status:
+numbufs 5950 busymapped 0, delwri 0
+kvaslots 5941 avail kva slots 5941
+bufpages 23794, dirtypages 0
+pendingreads 0, pendingwrites 0
+ddb{0}> trace
+db_enter() at db_enter+0x17
+comintr(ffff800006b01000) at comintr+0x812
+intr_handler(ffff80007c20bfd0,ffff800005ac8e80) at intr_handler+0x1ac
+Xintr_ioapic_edge16_untramp() at Xintr_ioapic_edge16_untramp+0x18f
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -5
+ddb{0}> mach ddbcpu 1
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{1}> trace
+x86_ipi_db(ffff800022a25ff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{1}> mach ddbcpu 2
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{2}> trace
+x86_ipi_db(ffff800053088ff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{2}> mach ddbcpu 3
+Stopped at      x86_ipi_db+0x1f:        addq    $0x8,%rsp
+ddb{3}> trace
+x86_ipi_db(ffff80005308cff0) at x86_ipi_db+0x1f
+x86_ipi_handler() at x86_ipi_handler+0xfd
+Xresume_lapic_ipi() at Xresume_lapic_ipi+0x27
+cpu_idle_cycle_hlt() at cpu_idle_cycle_hlt+0x6
+end trace frame: 0x0, count: -4
+ddb{3}> 
+==== host fsck_ffs -fn ====
+(no sd1a: nothing to check)
