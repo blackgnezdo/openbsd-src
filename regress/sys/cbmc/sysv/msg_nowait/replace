@@ -1,0 +1,10 @@
+tsleep_nsec:model_tsleep
+wakeup:model_wakeup
+wakeup_n:model_wakeup_n
+pool_get:model_pool_get
+pool_put:model_pool_put
+m_get:model_m_get
+m_clget:model_m_clget
+m_free:model_m_free
+copyin:model_copyin
+ipcperm:model_ipcperm

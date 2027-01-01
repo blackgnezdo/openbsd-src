@@ -881,7 +881,9 @@ Targets
 	sysv/msg_copy
 		msg_copyin and msg_copyout for an arbitrary length.  Asserts
 		the chain lengths and the returned length.  VIOLATED before
-		msg_copyout compared lengths as size_t.
+		msg_copyout compared lengths as size_t.  Does not build with
+		sysv/msg_nowait/nowait.diff, which adds an argument to
+		msg_copyin; sysv/msg_nowait/msg_copy.diff goes with it.
 	sysv/shm
 		Three arbitrary calls out of shmget, shmat, shmdt and shmctl
 		on a table of two segments, then shmexit.  UVM objects are a
@@ -899,32 +901,49 @@ Targets
 		still exists after the sleep is removed.
 	sysv/msg_wake, _rcv, _rmid
 		The global message limit (msginfo.msgtql, 2 here): one
-		sys_msgsnd, sys_msgrcv or msgctl(IPC_RMID) on one of two
-		queues of 0 or 1 message of 0 bytes; at each of its sleeps
-		another thread's msgsnd, msgrcv or IPC_RMID may run (at most
-		three), and a writer W may go to sleep on the limit (the
-		loop body of sys_msgsnd, copied).  Asserts num_msgs counts
-		the messages, stays within msgtql, and that W is asleep only
-		while num_msgs is at the limit, with what the next
-		que_wakewriters needs to wake it.  Under DIAGNOSTIC
-		TAILQ_REMOVE sets the removed links to (void *)-1, which
-		gave 15M variables for one IPC_RMID; the harness defines
-		_Q_INVALIDATE empty.  The tree is VIOLATED (expect): a
-		writer is left asleep below the limit after IPC_RMID frees
-		messages and after msgsnd's msg_copyin fails, and num_msgs
-		exceeds msgtql when two writers pass the check before
-		msg_create's pool_get sleep.  patch.diff (posted to fix
-		these) fixes them and returns 0, not EIDRM, from msgsnd when
-		the queue was removed during msg_copyin (mutant_sent);
-		fix.diff returns error there and is VERIFIED.  Mutants of
-		fix.diff: the num_msgs increment after pool_get, no
-		decrement or no wakeup on msg_create's NULL return, no
-		wakeup after a failed msg_copyin, no que_wakewriters in
-		msgrcv or in que_free.  run.sh runs all of these and checks
-		the failed assertions.  Not covered: message sizes and the
-		per-queue byte limit, sleeping readers, W retrying after a
-		wakeup, environment calls that sleep, more than one writer
-		asleep, msgtql above 2.
+		sys_msgsnd (1 byte), sys_msgrcv or msgctl(IPC_RMID) on one
+		of two queues of 0 or 1 message of 0 bytes; at each of its
+		sleeps another thread's msgsnd, msgrcv or IPC_RMID may run
+		(at most three), and a writer W may go to sleep on the limit
+		(the loop body of sys_msgsnd, copied).  Allocations that may
+		not sleep may fail.  Asserts num_msgs counts the messages,
+		stays within msgtql, and that W is asleep only while
+		num_msgs is at the limit, with what the next que_wakewriters
+		needs to wake it.  Under DIAGNOSTIC TAILQ_REMOVE sets the
+		removed links to (void *)-1, which gave 15M variables for
+		one IPC_RMID; the harness defines _Q_INVALIDATE empty.
+		VERIFIED, also with sysv/msg_nowait/nowait.diff.  sysv_msg.c
+		r1.57 was VIOLATED: a writer left asleep below the limit
+		after IPC_RMID freed messages and after msgsnd's msg_copyin
+		failed, and num_msgs above msgtql when two writers passed
+		the check before msg_create's pool_get sleep.  patch.diff
+		(as first posted) and fix.diff are against r1.57 and kept
+		for reference.  Mutants: the num_msgs increment after
+		pool_get, no decrement or no wakeup on msg_create's NULL
+		return, no wakeup after a failed msg_copyin, no
+		que_wakewriters in msgrcv or in que_free, 0 instead of EIDRM
+		from msgsnd when the queue was removed during msg_copyin.
+		run.sh runs all of these and checks the failed assertions.
+		msg_wake takes about 6 minutes.  Not covered: other message
+		sizes, clusters and the per-queue byte limit, sleeping
+		readers, W retrying after a wakeup, environment calls that
+		sleep, more than one writer asleep, msgtql above 2.
+	sysv/msg_nowait
+		One sys_msgsnd with any msgflg and 0 to 2*MCLBYTES+MLEN
+		bytes on one queue, which another thread may remove at every
+		sleep.  Asserts that no allocation sleeps with IPC_NOWAIT
+		and each may without it, EAGAIN only for no space or a
+		failed allocation and never without IPC_NOWAIT, EIDRM only
+		for a removed queue, nothing allocated or counted after an
+		error, and the message whole after success.  The tree is
+		VIOLATED (expect): pool_get, m_get and m_clget sleep with
+		IPC_NOWAIT.  nowait.diff is VERIFIED.  A queue removed while
+		copyin sleeps and a failed allocation after that give
+		EAGAIN, as a copyin error there gives EFAULT, not EIDRM
+		(harness, PROBE).  run.sh runs the tree, the diff and its
+		mutants.  Not covered: messages on the queue at the start,
+		the allocators.  vm/ has the directions, program and failure
+		injection for a run on real kernels.
 	net/mbuf_pullup
 		m_pullup(m, len) on a chain of up to 2 mbufs (internal,
 		cluster or read-only cluster, arbitrary m_len and leading

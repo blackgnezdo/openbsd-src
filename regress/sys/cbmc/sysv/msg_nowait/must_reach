@@ -1,0 +1,5 @@
+sysv_msg.c:msg_enqueue(que, msg, p);
+sysv_msg.c:error = EAGAIN;
+sysv_msg.c:error = EIDRM;
+sysv_msg.c:if ((error = copyin(ubuf, mtod(m, void *), m->m_len))) {
+sysv_msg.c:pool_put(&sysvmsgpl, msg);

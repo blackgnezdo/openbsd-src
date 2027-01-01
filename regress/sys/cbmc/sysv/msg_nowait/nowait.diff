@@ -1,0 +1,121 @@
+Index: sys/kern/sysv_msg.c
+===================================================================
+RCS file: /cvs/src/sys/kern/sysv_msg.c,v
+retrieving revision 1.58
+diff -u -p -r1.58 sysv_msg.c
+--- sys/kern/sysv_msg.c	20 Dec 2026 18:53:58 -0000	1.58
++++ sys/kern/sysv_msg.c	21 Dec 2026 01:41:08 -0000
+@@ -51,12 +51,12 @@ struct que *que_lookup(int);
+ struct que *que_key_lookup(key_t);
+ void que_wakewriters(void);
+ void que_free(struct que *);
+-struct msg *msg_create(struct que *);
++struct msg *msg_create(struct que *, int);
+ void msg_free(struct msg *);
+ void msg_enqueue(struct que *, struct msg *, struct proc *);
+ void msg_dequeue(struct que *, struct msg *, struct proc *);
+ struct msg *msg_lookup(struct que *, int);
+-int msg_copyin(struct msg *, const char *, size_t);
++int msg_copyin(struct msg *, const char *, size_t, int);
+ int msg_copyout(struct msg *, char *, size_t *, int);
+ 
+ struct	pool sysvmsgpl;
+@@ -260,6 +260,7 @@ sys_msgsnd(struct proc *p, void *v, regi
+ 	struct que *que;
+ 	struct msg *msg;
+ 	size_t msgsz = SCARG(uap, msgsz);
++	int msgflg = SCARG(uap, msgflg);
+ 	int error;
+ 
+ 	if ((que = que_lookup(SCARG(uap, msqid))) == NULL)
+@@ -275,7 +276,7 @@ sys_msgsnd(struct proc *p, void *v, regi
+ 
+ 	while (msgq_space(que) < msgsz || num_msgs >= msginfo.msgtql) {
+ 
+-		if (SCARG(uap, msgflg) & IPC_NOWAIT) {
++		if (msgflg & IPC_NOWAIT) {
+ 			error = EAGAIN;
+ 			goto out;
+ 		}
+@@ -295,14 +296,18 @@ sys_msgsnd(struct proc *p, void *v, regi
+ 	}
+ 
+ 	/* if msg_create returns NULL, the queue is being removed */
+-	if ((msg = msg_create(que)) == NULL) {
++	if ((msg = msg_create(que, msgflg)) == NULL) {
+ 		que_wakewriters();
+-		error = EIDRM;
++		if (que->que_flags & MSGQ_DYING)
++			error = EIDRM;
++		else
++			error = EAGAIN;
+ 		goto out;
+ 	}
+ 
+ 	/* msg_copyin frees msg on error */
+-	if ((error = msg_copyin(msg, (const char *)SCARG(uap, msgp), msgsz))) {
++	error = msg_copyin(msg, (const char *)SCARG(uap, msgp), msgsz, msgflg);
++	if (error) {
+ 		que_wakewriters();
+ 		goto out;
+ 	}
+@@ -550,16 +555,18 @@ que_free(struct que *que)
+  */
+ 
+ struct msg *
+-msg_create(struct que *que)
++msg_create(struct que *que, int msgflg)
+ {
+ 	struct msg *msg;
+ 
+ 	num_msgs++;
+-	msg = pool_get(&sysvmsgpl, PR_WAITOK|PR_ZERO);
++	msg = pool_get(&sysvmsgpl, PR_ZERO |
++	    ((msgflg & IPC_NOWAIT) ? PR_NOWAIT : PR_WAITOK));
+ 
+-	/* if the queue has died during allocation, return NULL */
+-	if (que->que_flags & MSGQ_DYING) {
+-		pool_put(&sysvmsgpl, msg);
++	/* No resources in pool or the queue has died during allocation */
++	if (msg == NULL || que->que_flags & MSGQ_DYING) {
++		if (msg)
++			pool_put(&sysvmsgpl, msg);
+ 		num_msgs--;
+ 		wakeup(que);
+ 		return(NULL);
+@@ -627,11 +634,11 @@ msg_dequeue(struct que *que, struct msg 
+  */
+ 
+ int
+-msg_copyin(struct msg *msg, const char *ubuf, size_t len)
++msg_copyin(struct msg *msg, const char *ubuf, size_t len, int msgflg)
+ {
+ 	struct mbuf **mm, *m;
+ 	size_t xfer;
+-	int error;
++	int error, waitflag = (msgflg & IPC_NOWAIT) ? M_DONTWAIT : M_WAIT;
+ 
+ 	if (msg == NULL)
+ 		panic ("msg NULL");
+@@ -653,13 +660,19 @@ msg_copyin(struct msg *msg, const char *
+ 	mm = &msg->msg_data;
+ 
+ 	while (msg->msg_len < len) {
+-		m = m_get(M_WAIT, MT_DATA);
+ 		if ((xfer = len - msg->msg_len) >= MINCLSIZE) {
+-			MCLGET(m, M_WAIT);
++			m = m_clget(NULL, waitflag, MCLBYTES);
+ 			xfer = ulmin(xfer, MCLBYTES);
+ 		} else {
++			m = m_get(waitflag, MT_DATA);
+ 			xfer = ulmin(xfer, MLEN);
+ 		}
++
++		if (m == NULL) {
++			msg_free(msg);
++			return (EAGAIN);
++		}
++
+ 		m->m_len = xfer;
+ 		msg->msg_len += xfer;
+ 		*mm = m;

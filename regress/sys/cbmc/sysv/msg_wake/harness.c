@@ -31,8 +31,10 @@
  * 0..MAXSZ bytes, arbitrary msg_qbytes (as IPC_SET may lower it), and
  * flags; num_msgs is the number of those messages plus `base' messages
  * on queues the harness does not model, at most msgtql; maxmsgs
- * arbitrary.  W is absent or asleep; asleep requires what the
- * end-of-call invariant below says (inductive start).
+ * arbitrary.  The main sys_msgsnd() sends MAINSZ (1) bytes; pool_get
+ * with PR_NOWAIT and m_get with M_DONTWAIT may fail.  W is absent or
+ * asleep; asleep requires what the end-of-call invariant below says
+ * (inductive start).
  *
  * Properties, checked when the main call has returned and the
  * environment has finished (W, if woken, leaves; a pending IPC_RMID
@@ -54,8 +56,10 @@
  *
  * Not covered:
  *  - msgtql = 2 (MSGTQL defined before the include; 40 by default),
- *    two queues, at most one message each at the start, messages of
- *    0..MAXSZ bytes;
+ *    two queues, at most one message each at the start; messages
+ *    already queued and those of other threads have 0 bytes (MAXSZ),
+ *    the main msgsnd()'s has 1 (MAINSZ), so one mbuf and no cluster
+ *    (message contents and sizes: sysv/msg_nowait, sysv/msg_copy);
  *  - the main thread's first PCATCH sleep may end in a wakeup, later
  *    ones are interrupted (EINTR); sys_msgrcv()'s "goto again" (another
  *    reader delivering) is not taken: environment calls complete
@@ -70,9 +74,10 @@
  *  - readers asleep in sys_msgrcv() are not modelled (MSGQ_READERS
  *    and MSGQ_RCVWAIT flags are arbitrary at the start only through
  *    MSGQ_READERS; RCVWAIT is clear);
- *  - m_get(M_WAIT) in msg_copyin() does not step the environment: it
- *    sits between two copyin calls that do and msg_copyin() touches no
- *    shared state there;
+ *  - m_get(M_WAIT) and the data's copyin in msg_copyin() do not step
+ *    the environment: msg_copyin() touches no shared state between
+ *    these and the copyin of the type, which does (so the other
+ *    threads get one step during msg_copyin(), not several);
  *  - TAILQ links of removed elements are not invalidated (see the
  *    _Q_INVALIDATE comment below);
  *  - ipcperm() has no body (any result); sys_msgget, IPC_SET and
@@ -97,7 +102,12 @@
 #ifndef MAIN_OP
 #define MAIN_OP	0
 #endif
+/* largest message already queued or of another thread's call */
 #define MAXSZ	0
+/* largest message of the main msgsnd(): 1, so that m_get() can fail */
+#ifndef MAINSZ
+#define MAINSZ	1
+#endif
 #define ENV_MAX	3
 
 static struct que *Q[2];
@@ -124,8 +134,27 @@ model_pool_get(struct pool *pp, int flags)
 	__CPROVER_assert(pp == &sysvmsgpl, "pool_get: sysvmsgpl");
 	if (flags & PR_WAITOK)
 		env_step();
+	else if (nondet_bool())
+		return (NULL);
 	live++;
 	return (CBMC_NEW(struct msg));
+}
+
+/*
+ * The mbuf of the main call's one byte of data, as a typed object.
+ * M_DONTWAIT may fail.
+ */
+struct mbuf *
+model_m_get(int how, int type)
+{
+	struct mbuf *m;
+
+	if (how == M_DONTWAIT && nondet_bool())
+		return (NULL);
+	m = CBMC_NEW(struct mbuf);
+	m->m_type = type;
+	m->m_data = m->m_dat;
+	return (m);
 }
 
 void
@@ -142,7 +171,14 @@ model_copyin(const void *uaddr, void *kaddr, size_t len)
 	(void)uaddr;
 	__CPROVER_assert(__CPROVER_w_ok(kaddr, len),
 	    "copyin: kernel buffer writable for len");
-	env_step();
+	/*
+	 * The type's copyin only: msg_copyin() touches no shared state
+	 * between that and the data's, and a second step point there
+	 * costs another copy of every environment call.
+	 */
+	_Static_assert(MAINSZ < sizeof(long), "data told by its length");
+	if (len == sizeof(long))
+		env_step();
 	if (nondet_bool())
 		return (EFAULT);
 	if (len > 0)
@@ -352,7 +388,7 @@ mkque(int ix)
 
 	que->que_ix = ix;
 	que->msqid_ds.msg_perm.seq = nondet_ushort() & 0x7fff;
-	que->msqid_ds.msg_qbytes = nondet_uint() % (MAXSZ + 2);
+	que->msqid_ds.msg_qbytes = nondet_uint() % (MAINSZ + 2);
 	que->que_flags = nondet_bool() ? MSGQ_READERS : 0;
 	if (nondet_bool())
 		que->que_flags |= MSGQ_WRITERS;
@@ -411,7 +447,7 @@ main(void)
 	case 0:
 		SCARG(&sa, msqid) = qid(i);
 		SCARG(&sa, msgp) = (const void *)nondet_ulong();
-		SCARG(&sa, msgsz) = nondet_uint() % (MAXSZ + 1);
+		SCARG(&sa, msgsz) = MAINSZ;
 		SCARG(&sa, msgflg) = nondet_int();
 		if (SCARG(&sa, msqid) == IXSEQ_TO_IPCID(Q[i]->que_ix,
 		    Q[i]->msqid_ds.msg_perm))

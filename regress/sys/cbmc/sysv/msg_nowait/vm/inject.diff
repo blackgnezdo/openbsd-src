@@ -1,0 +1,35 @@
+--- sys/kern/sysv_msg.c
++++ sys/kern/sysv_msg.c
+@@ -46,6 +46,8 @@
+ #include <sys/sysctl.h>
+ #include <sys/systm.h>
+ 
++#include <dev/rndvar.h>
++
+ struct que *que_create(key_t, struct ucred *, int);
+ struct que *que_lookup(int);
+ struct que *que_key_lookup(key_t);
+@@ -563,6 +565,12 @@ msg_create(struct que *que, int msgflg)
+ 	msg = pool_get(&sysvmsgpl, PR_ZERO |
+ 	    ((msgflg & IPC_NOWAIT) ? PR_NOWAIT : PR_WAITOK));
+ 
++	/* TEST: fail one in eight */
++	if (msg != NULL && (msgflg & IPC_NOWAIT) && arc4random_uniform(8) == 0) {
++		pool_put(&sysvmsgpl, msg);
++		msg = NULL;
++	}
++
+ 	/* No resources in pool or the queue has died during allocation */
+ 	if (msg == NULL || que->que_flags & MSGQ_DYING) {
+ 		if (msg)
+@@ -668,6 +676,10 @@ msg_copyin(struct msg *msg, const char *
+ 			xfer = ulmin(xfer, MLEN);
+ 		}
+ 
++		/* TEST: fail one in eight */
++		if (waitflag == M_DONTWAIT && arc4random_uniform(8) == 0)
++			m = m_freem(m);
++
+ 		if (m == NULL) {
+ 			msg_free(msg);
+ 			return (EAGAIN);

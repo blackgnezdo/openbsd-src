@@ -1,0 +1,18 @@
+--- sysv/msg_copy/harness.c
++++ sysv/msg_copy/harness.c
+@@ -34,7 +34,7 @@
+ 	msg = pool_get(&sysvmsgpl, PR_WAITOK|PR_ZERO);
+ 	num_msgs++;
+ 
+-	error = msg_copyin(msg, ubuf, len);
++	error = msg_copyin(msg, ubuf, len, nondet_int());
+ 	if (error != 0)
+ 		return (0);	/* msg_copyin has freed msg; do not touch it */
+ 
+--- sysv/msg_copy/must_reach
++++ sysv/msg_copy/must_reach
+@@ -1,3 +1,3 @@
+-sysv_msg.c:MCLGET(m, M_WAIT);
++sysv_msg.c:m = m_clget(NULL, waitflag, MCLBYTES);
+ sysv_msg.c:return (E2BIG);
+ sysv_msg.c:*len = total;
