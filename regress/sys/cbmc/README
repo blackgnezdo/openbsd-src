@@ -1900,8 +1900,8 @@ kern/reap_wait
 	for, is not blocked by a thread asleep in process_zap.  The
 	tree is VIOLATED (FINDINGS).  patch.diff adds allproc_lock and
 	fixes the use after free; narrow.diff, on top, releases it in
-	process_zap before the sleeps.  run.sh: all settings and seven
-	mutants, 9 minutes with J=3.
+	process_zap before the sleeps; mvs2.diff does both.  run.sh: all
+	settings and eleven mutants, about 15 minutes with J=4.
 kern/reap_env
 	kern/reap_wait with the real exit1, fork1 and ptrace_ctrl as the
 	other threads: the parent or tracer, the original parent or a
@@ -1915,10 +1915,10 @@ kern/reap_env
 	not exited; PS_ORPHAN and ps_opptr agree.  The tree is VIOLATED
 	(FINDINGS: a KASSERT in the default settings, fixed by
 	nozombie.diff; a lost wakeup, fixed by wakeup.diff).  patch.diff and narrow.diff of
-	kern/reap_wait add no failure, and all four diffs together have
-	none.  run.sh has the settings, eight
+	kern/reap_wait add no failure, nor does mvs2.diff; that with the
+	two fixes has none.  run.sh has the settings, eight
 	mutants and reachability probes, in parts; all of it takes
-	about 35 minutes with J=4.
+	about 45 minutes with J=4.
 	vm/ has a program for the findings and a VM batch (RUNBOOK-R2.md).
 	Not covered: two such actions in one run; the sleeps inside
 	another thread's exit1 or fork1 (refcnt_finalize has no body);

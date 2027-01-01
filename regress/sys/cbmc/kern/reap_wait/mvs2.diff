@@ -1,0 +1,184 @@
+Index: sys/kern/kern_exit.c
+===================================================================
+RCS file: /cvs/src/sys/kern/kern_exit.c,v
+diff -u -p -r1.256 kern_exit.c
+--- sys/kern/kern_exit.c	11 Dec 2026 21:09:44 -0000	1.256
++++ sys/kern/kern_exit.c	1 Jan 2027 18:16:53 -0000
+@@ -69,7 +69,6 @@
+ #include <sys/kcov.h>
+ #endif
+ 
+-void	proc_finish_wait(struct proc *, struct process *);
+ void	process_clear_orphan(struct process *);
+ void	process_zap(struct process *);
+ void	proc_free(struct proc *);
+@@ -458,6 +457,8 @@ proc_free(struct proc *p)
+ 	atomic_dec_int(&nthreads);
+ }
+ 
++struct rwlock allproc_lock = RWLOCK_INITIALIZER("allproclk");
++
+ /*
+  * Process reaper.  This is run by a kernel thread to free the resources
+  * of a dead process.  Once the resources are free, the process becomes
+@@ -501,6 +502,7 @@ reaper(void *arg)
+ 			/* Release the rest of the process's vmspace */
+ 			uvm_exit(pr);
+ 
++			rw_enter_write(&allproc_lock);
+ 			KERNEL_LOCK();
+ 			if ((pr->ps_flags & PS_NOZOMBIE) == 0) {
+ 				/* Process is now a true zombie. */
+@@ -516,8 +518,12 @@ reaper(void *arg)
+ 				atomic_setbits_int(&pr->ps_pptr->ps_flags,
+ 				    PS_WAITEVENT);
+ 				wakeup(pr->ps_pptr);
++				rw_exit_write(&allproc_lock);
+ 			} else {
+-				/* No one will wait for us, just zap it. */
++				/*
++				 * No one will wait for us, just zap it.
++				 * This releases allproc_lock.
++				 */
+ 				process_zap(pr);
+ 			}
+ 			KERNEL_UNLOCK();
+@@ -539,6 +545,7 @@ dowait6(struct proc *q, idtype_t idtype,
+ loop:
+ 	atomic_clearbits_int(&q->p_p->ps_flags, PS_WAITEVENT);
+ 	nfound = 0;
++	rw_enter_write(&allproc_lock);
+ 	LIST_FOREACH(pr, &q->p_p->ps_children, ps_sibling) {
+ 		mtx_enter(&pr->ps_mtx);
+ 		if ((pr->ps_flags & PS_NOZOMBIE) ||
+@@ -571,9 +578,43 @@ loop:
+ 				    pr->ps_xsig);
+ 			if (rusage != NULL)
+ 				memcpy(rusage, pr->ps_ru, sizeof(*rusage));
+-			mtx_leave(&pr->ps_mtx);
+-			if ((options & WNOWAIT) == 0)
+-				proc_finish_wait(q, pr);
++
++			if (options & WNOWAIT) {
++				mtx_leave(&pr->ps_mtx);
++				rw_exit_write(&allproc_lock);
++				return (0);
++			}
++
++			/*
++			 * If we got the child via a ptrace 'attach',
++			 * we need to give it back to the old parent.
++			 */
++			if (pr->ps_opptr != NULL &&
++			    (pr->ps_opptr != pr->ps_pptr)) {
++				struct process *tr;
++
++				tr = pr->ps_opptr;
++				pr->ps_opptr = NULL;
++				atomic_clearbits_int(&pr->ps_flags, PS_TRACED);
++				process_reparent(pr, tr);
++				mtx_leave(&pr->ps_mtx);
++				prsignal(tr, SIGCHLD);
++				atomic_setbits_int(&tr->ps_flags, PS_WAITEVENT);
++				wakeup(tr);
++				rw_exit_write(&allproc_lock);
++			} else {
++				struct rusage *rup;
++
++				mtx_leave(&pr->ps_mtx);
++				scheduler_wait_hook(q, pr->ps_mainproc);
++				rup = &q->p_p->ps_cru;
++				ruadd(rup, pr->ps_ru);
++				LIST_REMOVE(pr, ps_list); /* off zombprocess */
++				freepid(pr->ps_pid);
++				/* process_zap() releases allproc_lock */
++				process_zap(pr);
++			}
++
+ 			return (0);
+ 		}
+ 		if ((options & WTRAPPED) && (pr->ps_flags & PS_TRACED) &&
+@@ -595,6 +636,7 @@ loop:
+ 			if (statusp != NULL)
+ 				*statusp = W_STOPCODE(pr->ps_xsig);
+ 			mtx_leave(&pr->ps_mtx);
++			rw_exit_write(&allproc_lock);
+ 			if (rusage != NULL)
+ 				memset(rusage, 0, sizeof(*rusage));
+ 			return (0);
+@@ -618,6 +660,7 @@ loop:
+ 			if (statusp != NULL)
+ 				*statusp = W_STOPCODE(pr->ps_xsig);
+ 			mtx_leave(&pr->ps_mtx);
++			rw_exit_write(&allproc_lock);
+ 			if (rusage != NULL)
+ 				memset(rusage, 0, sizeof(*rusage));
+ 			return (0);
+@@ -637,6 +680,7 @@ loop:
+ 			}
+ 
+ 			mtx_leave(&pr->ps_mtx);
++			rw_exit_write(&allproc_lock);
+ 			if (statusp != NULL)
+ 				*statusp = _WCONTINUED;
+ 			if (rusage != NULL)
+@@ -645,6 +689,7 @@ loop:
+ 		}
+ 		mtx_leave(&pr->ps_mtx);
+ 	}
++	rw_exit_write(&allproc_lock);
+ 	/*
+ 	 * Look in the orphans list too, to allow the parent to
+ 	 * collect its child's exit status even if child is being
+@@ -765,37 +810,6 @@ sys_waitid(struct proc *q, void *v, regi
+ 	return (error);
+ }
+ 
+-void
+-proc_finish_wait(struct proc *waiter, struct process *pr)
+-{
+-	struct process *tr;
+-	struct rusage *rup;
+-
+-	/*
+-	 * If we got the child via a ptrace 'attach',
+-	 * we need to give it back to the old parent.
+-	 */
+-	mtx_enter(&pr->ps_mtx);
+-	if (pr->ps_opptr != NULL && (pr->ps_opptr != pr->ps_pptr)) {
+-		tr = pr->ps_opptr;
+-		pr->ps_opptr = NULL;
+-		atomic_clearbits_int(&pr->ps_flags, PS_TRACED);
+-		process_reparent(pr, tr);
+-		mtx_leave(&pr->ps_mtx);
+-		prsignal(tr, SIGCHLD);
+-		atomic_setbits_int(&tr->ps_flags, PS_WAITEVENT);
+-		wakeup(tr);
+-	} else {
+-		mtx_leave(&pr->ps_mtx);
+-		scheduler_wait_hook(waiter, pr->ps_mainproc);
+-		rup = &waiter->p_p->ps_cru;
+-		ruadd(rup, pr->ps_ru);
+-		LIST_REMOVE(pr, ps_list);	/* off zombprocess */
+-		freepid(pr->ps_pid);
+-		process_zap(pr);
+-	}
+-}
+-
+ /*
+  * give process back to original parent or init(8)
+  */
+@@ -869,6 +883,13 @@ process_zap(struct process *pr)
+ 	leavepgrp(pr);
+ 	LIST_REMOVE(pr, ps_sibling);
+ 	process_clear_orphan(pr);
++
++	/*
++	 * Nobody can find the process any more.  Release the lock before
++	 * the calls below that can sleep: vrele() can wait for a file
++	 * server, and every wait4(2) needs the lock.
++	 */
++	rw_exit_write(&allproc_lock);
+ 
+ 	/*
+ 	 * Decrement the count of procs running with this uid.

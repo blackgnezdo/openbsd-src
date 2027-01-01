@@ -10,7 +10,8 @@
 #		are reached (the checks would be vacuous otherwise)
 #   patch	allproc_lock (../reap_wait/patch.diff), all positions
 #   narrow	the same with ../reap_wait/narrow.diff on top
-#   all	both with wakeup.diff and nozombie.diff as well
+#   mvs2	the same with ../reap_wait/mvs2.diff alone
+#   all	mvs2 with wakeup.diff and nozombie.diff as well
 #   exit	pr's own exit1, in the tree and with nozombie.diff
 # Names: m<MAIN>s<SCEN>e<ENV>c<NOCLD>n<ACTN>l<ACTLATE>r<REAPN>, see
 # harness.c for the values.
@@ -45,10 +46,11 @@ mutant()
 }
 kernel patch "$k" "$T/../reap_wait/patch.diff"
 kernel narrow "$tmp/patch" "$T/../reap_wait/narrow.diff"
+kernel mvs2 "$k" "$T/../reap_wait/mvs2.diff"
 kernel wakeup "$tmp/patch" "$T/wakeup.diff"
 kernel nozombie "$k" "$T/nozombie.diff"
 # everything together
-kernel all1 "$tmp/narrow" "$T/wakeup.diff"
+kernel all1 "$tmp/mvs2" "$T/wakeup.diff"
 kernel all "$tmp/all1" "$T/nozombie.diff"
 # the exiting parent of a PS_NOZOMBIE process's sibling is not woken
 mutant nowake kern_exit.c 's/(process_reparent\(pr, initprocess\);\n)\t\t\tatomic_setbits_int\(&ppr->ps_flags, PS_WAITEVENT\);\n\t\t\twakeup\(ppr\);\n/$1/'
@@ -84,6 +86,15 @@ check()
 	n=$((n + 1))
 	{ check1 $n "$@" > "$tmp/$(printf %04d $n).res"; echo >&9; } &
 }
+# loops <kern_exit.c> <target>: without proc_finish_wait, dowait6 has two
+# macros' do { } while (0) first; renumber its loops
+loops()
+{
+	grep -q proc_finish_wait\( "$1" && return
+	sed -e 's/dowait6\.2:/dowait6.4:/' -e 's/dowait6\.1:/dowait6.3:/' \
+	    -e 's/dowait6\.0:/dowait6.2:/' "$2/opts" > "$2/opts.new"
+	mv "$2/opts.new" "$2/opts"
+}
 check1()
 {
 	d=$tmp/t_$1 kern=$2 want=$3 text=$4
@@ -96,7 +107,8 @@ check1()
 	    echo "#define ACTLATE ${7:-0}"; echo "#define REAPN ${8:-0}"
 	    [ -n "$def" ] && echo "#define $def 1"
 	    cat "$T/harness.c"; } > "$d/harness.c"
-	[ $kern = tree ] || { CBMC_OVERRIDE_DIR=$tmp/$kern
+	[ $kern = tree ] || { loops "$tmp/$kern/kern_exit.c" "$d"
+	    CBMC_OVERRIDE_DIR=$tmp/$kern
 	    export CBMC_OVERRIDE_DIR; }
 	CBMC_TIMEOUT=300 CBMC_NO_COVER=1 CBMC_WORKDIR=$d/w sh "$C/cbmc.sh" "$d" \
 	    > "$d/out" 2>&1
@@ -141,7 +153,7 @@ known()
 	check tree violated "$status" 3 2 1 1 2 0
 	# the original parent is not woken when the tracer exits
 	check tree violated "$lost" 2 2 1 0 1 0 1
-	for x in patch narrow; do
+	for x in patch narrow mvs2; do
 		check $x violated "$lost" 2 2 1 0 2 0 0 1
 		check $x violated "$lost" 2 2 1 0 2 0 1 2
 	done
@@ -233,6 +245,7 @@ matrix()
 }
 patch_() { matrix patch; }
 narrow() { matrix narrow; }
+mvs2() { matrix mvs2; }
 all() { matrix all; zombies all; }
 
 # zombies <kernel>: pr is left to a tracer with SA_NOCLDWAIT, as nozombie.diff
@@ -282,10 +295,10 @@ exit_()
 }
 
 def=
-for part in ${@:-known mutants probes exit patch narrow all}; do
+for part in ${@:-known mutants probes exit patch narrow mvs2 all}; do
 	case $part in
 	patch|exit) ${part}_;;
-	known|mutants|probes|narrow|all) $part;;
+	known|mutants|probes|narrow|mvs2|all) $part;;
 	*) echo "unknown part $part"; exit 2;;
 	esac
 done

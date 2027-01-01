@@ -6,6 +6,8 @@
 #		dowait6's work on a process)
 #   narrow	with patch.diff and narrow.diff (the lock released in
 #		process_zap once the process is off the lists)
+#   mvs2	with mvs2.diff alone (mvs's second version: both of the above,
+#		proc_finish_wait folded into dowait6)
 # in these settings:
 #   _r		main is the reaper (MAIN 0)
 #   _w		main waits, a second thread of the parent too (MAIN 1)
@@ -17,8 +19,11 @@
 # the lock again), mutex (the lock taken with ps_mtx held), nozombie (the
 # lock dropped and taken again, and PS_WAITEVENT cleared, after the walk).
 # Mutant of narrow.diff: keep (process_zap releases after the vrele).
-# usage: [J=n] sh run.sh	(from anywhere inside the tree; n runs at a
-#	time, default 3)
+# Mutants of mvs2.diff: leaknw, leaktr (no release with WNOWAIT, or when
+# the process goes back to its parent), twice (dowait6 releases after
+# process_zap too), late (as keep).
+# usage: [J=n] [ONLY=regex] sh run.sh	(from anywhere inside the tree; n runs
+#	at a time, default 3; only the checks whose names match)
 T=$(cd "$(dirname "$0")" && pwd)
 top=$(git -C "$T" rev-parse --show-toplevel) || exit 2
 C=$top/regress/sys/cbmc
@@ -29,7 +34,9 @@ mkfifo "$tmp/run" && exec 9<>"$tmp/run" || exit 2
 i=0
 while [ $i -lt ${J:-3} ]; do echo >&9; i=$((i + 1)); done
 f=kern_exit.c
-mkdir "$tmp/patch" "$tmp/narrow"
+mkdir "$tmp/patch" "$tmp/narrow" "$tmp/mvs2"
+cp "$top/sys/kern/$f" "$tmp/mvs2/"
+(cd "$tmp/mvs2" && patch -s $f < "$T/mvs2.diff") || exit 2
 cp "$top/sys/kern/$f" "$tmp/patch/"
 (cd "$tmp/patch" && patch -s $f < "$T/patch.diff") || exit 2
 cp "$tmp/patch/$f" "$tmp/narrow/"
@@ -55,6 +62,10 @@ mutant recurse patch \
 mutant mutex patch "s/\t\t\t$en(\t\t\tKERNEL_LOCK\(\);\n)/\$1\t\t\tmtx_enter(&pr->ps_mtx);\n\t\t\trw_enter_write(&allproc_lock);\n\t\t\tmtx_leave(&pr->ps_mtx);\n/"
 mutant nozombie patch "s/(\t$ex)(\t\/\*\n\t \* Look in the orphans)/\$1\trw_enter_write(&allproc_lock);\n\tatomic_clearbits_int(&q->p_p->ps_flags, PS_WAITEVENT);\n\$1\$2/"
 mutant keep narrow "s/\trw_exit_write\(&allproc_lock\);\n(\n\t\/\*\n\t \* Decrement.*?vrele\(otvp\);\n)/\$1\trw_exit_write(&allproc_lock);\n/s"
+mutant leaknw mvs2 "s/(if \(options & WNOWAIT\) \{\n\t+mtx_leave\(&pr->ps_mtx\);\n)\t+$ex/\$1/"
+mutant leaktr mvs2 "s/(wakeup\(tr\);\n)\t+$ex/\$1/"
+mutant twice mvs2 "s/(process_zap\(pr\);\n)(\t\t\t\}\n\n\t\t\treturn)/\$1\t\t\t\trw_exit_write(&allproc_lock);\n\$2/"
+mutant late mvs2 "s/\trw_exit_write\(&allproc_lock\);\n(\n\t\/\*\n\t \* Decrement.*?vrele\(otvp\);\n)/\$1\trw_exit_write(&allproc_lock);\n/s"
 
 # target <name> <MAIN> <SCEN> <PRFIRST> <WAITCHECK> <text to reach>...
 target()
@@ -70,14 +81,14 @@ target()
 	for x; do echo "kern_exit.c:$x" >> "$d/must_reach"; done
 }
 zap='vrele(otvp);'
-fin='proc_finish_wait(q, pr);'
+fin='ruadd(rup, pr->ps_ru);'
 target r 0 0 1 0 'wakeup(pr->ps_pptr);'
 target r_z 0 1 1 0 "$zap"
 target r_t 0 2 1 0 'wakeup(pr->ps_pptr);'
 target w 1 0 1 0 "$fin" "$zap" 'goto loop;' 'return (ECHILD);'
 target w_b 1 0 0 0 "$fin" "$zap" 'goto loop;' 'return (ECHILD);'
 target w_z 1 1 1 0 "$zap" 'return (ECHILD);'
-target w_t 1 2 1 0 "$fin" 'wakeup(tr);' 'goto loop;'
+target w_t 1 2 1 0 'wakeup(tr);' 'goto loop;'
 target o_t 2 2 1 0 "$fin" "$zap" 'wakeup(tr);' 'goto loop;'
 target r_z_conc 0 1 1 1 "$zap"
 target w_conc 1 0 1 1 "$fin" "$zap"
@@ -90,20 +101,33 @@ n=0
 # in the background, J at a time; the output is printed at the end
 check()
 {
+	echo "$1" | grep -q "${ONLY:-.}" || return 0
 	read token <&9
 	n=$((n + 1))
 	{ check1 "$@" > "$tmp/$(printf %02d $n).res"; echo >&9; } &
 }
+# loops <kern_exit.c> <target>: without proc_finish_wait, dowait6 has two
+# macros' do { } while (0) first; renumber its loops
+loops()
+{
+	grep -q proc_finish_wait\( "$1" && return
+	sed -e 's/dowait6\.2:/dowait6.4:/' -e 's/dowait6\.1:/dowait6.3:/' \
+	    -e 's/dowait6\.0:/dowait6.2:/' "$2/opts" > "$2/opts.new"
+	mv "$2/opts.new" "$2/opts"
+}
 check1()
 {
 	out=$tmp/$1.out
+	d=$tmp/c_$1
+	cp -R "$tmp/t_$2" "$d"
+	[ -n "$3" ] && loops "$tmp/$3/$f" "$d"
 	nc=$([ "$4" = VERIFIED ] || echo 1)
 	if [ -n "$3" ]; then
 		CBMC_TIMEOUT=600 CBMC_NO_COVER=$nc \
 		    CBMC_OVERRIDE_DIR=$tmp/$3 \
-		    sh "$C/cbmc.sh" "$tmp/t_$2" > "$out" 2>&1
+		    sh "$C/cbmc.sh" "$d" > "$out" 2>&1
 	else
-		CBMC_NO_COVER=$nc sh "$C/cbmc.sh" "$tmp/t_$2" > "$out" 2>&1
+		CBMC_NO_COVER=$nc sh "$C/cbmc.sh" "$d" > "$out" 2>&1
 	fi
 	got=$(sed -n 's/^RESULT: //p' "$out")
 	if [ "$got" = "$4" ] &&
@@ -118,6 +142,7 @@ check1()
 
 uaf='deallocated dynamic object in pr->ps_flags'
 rel='locks released'
+own='allproc_lock released by its owner'
 vr='wait4 blocked behind a sleeping vrele'
 uid='wait4 blocked behind a sleeping chgproccnt'
 dead='deadlock: daemon waits'
@@ -137,6 +162,13 @@ for x in r_z w; do
 	check narrow_${x}_conc ${x}_conc narrow VERIFIED
 	check narrow_${x}_fuse ${x}_fuse narrow VERIFIED
 done
+for x in r r_z r_t w w_b w_z w_t o_t r_z_conc r_z_fuse w_conc w_fuse; do
+	check mvs2_$x $x mvs2 VERIFIED
+done
+check leaknw w leaknw VIOLATED "$rel"
+check leaktr w_t leaktr VIOLATED "$rel"
+check twice w twice VIOLATED "$own"
+check late w_fuse late VIOLATED "$dead"
 check noreaper r noreaper VIOLATED "$uaf"
 check nowait r nowait VIOLATED "$uaf"
 check leak w leak VIOLATED "$rel"

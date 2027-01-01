@@ -120,6 +120,8 @@ kern/reap_wait (cbmc): sys/kern/kern_exit.c, reaper and dowait6
 	without a forced window; with patch.diff alone an unrelated
 	wait4(2) blocked for 10 s, and the FUSE deadlock.  None of these
 	with narrow.diff.
+	mvs2.diff (mvs, 1 Jan 2027) is both in one, with proc_finish_wait
+	folded into dowait6: VERIFIED.
 	By reading only, in the tree and with either diff: the reaper
 	itself waits in that vrele() for a PS_NOZOMBIE process, and a
 	daemon waiting for the exit of a child then waits for the
