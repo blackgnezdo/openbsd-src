@@ -45,10 +45,12 @@ HOME_DIR = "$HOME/upck"
 DISK = HOME_DIR + "/disks/test.raw"
 DISK2 = HOME_DIR + "/disks/test2.raw"
 END = re.compile(r"UPC (?:\S+ )?END rc=(\S+)")
-MARKERS = r"UPC \S* ?END rc=\S+|panic:|Stopped at|ddb\{?\d*\}?>|login:"
-FAULT_RE = re.compile(r"UPCRUN HANG|Stopped at|ddb\{|uvm_fault\(|KASAN: |panic:|witness:|lock order reversal")
+# a kernel panic, not a test's own "panic:3", "RUN panic:" or "INFO panic:"
+PANIC = r"(?<!INFO )(?<!RUN )panic:(?!\d)"
+MARKERS = r"UPC \S* ?END rc=\S+|" + PANIC + r"|Stopped at|ddb\{?\d*\}?>|login:"
+FAULT_RE = re.compile(r"UPCRUN HANG|Stopped at|ddb\{|uvm_fault\(|KASAN: |" + PANIC + r"|witness:|lock order reversal")
 # --lor-ok: a witness report alone does not fail the run (with WITNESS_WATCH=2)
-FAULT_NOLOR_RE = re.compile(r"UPCRUN HANG|Stopped at|ddb\{|uvm_fault\(|KASAN: |panic:")
+FAULT_NOLOR_RE = re.compile(r"UPCRUN HANG|Stopped at|ddb\{|uvm_fault\(|KASAN: |" + PANIC)
 
 
 def sync_tree():
@@ -289,7 +291,7 @@ def main():
         for suite, kill in phases:
             if not vm.with_image(stage_script(suite, env, kern)):
                 sys.exit("staging the guest image failed")
-            markers = MARKERS if not kill else f"{kill}|panic:|Stopped at|ddb\\{{?\\d*\\}}?>"
+            markers = MARKERS if not kill else f"{kill}|{PANIC}|Stopped at|ddb\\{{?\\d*\\}}?>"
             out = boot_hang(kern, a.timeout, markers, cpus=a.cpus, stall=a.stall_ddb)
             outs.append((suite, out))
             if kill and not re.search(kill, console.clean(out)):
