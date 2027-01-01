@@ -1,0 +1,17 @@
+Wake the original parent when an exiting tracer gives a process back
+(FINDINGS, kern/reap_env).  Applies with -p0 in /usr/src.
+
+--- sys/kern/kern_exit.c
++++ sys/kern/kern_exit.c
+@@ -815,6 +815,11 @@ process_untrace(struct process *pr)
+ 	pr->ps_opptr = NULL;
+ 	atomic_clearbits_int(&pr->ps_flags, PS_TRACED);
+ 	process_reparent(pr, ppr ? ppr : initprocess);
++	if (ppr != NULL) {
++		/* it may be asleep in dowait6() and pr a zombie already */
++		atomic_setbits_int(&ppr->ps_flags, PS_WAITEVENT);
++		wakeup(ppr);
++	}
+ }
+ 
+ void

@@ -1,0 +1,16 @@
+mtx_enter:model_mtx_enter
+mtx_leave:model_mtx_leave
+rw_enter_write:model_rw_enter_write
+rw_exit_write:model_rw_exit_write
+sleep_finish:model_sleep_finish
+knote_processexit:model_knote_processexit
+chgproccnt:model_chgproccnt
+vrele:model_vrele
+prsignal:model_prsignal
+leavepgrp:model_leavepgrp
+wakeup:model_wakeup
+fdfree:model_fdfree
+uvm_purge:model_uvm_purge
+process_new:model_process_new
+thread_new:model_thread_new
+prfind:model_prfind

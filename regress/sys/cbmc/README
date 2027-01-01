@@ -1902,6 +1902,25 @@ kern/reap_wait
 	fixes the use after free; narrow.diff, on top, releases it in
 	process_zap before the sleeps.  run.sh: all settings and seven
 	mutants, 9 minutes with J=3.
+kern/reap_env
+	kern/reap_wait with the real exit1, fork1 and ptrace_ctrl as the
+	other threads: the parent or tracer, the original parent or a
+	sibling exits, the parent forks (traced or not), a process
+	attaches or detaches, each as one step at every sleep of the
+	reaper or of dowait6, with a second waiter.  Also exit1 of the
+	process itself, with and without SA_NOCLDWAIT parents.
+	Properties, besides those of kern/reap_wait: a thread is not left
+	asleep with a zombie child to report or with no child to wait
+	for; each process is on its parent's list, and its parents have
+	not exited; PS_ORPHAN and ps_opptr agree.  The tree is VIOLATED
+	(FINDINGS: a KASSERT in the default settings, a lost wakeup,
+	fixed by wakeup.diff).  patch.diff and narrow.diff of
+	kern/reap_wait add no failure.  run.sh has the settings, six
+	mutants and reachability probes, in parts; all of it takes
+	about 20 minutes with J=4.
+	Not covered: two such actions in one run; the sleeps inside
+	another thread's exit1 or fork1 (refcnt_finalize has no body);
+	execve.
 ext2fs/rename
 	ext2fs_rename of sys/ufs/ext2fs/ext2fs_vnops.c (#included), in
 	the manner of msdosfs/rename: vnode references and locks as ghost

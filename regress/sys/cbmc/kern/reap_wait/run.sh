@@ -24,6 +24,10 @@ top=$(git -C "$T" rev-parse --show-toplevel) || exit 2
 C=$top/regress/sys/cbmc
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# one line in this pipe for each run that may start
+mkfifo "$tmp/run" && exec 9<>"$tmp/run" || exit 2
+i=0
+while [ $i -lt ${J:-3} ]; do echo >&9; i=$((i + 1)); done
 f=kern_exit.c
 mkdir "$tmp/patch" "$tmp/narrow"
 cp "$top/sys/kern/$f" "$tmp/patch/"
@@ -86,9 +90,9 @@ n=0
 # in the background, J at a time; the output is printed at the end
 check()
 {
-	while [ $(jobs -r 2>/dev/null | wc -l) -ge ${J:-3} ]; do sleep 1; done
+	read token <&9
 	n=$((n + 1))
-	check1 "$@" > "$tmp/$(printf %02d $n).res" &
+	{ check1 "$@" > "$tmp/$(printf %02d $n).res"; echo >&9; } &
 }
 check1()
 {

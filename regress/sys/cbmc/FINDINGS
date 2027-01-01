@@ -75,6 +75,27 @@ the amap_add failure after a promotion (1474-1494)
 	pool_get then sleeps with the map read-locked and the amap and
 	object write-locked.
 
+kern/reap_env (cbmc): sys/kern/kern_exit.c, exit1 and wait4(2) with a
+tracer
+	All in the tree, and the same with either diff of kern/reap_wait.
+	1. Panic: a process traced by one that is not its parent
+	(PT_ATTACH to a grandchild) exits, and the tracer has
+	SA_NOCLDWAIT.  exit1 sets PS_NOZOMBIE and calls
+	process_reparent(pr, initprocess) with ps_opptr still the real
+	parent: KASSERT(ps_opptr == NULL || ps_opptr == ps_pptr).  Needs
+	no privilege.  If the real parent has exited, ps_opptr is NULL
+	and the KASSERT holds, but pr goes on the tracer's ps_orphans; by
+	reading, if the tracer exits before the reaper is done with pr,
+	exit1's KASSERT(qr->ps_opptr == pr) fails.
+	2. Lost wakeup: a tracer exits with a traced child that is a
+	zombie already.  process_untrace() gives it back to the original
+	parent without PS_WAITEVENT or wakeup(9) (exit1 signals only
+	processes that are not exiting), and that parent, if asleep in
+	wait4(2), sleeps on.  wakeup.diff: no failure.
+	3. waitid(2) for one child without WEXITED: if another thread of
+	the process reaps that child, nothing wakes the first, which
+	would return ECHILD.
+	Found in the model, not run on a kernel.
 kern/reap_wait (cbmc): sys/kern/kern_exit.c, reaper and dowait6
 	use after free.  reaper() sets PS_ZOMBIE and then calls
 	knote_processexit(pr), which can sleep (kqueue_ps_list_lock;

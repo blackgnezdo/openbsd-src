@@ -1,0 +1,2 @@
+kern_exit.c:uvm_purge();
+kern_exit.c:process_reparent(pr, initprocess);

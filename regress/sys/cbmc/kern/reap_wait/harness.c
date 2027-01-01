@@ -51,8 +51,8 @@
  *  waits for:
  *  D4 "deadlock: daemon waits for allproc_lock, its owner for daemon".
  *
- * Not covered: exit1, fork and ptrace (kernel lock, no sleep between
- * their list operations) as other threads; a third thread; the second
+ * Not covered: exit1, fork and ptrace as other threads (kern/reap_env);
+ * a third thread; the second
  * thread's own sleeps (MAIN swaps the roles); fairness; plain accesses
  * outside the kernel lock.
  */
