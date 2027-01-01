@@ -1913,11 +1913,12 @@ kern/reap_env
 	asleep with a zombie child to report or with no child to wait
 	for; each process is on its parent's list, and its parents have
 	not exited; PS_ORPHAN and ps_opptr agree.  The tree is VIOLATED
-	(FINDINGS: a KASSERT in the default settings, a lost wakeup,
-	fixed by wakeup.diff).  patch.diff and narrow.diff of
-	kern/reap_wait add no failure.  run.sh has the settings, six
+	(FINDINGS: a KASSERT in the default settings, fixed by
+	nozombie.diff; a lost wakeup, fixed by wakeup.diff).  patch.diff and narrow.diff of
+	kern/reap_wait add no failure, and all four diffs together have
+	none.  run.sh has the settings, eight
 	mutants and reachability probes, in parts; all of it takes
-	about 20 minutes with J=4.
+	about 35 minutes with J=4.
 	Not covered: two such actions in one run; the sleeps inside
 	another thread's exit1 or fork1 (refcnt_finalize has no body);
 	execve.

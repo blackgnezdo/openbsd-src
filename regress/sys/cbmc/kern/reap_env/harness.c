@@ -65,9 +65,14 @@
 #endif
 #define PLAIN		0
 #define NOZOMBIE	1
-#define TRACED		2
+#define TRACED		2	/* by Q, which is not its parent */
+#define OWNTRACED	3	/* by its parent Q */
 #ifndef SCEN
 #define SCEN		TRACED
+#endif
+/* MAIN 3: Q exits after pr's exit1, before the reaper has run */
+#ifndef LATEQ
+#define LATEQ		0
 #endif
 #ifndef PRFIRST
 #define PRFIRST		1
@@ -752,6 +757,10 @@ main(void)
 		pr0->ps_opptr = O;
 		LIST_INSERT_HEAD(&O->ps_orphans, pr0, ps_orphan);
 	}
+	if (SCEN == OWNTRACED) {
+		pr0->ps_flags |= PS_TRACED;
+		pr0->ps_opptr = Q;
+	}
 	sib->ps_pptr = Q;
 	sib->ps_flags = nondet_int() & (PS_STOPPED | PS_TRAPPED | PS_TRACED |
 	    PS_WAITED | PS_CONTINUED);
@@ -782,6 +791,19 @@ main(void)
 #elif MAIN == 3
 	run_exit(pmain);
 	inv(pr0);
+	if (LATEQ) {
+		run_exit(&tq);
+		inv(pr0);
+	}
+	/* the exit status is for O, unless O itself has SA_NOCLDWAIT */
+	__CPROVER_assert(SCEN != TRACED || o_gone || (NOCLD & 2) ||
+	    !(pr0->ps_flags & PS_NOZOMBIE),
+	    "the original parent's child becomes a zombie");
+	__CPROVER_assert(SCEN == TRACED || NOCLD & 1 ||
+	    !(pr0->ps_flags & PS_NOZOMBIE), "the parent's child is a zombie");
+	/* Q may have exited before exit1 looked: then init is the parent */
+	__CPROVER_assert(SCEN == TRACED || !(NOCLD & 1) || ENV == E_EXITQ ||
+	    (pr0->ps_flags & PS_NOZOMBIE), "SA_NOCLDWAIT is obeyed");
 #elif MAIN == 4
 	mainproc = initprocess;
 	run_wait(T_INIT, &ti);

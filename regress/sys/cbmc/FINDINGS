@@ -84,9 +84,14 @@ tracer
 	process_reparent(pr, initprocess) with ps_opptr still the real
 	parent: KASSERT(ps_opptr == NULL || ps_opptr == ps_pptr).  Needs
 	no privilege.  If the real parent has exited, ps_opptr is NULL
-	and the KASSERT holds, but pr goes on the tracer's ps_orphans; by
-	reading, if the tracer exits before the reaper is done with pr,
-	exit1's KASSERT(qr->ps_opptr == pr) fails.
+	and the KASSERT holds, but pr goes on the tracer's ps_orphans;
+	if the tracer exits before the reaper is done with pr,
+	exit1's KASSERT(qr->ps_opptr == pr) fails.  If the tracer exits
+	while exit1 is in uvm_purge(), nothing panics, but the real
+	parent loses the exit status.  nozombie.diff (the flag counts
+	only if ps_pptr is the process's own parent): no failure.  Such a
+	tracer then has to wait for the process or exit before the real
+	parent gets it, as any other tracer does today.
 	2. Lost wakeup: a tracer exits with a traced child that is a
 	zombie already.  process_untrace() gives it back to the original
 	parent without PS_WAITEVENT or wakeup(9) (exit1 signals only

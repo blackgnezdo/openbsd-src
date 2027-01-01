@@ -1,0 +1,21 @@
+exit1: SA_NOCLDWAIT of a tracer that is not the parent does not count
+(FINDINGS, kern/reap_env).  Applies with -p0 in /usr/src.
+
+--- sys/kern/kern_exit.c
++++ sys/kern/kern_exit.c
+@@ -234,9 +234,13 @@ exit1(struct proc *p, int xexit, int xsi
+ 
+ 		/*
+ 		 * If parent has the SAS_NOCLDWAIT flag set, we're not
+-		 * going to become a zombie.
++		 * going to become a zombie.  A process that attached
++		 * with ptrace(2) is not our parent: its flag does not
++		 * count, it has to give us back.
+ 		 */
+-		if (pr->ps_pptr->ps_sigacts->ps_sigflags & SAS_NOCLDWAIT)
++		if (((pr->ps_flags & PS_TRACED) == 0 ||
++		    pr->ps_opptr == pr->ps_pptr) &&
++		    (pr->ps_pptr->ps_sigacts->ps_sigflags & SAS_NOCLDWAIT))
+ 			atomic_setbits_int(&pr->ps_flags, PS_NOZOMBIE);
+ 
+ 		/* Teardown the virtual address space. */
