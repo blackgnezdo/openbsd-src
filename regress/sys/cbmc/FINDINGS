@@ -100,7 +100,10 @@ tracer
 	3. waitid(2) for one child without WEXITED: if another thread of
 	the process reaps that child, nothing wakes the first, which
 	would return ECHILD.
-	Found in the model, not run on a kernel.
+	1 and 2 seen on a VM as an unprivileged user, both KASSERTs, the
+	lost status and the lost wakeup; none with the two diffs (vm/,
+	logs upc/logs/R2-* on branch claude/upc-kasan-tests).  3 is from
+	the model only.
 kern/reap_wait (cbmc): sys/kern/kern_exit.c, reaper and dowait6
 	use after free.  reaper() sets PS_ZOMBIE and then calls
 	knote_processexit(pr), which can sleep (kqueue_ps_list_lock;

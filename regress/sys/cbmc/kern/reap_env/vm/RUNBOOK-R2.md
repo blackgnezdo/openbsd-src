@@ -6,8 +6,7 @@ touch checkouts other than the worktree made below.
 ## What is being tested
 
 A process C is traced by T, which is not its parent; Q is the real parent. CBMC
-found these in the unpatched kernel (`FINDINGS`, `kern/reap_env`), and none has
-been seen on a real kernel yet:
+found these in the unpatched kernel (`FINDINGS`, `kern/reap_env`):
 
 | mode | what happens | bug |
 |---|---|---|
@@ -89,8 +88,9 @@ How to read them:
 - **Witness.** Compare any reversal with the R1 logs of R0.
 
 `tracerexit` passes all modes on Linux, and reports the two non-panic bugs when
-they are simulated there. It has never been built on OpenBSD. If it needs a
-fix, make it, rerun the affected steps and list the change.
+they are simulated there. If it needs a fix, make it, rerun the affected steps
+and list the change. It prints "INFO panic:" for its mode of that name; upcrun.py
+before 417e57445 takes that for a kernel panic.
 
 ## Report
 
@@ -101,3 +101,22 @@ Push the `R2-*` logs and `summary-R2.txt` as with R1. Then give:
    panicked.
 3. Any BUG, KASAN or witness report on RN, RA or GA.
 4. Any change you made to the program, suite or batch.
+
+## Results
+
+Logs: `upc/logs/R2-*` and `summary-R2.txt`, branch `claude/upc-kasan-tests`,
+b442bbbaf. For panic-R0 and the all- steps the second block of the summary
+counts; the first was stopped by the "INFO panic:" line above.
+
+| step | seen |
+|---|---|
+| lost-R0 | BUG in 3 of 3 rounds |
+| status-R0 | BUG, ECHILD in 5 of 5 rounds (it stops after 5) |
+| panic-R0 | panic in `process_reparent` from `exit1`, `child->ps_opptr == NULL || child->ps_opptr == child->ps_pptr` |
+| orphan-R0 | panic in `exit1`, `qr->ps_opptr == pr`, by a process of uid 32767 |
+| all-RN, all-RA, all-GA | OK in all five modes, 2000 rounds of race each |
+| regress-RA | the 11 suites pass, as in R1-regress-R0 |
+| stress-RA | PASS, about 218000 processes |
+| fuse-RA | slow OK (4 ms), wait OK |
+
+RA and GA have patch.diff and narrow.diff, not mvs2.diff.
