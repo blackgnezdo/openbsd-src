@@ -26,7 +26,7 @@ start() {
 		sleep 1
 	done
 }
-stop() { pkill -x fusewait; sleep 2; umount -f $D 2>/dev/null; }
+stop_fuse() { pkill -x fusewait; sleep 2; umount -f $D 2>/dev/null; }
 
 if start slow:10; then
 	waitprobe 30 > /tmp/probe.out &
@@ -46,7 +46,7 @@ if start slow:10; then
 else
 	say "R1CHK slow SKIP mount"; rc=1
 fi
-stop
+stop_fuse
 
 if start wait; then
 	# on the console: a hung guest cannot print it later
@@ -64,5 +64,5 @@ if start wait; then
 else
 	say "R1CHK wait SKIP mount"; rc=1
 fi
-stop
+stop_fuse
 finish
