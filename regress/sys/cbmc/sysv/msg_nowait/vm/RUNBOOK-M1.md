@@ -92,9 +92,8 @@ How to read them:
 While starve runs, nothing in the guest can get an mbuf, so network daemons stop
 for up to a few minutes. Don't run it on a machine you need.
 
-The program passes basic and race on Linux, and starve there with a simulated
-shortage, good and bad. It has not been built on OpenBSD. If it needs a fix,
-make it, rerun the affected steps and list the change.
+The program runs on OpenBSD and, for basic and race, on Linux. If it needs a
+fix, make it, rerun the affected steps and list the change.
 
 ## Report
 
@@ -104,3 +103,30 @@ Push the `M1-*` logs and `summary-M1.txt` as with R2. Then give:
 2. The INFO lines of starve for R0 and MN.
 3. Any BUG, KASAN or witness report on MN, MI or GN.
 4. Any change you made to the program, suite or batch.
+
+## Results
+
+Run on 2027-01-01, logs in `upc/logs/M1-*` at c1d376fa3 (branch
+claude/upc-kasan-tests). All steps ran and gave the expected result. There is no
+panic, KASAN or witness report.
+
+| step | seen |
+|---|---|
+| starve-R0 | basic OK; starve BUG: "msgsnd with IPC_NOWAIT sleeps, size, sent (20, 0)" |
+| all-MN | basic, starve, race OK |
+| all-MI | basic, starve, race OK |
+| all-GN | basic, starve, race OK |
+| regress-R0, regress-MN | sysvmsg, sysvsem, sysvshm, mbuf, unixsockets pass on both |
+
+In starve, MN, MI and GN return EAGAIN for 20, 300 and 2000 bytes, and msgsnd
+without IPC_NOWAIT sleeps. Race, 300 seconds each:
+
+| kernel | sent | EAGAIN | queues removed |
+|---|---|---|---|
+| MN | 16149834 | 3101269 | 8892 |
+| MI | 17902900 | 5732784 | 9980 |
+| GN | 51041761 | 9893426 | 10046 |
+
+After it sysvmsgpl has 0 items in use, and mbufpl and mcl2k have no more than
+before. MI was built from inject.diff without an include of dev/rndvar.h, a file
+that does not exist; the diff here has that fixed.

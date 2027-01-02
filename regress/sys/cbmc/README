@@ -942,8 +942,8 @@ Targets
 		EAGAIN, as a copyin error there gives EFAULT, not EIDRM
 		(harness, PROBE).  run.sh runs the tree, the diff and its
 		mutants.  Not covered: messages on the queue at the start,
-		the allocators.  vm/ has the directions, program and failure
-		injection for a run on real kernels.
+		the allocators.  vm/ has the directions, program, failure
+		injection and results of a run on real kernels.
 	net/mbuf_pullup
 		m_pullup(m, len) on a chain of up to 2 mbufs (internal,
 		cluster or read-only cluster, arbitrary m_len and leading
