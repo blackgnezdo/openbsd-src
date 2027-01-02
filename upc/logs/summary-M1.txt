@@ -1,0 +1,23 @@
+01:05:00 M1 start: starve-R0
+  R0 7d268c5ff58ba29047049ffa4bf3ddae5b042a87 KASAN_SYZKALLER
+  MN a1962bf1048cc3b02dca13a4b7ba93e951d19a54 KASAN_SYZKALLER
+  MI missing
+  GN missing
+01:05:55 M1-starve-R0: UPCRUN STATUS: FAIL kern=R0 suite=msgnowait fsck=clean log=/home/claude/upc-kasan/upc/logs/M1-starve-R0.log END rc=1 INFO BUG starve: msgsnd with IPC_NOWAIT sleeps, size, sent (20, 0) INFO starve: kern.maxclusters 262144, system takes 40 messages INFO starve: sockets took 89 writes, then stopped M1CHK basic OK M1CHK starve BUG UPC 16:05:28 PASS basic UPC 16:05:28 RUN basic: /root/upc/bin/msgnowait basic UPC 16:05:28 RUN starve: /root/upc/bin/msgnowait starve UPC 16:05:51 FAIL starve exit 1 
+01:05:55 M1 DONE starve-R0
+01:06:01 M1 start: all-MN regress-R0 regress-MN
+  R0 7d268c5ff58ba29047049ffa4bf3ddae5b042a87 KASAN_SYZKALLER
+  MN a1962bf1048cc3b02dca13a4b7ba93e951d19a54 KASAN_SYZKALLER
+  MI missing
+  GN missing
+01:11:50 M1-all-MN: UPCRUN STATUS: PASS kern=MN suite=msgnowait fsck=clean log=/home/claude/upc-kasan/upc/logs/M1-all-MN.log END rc=0 INFO race: 16149834 sent, 16116356 received, 3101269 EAGAIN, 15216 queue gone, 8892 queues removed INFO starve: blocking msgsnd sleeps INFO starve: kern.maxclusters 262144, system takes 40 messages INFO starve: size 2000: 0 sent, then Resource temporarily unavailable INFO starve: size 20: 6 sent, then Resource temporarily unavailable INFO starve: size 300: 0 sent, then Resource temporarily unavailable INFO starve: sockets took 49 writes, then stopped M1CHK basic OK M1CHK race OK M1CHK starve OK UPC 16:06:36 PASS basic UPC 16:06:36 RUN basic: /root/upc/bin/msgnowait basic UPC 16:06:36 RUN starve: /root/upc/bin/msgnowait starve UPC 16:06:48 PASS starve UPC 16:06:48 RUN race: /root/upc/bin/msgnowait race 300 UPC 16:11:47 PASS basic UPC 16:11:47 PASS race UPC 16:11:47 RUN basic: /root/upc/bin/msgnowait basic 
+01:16:55 M1-regress-R0: UPCRUN STATUS: PASS kern=R0 suite=regress fsck=clean log=/home/claude/upc-kasan/upc/logs/M1-regress-R0.log END rc=0 UPC 16:12:01 PASS regress sys/kern/sysvmsg (skipped 0) UPC 16:12:07 PASS regress sys/kern/sysvsem (skipped 0) UPC 16:12:08 PASS regress sys/kern/mbuf (skipped 0) UPC 16:12:08 PASS regress sys/kern/sysvshm (skipped 0) UPC 16:16:52 PASS regress sys/kern/unixsockets (skipped 0) 
+01:21:54 M1-regress-MN: UPCRUN STATUS: PASS kern=MN suite=regress fsck=clean log=/home/claude/upc-kasan/upc/logs/M1-regress-MN.log END rc=0 UPC 16:17:05 PASS regress sys/kern/sysvmsg (skipped 0) UPC 16:17:10 PASS regress sys/kern/mbuf (skipped 0) UPC 16:17:10 PASS regress sys/kern/sysvsem (skipped 0) UPC 16:17:10 PASS regress sys/kern/sysvshm (skipped 0) UPC 16:21:51 PASS regress sys/kern/unixsockets (skipped 0) 
+01:21:54 M1 DONE all-MN regress-R0 regress-MN
+01:22:02 M1 start: all-GN
+  R0 7d268c5ff58ba29047049ffa4bf3ddae5b042a87 KASAN_SYZKALLER
+  MN a1962bf1048cc3b02dca13a4b7ba93e951d19a54 KASAN_SYZKALLER
+  MI missing
+  GN a1962bf1048cc3b02dca13a4b7ba93e951d19a54 GENERIC.MP
+01:27:23 M1-all-GN: UPCRUN STATUS: PASS kern=GN suite=msgnowait fsck=clean log=/home/claude/upc-kasan/upc/logs/M1-all-GN.log END rc=0 INFO race: 51041761 sent, 51004906 received, 9893426 EAGAIN, 17144 queue gone, 10046 queues removed INFO starve: blocking msgsnd sleeps INFO starve: kern.maxclusters 262144, system takes 40 messages INFO starve: size 2000: 0 sent, then Resource temporarily unavailable INFO starve: size 20: 0 sent, then Resource temporarily unavailable INFO starve: size 300: 0 sent, then Resource temporarily unavailable INFO starve: sockets took 54 writes, then stopped M1CHK basic OK M1CHK race OK M1CHK starve OK UPC 16:22:09 PASS basic UPC 16:22:09 RUN basic: /root/upc/bin/msgnowait basic UPC 16:22:09 RUN starve: /root/upc/bin/msgnowait starve UPC 16:22:21 PASS starve UPC 16:22:21 RUN race: /root/upc/bin/msgnowait race 300 UPC 16:27:20 PASS basic UPC 16:27:20 PASS race UPC 16:27:20 RUN basic: /root/upc/bin/msgnowait basic 
+01:27:23 M1 DONE all-GN
